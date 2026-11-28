@@ -1,5 +1,5 @@
 {
-  "title": "Emergency Info",
+  "title": "Emergency info",
   "subtitle": "Share with first responders or care providers.",
   "loadingLabel": "Loading emergency information",
   "errorTitle": "Couldn't load emergency info",
@@ -17,7 +17,7 @@
   "callAria": "Call {{name}}",
   "atAGlance": {
     "title": "At a glance",
-    "bloodType": "Blood Type",
+    "bloodType": "Blood type",
     "allergies": "Allergies",
     "conditions": "Conditions",
     "primaryContact": "Emergency Contact"
@@ -34,9 +34,9 @@
     "medications": "Current medications"
   },
   "medicalInfo": {
-    "bloodType": "Blood Type",
-    "medicationAllergies": "Medication Allergies",
-    "otherAllergies": "Other Allergies",
+    "bloodType": "Blood type",
+    "medicationAllergies": "Medication allergies",
+    "otherAllergies": "Other allergies",
     "conditions": "Conditions"
   },
   "doctors": {
@@ -54,7 +54,7 @@
     "phone": "Phone",
     "rxBin": "Rx BIN",
     "rxPcn": "Rx PCN",
-    "rxGroup": "Rx Group"
+    "rxGroup": "Rx group"
   },
   "empty": {
     "medicalInfo": "Add blood type, allergies, and conditions so first responders know your loved one in seconds.",
@@ -150,7 +150,11 @@
       "otherAllergiesPlaceholder": "Search or add an allergy…",
       "conditionsPlaceholder": "Search or add a condition…"
     },
-    "addMedication": "Add medication"
+    "addMedication": "Add medication",
+    "saveMedicalInfo": "Save medical info",
+    "saveDoctor": "Save doctor",
+    "saveContact": "Save contact",
+    "saveInsurance": "Save insurance"
   },
   "errors": {
     "permissionDenied": "You don't have permission to edit this circle.",
@@ -291,7 +295,7 @@
       "stoppedOn": "Stopped",
       "rxBin": "Rx BIN",
       "rxPcn": "Rx PCN",
-      "rxGroup": "Rx Group"
+      "rxGroup": "Rx group"
     },
     "frequency": {
       "daily": "Daily",
@@ -451,6 +455,7 @@
     "missing": "Date of birth isn't set.",
     "missingBody": "It helps first responders and doctors confirm who {{name}} is.",
     "addShort": "Add",
-    "exportAnyway": "Export anyway"
+    "exportAnyway": "Export anyway",
+    "save": "Save date of birth"
   }
 }

@@ -792,7 +792,7 @@ describe('ProfilePage — name form', () => {
     mockUpdateProfileRequest.mockRejectedValueOnce({ error: { code: 'SERVER_ERROR' } });
     const user = await openNameForm();
 
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("Couldn't save your changes. Please try again.");
@@ -817,7 +817,7 @@ describe('ProfilePage — name form', () => {
     );
 
     mockUpdateProfileRequest.mockResolvedValueOnce(USER);
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Name updated.', 'success'));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(mockUpdateProfileRequest).toHaveBeenLastCalledWith({
@@ -833,7 +833,7 @@ describe('ProfilePage — name form', () => {
     mockUpdateProfileRequest.mockResolvedValueOnce(USER);
     const user = await openNameForm();
     await user.clear(screen.getByLabelText(/^Last name/));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
     await waitFor(() => expect(mockUpdateProfileRequest).toHaveBeenCalledTimes(1));
     expect(mockUpdateProfileRequest).toHaveBeenLastCalledWith({ first_name: 'Samantha', last_name: '' });
   });
@@ -843,7 +843,7 @@ describe('ProfilePage — name form', () => {
     const user = await openNameForm();
     await user.clear(screen.getByLabelText(/^Last name/));
     await user.type(screen.getByLabelText(/^Last name/), '  Smith  ');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
     await waitFor(() => expect(mockUpdateProfileRequest).toHaveBeenCalledTimes(1));
     expect(mockUpdateProfileRequest).toHaveBeenLastCalledWith({ first_name: 'Samantha', last_name: 'Smith' });
   });
@@ -856,7 +856,7 @@ describe('ProfilePage — name form', () => {
       const user = userEvent.setup();
       renderPage('/profile/account');
       await user.click(await screen.findByRole('button', { name: 'Editar nombre' }));
-      await user.click(screen.getByRole('button', { name: 'Guardar' }));
+      await user.click(screen.getByRole('button', { name: 'Guardar nombre' }));
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'No se pudieron guardar los cambios. Inténtalo de nuevo.'
       );

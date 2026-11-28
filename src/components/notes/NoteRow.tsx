@@ -203,7 +203,7 @@ export function NoteRow({
           draft={draft}
           onChange={setDraft}
           onSubmit={() => onSaveEdit(draft)}
-          submitLabel={t('composer.save')}
+          submitLabel={t('composer.saveNote')}
           submitting={savePending}
           onCancel={onCancelEdit}
           cancelLabel={t('composer.cancel')}

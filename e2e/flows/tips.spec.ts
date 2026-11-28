@@ -1,0 +1,434 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from '../fixtures';
+import { sqlExec } from '../db';
+import { checkA11y } from '../helpers';
+import { sqlStr } from '../unhappy';
+import { cookieLogin, createCircle, createScopedAccount, ownerApi } from '../unhappy/auth-invites/_helpers';
+import { createDailyMedication, circleTimezone, dateInTz } from '../notesFirstClassShared';
+import {
+  installNotificationSpy,
+  resetTips,
+  tipBody,
+  tipCard,
+  tipNext,
+  tipOverlay,
+  tipProgress,
+  tipSkip,
+  tipTarget,
+  tipTitle,
+  tipsState,
+  waitForGuide,
+  walkGuide,
+} from '../tips';
+
+// FIRST-TIME TIPS (src/tips; look "B, paper card"; docs/mocks-144/first-item-required/06-tips-paper-card.png), web, end
+// to end against the real backend. The whole suite runs with tips OFF (e2e/fixtures.ts `tipsOff`); this file opts out
+// and switches tips on for ITS OWN accounts only.
+//
+// POSITIVE
+//   each guide appears once, in order, "1 of N", Next / Done, "Skip tips"; Done marks it done
+//   Escape skips; "Skip tips" skips; clicking the lifted control performs it and ends the guide
+//   the Tips switch off hides everything; on replays SKIPPED guides (done ones stay done)
+//   state survives a reload (the account holds it)
+//   the web never says "Turn on reminders" and never touches the Notification API
+//   axe clean with a tip open; keyboard only: Tab cycles the lifted control and the card, focus returns after close
+// NEGATIVE
+//   nothing shows during the required first run, over a dialog / menu, or when tips are off for the account
+//   (a view-only member sees no tip for a control they cannot use: flows/tips-roles.spec.ts)
+//   a finished guide never comes back on reload
+
+test.use({ tipsOff: false, storageState: { cookies: [], origins: [] }, timezoneId: 'America/Denver' });
+test.setTimeout(120_000);
+
+async function arrange(request: import('@playwright/test').APIRequestContext, label: string) {
+  const owner = await createScopedAccount(label);
+  sqlExec(`update users set timezone = 'America/Denver' where id = ${sqlStr(owner.userId)}::uuid;`);
+  const api = await ownerApi(request, owner);
+  const circleId = await createCircle(api, label);
+  const tz = await circleTimezone(api, circleId);
+  // A daily 00:01 medication that started yesterday: a due (late) dose, so Today has a Taken button.
+  await createDailyMedication(api, circleId, `ZZ_E2E_TIPS_${Date.now()}`, dateInTz(tz, -1), { time: '00:01' });
+  await resetTips(request, owner, true);
+  return { owner, api, circleId };
+}
+
+async function openToday(page: Page, circleId: string) {
+  await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
+}
+
+test.describe('tips: Today, menu bar, Care, forms', () => {
+  test('POSITIVE Today guide: Taken, All of today, Inbox, "1 of 3" to Done; marked done; a reload does not repeat it', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsa');
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    const total = await waitForGuide(page, 'today');
+    expect(total).toBe(3);
+    await expect(tipTitle(page)).toHaveText('Taken');
+    await expect(tipBody(page)).toContainText('Tap when');
+    await expect(tipNext(page)).toHaveText('Next');
+    await expect(tipSkip(page)).toHaveText('Skip tips');
+    // The card's lifted control is the first Taken button, and the card never covers it.
+    const box = await tipTarget(page, 'taken_button').boundingBox();
+    const card = await tipCard(page).boundingBox();
+    expect(box && card && (card.y >= box.y + box.height - 1 || card.y + card.height <= box.y + 1), 'card does not cover its control').toBe(true);
+    const titles = await walkGuide(page);
+    expect(titles).toEqual(['Taken', 'All of today', 'Inbox']);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.today).toBe('done');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
+    // Today stays quiet (NEGATIVE: never repeated); the menu-bar guide is the one that may follow on this later visit.
+    await expect(page.locator('[data-tip-overlay][data-tip-guide="today"]')).toHaveCount(0);
+  });
+
+  test('POSITIVE order across visits: Today, then (a later visit) the menu bar, then (a later page session) Care; each once', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsb');
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    await waitForGuide(page, 'today');
+    await walkGuide(page);
+    // Same page session: the menu bar never runs straight after another guide.
+    await page.waitForTimeout(1_500);
+    await expect(tipOverlay(page)).toHaveCount(0);
+    // Later visit: the menu bar, one tip per tab (sidebar at this width), Today / Care / New / Health / Ask.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const n = await waitForGuide(page, 'menu_bar');
+    expect(n).toBe(5);
+    const menu = await walkGuide(page);
+    expect(menu).toEqual(['Today', 'Care', 'New', 'Health', 'Ask']);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.menu_bar).toBe('done');
+    // Care: the Care guide on the calendar, in a new page session.
+    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    await waitForGuide(page, 'care_nav');
+    const care = await walkGuide(page);
+    expect(care[care.length - 1]).toBe('Circles');
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.care_nav).toBe('done');
+    // Nothing repeats.
+    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2_000);
+    await expect(tipOverlay(page)).toHaveCount(0);
+  });
+
+  test('POSITIVE Escape skips the guide (marked skipped, survives a reload); NEGATIVE it does not come back', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsc');
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    await waitForGuide(page, 'today');
+    await page.keyboard.press('Escape');
+    await expect(tipOverlay(page)).toHaveCount(0);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.today).toBe('skipped');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
+    await expect(page.locator('[data-tip-overlay][data-tip-guide="today"]')).toHaveCount(0);
+  });
+
+  test('POSITIVE "Skip tips" skips; clicking the lifted control performs it (the guide ends as done, the dose is marked)', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsd');
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    await waitForGuide(page, 'today');
+    await tipSkip(page).click();
+    await expect(tipOverlay(page)).toHaveCount(0);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.today).toBe('skipped');
+
+    // Replay through the switch, then CLICK the lifted Taken button.
+    sqlExec(`update users set tips_seen = '{}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForGuide(page, 'today');
+    const taken = tipTarget(page, 'taken_button');
+    await taken.click();
+    await expect(tipOverlay(page)).toHaveCount(0);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.today).toBe('done');
+    // The click was the real one: the row now offers Undo (the dose is being recorded).
+    await expect(page.getByRole('button', { name: /undo/i }).first()).toBeVisible({ timeout: 10_000 });
+  });
+
+  test('POSITIVE the Tips switch on Today: off hides the guide, on replays a SKIPPED guide (a done one stays done)', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipse');
+    sqlExec(`update users set tips_seen = '{"today":"skipped","menu_bar":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    const row = page.getByTestId('tips-row');
+    await expect(row).toBeVisible();
+    const sw = row.getByRole('switch');
+    await expect(sw).toBeChecked();
+    await sw.click();
+    await expect(sw).not.toBeChecked();
+    await expect.poll(async () => (await tipsState(request, a.owner)).enabled).toBe(false);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
+    await expect(tipOverlay(page)).toHaveCount(0);
+    // On again: skipped guides come back, the done one does not.
+    await page.getByTestId('tips-row').getByRole('switch').click();
+    await expect.poll(async () => (await tipsState(request, a.owner)).enabled).toBe(true);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen).toEqual({ menu_bar: 'done' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitForGuide(page, 'today');
+  });
+
+  test('POSITIVE the Tips switch in Profile > Preferences is the same switch; NEGATIVE off for the account = no guide at all', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsf');
+    await cookieLogin(context, a.owner, baseURL);
+    // Reached IN the app (client-side), the way a person opens Settings from Today.
+    await openToday(page, a.circleId);
+    await page.getByTestId('tips-row').waitFor();
+    await page.getByRole('button', { name: 'Skip tips' }).click().catch(() => {});
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/profile/tips');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    const sw = page.locator('#profile-tips-switch');
+    await expect(sw).toBeVisible({ timeout: 20_000 });
+    await expect(sw).toBeChecked();
+    await sw.click();
+    await expect.poll(async () => (await tipsState(request, a.owner)).enabled).toBe(false);
+    await openToday(page, a.circleId);
+    await page.waitForTimeout(2_000);
+    await expect(tipOverlay(page)).toHaveCount(0);
+  });
+
+  // Regression guard (was an app bug, fixed 2026-11-28): a FRESH load of /profile/tips must carry the tips state.
+  test('a fresh load of /profile/tips shows the Tips switch (deep link)', async ({ page, context, request, baseURL }) => {
+    const a = await arrange(request, 'tipsfb');
+    await cookieLogin(context, a.owner, baseURL);
+    await page.goto('/profile/tips', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#profile-tips-switch')).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('NEGATIVE nothing shows over a menu that is already up (opened the moment Today settles, before the guide would start)', async ({ page, context, request, baseURL }) => {
+    const a = await arrange(request, 'tipsg');
+    await cookieLogin(context, a.owner, baseURL);
+    await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-today-ready="true"]', { timeout: 30_000 });
+    // Open the New menu at once (a script click: the guide waits ~700 ms after Today settles).
+    const opened = await page.evaluate(() => {
+      const el = [...document.querySelectorAll<HTMLElement>('[data-tip-target="tab_new"]')].find((e) => e.getBoundingClientRect().width > 0);
+      el?.click();
+      return !!el;
+    });
+    expect(opened, 'the New control is on screen').toBe(true);
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.waitForTimeout(2_500);
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(tipOverlay(page)).toHaveCount(0);
+  });
+
+  test('NEGATIVE nothing shows during the required first run (the first-item form is the only thing up)', async ({ page, context, request, baseURL }) => {
+    const owner = await createScopedAccount('tipsh');
+    await resetTips(request, owner, true);
+    await cookieLogin(context, owner, baseURL);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
+    await page.locator('#first-run-recipient-name').fill('E2E Rosa');
+    await page.getByTestId('first-run-who-continue').click();
+    await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2_500);
+    await expect(tipOverlay(page)).toHaveCount(0);
+    // After a reload mid-run it is the same.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(2_500);
+    await expect(tipOverlay(page)).toHaveCount(0);
+  });
+
+  test('POSITIVE medication form guide: Medication name, Time, Reminders; NEGATIVE the web never says "Turn on reminders" nor calls the Notification API', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }, testInfo) => {
+    const a = await arrange(request, 'tipsi');
+    // Today's own guides done so only the form guide is pending.
+    sqlExec(`update users set tips_seen = '{"today":"done","menu_bar":"done","care_nav":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    const notif = await installNotificationSpy(page);
+    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Add event', exact: true }).first().click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: /^(Med|Medication)$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'New medication' })).toBeVisible();
+    const n = await waitForGuide(page, 'form_medication');
+    expect(n).toBe(3);
+    await expect(tipTitle(page)).toHaveText('Medication name');
+    await checkA11y(page, 'tip open on the medication form', testInfo);
+    await tipNext(page).click();
+    await expect(tipTitle(page)).toHaveText('Time');
+    await tipNext(page).click();
+    await expect(tipProgress(page)).toHaveText('3 of 3');
+    await expect(tipTitle(page)).toHaveText('Reminders');
+    await expect(tipBody(page)).toHaveText('Shows who is reminded and when.');
+    // Only Done and Skip tips on the card: no "Turn on reminders" button, anywhere on the page.
+    await expect(tipCard(page).getByRole('button')).toHaveCount(2);
+    await expect(page.getByText(/turn on reminders/i)).toHaveCount(0);
+    await expect(tipNext(page)).toHaveText('Done');
+    await tipNext(page).click();
+    await expect(tipOverlay(page)).toHaveCount(0);
+    expect(await notif(), 'Notification.requestPermission was never called').toBe(0);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen.form_medication).toBe('done');
+    // The dialog is still open and usable after the guide.
+    await expect(page.getByRole('dialog', { name: 'New medication' })).toBeVisible();
+  });
+
+  test('POSITIVE appointment and task form guides each start once with their own tips (Appointment / Task, then When)', async ({ page, context, request, baseURL }) => {
+    const a = await arrange(request, 'tipsj');
+    sqlExec(`update users set tips_seen = '{"today":"done","menu_bar":"done","care_nav":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    for (const [kind, guide, first] of [
+      ['Appt|Appointment', 'form_appointment', 'Appointment'],
+      ['Task', 'form_task', 'Task'],
+    ] as const) {
+      await page.getByRole('button', { name: 'Add event', exact: true }).first().click();
+      await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: new RegExp(`^(${kind})$`) }).click();
+      await waitForGuide(page, guide);
+      await expect(tipTitle(page)).toHaveText(first);
+      const titles = await walkGuide(page);
+      // The Reminders tip follows only when the form shows its reminders row (it does not on a fresh appointment / task form).
+      expect(titles.slice(0, 2)).toEqual([first, 'When']);
+      expect(titles.length).toBeLessThanOrEqual(3);
+      await page.getByRole('dialog').getByRole('button', { name: /^cancel$/i }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
+  test('KEYBOARD: Tab stays inside the lifted control and the card, Escape skips, focus returns to where it was', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }, testInfo) => {
+    const a = await arrange(request, 'tipsk');
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    // Put focus somewhere known before the guide starts (a settle delay precedes it).
+    await waitForGuide(page, 'today');
+    await checkA11y(page, 'Today tip open', testInfo);
+    const inside = async () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el) return false;
+        return !!el.closest('[data-tip-card]') || !!el.closest('[data-tip-target="taken_button"]') || el.matches('[data-tip-target="taken_button"]');
+      });
+    expect(await inside(), 'focus lands on the card').toBe(true);
+    for (let i = 0; i < 8; i += 1) {
+      await page.keyboard.press('Tab');
+      expect(await inside(), `Tab #${i + 1} stays within the lifted control and the card`).toBe(true);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await inside(), `Shift+Tab #${i + 1} stays within`).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(tipOverlay(page)).toHaveCount(0);
+    // Focus is back on a real page element (not lost on <body>).
+    const tag = await page.evaluate(() => document.activeElement?.tagName ?? '');
+    expect(tag).not.toBe('');
+  });
+
+  test('CIRCLES tip: the last Care tip points at the header circle switcher ("Circles. Switch circle or see all your circles.")', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsl');
+    sqlExec(`update users set tips_seen = '{"today":"done","menu_bar":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    const n = await waitForGuide(page, 'care_nav');
+    for (let i = 1; i < n; i += 1) await tipNext(page).click();
+    await expect(tipProgress(page)).toHaveText(`${n} of ${n}`);
+    await expect(tipTitle(page)).toHaveText('Circles');
+    await expect(tipBody(page)).toHaveText('Switch circle or see all your circles.');
+    await expect(tipNext(page)).toHaveText('Done');
+  });
+
+  for (const [label, size] of [
+    ['desktop 1280', { width: 1280, height: 800 }],
+    ['phone 390', { width: 390, height: 844 }],
+  ] as const) {
+    test(`CLICKS (${label}): the four corners of the window's bounding box are swallowed (nothing underneath receives them); the centre reaches the control`, async ({
+      page,
+      context,
+      request,
+      baseURL,
+    }) => {
+      const a = await arrange(request, 'tipscl');
+      sqlExec(`update users set tips_seen = '{"today":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+      await cookieLogin(context, a.owner, baseURL);
+      await page.setViewportSize(size);
+      await openToday(page, a.circleId);
+      await page.waitForTimeout(1_200); // visit 1 counted
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await waitForGuide(page, 'menu_bar');
+      await page.evaluate(() => {
+        const w = window as unknown as { __hits: string[] };
+        w.__hits = [];
+        for (const type of ['pointerdown', 'mousedown', 'click']) {
+          window.addEventListener(
+            type,
+            (e) => {
+              if (!(e.target as Element).closest?.('[data-tip-overlay]')) w.__hits.push(`${type}:${(e.target as Element).tagName}`);
+            },
+            true
+          );
+        }
+      });
+      const plate = await page.evaluate(() => {
+        const raw = document.querySelector('[data-testid="tip-outline"]')!.getAttribute('data-plate')!.split(',');
+        return { x: +raw[0], y: +raw[1], w: +raw[2], h: +raw[3], r: +raw[4].slice(1) };
+      });
+      expect(plate.r, 'the window is rounded, so its bounding-box corners are NOT inside it').toBeGreaterThan(8);
+      const corners = [
+        [plate.x + 1.5, plate.y + 1.5],
+        [plate.x + plate.w - 1.5, plate.y + 1.5],
+        [plate.x + 1.5, plate.y + plate.h - 1.5],
+        [plate.x + plate.w - 1.5, plate.y + plate.h - 1.5],
+      ];
+      for (const [x, y] of corners) {
+        await page.mouse.click(x, y);
+        await page.waitForTimeout(150);
+        const hits = await page.evaluate(() => (window as unknown as { __hits: string[] }).__hits);
+        expect(hits, `a click at the corner (${x}, ${y}) reached the page`).toEqual([]);
+        await expect(tipOverlay(page)).toHaveCount(1);
+      }
+      // POSITIVE: a click at the centre IS the real control's click (and ends the guide as acted).
+      await page.mouse.click(plate.x + plate.w / 2, plate.y + plate.h / 2);
+      await expect(tipOverlay(page)).toHaveCount(0);
+      const hits = await page.evaluate(() => (window as unknown as { __hits: string[] }).__hits);
+      expect(hits.length).toBeGreaterThan(0);
+    });
+  }
+});

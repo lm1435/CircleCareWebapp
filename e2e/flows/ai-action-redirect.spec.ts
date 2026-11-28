@@ -131,7 +131,7 @@ test('P: "Open Activity" opens the activity feed', async ({ page, circleId }) =>
   ]);
   const dialog = await openAssistant(page, circleId);
   await ask(dialog, 'who gave the 8am dose?');
-  await dialog.getByRole('button', { name: 'Open Activity' }).click();
+  await dialog.getByRole('button', { name: 'Open activity' }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10_000 });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/activity$`));
 });

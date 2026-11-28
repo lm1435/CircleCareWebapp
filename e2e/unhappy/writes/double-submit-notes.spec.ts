@@ -144,7 +144,7 @@ test('care note edit: double save while the PATCH is pending sends one PATCH', a
     await doubleSubmitWhileHeld(page, {
       method: 'PATCH',
       path: '/api/circles/:id/care-notes/:noteId',
-      submit: form.getByRole('button', { name: 'Save', exact: true }),
+      submit: form.getByRole('button', { name: 'Save note', exact: true }),
       form,
     });
     await expect(field).toBeHidden({ timeout: 20_000 });

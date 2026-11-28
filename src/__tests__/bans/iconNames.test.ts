@@ -38,6 +38,8 @@ const SVG_ALLOWLIST = [
   'components/ui/Icon.tsx',
   'components/layout/StoreBadges.tsx',
   'components/auth/OAuthButtons.tsx',
+  // The desktop "get the app" QR code (app-first): a locally generated data graphic (modules of a QR symbol), not an icon.
+  'components/appFirst/QrCode.tsx',
   // First run v2 circle emblem (motion.md M2): an animated ring drawing, not an icon.
   'components/circles/firstRun/CircleEmblem.tsx',
   'components/meds/AdherenceRing.tsx',

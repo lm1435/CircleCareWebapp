@@ -5,6 +5,8 @@ import { useAuthStore } from '@/store/authStore';
 import { useEarnedUpsell } from '@/hooks/useEarnedUpsell';
 import { useNextUp } from '@/hooks/useNextUp';
 import { useNextStep } from '@/hooks/useNextStep';
+import { useFirstRunResume } from '@/hooks/useFirstRunResume';
+import { readFirstRunRequired } from '@/lib/firstRunRequired';
 import { measureLargeText, shouldReportLargeText, useLargeTextLayout } from '@/hooks/useLargeTextLayout';
 import { Skeleton } from '@/components/ui';
 import { AddEventModal } from '@/components/calendar/AddEventModal';
@@ -61,10 +63,16 @@ import {
 } from '@/lib/todayCoaching';
 import { Analytics } from '@/lib/analytics';
 import { isDoseConfirmable } from '@/utils/timezone';
+import { TipsRow } from '@/tips/TipsRow';
+import { AppFirstPanel } from '@/components/appFirst/AppFirstPanel';
+import { tipContext, useTipGuide } from '@/tips/TipsProvider';
+import { countTodayVisit, useTipsStore } from '@/tips/tipsStore';
 
 interface FirstRunLocationState {
   firstRun?: boolean;
   firstRunRecipientName?: string;
+  /** The owner's FIRST circle, made by the first run: the first item is required (owner 2026-11-28). */
+  firstRunRequired?: boolean;
 }
 
 type Coaching = 'dose_alerts' | 'next_step' | 'helper_card' | 'shifts' | 'dose_hint' | 'none';
@@ -104,8 +112,18 @@ export default function OverviewPage(): ReactElement {
    * flag, so a reload or Back never reopens it.
    */
   const firstRunState = location.state as FirstRunLocationState | null;
-  const [firstRun, setFirstRun] = useState<{ recipientName: string } | null>(() =>
-    firstRunState?.firstRun ? { recipientName: firstRunState.firstRunRecipientName ?? '' } : null
+  const [firstRun, setFirstRun] = useState<{
+    recipientName: string;
+    required: boolean;
+  } | null>(() =>
+    firstRunState?.firstRun
+      ? {
+          recipientName: firstRunState.firstRunRecipientName ?? '',
+          // The state flag, or the persisted marker (the paywall's exits and the circle picker's browser-back
+          // fallback re-enter without the flag).
+          required: firstRunState.firstRunRequired === true || readFirstRunRequired() === circleId,
+        }
+      : null
   );
   useEffect(() => {
     if (!firstRunState?.firstRun) return;
@@ -168,6 +186,20 @@ export default function OverviewPage(): ReactElement {
       });
     }
   }, [firstRun, showAddMed, circleId, subscription, navigate]);
+
+  // REQUIRED first run, resumed after a reload (owner 2026-11-28): see hooks/useFirstRunResume.
+  useFirstRunResume({
+    circleId,
+    circleCreatedAt: circle?.id === circleId ? circle?.created_at : undefined,
+    circleLoaded: !!circle && circle.id === circleId,
+    isOwner,
+    canEdit,
+    viewOnly: viewOnly === true,
+    timezone,
+    suppressed: firstRun !== null,
+    onResume: () =>
+      setFirstRun({ recipientName: circle?.recipient_name ?? '', required: true }),
+  });
 
   const nextUp = useNextUp(circleId, timezone);
   // One filled action per region (owner 2026-11-08): when Next up shows a filled Taken / Done, the coaching card's
@@ -344,11 +376,35 @@ export default function OverviewPage(): ReactElement {
       : null;
   const doseHintAvailable = firstDose !== null && !doseHintGone && !hasSeenDoseHint();
 
+  // TIPS (docs/plans/tips.md). Today's guide runs on the first eligible visit, the menu-bar guide on a later one
+  // (never the same visit). A guide outranks the coaching elements below on its first visit only; while one is up
+  // they wait (`holding`). Targets: Taken / All of today (NextUp), the bell (Header), the navigation (AppLayout).
+  const ready = nextUp.settled && nextStep.status !== 'unknown' && doseAlerts.settled && !!circle;
+  const canWrite = canEdit && viewOnly !== true;
+  const tipsTodaySeen = useTipsStore((st) => st.seen.today !== undefined);
+  const tipsHold = useTipGuide({
+    guide: tipsTodaySeen ? 'menu_bar' : 'today',
+    ready: ready && firstRun === null && !showAddMed && !shiftsTeaserOpen,
+    ctx: tipContext({
+      canEdit: canWrite,
+      canConfirmDose: canWrite,
+      isSelfCare: viewerIsRecipient,
+      name: recipientName,
+    }),
+  });
+  // One counted Today visit per mount, once Today has settled (the menu-bar guide waits for a later visit).
+  const visitCounted = useRef(false);
+  useEffect(() => {
+    if (!ready || visitCounted.current) return;
+    visitCounted.current = true;
+    countTodayVisit();
+  }, [ready]);
+
   // ONE coaching element at a time. Priority: next-step > shifts > dose hint. Nothing while the
   // next step is still unknown: a lower card drawn first was swapped for the next-step card
   // under the pointer once it loaded (e2e today-shifts-nudge, ~3 in 10 runs).
   const coaching: Coaching =
-    nextStep.status === 'unknown' || !doseAlerts.settled
+    nextStep.status === 'unknown' || !doseAlerts.settled || tipsHold.holding
       ? 'none'
       : doseAlertsPaused
         ? 'dose_alerts'
@@ -380,7 +436,6 @@ export default function OverviewPage(): ReactElement {
 
   // today_viewed: once per circle visit, when everything that decides it has answered.
   const viewedFor = useRef<string | null>(null);
-  const ready = nextUp.settled && nextStep.status !== 'unknown' && doseAlerts.settled && !!circle;
   useEffect(() => {
     if (!ready || viewedFor.current === circleId) return;
     viewedFor.current = circleId;
@@ -428,6 +483,16 @@ export default function OverviewPage(): ReactElement {
           Gated on the recipient's zone (its date IS the query key). `max-sm:pt-6` keeps the card's
           "Hide until tomorrow" X below the phone page toast (Toast.tsx, bottom edge at 186px);
           e2e/unhappy/writes/toast-page-gate-overlap.spec.ts, Overview (evening). */}
+      <TipsRow />
+
+      {/* APP FIRST: phone and tablet browsers are steered to the app (once a week at most, never when the account
+          already has it); a desktop gets the QR card only in a young account. Waits while a tips guide is up. */}
+      {!tipsHold.holding && firstRun === null && !showAddMed && (
+        <div className="px-5 pb-5 empty:hidden">
+          <AppFirstPanel />
+        </div>
+      )}
+
       <div className="px-5 pb-6 max-sm:pt-6 empty:hidden">
         {timezone !== null && (
           <DailyUpdateCard
@@ -459,9 +524,14 @@ export default function OverviewPage(): ReactElement {
               nextStep.snooze();
               handOffFocusSoon();
             }}
+            medCount={nextStep.medCount}
+            onAllMeds={() => {
+              nextStep.confirmAllMeds?.();
+              handOffFocusSoon();
+            }}
             primaryAllowed={!nextUpFilled}
             onAction={() => {
-              if (nextStep.step === 'first_med') setShowAddMed(true);
+              if (nextStep.step === 'first_med' || nextStep.step === 'more_meds') setShowAddMed(true);
               else if (nextStep.step === 'invite') navigate(`${base}/members`);
               else navigate('/profile');
             }}
@@ -575,6 +645,7 @@ export default function OverviewPage(): ReactElement {
         <FirstRunWizardModal
           circleId={circleId}
           circleName={circle?.recipient_name || firstRun.recipientName}
+          required={firstRun.required}
           onClose={() => {
             setFirstRun(null);
             // The wizard took focus from nothing (it mounts over a fresh Today), so its own

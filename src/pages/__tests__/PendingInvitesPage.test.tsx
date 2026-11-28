@@ -17,6 +17,13 @@ const usePendingInvitesResult: {
   refetch: () => void;
 } = { data: [], isPending: false, isError: false, refetch: vi.fn() };
 
+const useCirclesResult: { data: unknown[] | undefined; isPending: boolean; isError: boolean } = {
+  data: [],
+  isPending: false,
+  isError: false,
+};
+vi.mock('@/hooks/useCircles', () => ({ useCircles: () => useCirclesResult }));
+
 vi.mock('@/hooks/useInvites', () => ({
   useDeclineInvite: () => ({ mutate: vi.fn(), isPending: false }),
   usePendingInvites: () => usePendingInvitesResult,
@@ -49,6 +56,33 @@ vi.mock('@/lib/onboardingAnalytics', () => ({
   trackOnboardingCompleted: (path: string) => trackOnboardingCompleted(path),
 }));
 
+// The join-by-code modal has its own tests (JoinCircleModal.*); here it is a stub that reports a join.
+vi.mock('@/components/circles/JoinCircleModal', () => ({
+  JoinCircleModal: ({
+    onClose,
+    onJoined,
+    firstRun,
+  }: {
+    onClose: () => void;
+    onJoined: (circleId: string) => void;
+    firstRun?: boolean;
+  }) => (
+    <div
+      role="dialog"
+      aria-label="Join a circle"
+      data-testid="join-circle-modal"
+      data-first-run={String(firstRun === true)}
+    >
+      <button type="button" onClick={() => onJoined('c-joined')}>
+        stub-joined
+      </button>
+      <button type="button" onClick={onClose}>
+        stub-close
+      </button>
+    </div>
+  ),
+}));
+
 function makeInvite(overrides: Partial<PendingInvite> = {}): PendingInvite {
   return {
     id: 'inv-1',
@@ -75,6 +109,9 @@ beforeEach(() => {
   usePendingInvitesResult.data = [];
   usePendingInvitesResult.isPending = false;
   usePendingInvitesResult.isError = false;
+  useCirclesResult.data = [];
+  useCirclesResult.isPending = false;
+  useCirclesResult.isError = false;
 });
 
 describe('PendingInvitesPage', () => {
@@ -83,6 +120,78 @@ describe('PendingInvitesPage', () => {
     renderPage();
     expect(screen.getByText('No pending invitations')).toBeInTheDocument();
     expect(screen.getByTestId('how-does-this-work-join-a-circle')).toBeInTheDocument();
+  });
+
+  // Design pass 1.4.4: the empty state has a next step.
+  it('P3: the empty state offers "Enter an invite code", which opens the join modal and reports the tap', async () => {
+    const tapped = vi.spyOn(Analytics, 'pendingInvitesEnterCodeTapped');
+    renderPage();
+    expect(screen.queryByTestId('join-circle-modal')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Enter an invite code' }));
+    expect(screen.getByTestId('join-circle-modal')).toBeInTheDocument();
+    expect(tapped).toHaveBeenCalledTimes(1);
+    // The help link stays beside it.
+    expect(screen.getByTestId('how-does-this-work-join-a-circle')).toBeInTheDocument();
+  });
+
+  it('P3: a join from the modal navigates to the joined circle; closing the modal does not', async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId('pending-invites-enter-code'));
+    await userEvent.click(screen.getByRole('button', { name: 'stub-close' }));
+    expect(screen.queryByTestId('join-circle-modal')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('pending-invites-enter-code'));
+    await userEvent.click(screen.getByRole('button', { name: 'stub-joined' }));
+    expect(navigate).toHaveBeenCalledWith('/circles/c-joined');
+  });
+
+  const openJoin = async () => {
+    renderPage();
+    await userEvent.click(screen.getByTestId('pending-invites-enter-code'));
+    return screen.getByTestId('join-circle-modal');
+  };
+
+  it('P: a user with NO circles joins as a first run (the funnel\'s join step)', async () => {
+    expect((await openJoin()).dataset.firstRun).toBe('true');
+  });
+
+  it('N: a user who already has a circle does NOT join as a first run', async () => {
+    useCirclesResult.data = [{ id: 'c-existing' }];
+    expect((await openJoin()).dataset.firstRun).toBe('false');
+  });
+
+  it('N: while the circles list is loading or failed, the join is not claimed as a first run', async () => {
+    useCirclesResult.data = undefined;
+    useCirclesResult.isPending = true;
+    expect((await openJoin()).dataset.firstRun).toBe('false');
+  });
+
+  it('N: with pending invites listed, no "Enter an invite code" button and no modal', () => {
+    usePendingInvitesResult.data = [makeInvite()];
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Enter an invite code' })).toBeNull();
+    expect(screen.queryByTestId('join-circle-modal')).toBeNull();
+  });
+
+  it('N: while loading or on error, no "Enter an invite code" button and no tap event', () => {
+    const tapped = vi.spyOn(Analytics, 'pendingInvitesEnterCodeTapped');
+    usePendingInvitesResult.isPending = true;
+    usePendingInvitesResult.data = undefined;
+    renderPage();
+    expect(screen.queryByTestId('pending-invites-enter-code')).toBeNull();
+    expect(tapped).not.toHaveBeenCalled();
+  });
+
+  it('P: the button label is Spanish in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    try {
+      renderPage();
+      expect(
+        screen.getByRole('button', { name: 'Ingresar un código de invitación' })
+      ).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('lists invites with the inviter and recipient', () => {

@@ -166,7 +166,7 @@ test.describe('first-run wizard, phone (onboarding 1.3.1: Setup -> the ONE simpl
     await expect(page.getByText(COPY.en.title(recipient))).toBeVisible();
     await expect(page.getByText(`${recipient.toUpperCase()}'S FIRST MED`, { exact: true })).toBeVisible();
     await expect(page.getByText('Just the name, the big word on the bottle. Dose is optional.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0); // required first item: no Skip
     await listbox.getByRole('option').nth(2).click();
     await expect(page.getByLabel(COPY.en.nameLabel)).toHaveValue(DRUGS[2].name);
 
@@ -200,21 +200,25 @@ test.describe('first-run wizard, phone (onboarding 1.3.1: Setup -> the ONE simpl
     await expect(page.getByRole('dialog', { name: COPY.en.wizardName })).toHaveCount(0);
   });
 
-  test('closing the first-run form unsaved returns to Today and saves nothing', async ({ page }) => {
+  // 2026-11-28: the first item is REQUIRED; the old "Skip for now" / close tests are the negative twins below.
+  test('NEGATIVE the first-item form cannot be closed: no Skip, no x, Escape inert, nothing saved', async ({ page }) => {
     const circleId = await createFirstCircle(page, 'en', uniq('wizclose'));
     await expect(page.getByTestId('first-run-form-heading')).toBeVisible();
-    await page.getByTestId('first-run-skip').click();
-    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByTestId('first-run-skip')).toHaveCount(0);
+    await expect(page.getByRole('dialog').last().getByRole('button', { name: 'Close event form' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('first-run-form-heading')).toBeVisible();
     expect(
       dbQuery(`select 1 from calendar_events where circle_id = ${sqlStr(circleId)}::uuid`)
     ).toHaveLength(0);
   });
 
-  test('skip path: Skip for now on an appointment tab closes the wizard and leaves no events', async ({ page }) => {
+  test('NEGATIVE the appointment tab has no Skip either: the wizard stays and leaves no events', async ({ page }) => {
     const circleId = await createFirstCircle(page, 'en', uniq('wizskip'));
     await page.getByRole('tab', { name: 'Appointment' }).click();
-    await page.getByRole('button', { name: COPY.en.skip }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('button', { name: COPY.en.skip })).toHaveCount(0);
+    await expect(page.getByRole('dialog').last()).toBeVisible();
     expect(
       dbQuery(`select 1 from calendar_events where circle_id = ${sqlStr(circleId)}::uuid`)
     ).toHaveLength(0);

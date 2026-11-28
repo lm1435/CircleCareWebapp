@@ -299,7 +299,19 @@ export function ShiftDetailModal({
         />
 
         {canWrite && (
-          <div className="flex flex-wrap gap-2" data-testid="shift-detail-actions">
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 max-[479px]:flex-col-reverse max-[479px]:items-stretch max-[479px]:[&>*]:w-full" data-testid="shift-detail-actions">
+            {!locked && (
+              <Button
+                size="sm"
+                variant="dangerGhost"
+                className="mr-auto"
+                offlineKind="change"
+                data-testid="shift-detail-delete"
+                onClick={() => onAction('delete', shift)}
+              >
+                {t('shifts:delete.action')}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outlineNeutral"
@@ -316,17 +328,6 @@ export function ShiftDetailModal({
                 onClick={() => onAction('assign', shift)}
               >
                 {t('shifts:assign.action')}
-              </Button>
-            )}
-            {!locked && (
-              <Button
-                size="sm"
-                variant="dangerOutline"
-                offlineKind="change"
-                data-testid="shift-detail-delete"
-                onClick={() => onAction('delete', shift)}
-              >
-                {t('shifts:delete.action')}
               </Button>
             )}
           </div>

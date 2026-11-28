@@ -845,6 +845,14 @@ export default function MedicationsPage(): ReactElement {
   const doseHistoryTarget = historyGroup
     ? { eventId: historyGroup.event.id, name: historyGroup.name }
     : historyDoseMed;
+  // The dose log's empty-state "Gave a dose" is a write, and a discontinued medication refuses
+  // new doses (409 MEDICATION_DISCONTINUED): offer it only when the member can write AND the
+  // medication is not inactive (mobile's rule). A History-tab dose is matched by series id.
+  const doseHistoryDiscontinued = historyGroup
+    ? historyGroup.inactive
+    : historyDoseMed
+      ? inactive.some((g) => g.ids.has(historyDoseMed.eventId))
+      : false;
   const activeScheduled = useMemo(() => active.filter((g) => !g.asNeeded), [active]);
   const activeAsNeeded = useMemo(() => active.filter((g) => g.asNeeded), [active]);
   // One ROW per medication per dose time, bucketed MORNING / MIDDAY / EVENING /
@@ -1477,6 +1485,17 @@ export default function MedicationsPage(): ReactElement {
           name={doseHistoryTarget.name}
           timezone={timezone}
           canEdit={canEdit}
+          onGive={
+            canEdit && !doseHistoryDiscontinued
+              ? () => {
+                  const target = doseHistoryTarget;
+                  const dosage = historyGroup?.dosage;
+                  setHistoryGroup(null);
+                  setHistoryDoseMed(null);
+                  give.requestGive({ id: target.eventId, name: target.name, dosage });
+                }
+              : undefined
+          }
           onClose={() => {
             setHistoryGroup(null);
             setHistoryDoseMed(null);

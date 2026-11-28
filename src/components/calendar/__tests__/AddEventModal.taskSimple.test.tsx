@@ -738,10 +738,12 @@ describe('More details', () => {
     const user = userEvent.setup();
     renderNew();
     expect(moreToggle()).toHaveAttribute('aria-expanded', 'false');
-    // The panel stays mounted (hidden) so ids and error focus work; nothing in it is exposed.
-    expect(screen.queryByRole('textbox', { name: /^Details/ })).toBeNull();
+    // The panel stays mounted so ids and error focus work, but it is `inert` while closed (no tab stop,
+    // out of the a11y tree; jsdom does not apply `inert`, so the attribute is the assertion).
+    expect(document.getElementById('more-details-panel')).toHaveAttribute('inert');
     await user.click(moreToggle());
     expect(moreToggle()).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('more-details-panel')).not.toHaveAttribute('inert');
     expect(screen.getByRole('textbox', { name: /^Details/ })).toBeInTheDocument();
     // The Repeat select is gone (How often? offers every rule) and the repeat end is the Repeats until tile in
     // When?, outside More details (build 11).

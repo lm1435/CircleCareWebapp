@@ -20,7 +20,8 @@
     "save": "Enregistrer",
     "cancel": "Annuler",
     "errorPosting": "Impossible de publier votre note. Elle est toujours là : réessayez.",
-    "errorSaving": "Impossible d’enregistrer la note. Réessayez."
+    "errorSaving": "Impossible d’enregistrer la note. Réessayez.",
+    "saveNote": "Enregistrer la note"
   },
   "moods": {
     "great": "Excellente journée",

@@ -275,7 +275,8 @@
       "someDoseTimesFailed_one": "Se guardó, pero no se pudo agregar {{count}} horario de dosis ({{times}}). Abre el medicamento y agrégalo de nuevo.",
       "someDoseTimesFailed_other": "Se guardó, pero no se pudieron agregar {{count}} horarios de dosis ({{times}}). Abre el medicamento y agrégalos de nuevo.",
       "photoUploadFailed": "Evento guardado pero la foto no se pudo subir. Puedes intentar agregar la foto después.",
-      "photoRemoveFailed": "Los cambios se guardaron, pero no se pudo eliminar la foto. Inténtalo más tarde."
+      "photoRemoveFailed": "Los cambios se guardaron, pero no se pudo eliminar la foto. Inténtalo más tarde.",
+      "saveAnyway": "Guardar de todos modos"
     },
     "quietHoursDoseWarning": "Esta hora cae dentro de tus horas de silencio, así que no se enviará ningún recordatorio. Puedes cambiar las horas de silencio en Configuración, en la sección Horas de silencio.",
     "pastTimeInline": "Comienza con la próxima dosis. Esta hora ya pasó hoy.",
@@ -390,7 +391,8 @@
         "message": "Lo que escribiste aquí no se guardará.",
         "confirm": "Descartar",
         "keep": "Seguir editando"
-      }
+      },
+      "requiredHint": "Agrega una cosa para terminar la configuración. Puedes cambiarla después."
     },
     "medicationPhoto": "Foto del medicamento",
     "photoRowTitle": "Agregar una foto",
@@ -475,7 +477,8 @@
     "errorSaving": "No se pudo guardar tu nota. Inténtalo de nuevo.",
     "errorOccurrenceRemoved": "Este evento se eliminó del calendario para ese día.",
     "noteCount_one": "{{count}} nota",
-    "noteCount_other": "{{count}} notas"
+    "noteCount_other": "{{count}} notas",
+    "saveNote": "Guardar nota"
   },
   "permissionDenied": "No tienes permiso para hacer cambios en este círculo.",
   "today": "Hoy",

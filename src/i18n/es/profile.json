@@ -17,7 +17,8 @@
     "cancel": "Cancelar",
     "nameSuccess": "Nombre actualizado.",
     "namePlaceholder": "Agrega tu nombre",
-    "changePasswordHint": "Para cambiar tu contraseña, cierra sesión y elige '¿Olvidaste tu contraseña?' en la página de inicio de sesión."
+    "changePasswordHint": "Para cambiar tu contraseña, cierra sesión y elige '¿Olvidaste tu contraseña?' en la página de inicio de sesión.",
+    "saveName": "Guardar nombre"
   },
   "language": {
     "description": "Elige el idioma que se usa en toda la aplicación.",

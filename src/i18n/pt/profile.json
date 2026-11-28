@@ -17,7 +17,8 @@
     "cancel": "Cancelar",
     "nameSuccess": "Nome atualizado.",
     "namePlaceholder": "Adicione seu nome",
-    "changePasswordHint": "Para alterar a sua senha, saia da conta e escolha 'Esqueceu a senha?' na página de login."
+    "changePasswordHint": "Para alterar a sua senha, saia da conta e escolha 'Esqueceu a senha?' na página de login.",
+    "saveName": "Salvar nome"
   },
   "language": {
     "description": "Escolha o idioma usado em todo o app.",

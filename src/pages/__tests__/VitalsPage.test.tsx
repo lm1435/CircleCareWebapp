@@ -694,6 +694,25 @@ describe('VitalsPage', () => {
     expect(screen.getByText('121/82')).toBeInTheDocument();
   });
 
+  // Design pass 1.4.4 (P8): numbers that change between readings use tabular figures so columns of
+  // them do not jitter. N: a text-only label (the "Latest" eyebrow) is not forced tabular.
+  it('P8: the hero value, the three stats and each reading row use tabular figures', async () => {
+    const user = userEvent.setup();
+    serveVitals([
+      makeVital({ id: 'bp-1', vital_type: 'blood_pressure', value1: 140, value2: 70, recorded_at: '2026-06-15T16:00:00.000Z' }),
+      makeVital({ id: 'bp-2', vital_type: 'blood_pressure', value1: 104, value2: 95, recorded_at: '2026-06-14T16:00:00.000Z' }),
+    ]);
+    renderPage();
+    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    const [hero] = screen.getAllByText('140/70');
+    expect(hero).toHaveClass('tabular-nums');
+    expect(screen.getByText('104/95')).toHaveClass('tabular-nums');
+    for (const row of screen.getAllByRole('listitem').filter((li) => /\d+\/\d+/.test(li.textContent ?? ''))) {
+      expect(row).toHaveClass('tabular-nums');
+    }
+    expect(screen.getByText('Latest').className).not.toContain('tabular-nums');
+  });
+
   // ── Logged by (mobile parity: "<time> · <First Last>", "System" when none) ──
 
   describe('who logged a reading', () => {

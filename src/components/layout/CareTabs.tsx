@@ -23,6 +23,8 @@ export function CareTabs(): ReactElement | null {
   const { t } = useTranslation('common');
   return (
     <SectionTabs
+      tip="care_tabs"
+      navLevel="care_tab"
       label={t('nav.careShort')}
       options={[
         { value: 'calendar', label: t('nav.calendarShort') },

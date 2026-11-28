@@ -2,7 +2,7 @@
   "title": "Activity",
   "subtitle": "Everything happening in the care circle — from everyone in it.",
   "loading": "Loading activity...",
-  "noActivity": "No Activity Yet",
+  "noActivity": "No activity yet",
   "noActivityHint": "Activity for {{name}} will appear here.",
   "inviteCta": "Invite someone",
   "errorTitle": "Couldn't load the activity feed",

@@ -188,13 +188,13 @@ describe('Shift detail', () => {
     expect(within(dialog).getByTestId('shift-detail-repeat')).toHaveTextContent('Never');
   });
 
-  it('actions: Edit, Assign, Delete in the content, then ONE action (Drop shift) in the footer beside Close', async () => {
+  it('actions: Delete, Edit, Assign in the content, then ONE action (Drop shift) in the footer beside Close', async () => {
     const { dialog } = await openDetail(shift());
     const names = within(dialog)
       .getAllByRole('button')
       .map((b) => b.textContent)
       .filter((n) => ['Take shift', 'Drop shift', 'Edit', 'Assign', 'Delete'].includes(n ?? ''));
-    expect(names).toEqual(['Edit', 'Assign', 'Delete', 'Drop shift']);
+    expect(names).toEqual(['Delete', 'Edit', 'Assign', 'Drop shift']);
     const footer = dialog.querySelector('[data-modal-footer]') as HTMLElement;
     expect(within(footer).getByRole('button', { name: 'Drop shift' })).toBeInTheDocument();
     expect(within(footer).getByRole('button', { name: 'Close' })).toBeInTheDocument();
@@ -218,13 +218,13 @@ describe('Shift detail', () => {
     );
   });
 
-  it('an open shift: Edit, Assign, Delete, then "Take shift" in the footer', async () => {
+  it('an open shift: Delete, Edit, Assign, then "Take shift" in the footer', async () => {
     const open = await openDetail(shift({ id: 'o2', assigned_to: null }));
     const order = within(open.dialog)
       .getAllByRole('button')
       .map((b) => b.textContent)
       .filter((n) => ['Take shift', 'Drop shift', 'Edit', 'Assign', 'Delete'].includes(n ?? ''));
-    expect(order).toEqual(['Edit', 'Assign', 'Delete', 'Take shift']);
+    expect(order).toEqual(['Delete', 'Edit', 'Assign', 'Take shift']);
     const footer = open.dialog.querySelector('[data-modal-footer]') as HTMLElement;
     expect(within(footer).getByRole('button', { name: 'Take shift' })).toBeInTheDocument();
     expect(within(footer).queryByRole('button', { name: 'Drop shift' })).not.toBeInTheDocument();
@@ -629,7 +629,7 @@ describe('Shift detail: an ended shift is read-only', () => {
   it('unfilled and over: no Take / Assign, "Not covered" chip and who row; Edit and Delete remain', async () => {
     vi.setSystemTime(new Date('2026-11-01T11:00:00Z'));
     const { dialog } = await openDetail(sunday({ assigned_to: null }));
-    expect(actionNames(dialog)).toEqual(['Edit', 'Delete']);
+    expect(actionNames(dialog)).toEqual(['Delete', 'Edit']);
     expect(within(dialog).getByTestId('shift-detail-status')).toHaveTextContent('Not covered');
     expect(within(dialog).getByTestId('shift-detail-who')).toHaveTextContent('Not covered');
     expect(within(dialog).queryByText('Open')).not.toBeInTheDocument();
@@ -638,14 +638,14 @@ describe('Shift detail: an ended shift is read-only', () => {
   it('mine and over: no Drop', async () => {
     vi.setSystemTime(new Date('2026-11-02T00:00:00Z'));
     const { dialog } = await openDetail(sunday());
-    expect(actionNames(dialog)).toEqual(['Edit', 'Delete']);
+    expect(actionNames(dialog)).toEqual(['Delete', 'Edit']);
     expect(within(dialog).getByTestId('shift-detail-who')).toHaveTextContent('You');
   });
 
   it('in progress (one minute before the end): Take and Assign are still offered', async () => {
     vi.setSystemTime(new Date('2026-11-01T10:59:00Z'));
     const { dialog } = await openDetail(sunday({ assigned_to: null }));
-    expect(actionNames(dialog)).toEqual(['Edit', 'Assign', 'Delete', 'Take shift']);
+    expect(actionNames(dialog)).toEqual(['Delete', 'Edit', 'Assign', 'Take shift']);
     expect(within(dialog).getByTestId('shift-detail-status')).toHaveTextContent('Open');
   });
 });

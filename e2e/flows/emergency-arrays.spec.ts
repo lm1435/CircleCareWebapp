@@ -104,7 +104,7 @@ async function putArray(api: ApiSession, circleId: string, field: Field, value: 
 
 async function gotoEmergency(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
 }
 
 /**
@@ -126,7 +126,7 @@ function isWrite(kind: Kind, circleId: string, op: 'save' | 'delete') {
 async function saveDialog(page: Page, dialog: Locator, circleId: string, kind: Kind): Promise<void> {
   const [saved] = await Promise.all([
     page.waitForResponse(isWrite(kind, circleId, 'save'), { timeout: 20_000 }),
-    dialog.getByRole('button', { name: 'Save', exact: true }).click(),
+    dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click(),
   ]);
   expect(saved.ok(), `write from the modal → ${saved.status()}`).toBe(true);
   await expect(dialog).toBeHidden({ timeout: 20_000 });

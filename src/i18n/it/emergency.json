@@ -150,7 +150,11 @@
       "otherAllergiesPlaceholder": "Cerca o aggiungi un'allergia…",
       "conditionsPlaceholder": "Cerca o aggiungi una patologia…"
     },
-    "addMedication": "Aggiungi farmaco"
+    "addMedication": "Aggiungi farmaco",
+    "saveMedicalInfo": "Salva info mediche",
+    "saveDoctor": "Salva medico",
+    "saveContact": "Salva contatto",
+    "saveInsurance": "Salva assicurazione"
   },
   "errors": {
     "permissionDenied": "Non hai il permesso di modificare questa cerchia.",
@@ -451,6 +455,7 @@
     "missing": "La data di nascita non è impostata.",
     "missingBody": "Aiuta i soccorritori e i medici a confermare l’identità di {{name}}.",
     "addShort": "Aggiungi",
-    "exportAnyway": "Esporta comunque"
+    "exportAnyway": "Esporta comunque",
+    "save": "Salva data di nascita"
   }
 }

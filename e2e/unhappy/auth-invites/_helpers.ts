@@ -401,7 +401,10 @@ export async function ownerApi(request: APIRequestContext, account: { email: str
 export async function createCircle(api: ApiSession, label: string): Promise<string> {
   const res = await api.post('/api/circles', { recipient_name: `E2E ${label}`.slice(0, 100) });
   expect(res.status(), `create circle: ${await res.text()}`).toBe(201);
-  return ((await res.json()) as { data: { circle: { id: string } } }).data.circle.id;
+  const id = ((await res.json()) as { data: { circle: { id: string } } }).data.circle.id;
+  // Not a first run: see makeLegacyCircle (a sole-owner empty circle made today is the REQUIRED first run on Today).
+  makeLegacyCircle(id);
+  return id;
 }
 
 export async function createInvite(api: ApiSession, circleId: string): Promise<{ id: string; code: string }> {
@@ -413,6 +416,16 @@ export async function createInvite(api: ApiSession, circleId: string): Promise<{
   const invite = ((await res.json()) as { data: { invite: { id: string; invite_code: string } } }).data.invite;
   expect(invite.invite_code, 'invite_code in the create response').toMatch(/^[A-Z0-9]+$/);
   return { id: invite.id, code: invite.invite_code };
+}
+
+/**
+ * Make a just-created EMPTY circle a "legacy" one (created before the required-first-item cutoff, 2026-11-28): a
+ * sole-owner empty circle made on/after that day is the owner's REQUIRED first run (the first-item form covers Today),
+ * which is not what specs about Today's own coaching, nudges or events are testing. The rule itself is covered by
+ * flows/first-item-required.spec.ts. Local DB only (e2e/db.ts).
+ */
+export function makeLegacyCircle(circleId: string): void {
+  sqlExec(`update care_circles set created_at = '2026-11-01T00:00:00Z' where id = ${sqlStr(circleId)}::uuid;`);
 }
 
 export async function archiveCircle(api: ApiSession, circleId: string): Promise<void> {

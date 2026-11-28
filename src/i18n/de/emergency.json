@@ -150,7 +150,11 @@
       "otherAllergiesPlaceholder": "Allergie suchen oder hinzufügen …",
       "conditionsPlaceholder": "Erkrankung suchen oder hinzufügen …"
     },
-    "addMedication": "Medikament hinzufügen"
+    "addMedication": "Medikament hinzufügen",
+    "saveMedicalInfo": "Medizinische Infos speichern",
+    "saveDoctor": "Arzt speichern",
+    "saveContact": "Kontakt speichern",
+    "saveInsurance": "Versicherung speichern"
   },
   "errors": {
     "permissionDenied": "Sie haben keine Berechtigung, diesen Kreis zu bearbeiten.",
@@ -451,6 +455,7 @@
     "missing": "Das Geburtsdatum ist nicht eingetragen.",
     "missingBody": "So können Rettungskräfte und Ärzte bestätigen, wer {{name}} ist.",
     "addShort": "Hinzufügen",
-    "exportAnyway": "Trotzdem exportieren"
+    "exportAnyway": "Trotzdem exportieren",
+    "save": "Geburtsdatum speichern"
   }
 }

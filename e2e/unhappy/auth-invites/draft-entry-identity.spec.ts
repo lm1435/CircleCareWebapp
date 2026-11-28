@@ -166,7 +166,7 @@ async function world(request: APIRequestContext, kind: Kind): Promise<World> {
 
 async function gotoEmergency(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info', level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info', level: 1 })).toBeVisible({ timeout: 20_000 });
 }
 
 async function loginViaForm(page: Page, acct: ScopedAccount): Promise<void> {
@@ -224,7 +224,7 @@ for (const kind of KINDS) {
       code: 'UNAUTHORIZED',
       times: 1,
     });
-    await editorB.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorB.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
     await write.expectHits(1);
     await refresh.dispose();

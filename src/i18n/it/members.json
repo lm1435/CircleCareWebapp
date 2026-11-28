@@ -247,6 +247,7 @@
     "declineErrorInactive": "Questo invito non è più attivo.",
     "declineErrorExpired": "Questo invito è scaduto.",
     "declineErrorRateLimit": "Troppi tentativi. Attendi qualche minuto e riprova.",
-    "declineErrorGeneric": "Non è stato possibile rifiutare l’invito. Riprova."
+    "declineErrorGeneric": "Non è stato possibile rifiutare l’invito. Riprova.",
+    "enterCode": "Inserisci un codice di invito"
   }
 }

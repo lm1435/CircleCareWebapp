@@ -14,6 +14,9 @@ type MutateOpts = { onSuccess?: (r: unknown) => void; onError?: (e: unknown) => 
 const declineMutate = vi.fn<(vars: { inviteId: string }, opts: MutateOpts) => void>();
 const result = { data: [] as PendingInvite[], isPending: false, isError: false, refetch: vi.fn() };
 
+vi.mock('@/hooks/useCircles', () => ({
+  useCircles: () => ({ data: [], isPending: false, isError: false }),
+}));
 vi.mock('@/hooks/useInvites', () => ({
   usePendingInvites: () => result,
   useAcceptInvite: () => ({ mutate: vi.fn(), isPending: false }),

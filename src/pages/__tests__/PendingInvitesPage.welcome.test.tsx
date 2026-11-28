@@ -9,6 +9,9 @@ import { peekPendingInviteeWelcome } from '@/lib/inviteeWelcome';
 // Onboarding 1.3.1: accepting from the pending-invites list parks the invitee welcome.
 
 const acceptMutate = vi.fn();
+vi.mock('@/hooks/useCircles', () => ({
+  useCircles: () => ({ data: [], isPending: false, isError: false }),
+}));
 vi.mock('@/hooks/useInvites', () => ({
   useDeclineInvite: () => ({ mutate: vi.fn(), isPending: false }),
   usePendingInvites: () => ({

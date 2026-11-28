@@ -32,7 +32,7 @@ test('edit & restore first name and a notification toggle', async ({ page }) => 
 
   const newFirstName = uniqueLabel('Name');
   await firstNameInput.fill(newFirstName);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save name', exact: true }).click();
 
   // Editor collapses on success; the display row now shows the new name.
   await expect(firstNameInput).toBeHidden({ timeout: 20_000 });
@@ -51,7 +51,7 @@ test('edit & restore first name and a notification toggle', async ({ page }) => 
   const restoreInput = page.locator('#profile-first-name');
   await expect(restoreInput).toBeVisible({ timeout: 15_000 });
   await restoreInput.fill(originalFirstName);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save name', exact: true }).click();
   await expect(restoreInput).toBeHidden({ timeout: 20_000 });
 
   // ── Notification toggle: flip → assert → flip back → assert ──────────────

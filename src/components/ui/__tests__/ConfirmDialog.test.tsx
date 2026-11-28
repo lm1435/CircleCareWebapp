@@ -190,6 +190,9 @@ describe('ConfirmDialog', () => {
     expect(footer).toBe(screen.getByRole('button', { name: 'Delete' }).parentElement);
     expect(footer.className).toContain('justify-end');
     expect(footer.className).toContain('gap-3');
+    // Wrapped (>= 480px, labels too long for one row): the primary goes ABOVE, like the stacked order.
+    expect(footer.className).toContain('flex-wrap-reverse');
+    expect(footer.className).not.toMatch(/(^|\s)flex-wrap(\s|$)/);
     expect(footer.className).toContain('max-[479px]:flex-col-reverse');
     expect(footer.className).toContain('max-[479px]:[&>*]:w-full');
   });

@@ -76,12 +76,12 @@
     "notes": "Notes",
     "activity": "Activity",
     "meds": "Medications",
-    "emergency": "Emergency Info",
+    "emergency": "Emergency info",
     "documents": "Documents",
     "vitals": "Vitals",
     "members": "Care team",
     "profile": "Settings",
-    "settings": "Circle Settings",
+    "settings": "Circle settings",
     "assistant": "Assistant",
     "help": "Help & FAQ",
     "new": "New",
@@ -286,5 +286,115 @@
     "notice_other": "Couldn't save {{count}} updates",
     "retry": "Retry",
     "lost": "These weren't saved before the app closed. Please check and redo them."
+  },
+  "appFirst": {
+    "reason": "Reminders and alerts only reach you in the app.",
+    "getApp": "Get the app",
+    "getAppToJoin": "Get the app to join",
+    "openApp": "Open the app",
+    "continueWeb": "Continue in the browser instead",
+    "codeLabel": "Your invite code",
+    "copyCode": "Copy code",
+    "codeCopied": "Code copied",
+    "codeHint": "Open the app and choose “I have an invite code”.",
+    "dismiss": "Not now",
+    "qrTitle": "Get the app on your phone",
+    "qrBody": "Scan this with your phone's camera.",
+    "qrAlt": "QR code that opens the CircleCare download page"
+  },
+  "tips": {
+    "progress": "{{index}} of {{total}}",
+    "a11y": {
+      "card": "Tip, {{index}} of {{total}}"
+    },
+    "next": "Next",
+    "done": "Done",
+    "skip": "Skip tips",
+    "switch": {
+      "label": "Tips",
+      "hint": "Short pointers as you go"
+    },
+    "medName": {
+      "title": "Medication name",
+      "body": "Type the name here."
+    },
+    "medTime": {
+      "title": "Time",
+      "body": "Choose when it is taken."
+    },
+    "reminders": {
+      "title": "Reminders",
+      "body": "Shows who is reminded and when."
+    },
+    "apptTitle": {
+      "title": "Appointment",
+      "body": "Type what it is, or pick one below."
+    },
+    "apptWhen": {
+      "title": "When",
+      "body": "Choose the day and time."
+    },
+    "taskTitle": {
+      "title": "Task",
+      "body": "Type what needs doing."
+    },
+    "taskWhen": {
+      "title": "When",
+      "body": "Choose the day it is due."
+    },
+    "taken": {
+      "title": "Taken",
+      "body": "Tap when {{name}} has had this dose.",
+      "bodySelf": "Tap when you have had this dose."
+    },
+    "allOfToday": {
+      "title": "All of today",
+      "body": "See everything due today."
+    },
+    "inbox": {
+      "title": "Inbox",
+      "body": "Reminders and updates from the circle."
+    },
+    "tabToday": {
+      "title": "Today",
+      "body": "What is due today."
+    },
+    "tabCare": {
+      "title": "Care",
+      "body": "Calendar, medications, tasks and notes."
+    },
+    "tabNew": {
+      "title": "New",
+      "body": "Add a medication, appointment, task or note."
+    },
+    "tabHealth": {
+      "title": "Health",
+      "body": "Vitals, medical info and documents."
+    },
+    "tabAsk": {
+      "title": "Ask",
+      "body": "Ask a question about {{name}}'s care.",
+      "bodySelf": "Ask a question about your care."
+    },
+    "careTabs": {
+      "title": "Calendar, Meds, Tasks, Notes",
+      "body": "Tap to switch."
+    },
+    "careScope": {
+      "title": "Schedule and Shifts",
+      "body": "Schedule shows what is due. Shifts shows who is covering."
+    },
+    "careRange": {
+      "title": "Day, Week, Month",
+      "body": "Choose how much to see."
+    },
+    "careAdd": {
+      "title": "Add",
+      "body": "Add something to the calendar."
+    },
+    "careCircles": {
+      "title": "Circles",
+      "body": "Switch circle or see all your circles."
+    }
   }
 }

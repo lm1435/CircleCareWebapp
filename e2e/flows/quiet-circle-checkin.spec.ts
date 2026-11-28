@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
-import { cookieLogin, createCircle, createScopedAccount, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
+import { cookieLogin, createCircle, createScopedAccount, makeLegacyCircle, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 
 // Quiet-circle back-off 1.4.2 (docs/plans/quiet-circle-backoff-1-4-2-backend-contract.md):
 // the routine_checkin inbox row -> the check-in page and each answer; the paused notice on
@@ -78,6 +78,7 @@ async function arrange(request: import('@playwright/test').APIRequestContext, ta
   const owner = await createScopedAccount(tag);
   const session = await ownerApi(request, owner);
   const circleId = await createCircle(session, uniq(tag));
+  makeLegacyCircle(circleId); // an empty sole-owner circle made today would be the required first run
   return { owner, circleId };
 }
 

@@ -247,6 +247,7 @@
     "declineErrorInactive": "This invite is no longer active.",
     "declineErrorExpired": "This invite has expired.",
     "declineErrorRateLimit": "Too many tries. Please wait a few minutes and try again.",
-    "declineErrorGeneric": "We couldn't decline this invite. Please try again."
+    "declineErrorGeneric": "We couldn't decline this invite. Please try again.",
+    "enterCode": "Enter an invite code"
   }
 }

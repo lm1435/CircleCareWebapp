@@ -275,7 +275,8 @@
       "someDoseTimesFailed_one": "Enregistré, mais {{count}} heure de prise n’a pas pu être ajoutée ({{times}}). Ouvrez le médicament et ajoutez-la de nouveau.",
       "someDoseTimesFailed_other": "Enregistré, mais {{count}} heures de prise n’ont pas pu être ajoutées ({{times}}). Ouvrez le médicament et ajoutez-les de nouveau.",
       "photoUploadFailed": "L’événement est enregistré, mais l’envoi de la photo a échoué. Vous pourrez réessayer plus tard.",
-      "photoRemoveFailed": "Les modifications sont enregistrées, mais la photo n’a pas pu être supprimée. Réessayez plus tard."
+      "photoRemoveFailed": "Les modifications sont enregistrées, mais la photo n’a pas pu être supprimée. Réessayez plus tard.",
+      "saveAnyway": "Enregistrer quand même"
     },
     "quietHoursDoseWarning": "Cette heure tombe pendant les heures de silence : aucun rappel ne sera envoyé. Vous pouvez modifier les heures de silence dans Paramètres, section Heures de silence.",
     "pastTimeInline": "Commence à la prochaine dose. Cette heure est déjà passée aujourd’hui.",
@@ -390,7 +391,8 @@
         "message": "Ce que vous avez saisi ici ne sera pas enregistré.",
         "confirm": "Abandonner",
         "keep": "Continuer à modifier"
-      }
+      },
+      "requiredHint": "Ajoutez un élément pour terminer la configuration. Vous pourrez le modifier plus tard."
     },
     "medicationPhoto": "Photo du médicament",
     "photoRowTitle": "Ajouter une photo",
@@ -475,7 +477,8 @@
     "errorSaving": "Impossible d’enregistrer votre note. Réessayez.",
     "errorOccurrenceRemoved": "Cet événement a été retiré du calendrier pour ce jour-là.",
     "noteCount_one": "{{count}} note",
-    "noteCount_other": "{{count}} notes"
+    "noteCount_other": "{{count}} notes",
+    "saveNote": "Enregistrer la note"
   },
   "permissionDenied": "Vous n’avez pas l’autorisation de faire des modifications dans ce cercle.",
   "today": "Aujourd’hui",

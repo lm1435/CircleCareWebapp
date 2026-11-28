@@ -57,4 +57,12 @@ describe('OAuthButtons', () => {
       screen.getByText(/By continuing with Google or Apple, you confirm you are 18 or older/)
     ).toBeInTheDocument();
   });
+
+  // Design pass 1.4.4: the legal line is a long paragraph, so it is left-aligned (P7).
+  it('P7: the legal caption is left-aligned, not centred', () => {
+    renderButtons();
+    const caption = screen.getByText(/By continuing with Google or Apple, you confirm you are 18 or older/);
+    expect(caption).toHaveClass('text-left');
+    expect(caption).not.toHaveClass('text-center');
+  });
 });

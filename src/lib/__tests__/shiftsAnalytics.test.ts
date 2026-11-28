@@ -240,7 +240,8 @@ describe('shifts analytics', () => {
   it('entry_form_opened accepts the two shift entries', async () => {
     const A = await load();
     A.entryFormOpened({ type: 'task', entry: 'shift_detail' });
-    expect(last()).toEqual(['entry_form_opened', { type: 'task', entry: 'shift_detail' }]);
+    // `tips_enabled` rides on entry_form_opened (tips measurement, this change); false with no tips account adopted.
+    expect(last()).toEqual(['entry_form_opened', { type: 'task', entry: 'shift_detail', tips_enabled: false }]);
     A.entryFormOpened({ type: 'task', entry: 'shift_saved_sheet' });
     expect(last()[1].entry).toBe('shift_saved_sheet');
   });

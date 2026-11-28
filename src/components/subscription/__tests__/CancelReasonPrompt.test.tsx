@@ -497,6 +497,39 @@ describe('CancelReasonPrompt — dialog', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent('full access');
   });
 
+  // Design pass 1.4.4 (N11): the retention offer is mobile only (Stripe / RevenueCat Web Billing cannot
+  // discount an existing or cancelled web subscription, and this survey does not know the plan). Web
+  // keeps today's survey: whatever the reason, Send leads to the thanks step and nothing else.
+  it.each([
+    ['too_expensive', 'Too expensive'],
+    ['auto_charge', "I just didn't want to be charged automatically"],
+  ])('N11: reason %s never renders an offer step: thanks only, then it closes', async (_reason, label) => {
+    await renderShown();
+    fireEvent.click(screen.getByRole('radio', { name: label }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getByRole('status')).toHaveTextContent('Thanks, this really helps.');
+    // No offer wording, no discount button, no "No thanks" decline, no extra call to action.
+    expect(dialog).not.toHaveTextContent(/half price|50% off|keep premium|stay for|offer|discount/i);
+    expect(within(dialog).queryByRole('button', { name: /keep premium|50%|no thanks/i })).toBeNull();
+    // The only control left is the dialog's own close button.
+    const names = within(dialog)
+      .queryAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '');
+    expect(names.every((n) => /close|dismiss/i.test(n))).toBe(true);
+    await elapse(THANKS_DURATION_MS);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('N11: the survey step itself carries no offer either (Send, a dismiss, the radios only)', async () => {
+    await renderShown();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).not.toHaveTextContent(/half price|50% off|keep premium|stay for|discount/i);
+    expect(within(dialog).queryByRole('button', { name: /keep premium|50%/i })).toBeNull();
+  });
+
   it('on failure: shows an alert, keeps the selection, and the key stays written (from show)', async () => {
     submit.mockRejectedValueOnce(new Error('500'));
     await renderShown();

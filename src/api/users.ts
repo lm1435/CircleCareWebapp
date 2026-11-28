@@ -61,6 +61,13 @@ export interface User {
    * Never read these with a falsy check. `lib/analyticsConsentServerReconcile`
    * is the one place that interprets them; go through `deriveServerConsent`.
    */
+  /**
+   * TIPS (docs/plans/tips.md). Returned by `GET /users/me` ONLY; another profile response must never wipe them
+   * (the tips store holds its own copy). Absent = a backend that predates tips: tips off, no switches.
+   */
+  tips_enabled?: boolean;
+  tips_seen?: Record<string, 'done' | 'skipped'>;
+  tips_row_until?: string | null;
   analytics_consent_withdrawn_at?: string | null;
   analytics_consent_granted_at?: string | null;
   /**

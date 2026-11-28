@@ -170,7 +170,7 @@ describe('EventNotesPanel create survives the panel closing', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /^Edit, / }));
     await user.type(screen.getByLabelText('Edit note'), ' more');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
     act(() => closePanel());
     await act(async () => d.reject({ success: false, error: { code: 'SERVER_ERROR', message: 'x' } }));
     expect(await screen.findByText(GENERIC)).toBeInTheDocument();

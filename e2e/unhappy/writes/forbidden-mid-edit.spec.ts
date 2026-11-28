@@ -45,7 +45,7 @@ test('emergency medical info: seat downgraded while the editor is open → real 
   try {
     setSeatViewOnly(h.circleId, h.userId, false);
     await gotoCirclePage(page, h.circleId, 'emergency');
-    await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
     const edit = page.getByRole('button', { name: 'Edit medical information', exact: true });
     await expect(edit.first(), 'the editor seat is offered Edit').toBeVisible({ timeout: 20_000 });
     await edit.first().click();
@@ -64,7 +64,7 @@ test('emergency medical info: seat downgraded while the editor is open → real 
       (r) => r.request().method() === 'PUT' && /^\/api\/circles\/[^/]+\/emergency-info$/.test(new URL(r.url()).pathname),
       { timeout: 20_000 }
     );
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
 
     const res = await answered;
     expect(res.status(), 'the real backend refused the save').toBe(403);

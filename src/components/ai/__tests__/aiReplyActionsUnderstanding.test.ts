@@ -99,17 +99,17 @@ describe('labels / keys: 1.4.2 types', () => {
     await i18n.changeLanguage('en');
     const t = i18n.getFixedT('en', 'ai');
     expect(NEW_ACTIONS.map((a) => replyActionLabel(t, a))).toEqual([
-      'Open Activity',
-      'Open Medications',
+      'Open activity',
+      'Open medications',
       'Open Emergency info',
-      'Open Vitals',
+      'Open vitals',
       'See Care team',
       'Add a medication',
       'Add an appointment',
       'Add a task',
       'Invite someone',
       'Alert settings',
-      'See Subscription',
+      'See subscription',
     ]);
   });
 

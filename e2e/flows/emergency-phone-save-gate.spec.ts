@@ -38,7 +38,7 @@ async function putDoctors(api: ApiSession, circleId: string, doctors: Json[]): P
 
 async function gotoEmergency(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
 }
 
 test('doctor: a too-long phone number blocks Save (no request, error shown, phone focused); corrected, it saves', async ({
@@ -76,7 +76,7 @@ test('doctor: a too-long phone number blocks Save (no request, error shown, phon
     await expect(dialog).toBeVisible({ timeout: 15_000 });
 
     const phone = dialog.locator('#doctor-phone');
-    const save = dialog.getByRole('button', { name: 'Save', exact: true });
+    const save = dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ });
 
     // ── 1. Invalid: Save is refused ───────────────────────────────────────
     await phone.fill(TOO_LONG);

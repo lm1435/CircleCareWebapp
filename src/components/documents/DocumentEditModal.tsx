@@ -111,7 +111,7 @@ export function DocumentEditModal({ circleId, doc, onClose }: DocumentEditModalP
             onClick={handleSubmit}
             offlineKind="save"
           >
-            {t('common:save')}
+            {t('documents:edit.saveDocument')}
           </Button>
         </>
       }

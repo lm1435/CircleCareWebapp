@@ -347,10 +347,11 @@ test('offline: first run v2 - the first-item form\'s Add is aria-disabled and ex
       await expect(page).toHaveURL(new RegExp(`/circles/${circleId}(/|\\?|$)`));
     }
 
-    // Skip is a close, not a write: it still closes offline.
-    await page.getByTestId('first-run-skip').click();
-    await expect(wizard).toHaveCount(0);
+    // The first item is required: there is no Skip to close the form with, offline or online.
+    await expect(page.getByTestId('first-run-skip')).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await page.waitForTimeout(1_000);
+    await expect(wizard).toBeVisible();
     expect(api.writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
     expect(
       Number(

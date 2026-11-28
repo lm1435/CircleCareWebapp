@@ -6,7 +6,8 @@
     "discardDraft": "Descartar",
     "discardDraftA11y": "Descartar rascunho recuperado",
     "save": "Guardar",
-    "errorSaving": "Não foi possível guardar a nota. Tente novamente."
+    "errorSaving": "Não foi possível guardar a nota. Tente novamente.",
+    "saveNote": "Guardar nota"
   },
   "row": {
     "delete": "Eliminar"

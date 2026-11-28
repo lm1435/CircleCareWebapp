@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
 import { Analytics } from '@/lib/analytics';
 import { classifyFailureCode } from '@/lib/apiErrors';
+import { markFirstRunRequired } from '@/lib/firstRunRequired';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
 import {
   firstRunNavigationState,
@@ -242,8 +243,12 @@ export function CreateCircleModal({
           // a one-time consequence of THIS create, not a property of the URL.
           // `recipientName` travels with it because the wizard's copy asks about
           // the person by name and the circle detail query has not landed yet.
+          // The owner's FIRST circle makes the first item REQUIRED (owner 2026-11-28, "force first item"), but only
+          // when the list was KNOWN to be empty (not still loading): a second circle keeps the optional wizard.
+          const requiredRun = isFirstCircle && circles !== undefined;
+          if (requiredRun) markFirstRunRequired(circle.id);
           navigate(`/circles/${circle.id}`, {
-            state: firstRunNavigationState(data.recipient_name),
+            state: firstRunNavigationState(data.recipient_name, requiredRun),
           });
         },
         onError: (error: unknown) => {

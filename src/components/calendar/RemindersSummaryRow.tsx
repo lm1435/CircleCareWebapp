@@ -1,4 +1,5 @@
 import { useId, type ReactElement, type ReactNode } from 'react';
+import { tipTargetProps } from '@/tips/targets';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui';
 import { FIELD_BOX_OFF, fieldShell } from '@/components/ui/inputStyles';
@@ -83,6 +84,7 @@ export function RemindersSummaryRow(props: RemindersSummaryRowProps): ReactEleme
       type="button"
       data-testid="reminders-summary-row"
       data-variant="summary"
+      {...tipTargetProps('reminders_row')}
       aria-label={label}
       aria-expanded={props.expanded}
       aria-controls={props.panelId}

@@ -11,6 +11,7 @@ import {
 } from '@/lib/onboardingPaywall';
 import type { FirstRunSavedItem } from '@/components/calendar/AddEventModal';
 import { readFirstRunVariant } from '@/lib/firstRunChoice';
+import { isNextStepSnoozed } from '@/lib/todayCoaching';
 import { FirstRunWizardModal } from '../FirstRunWizardModal';
 
 // First run v2 (1.4.3): the wizard is the first item (the real form with its type switch; stubbed
@@ -421,5 +422,31 @@ describe('FirstRunWizardModal: first-run paywall variant choice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'stub-skip' }));
     expect(readFirstRunVariant(CIRCLE_ID)).toBe('default');
     expect(readFirstRunVariant('other-circle')).toBe('default');
+  });
+});
+
+
+// 1.4.4 rework (owner 2026-11-28): "later" on All set keeps Today's invite step quiet for 48 hours.
+describe('FirstRunWizardModal: the invite step is quiet for 48 hours after "later"', () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it('POSITIVE: Go to Today without sharing -> the invite step is snoozed for 48 hours, then free again', async () => {
+    renderWizard();
+    await saveFirstItem();
+    fireEvent.click(screen.getByTestId('first-run-go-to-today'));
+    expect(isNextStepSnoozed(CIRCLE_ID, 'invite', Date.now() + 47 * HOUR)).toBe(true);
+    expect(isNextStepSnoozed(CIRCLE_ID, 'invite', Date.now() + 49 * HOUR)).toBe(false);
+    // no other step is touched, and no other circle
+    expect(isNextStepSnoozed(CIRCLE_ID, 'reminders', Date.now() + HOUR)).toBe(false);
+    expect(isNextStepSnoozed('another-circle', 'invite', Date.now() + HOUR)).toBe(false);
+  });
+
+  it('NEGATIVE: an invite link that was shared or copied does not start the quiet period', async () => {
+    renderWizard();
+    await saveFirstItem();
+    fireEvent.click(screen.getByTestId('first-run-invite-link'));
+    await waitFor(() => expect(inviteAction).toHaveBeenCalledWith({ circleId: CIRCLE_ID, method: 'share_link', completed: true }));
+    fireEvent.click(screen.getByTestId('first-run-go-to-today'));
+    expect(isNextStepSnoozed(CIRCLE_ID, 'invite', Date.now() + HOUR)).toBe(false);
   });
 });

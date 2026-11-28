@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
-import { answerFirstRunQuestion, waitForNewCircle } from '../firstRunV2';
+import { answerFirstRunQuestion, completeFirstItem, waitForNewCircle } from '../firstRunV2';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import {
   cookieLogin,
@@ -152,7 +152,7 @@ test.describe('dark: onboarding', () => {
     baseURL,
   }, testInfo) => {
     const { circleId } = await freshOwnerWithFirstCircle(page, context, baseURL!, 'dkam');
-    await page.getByTestId('first-run-skip').click();
+    await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
     await page.getByRole('button', { name: /Continue with free plan/ }).click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });

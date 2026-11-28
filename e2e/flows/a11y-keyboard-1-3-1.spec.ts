@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
+import { completeFirstItem } from '../firstRunV2';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import {
@@ -419,7 +420,7 @@ async function freeAccount(prefix: string) {
 test.describe('first-run wizard, keyboard only', () => {
   test.setTimeout(120_000);
 
-  test('first-item form: focus inside, Tab trapped both ways, the type switch by arrow keys, Escape = skip to Today\'s heading', async ({
+  test('first-item form: focus inside, Tab trapped both ways, the type switch by arrow keys, Escape is inert (the first item is required)', async ({
     page,
     context,
     baseURL,
@@ -445,10 +446,11 @@ test.describe('first-run wizard, keyboard only', () => {
     await checkA11y(page, 'first-item form @320', testInfo);
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    // Escape on the form = skip: the wizard closes and focus lands on Today's heading, not <body>.
+    // 2026-11-28: the first item is REQUIRED. Escape does nothing: the form stays up, focus stays inside it.
     await page.keyboard.press('Escape');
-    await expect(wizardDialog(page)).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.getByTestId('overview-hero').getByRole('heading', { level: 1 })).toBeFocused();
+    await page.waitForTimeout(800);
+    await expect(wizardDialog(page)).toHaveCount(1);
+    await expect.poll(() => wizardDialog(page).evaluate((d) => d.contains(document.activeElement))).toBe(true);
     expect(dbQuery(`select 1 from calendar_events where circle_id = ${sqlStr(circleId)}::uuid`)).toHaveLength(0);
   });
 
@@ -492,8 +494,8 @@ test.describe('first-run wizard, keyboard only', () => {
     await cookieLogin(context, a, baseURL);
     const circleId = await createFirstCircleByKeyboard(page, uniq('KbTd'));
 
-    // Skip the first item by keyboard, take the paywall's free exit.
-    await press(page.getByTestId('first-run-skip'));
+    // The first item is required (no Skip): get past it with a task (not what this test is about), then the paywall's free exit.
+    await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
     await press(page.getByRole('button', { name: /Continue with free plan/ }));
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
@@ -528,10 +530,11 @@ test.describe('first-run wizard, keyboard only', () => {
     await checkA11y(page, 'today mark it @320', testInfo);
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    // Whatever next step Today offers now, "Not now" must hand focus on, not drop it.
+    // Whatever next step Today offers now, its quiet button ("That's all of them" on the medications step since
+    // 1.4.4, "Not now" on the others) must hand focus on, not drop it.
     const nextCard = page.getByTestId('next-step-card');
     if (await nextCard.isVisible().catch(() => false)) {
-      await press(nextCard.getByRole('button', { name: 'Not now' }));
+      await press(nextCard.getByTestId('next-step-all-meds').or(nextCard.getByRole('button', { name: 'Not now' })));
       await expectFocusNotLost(page);
     }
   });

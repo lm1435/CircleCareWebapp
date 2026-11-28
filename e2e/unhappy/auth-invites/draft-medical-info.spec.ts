@@ -84,16 +84,16 @@ interface Copy {
 }
 const COPY: Record<'en' | 'es', Copy> = {
   en: {
-    heading: 'Emergency Info',
+    heading: 'Emergency info',
     editMedical: 'Edit medical information',
-    save: 'Save',
+    save: 'Save medical info',
     remove: 'Remove',
     notice: 'We restored your unsaved draft.',
   },
   es: {
     heading: 'Información de emergencia',
     editMedical: 'Editar información médica',
-    save: 'Guardar',
+    save: 'Guardar información médica',
     remove: 'Quitar',
     notice: 'Recuperamos tu borrador sin guardar.',
   },

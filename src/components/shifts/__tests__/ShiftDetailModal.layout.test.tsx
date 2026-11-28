@@ -254,17 +254,47 @@ describe('one footer action beside Close; Edit / Assign / Delete at the end', ()
     }
   });
 
-  it('P: the manage row is outline pills: Edit neutral, Delete in the danger text token, no tinted fill', () => {
+  it('P: ONE row: Delete first with mr-auto (far left), Edit and Assign grouped after it', () => {
     renderDetail(shift());
-    const row = within(screen.getByTestId('shift-detail-actions'));
-    const edit = row.getByRole('button', { name: 'Edit' });
-    const del = row.getByRole('button', { name: 'Delete' });
-    expect(edit).toHaveClass('bg-transparent', 'border-line-strong', 'text-ink');
-    expect(del).toHaveClass('bg-transparent', 'border-terracotta-deep', 'text-terracotta-deep');
+    const row = screen.getByTestId('shift-detail-actions');
+    expect(row).toHaveClass('w-full', 'flex', 'flex-wrap', 'justify-end');
+    // Below 480px the row stacks reversed, so the FIRST child (Delete) is the LAST item visually.
+    expect(row.className).toContain('max-[479px]:flex-col-reverse');
+    const buttons = within(row).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Delete', 'Edit', 'Assign']);
+    const del = buttons[0];
+    expect(row.firstElementChild).toBe(del);
+    expect(del).toHaveAttribute('data-testid', 'shift-detail-delete');
+    expect(del).toHaveClass('mr-auto', 'bg-transparent', 'text-terracotta-deep', 'min-h-[44px]');
     expect(del.className.split(' ')).not.toContain('text-terracotta');
     expect(del.className.split(' ')).not.toContain('bg-terracotta-soft');
-    expect(edit).not.toHaveClass('bg-cream');
-    expect(edit).toHaveClass('min-h-[44px]');
+    const edit = buttons[1];
+    expect(edit).toHaveClass('bg-transparent', 'border-line-strong', 'text-ink', 'min-h-[44px]');
+    expect(edit).not.toHaveClass('mr-auto');
+  });
+
+  it('N2: Delete is never filled and never outlined (no border), and no separate delete block exists', () => {
+    renderDetail(shift());
+    const del = screen.getByTestId('shift-detail-delete');
+    expect(del.className.split(/\s+/)).not.toContain('bg-primary-fill');
+    expect(del.className).not.toMatch(/(^|\s)border-/);
+    expect(del.className).not.toContain('border-[1.5px]');
+    expect(del.parentElement).toBe(screen.getByTestId('shift-detail-actions'));
+  });
+
+  it('N2: a locked shift offers no Delete; Edit stays', () => {
+    circle({ canManageMembers: false, isOwner: false, canEdit: true });
+    renderDetail(shift({ assigned_to: 'u-ana' }));
+    const row = within(screen.getByTestId('shift-detail-actions'));
+    expect(row.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('N1: a view-only member sees no Edit, no Delete and no action block', () => {
+    circle({ viewOnly: true, canEdit: false });
+    renderDetail(shift());
+    expect(screen.queryByTestId('shift-detail-actions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('shift-detail-delete')).not.toBeInTheDocument();
   });
 
   it('N: no Take and no Drop: the footer is Close alone', () => {

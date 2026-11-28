@@ -265,9 +265,9 @@ describe('MedicationDetailModal', () => {
     expect(screen.queryByRole('button', { name: /more/i })).toBeNull();
     const footer = screen.getByTestId('med-detail-actions');
     expect(within(footer).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'meds:page.actions.delete',
       'meds:page.actions.edit',
       'meds:page.actions.discontinue',
-      'meds:page.actions.delete',
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'meds:page.actions.discontinue' }));
     expect(onToggleStatus).toHaveBeenCalledTimes(1);
@@ -305,9 +305,50 @@ describe('MedicationDetailModal', () => {
     expect(screen.getByRole('button', { name: 'meds:page.actions.edit' }).className).toContain('border-line-strong');
     expect(screen.getByRole('button', { name: 'meds:page.actions.edit' }).className).not.toContain('bg-cream');
     const del = screen.getByRole('button', { name: 'meds:page.actions.delete' });
-    expect(del.className).toContain('border-terracotta-deep');
     expect(del.className).toContain('text-terracotta-deep');
     expect(del.className.split(' ')).not.toContain('bg-terracotta-soft');
+    expect(del.className).not.toContain('border-terracotta-deep');
+    expect(del.className.split(' ')).not.toContain('bg-primary-fill');
+  });
+
+  // Owner 1.4.4: ONE row; Delete is its FIRST child, pushed far left by mr-auto; the grouped actions stay right.
+  it('P: Delete is the first child of the one actions row, far left (mr-auto), the rest right-aligned', () => {
+    render(<MedicationDetailModal {...baseProps} asNeeded={{ reason: null, lastGiven: null, onGive: vi.fn(), onHistory: vi.fn() }} />);
+    const row = screen.getByTestId('med-detail-actions');
+    const del = screen.getByRole('button', { name: 'meds:page.actions.delete' });
+    expect(row.firstElementChild).toBe(del);
+    expect(del).toHaveClass('mr-auto', 'bg-transparent', 'text-terracotta-deep', 'min-h-[44px]');
+    expect(row).toHaveClass('w-full', 'flex-wrap', 'justify-end');
+    // Below 480px the row stacks reversed: the FIRST child (Delete) is the LAST item visually.
+    expect(row.className).toContain('max-[479px]:flex-col-reverse');
+    // The row is flat: only buttons, no divider or border element between Delete and the rest.
+    expect(Array.from(row.children).every((c) => c.tagName === 'BUTTON')).toBe(true);
+    expect(row.className).not.toMatch(/(^|\s)(border|divide)-?/);
+    // the filled Gave a dose stays LAST
+    const buttons = within(row).getAllByRole('button');
+    expect(buttons[buttons.length - 1]).toHaveTextContent('meds:asNeeded.card.give');
+    expect(buttons[buttons.length - 1].className.split(/\s+/)).toContain('bg-primary-fill');
+  });
+
+  // N2: Delete is never filled, never outlined, and never next to the filled primary.
+  it('N2: Delete is never filled, never outlined, and never adjacent to the filled primary', () => {
+    render(<MedicationDetailModal {...baseProps} asNeeded={{ reason: null, lastGiven: null, onGive: vi.fn(), onHistory: vi.fn() }} />);
+    const buttons = within(screen.getByTestId('med-detail-actions')).getAllByRole('button');
+    const del = screen.getByRole('button', { name: 'meds:page.actions.delete' });
+    expect(del.className.split(/\s+/)).not.toContain('bg-primary-fill');
+    expect(del.className).not.toMatch(/(^|\s)border-/);
+    expect(del.className).not.toContain('border-[1.5px]');
+    const filledIdx = buttons.findIndex((b) => b.className.split(/\s+/).includes('bg-primary-fill'));
+    const delIdx = buttons.indexOf(del);
+    expect(filledIdx).toBeGreaterThan(-1);
+    expect(Math.abs(filledIdx - delIdx)).toBeGreaterThan(1);
+  });
+
+  // N1: a view-only member has no Delete (and no Edit); an as-needed med still offers History.
+  it('N1: a view-only member sees no Delete', () => {
+    render(<MedicationDetailModal {...baseProps} canEdit={false} asNeeded={{ reason: null, lastGiven: null, onGive: vi.fn(), onHistory: vi.fn() }} />);
+    expect(screen.queryByRole('button', { name: 'meds:page.actions.delete' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'meds:asNeeded.card.history' })).toBeInTheDocument();
   });
 
   describe('as needed', () => {
@@ -334,9 +375,9 @@ describe('MedicationDetailModal', () => {
       render(<MedicationDetailModal {...baseProps} asNeeded={asNeeded} />);
       const buttons = within(screen.getByTestId('med-detail-actions')).getAllByRole('button');
       expect(buttons.map((b) => b.textContent)).toEqual([
+        'meds:page.actions.delete',
         'meds:page.actions.edit',
         'meds:page.actions.discontinue',
-        'meds:page.actions.delete',
         'meds:asNeeded.card.history',
         'meds:asNeeded.card.give',
       ]);

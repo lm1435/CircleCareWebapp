@@ -14,6 +14,7 @@ import { useGuardedSubmit } from '@/hooks/useGuardedSubmit';
 import { Button, Card, Text, TextField } from '@/components/ui';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthTopBar } from '@/components/auth/AuthTopBar';
+import { AppFirstBlock } from '@/components/appFirst/AppFirstBlock';
 import { AuthHeader } from '@/components/auth/AuthHeader';
 import { AuthDivider } from '@/components/auth/AuthDivider';
 import { OAuthButtons } from '@/components/auth/OAuthButtons';
@@ -200,6 +201,11 @@ export default function LoginPage(): ReactElement {
       {/* Login is the root of the signed-out flow: no back control. */}
       <AuthTopBar />
       <AuthHeader title={t('login.title')} subtitle={t('login.subtitle')} />
+
+      {/* APP FIRST: on a phone or tablet, the one reason to get the app, above the form (never blocks it). */}
+      <div className="mb-4 empty:hidden">
+        <AppFirstBlock surface="login" inviteCode={peekPendingInviteCode() ?? undefined} />
+      </div>
 
       {emailVerified && !formError ? (
         <div role="status" className="mb-4">

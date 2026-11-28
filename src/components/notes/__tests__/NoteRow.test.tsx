@@ -182,7 +182,7 @@ describe('NoteRow', () => {
     expect(field.id).toBe('note-edit-note-1-body');
 
     // Save/Cancel — the edit-mode footer, not the create composer's Post.
-    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
 

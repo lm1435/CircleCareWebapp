@@ -181,6 +181,38 @@ describe('NotificationsPage', () => {
     expect(screen.getByTestId('how-does-this-work-reminders-and-alerts')).toBeInTheDocument();
   });
 
+  // Design pass 1.4.4 (mobile parity): an empty inbox is not a dead end. The page's side card always
+  // carries "See older in Activity" and "Notification settings" (mobile's `inbox-see-older` /
+  // `inbox-settings`), with the SAME destination rule as mobile: one circle => its feed; none => picker.
+  it('P5: the empty inbox shows both links: older in Activity (the one circle\'s feed) and settings', async () => {
+    circles(1);
+    serve([]);
+    renderPage();
+    await screen.findByTestId('inbox-empty');
+    const older = screen.getByTestId('inbox-see-older');
+    expect(older).toHaveTextContent('See older in Activity');
+    expect(older).toHaveAttribute('href', `/circles/${CIRCLE_A}/activity`);
+    const settings = screen.getByTestId('inbox-settings');
+    expect(settings).toHaveTextContent('Notification settings');
+    expect(settings).toHaveAttribute('href', '/profile');
+  });
+
+  it('P5: with no circles the empty inbox sends "See older" to the circle picker, never a broken feed', async () => {
+    mockCircles.mockReturnValue({ data: [] } as never);
+    serve([]);
+    renderPage();
+    await screen.findByTestId('inbox-empty');
+    expect(screen.getByTestId('inbox-see-older')).toHaveAttribute('href', '/circles');
+  });
+
+  it('N: the links do not appear in the error state\'s alert (they live in the side card only)', async () => {
+    circles(1);
+    mockGet.mockRejectedValue(new Error('x'));
+    renderPage();
+    const alert = await screen.findByTestId('inbox-error');
+    expect(alert.querySelector('[data-testid="inbox-see-older"]')).toBeNull();
+  });
+
   // Dark e2e 2026-10-30 (axe landmark-unique at desktop width): the app sidebar is an <aside> too,
   // so this page's side column must carry its own accessible name.
   it('the side column is a NAMED complementary landmark (its heading)', async () => {

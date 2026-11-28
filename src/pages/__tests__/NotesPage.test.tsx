@@ -882,7 +882,7 @@ describe('NotesPage — own-note affordances', () => {
 
     await user.clear(editField);
     await user.type(editField, 'Corrected text');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
 
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpdate.mock.calls[0][0]).toEqual({
@@ -1066,7 +1066,7 @@ describe('NotesPage — backdating (Date row)', () => {
     await openRowMenu(rowContaining('Original text'), user);
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
     expect(dateInput()).toHaveValue('2026-03-10');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
     expect(mockUpdate.mock.calls[0][0].input).not.toHaveProperty('note_date');
   });
 
@@ -1080,7 +1080,7 @@ describe('NotesPage — backdating (Date row)', () => {
     await openRowMenu(rowContaining('Original text'), user);
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
     fireEvent.change(dateInput(), { target: { value: '2026-03-08' } });
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
     expect(mockUpdate.mock.calls[0][0].input).toMatchObject({ note_date: '2026-03-08' });
     expect(mockCareNoteUpdated).toHaveBeenCalledWith(CIRCLE_ID, {
       categoryCount: 0,

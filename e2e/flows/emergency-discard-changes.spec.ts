@@ -38,7 +38,7 @@ async function putDoctors(api: ApiSession, circleId: string, doctors: Json[]): P
 
 async function gotoEmergency(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
 }
 
 async function openEdit(page: Page, name: string): Promise<Locator> {
@@ -134,8 +134,8 @@ test('edited form: the browser Back button asks the same question', async ({
   await withSeededDoctor(request, account, circleId, async (name) => {
     // Arrive by an in-app link so Back is an in-app (router) navigation.
     await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-    await page.locator('aside').first().getByRole('link', { name: 'Emergency Info' }).click();
-    await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({
+    await page.locator('aside').first().getByRole('link', { name: 'Emergency info' }).click();
+    await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({
       timeout: 20_000,
     });
     const dialog = await openEdit(page, name);
@@ -178,7 +178,7 @@ test('edited form: closing the tab raises beforeunload; untouched does not', asy
       await tab.reload({ waitUntil: 'domcontentloaded' });
       expect(dialogs).toEqual([]);
 
-      await expect(tab.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({
+      await expect(tab.getByRole('heading', { name: 'Emergency info' })).toBeVisible({
         timeout: 20_000,
       });
       dialog = await openEdit(tab, name);

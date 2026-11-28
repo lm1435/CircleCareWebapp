@@ -84,7 +84,7 @@ function wrap(ui: ReactElement): ReactElement {
 }
 
 const save = (): void => {
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 };
 const type = (el: HTMLElement, value: string): void => {
   fireEvent.change(el, { target: { value } });

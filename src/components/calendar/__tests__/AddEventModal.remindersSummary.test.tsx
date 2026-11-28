@@ -341,7 +341,8 @@ describe('appointment More details without a time (item 8)', () => {
         onClose={vi.fn()}
       />
     );
-    const panelBody = morePanel().firstElementChild as HTMLElement;
+    // panel (grid) > clip wrapper (design pass 1.4.4 animated open) > the field column.
+    const panelBody = morePanel().firstElementChild!.firstElementChild as HTMLElement;
     const children = Array.from(panelBody.children);
     const locIdx = children.findIndex((el) => el.querySelector('#location'));
     const detIdx = children.findIndex((el) => el.querySelector('#description'));

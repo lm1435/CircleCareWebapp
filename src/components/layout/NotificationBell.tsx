@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui';
+import { tipTargetProps } from '@/tips/targets';
 import { useCircles } from '@/hooks/useCircles';
 import { useInboxUnreadSummary } from '@/hooks/useInbox';
 import {
@@ -61,6 +62,7 @@ function BellLink({ circleId, circles }: BellLinkProps): ReactElement {
       aria-current={pathname === to ? 'page' : undefined}
       aria-label={count > 0 ? t('inbox.bellUnread', { count }) : t('inbox.bell')}
       data-testid="notification-bell"
+      {...tipTargetProps('inbox_bell')}
       data-scoped={scoped ? 'true' : 'false'}
       // Plain bell, no tile: a 44px target with a quiet hover. The pill is
       // decorative (aria-hidden): the link's label already carries the count.

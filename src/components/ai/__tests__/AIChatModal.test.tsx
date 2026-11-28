@@ -107,6 +107,20 @@ describe('AIChatModal', () => {
     ).toBeInTheDocument();
   });
 
+  // Design pass 1.4.4: the long paragraphs (intro, disclaimer) are left-aligned; the title stays centred.
+  it('P7: the disclaimer is left-aligned, and so is the intro when it shows; the title stays centred', () => {
+    suggestionsState = { data: { items: [], circleEmpty: null }, isLoading: false, isError: false };
+    render(<AIChatModal circleId={CIRCLE_ID} isOpen onClose={vi.fn()} />);
+    const disclaimer = screen.getByText(/stored health records are never shared with the AI provider/i);
+    expect(disclaimer).toHaveClass('text-left');
+    expect(disclaimer).not.toHaveClass('text-center');
+    const intro = screen.getByText(/Ask me questions about caregiving/i);
+    expect(intro).toHaveClass('text-left');
+    // N5: the heading block above it is still centred.
+    const title = screen.getByText('How can I help?');
+    expect(title.parentElement).toHaveClass('text-center');
+  });
+
   it('renders the user message then the assistant reply on success', async () => {
     const user = userEvent.setup();
     mutate.mockImplementation((_text: string, opts: { onSuccess: (d: unknown) => void }) => {

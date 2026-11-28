@@ -43,8 +43,8 @@ test('no doctor named: the reply names the places and "Open Notes" opens Care > 
     notes_path: { target: 'notes', doctor_named: false, doctor_matched: false },
   });
   await expect(dialog.getByText(/Daily care notes are under Care > Notes/)).toBeVisible({ timeout: 10_000 });
-  await expect(dialog.getByRole('button', { name: 'See Doctors' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Open Notes' }).click();
+  await expect(dialog.getByRole('button', { name: 'See doctors' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Open notes' }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10_000 });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/notes$`));
 });
@@ -55,7 +55,7 @@ test('"See Doctors" opens the Emergency Info page', async ({ page, circleId }) =
     actions: [{ type: 'open_doctors' }, { type: 'open_notes' }],
     notes_path: { target: 'doctor_list', doctor_named: true, doctor_matched: false },
   });
-  await dialog.getByRole('button', { name: 'See Doctors' }).click();
+  await dialog.getByRole('button', { name: 'See doctors' }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/emergency$`));
 });
 

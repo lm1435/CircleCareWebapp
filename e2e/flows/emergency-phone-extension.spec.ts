@@ -36,7 +36,7 @@ async function putDoctors(api: ApiSession, circleId: string, doctors: Json[]): P
 
 async function openEdit(page: Page, circleId: string, name: string) {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
   await page.getByRole('menuitem', { name: `Edit doctor ${name}`, exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -62,7 +62,7 @@ test('doctor: the extension is digits-only, saved, shown beside the number, and 
     let dialog = await openEdit(page, circleId, name);
     const phone = dialog.locator('#doctor-phone');
     const ext = dialog.getByLabel('Extension', { exact: true });
-    const save = dialog.getByRole('button', { name: 'Save', exact: true });
+    const save = dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ });
 
     // Disabled with no number; its description says why.
     await expect(ext).toBeDisabled();
@@ -110,7 +110,7 @@ test('doctor: the extension is digits-only, saved, shown beside the number, and 
           new URL(r.url()).pathname.startsWith(`/api/circles/${circleId}/providers/`),
         { timeout: 20_000 }
       ),
-      dialog.getByRole('button', { name: 'Save', exact: true }).click(),
+      dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click(),
     ]);
     await expect(dialog).toBeHidden({ timeout: 20_000 });
     const cleared = (await readDoctors(api, circleId)).find((d) => d.name === name);

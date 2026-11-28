@@ -228,9 +228,18 @@ export function clearDeferredFirstRun(): void {
  * CirclePickerPage (the browser-back fallback) — and a typo in any one of them
  * is a silently missing wizard, so the shape is built in exactly one place.
  */
-export function firstRunNavigationState(recipientName: string): {
+export function firstRunNavigationState(
+  recipientName: string,
+  required = false
+): {
   firstRun: true;
   firstRunRecipientName: string;
+  firstRunRequired?: true;
 } {
-  return { firstRun: true, firstRunRecipientName: recipientName };
+  // `required`: the owner's FIRST circle, made by the first run (owner 2026-11-28, "force first item").
+  return {
+    firstRun: true,
+    firstRunRecipientName: recipientName,
+    ...(required ? { firstRunRequired: true as const } : {}),
+  };
 }

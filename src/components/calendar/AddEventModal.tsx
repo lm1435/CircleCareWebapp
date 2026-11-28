@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DrugSearchResult } from '@/api/drugs';
 import { DrugAutocomplete } from './DrugAutocomplete';
@@ -86,6 +95,8 @@ import { chipForTime } from '@/lib/medTimeOfDay';
 import { useAuthStore } from '@/store/authStore';
 import { useLargeTextLayoutEvent } from '@/lib/largeText';
 import { TimeChips } from './TimeChips';
+import { tipTargetProps } from '@/tips/targets';
+import { tipContext, useTipGuide } from '@/tips/TipsProvider';
 import { PickerTile } from '@/components/ui/PickerTile';
 import { VALUE_TILE_LABEL } from '@/components/ui/ChoiceTileButton';
 import { DisclosureRow } from './DisclosureRow';
@@ -248,6 +259,16 @@ export interface AddEventModalProps {
    * Create only; ignored when editing.
    */
   firstRunTypeSwitch?: boolean;
+  /**
+   * REQUIRED first run (owner 2026-11-28, "force first item"): there is no "Skip for now" - the footer
+   * button is "Back", and every way out without a save (Back, the x, Escape) is the host's cue to return
+   * to the item-choice step instead of ending the run. Only meaningful with `firstRun`.
+   */
+  firstRunRequired?: boolean;
+  /** Required run: a confirmed "Discard changes?" starts the form over (the host remounts it on the default tab). */
+  onFirstRunRequiredReset?: () => void;
+  /** Required run: the quiet "Sign out" link shown top-right in the header row. */
+  firstRunHeaderAction?: ReactNode;
   /** First run v2: what was saved, for the All set screen. Any of the three types. */
   onFirstRunItemSaved?: (item: FirstRunSavedItem) => void;
   /**
@@ -684,6 +705,9 @@ function AddEventForm({
   firstRun: firstRunProp = false,
   entry: entryOrigin = 'other',
   onFirstRunItemSaved,
+  firstRunRequired = false,
+  onFirstRunRequiredReset,
+  firstRunHeaderAction,
   typeSwitch,
   shiftContext,
   shiftWindow,
@@ -1390,6 +1414,14 @@ function AddEventForm({
   // and both already handle a nameless zone (see `withZone` below).
   const recipientZone = timezone ? getTimezoneLabel(timezone) : '';
   const recipientName = circle?.recipient_name;
+  // TIPS (docs/plans/tips.md): the first time a person adds a medication / appointment / task. Never an edit, never
+  // the required first run (its own headline), never the shift task form. The form is the one dialog on screen.
+  useTipGuide({
+    guide: simpleKind === 'medication' ? 'form_medication' : simpleKind === 'appointment' ? 'form_appointment' : 'form_task',
+    ready: !isEditing && !firstRunMode && !shiftMode && canEdit,
+    allowedDialogs: 1,
+    ctx: tipContext({ canEdit, isSelfCare: circle?.is_self_care === true, name: recipientName ?? '' }),
+  });
 
   /** The label above the time field: "Your time / Margaret's time (New York)". */
   const daysTimezoneNote = recipientName
@@ -2767,6 +2799,8 @@ function AddEventForm({
       setConfirmDiscard(true);
       return;
     }
+    // REQUIRED run: Escape / a stray close on a clean form leaves nothing.
+    if (firstRunRequired) return;
     handleClose();
   }
   /** First run v2: the dialog opens on the name field, not on the x. */
@@ -4093,6 +4127,7 @@ function AddEventForm({
             same "What is it?" heading (mobile's first-run form does too); only the dialog's header copy
             ("{NAME}'S FIRST MED" / "What does {name} take?") differs. */}
         {sectionHeading('sf-what', t('addEvent.simple.whatIsIt'))}
+        <div {...tipTargetProps('med_name', { field: true })}>
         <DrugAutocomplete
           id={titleFieldId}
           label={t('addEvent.fields.medicationName')}
@@ -4115,6 +4150,7 @@ function AddEventForm({
             clearError(titleFieldId, 'title');
           }}
         />
+        </div>
         {/* The dose on its own full-width line under the name (long drug names, owner 2026-11-10). */}
         <TextField
           id="medication_dosage"
@@ -4168,6 +4204,7 @@ function AddEventForm({
               </p>
             )}
           </div>
+          <div {...tipTargetProps('med_time')}>
           <TimeChips
             id="time-chips"
             values={doseRecipientTimes}
@@ -4207,6 +4244,7 @@ function AddEventForm({
               </PickerTile>
             }
           />
+          </div>
           {timeErrorText && (
             <p id="scheduled_time-error" role="alert" className={INPUT_ERROR}>
               <Icon name="alert-circle-outline" size="inline" />
@@ -4307,6 +4345,7 @@ function AddEventForm({
         }}
       >
         {sectionHeading('sf-what', t('addEvent.simple.whatIsIt'))}
+        <div {...tipTargetProps('appt_title', { field: true })}>
         <TextField
           id={titleFieldId}
           label={t('addEvent.fields.title')}
@@ -4320,6 +4359,7 @@ function AddEventForm({
             clearError(titleFieldId, 'title');
           }}
         />
+        </div>
         {/* At most 3, on a NEW appointment, only while the title is empty (the task form's rule). */}
         {!isEditing && title.trim() === '' && titleSuggestions.length > 0 && (
           <ChipSelect
@@ -4340,7 +4380,7 @@ function AddEventForm({
 
       <section aria-labelledby="sf-when" className="flex flex-col gap-3">
         {sectionHeading('sf-when', t('addEvent.simple.when'), true)}
-        {whenDateTiles}
+        <div {...tipTargetProps('appt_when')}>{whenDateTiles}</div>
         {!windowMode && howOftenGrid(
           [
             { value: 'none', label: t('addEvent.simple.once') },
@@ -4452,6 +4492,7 @@ function AddEventForm({
         }}
       >
         {sectionHeading('sf-what', t('addEvent.simple.whatNeedsDoing'))}
+        <div {...tipTargetProps('task_title', { field: true })}>
         <TextField
           id={titleFieldId}
           label={t('addEvent.fields.title')}
@@ -4465,6 +4506,7 @@ function AddEventForm({
             clearError(titleFieldId, 'title');
           }}
         />
+        </div>
         {!isEditing && title.trim() === '' && titleSuggestions.length > 0 && (
           <ChipSelect
             id="title-suggestions"
@@ -4484,7 +4526,7 @@ function AddEventForm({
 
       <section aria-labelledby="sf-when" className="flex flex-col gap-3">
         {sectionHeading('sf-when', t('addEvent.simple.when'), true)}
-        {whenDateTiles}
+        <div {...tipTargetProps('task_when')}>{whenDateTiles}</div>
         <div className="grid grid-cols-2 gap-2 [&_[role=radio]]:w-full [&>button]:w-full">
           <ChipSelect
             id="how-often"
@@ -4743,6 +4785,8 @@ function AddEventForm({
       closeLabel={t('addEvent.close')}
       size="lg"
       closeOnBackdropClick={false}
+      hideClose={firstRunMode && firstRunRequired}
+      headerAction={firstRunMode && firstRunRequired ? firstRunHeaderAction : undefined}
       initialFocusRef={firstRunMode ? nameFocus : undefined}
       footer={
         <>
@@ -4768,14 +4812,17 @@ function AddEventForm({
               {seriesEditNoteText}
             </Text>
           )}
-          <Button
-            variant="secondary"
-            onClick={handleClose}
-            disabled={isPending}
-            data-testid={firstRunMode ? 'first-run-skip' : undefined}
-          >
-            {firstRunMode ? t('addEvent.firstRun.skip') : t('common:cancel')}
-          </Button>
+          {/* REQUIRED first run: no Skip / Back / Cancel at all (the run cannot end without a first item). */}
+          {firstRunMode && firstRunRequired ? null : (
+            <Button
+              variant="secondary"
+              onClick={handleClose}
+              disabled={isPending}
+              data-testid={firstRunMode ? 'first-run-skip' : undefined}
+            >
+              {firstRunMode ? t('addEvent.firstRun.skip') : t('common:cancel')}
+            </Button>
+          )}
           {/* Save is always the solid primary button. With a required field
               missing a press does not save: it cancels the submit, focuses the
               field and shows its inline error (`focusMissingField`). It is
@@ -4810,6 +4857,18 @@ function AddEventForm({
                     ? t('addEvent.simple.addTask')
                     : t('addEvent.create')}
           </Button>
+          {/* REQUIRED first run: one short reassurance, directly above the pinned Save (it is the LAST child, so the
+              footer's wrap-reverse / column-reverse puts it on the row above the buttons). */}
+          {firstRunMode && firstRunRequired ? (
+            <Text
+              variant="caption"
+              as="p"
+              className="m-0 w-full text-center"
+              data-testid="first-run-required-hint"
+            >
+              {t('addEvent.firstRun.requiredHint')}
+            </Text>
+          ) : null}
         </>
       }
     >
@@ -4888,6 +4947,11 @@ function AddEventForm({
         destructive
         onConfirm={() => {
           setConfirmDiscard(false);
+          // REQUIRED run: discarding starts the form over on the default tab; it does not leave the run.
+          if (firstRunRequired) {
+            onFirstRunRequiredReset?.();
+            return;
+          }
           handleClose();
         }}
         onCancel={() => setConfirmDiscard(false)}
@@ -4913,7 +4977,7 @@ function AddEventForm({
         iconTone="clay"
         title={t('addEvent.alerts.pastTimeEditTitle')}
         message={t('addEvent.alerts.pastTimeEditMessage')}
-        confirmLabel={t('addEvent.alerts.continue')}
+        confirmLabel={t('addEvent.alerts.saveAnyway')}
         cancelLabel={t('common:cancel')}
         closeLabel={t('addEvent.alerts.closePastTime')}
         onConfirm={() => {

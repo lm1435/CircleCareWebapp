@@ -195,13 +195,26 @@ export function MedicationDetailModal({
 
   // Footer (owner design pass 2026-11-08): every action in the open as a standard button, no More
   // menu. Edit, then Discontinue | Reactivate (absent on an ENDED series: nothing to stop, and
-  // Reactivate cannot restart it), then Delete (soft danger). As-needed adds History and Gave a
-  // dose; Gave a dose is the ONE filled button and sits last. A scheduled medication's roster
+  // Reactivate cannot restart it). As-needed adds History and Gave a dose; Gave a dose is the ONE
+  // filled button and sits last in the row. Delete (owner 1.4.4) is the FIRST child: a quiet red text
+  // button pushed to the far left by mr-auto, apart from the grouped right-hand actions. Below 480px the row
+  // stacks (flex-col-reverse), so the first child lands at the bottom. A scheduled medication's roster
   // detail logs no dose (see EventDetailActions' header), so it has no filled button at all.
   const showGive = !!asNeeded && canEdit && !inactive;
   const footer =
     canEdit || asNeeded ? (
-      <div className="flex flex-wrap items-center justify-end gap-2" data-testid="med-detail-actions">
+      <div className="flex w-full flex-wrap items-center justify-end gap-2 max-[479px]:flex-col-reverse max-[479px]:items-stretch max-[479px]:[&>*]:w-full" data-testid="med-detail-actions">
+        {canEdit && (
+          <Button
+            variant="dangerGhost"
+            className="mr-auto"
+            onClick={onDelete}
+            offlineKind="change"
+            data-testid="med-detail-delete"
+          >
+            {t('meds:page.actions.delete')}
+          </Button>
+        )}
         {canEdit && (
           <Button variant="outlineNeutral" onClick={onEdit} offlineKind="change">
             {t('meds:page.actions.edit')}
@@ -210,11 +223,6 @@ export function MedicationDetailModal({
         {canEdit && !endedLabel && (
           <Button variant="outlineNeutral" onClick={onToggleStatus} offlineKind="change">
             {t(inactive ? 'meds:page.actions.reactivate' : 'meds:page.actions.discontinue')}
-          </Button>
-        )}
-        {canEdit && (
-          <Button variant="dangerOutline" onClick={onDelete} offlineKind="change">
-            {t('meds:page.actions.delete')}
           </Button>
         )}
         {asNeeded && (

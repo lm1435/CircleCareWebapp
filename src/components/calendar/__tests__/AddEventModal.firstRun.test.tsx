@@ -194,6 +194,45 @@ describe('first-run mode', () => {
     expect(screen.queryByText('Skip for now')).toBeNull();
   });
 
+  it('REQUIRED first run: no Skip, no Back, no Cancel, no x; one reassurance line above Save; the header action is shown', () => {
+    renderForm({ firstRun: true, firstRunRequired: true, firstRunHeaderAction: <button type="button">Sign out link</button> });
+    expect(screen.queryByTestId('first-run-skip')).toBeNull();
+    expect(screen.queryByText('Skip for now')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByTestId('first-run-required-hint')).toHaveTextContent(
+      'Add one thing to finish setting up. You can change it later.'
+    );
+    expect(screen.getByRole('button', { name: 'Sign out link' })).toBeInTheDocument();
+  });
+
+  it('REQUIRED first run: Escape on a clean form leaves nothing', async () => {
+    const { onClose } = renderForm({ firstRun: true, firstRunRequired: true });
+    await user().keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTestId('add-event-save')).toBeInTheDocument();
+  });
+
+  it('REQUIRED first run: Escape with a typed name asks "Discard changes?"; Keep editing stays, Discard only resets (never leaves)', async () => {
+    const reset = vi.fn();
+    const { onClose } = renderForm({ firstRun: true, firstRunRequired: true, onFirstRunRequiredReset: reset });
+    await user().type(screen.getByLabelText(/medication name/i), 'Lisinopril');
+    await user().keyboard('{Escape}');
+    const keep = await screen.findAllByRole('button', { name: 'Keep editing' });
+    await user().click(keep[keep.length - 1]);
+    expect(reset).not.toHaveBeenCalled();
+    await user().keyboard('{Escape}');
+    await user().click(await screen.findByRole('button', { name: /^discard$/i }));
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('NEGATIVE: outside required mode there is no reassurance line and Skip for now is still there', () => {
+    renderForm({ firstRun: true });
+    expect(screen.queryByTestId('first-run-required-hint')).toBeNull();
+    expect(screen.getByTestId('first-run-skip')).toBeInTheDocument();
+  });
+
   it('Skip for now closes without saving', async () => {
     const { onClose, onSaved } = renderForm({ firstRun: true });
     await user().click(screen.getByTestId('first-run-skip'));

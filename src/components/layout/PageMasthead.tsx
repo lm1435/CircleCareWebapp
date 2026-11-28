@@ -1,4 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
+import { tipTargetProps } from '@/tips/targets';
+import type { TipTargetId } from '@/tips/guides';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, CircleButton, Eyebrow, Icon, Text, type IconName } from '@/components/ui';
@@ -42,6 +44,8 @@ export interface MastheadAction {
    * `onClick` actions — a `to` link just navigates.
    */
   offlineKind?: OfflineWriteKind;
+  /** Tips: the guide control this action is (both renderings carry it; the laid-out one is found). */
+  tipTarget?: TipTargetId;
 }
 
 /** `onClick` + offline props for one action (see `MastheadAction.offlineKind`). */
@@ -225,6 +229,7 @@ export function PageMasthead({
               disabled={rightAction.disabled || rightAction.busy}
               aria-busy={rightAction.busy || undefined}
               title={rightAction.title}
+              {...(rightAction.tipTarget ? tipTargetProps(rightAction.tipTarget) : {})}
               className="xl:hidden"
             />
           )}
@@ -296,6 +301,7 @@ export function PageMasthead({
                 variant="primary"
                 size="sm"
                 {...guard(rightAction)}
+                {...(rightAction.tipTarget ? tipTargetProps(rightAction.tipTarget) : {})}
                 leftIcon={<Icon name={rightAction.name} size="row" />}
                 disabled={rightAction.disabled}
                 loading={rightAction.busy}

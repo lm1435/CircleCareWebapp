@@ -707,3 +707,34 @@ describe('Spanish', () => {
   });
 });
 
+
+describe('dose log empty state: "Gave a dose" is a write on an ACTIVE medication only', () => {
+  const discontinued = () => prnRow({ discontinued_at: '2026-06-01T12:00:00Z' } as never);
+
+  it('POSITIVE — an active medication offers "Gave a dose" in its empty dose log', async () => {
+    mockApi();
+    renderHome();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'History for Ibuprofen' }));
+    expect(await screen.findByTestId('dose-history-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('dose-history-give')).toBeInTheDocument();
+  });
+
+  it('NEGATIVE — a DISCONTINUED medication does not (the backend would answer 409)', async () => {
+    mockApi({ events: [discontinued()] });
+    renderHome();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'History for Ibuprofen' }));
+    expect(await screen.findByTestId('dose-history-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('dose-history-give')).toBeNull();
+  });
+
+  it('NEGATIVE — a view-only member does not, even on an active medication', async () => {
+    mockApi({ canEdit: false });
+    renderHome();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'History for Ibuprofen' }));
+    expect(await screen.findByTestId('dose-history-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('dose-history-give')).toBeNull();
+  });
+});

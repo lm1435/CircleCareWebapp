@@ -110,7 +110,8 @@
     "errors": {
       "labelRequired": "Geben Sie einen Namen für dieses Dokument ein.",
       "noteTooLong": "Notizen dürfen bis zu 500 Zeichen lang sein."
-    }
+    },
+    "saveDocument": "Dokument speichern"
   },
   "delete": {
     "title": "Dokument löschen?",

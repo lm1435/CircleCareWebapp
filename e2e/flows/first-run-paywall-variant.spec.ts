@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import { cookieLogin, stubJson, uniq } from '../unhappy/auth-invites/_helpers';
-import { startFirstCircle } from '../firstRunV2';
+import { completeFirstItem, startFirstCircle } from '../firstRunV2';
 
 // First-run paywall variants (owner-approved 2026-11-26). The first thing added in first-run setup
 // picks the onboarding paywall's headline and the order of its reasons: a first medication leads
@@ -46,7 +46,7 @@ test.describe('first-run paywall variants (web)', () => {
     await expect(page.locator('[data-details] [data-benefit]')).toHaveCount(5);
   });
 
-  test('skipping the first item shows today\'s paywall (default headline and order)', async ({
+  test('finishing the first item with a task (no choice recorded) shows today\'s paywall (default headline and order)', async ({
     page,
     context,
     baseURL,
@@ -54,7 +54,7 @@ test.describe('first-run paywall variants (web)', () => {
     const a = await freeAccount('fpvd');
     await cookieLogin(context, a, baseURL);
     await startFirstCircle(page, uniq('Fpvd'));
-    await page.getByTestId('first-run-skip').click();
+    await completeFirstItem(page);
 
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Share the care with everyone who helps.');

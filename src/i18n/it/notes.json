@@ -20,7 +20,8 @@
     "save": "Salva",
     "cancel": "Annulla",
     "errorPosting": "Non è stato possibile pubblicare la nota. La nota è ancora qui: riprova.",
-    "errorSaving": "Non è stato possibile salvare la nota. Riprova."
+    "errorSaving": "Non è stato possibile salvare la nota. Riprova.",
+    "saveNote": "Salva nota"
   },
   "moods": {
     "great": "Giornata ottima",

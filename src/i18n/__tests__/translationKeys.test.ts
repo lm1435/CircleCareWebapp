@@ -577,6 +577,15 @@ describe('W5: no unreferenced en keys', () => {
    * of these keys (or wiring it up to real UI) needs no test change. A key
    * going dead that is NOT already here does — that's the guard.
    */
+const DESIGN_PASS_144_DEAD_KEYS = [
+  'calendar:addEvent.alerts.continue',
+  'calendar:notes.save',
+  'common:save',
+  'emergency:dobPrompt.addShort',
+  'notes:composer.save',
+  'profile:account.save',
+];
+
   const DEAD_KEY_ALLOWLIST = [
     // 2026-11-15 cleanup: the retired CareTeam card was its last reader. Kept because mobile's
     // esLeaveRemoveWording.test.ts reads it to pin the shared Spanish "Eliminar" verb.
@@ -783,7 +792,16 @@ describe('W5: no unreferenced en keys', () => {
     // Only ever "referenced" by TodaysMeds' bare t('confirm') (the scanner credits a bare key
     // to every namespace the component loads); that call is now t('taken').
     'common:confirm',
+    // 1.4.4 design pass: each of these bare labels was replaced by an object-naming one at its only
+    // caller (`edit.saveDoctor`, `composer.saveNote`, `account.saveName`, `addEvent.alerts.saveAnyway`,
+    // `dobPrompt.add`). The generic keys stay (append-only locale files; a key's
+    // value is never repurposed, and `designFixPassLabels.test.ts` pins them).
+    ...DESIGN_PASS_144_DEAD_KEYS,
   ];
+
+  it('N: every 1.4.4 allowlisted key really has zero callers (a revived key must leave the list)', () => {
+    expect(DESIGN_PASS_144_DEAD_KEYS.filter((k) => !dead.includes(k))).toEqual([]);
+  });
 
   it('has no unreferenced en keys beyond the pinned dead-key allowlist', () => {
     const unexpected = dead.filter((k) => !DEAD_KEY_ALLOWLIST.includes(k));

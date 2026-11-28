@@ -188,6 +188,30 @@ describe('UpgradePage', () => {
     );
   });
 
+  // Design pass 1.4.4: the terms and "Prefer the app?" are long paragraphs: left-aligned (P7);
+  // the price uses tabular figures so a swap between plans does not shift the digits (P8).
+  it('P7: the terms line and the "Prefer the app?" block are left-aligned', () => {
+    renderPage();
+    const terms = screen.getByTestId('upgrade-terms');
+    expect(terms).toHaveClass('text-left');
+    expect(terms).not.toHaveClass('text-center');
+    const prefer = screen.getByText(/Prefer the app\?/);
+    const block = prefer.closest('div') as HTMLElement;
+    expect(block).toHaveClass('text-left');
+    expect(block).not.toHaveClass('text-center');
+  });
+
+  it('N5: the short "Secure checkout by Stripe." line is still centred', () => {
+    renderPage();
+    expect(screen.getByText('Secure checkout by Stripe.')).toHaveClass('text-center');
+  });
+
+  it('P8: the price carries tabular figures', () => {
+    renderPage();
+    const price = within(screen.getByTestId('plan-price-card')).getByText('$59.99');
+    expect(price).toHaveClass('tabular-nums');
+  });
+
   // 1.4.3 mobile parity: an annual / monthly toggle and ONE price card (PlanSelectionScreen).
   it('POSITIVE: one price card shows the selected plan\'s store price; the toggle swaps it', () => {
     renderPage();

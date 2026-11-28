@@ -36,6 +36,7 @@ import { Button, Card, Icon, Text, TextField } from '@/components/ui';
 import { validateWithZod, focusFirstError, type FieldErrors } from '@/components/ui/useZodForm';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthTopBar } from '@/components/auth/AuthTopBar';
+import { AppFirstBlock } from '@/components/appFirst/AppFirstBlock';
 import { AuthHeader } from '@/components/auth/AuthHeader';
 import { AuthDivider } from '@/components/auth/AuthDivider';
 import { OAuthButtons } from '@/components/auth/OAuthButtons';
@@ -571,6 +572,11 @@ export default function SignUpPage(): ReactElement {
         </div>
       )}
       <AuthHeader title={t('signup.title')} subtitle={subtitle} headingId="signup-account-heading" />
+
+      {/* APP FIRST: on a phone or tablet, the one reason to get the app, above the form (never blocks it). */}
+      <div className="mb-4 empty:hidden">
+        <AppFirstBlock surface="signup" inviteCode={peekPendingInviteCode() ?? undefined} />
+      </div>
 
       {formError ? (
         <div ref={errorRef} role="alert" tabIndex={-1} className="mb-4">

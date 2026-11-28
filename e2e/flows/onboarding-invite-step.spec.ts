@@ -88,8 +88,27 @@ test.describe('first run v2: the invite on All set is OPTIONAL; Today next-step 
     await expect(wizard(page)).toHaveCount(0);
     expect(invites(circleId)).toEqual([]);
 
-    // POSITIVE: Today's next-step card asks the invite question (the first med is done).
+    // 1.4.4: with one medication Today first asks "takes more than one?"; "That's all of them" confirms it, and the
+    // answer is never followed by a SECOND card in the same breath (the card is gone until Today is opened again).
     const card = page.getByTestId('next-step-card');
+    await expect(card).toHaveAttribute('data-step', 'more_meds', { timeout: 30_000 });
+    await card.getByRole('button', { name: "That's all of them" }).click();
+    await expect(card).toHaveCount(0);
+    // NEGATIVE: "Go to Today" without sharing was a "later" on All set: the invite step stays QUIET for 48 hours.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('quick-access-grid')).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1_500);
+    await expect(page.getByTestId('next-step-card')).toHaveCount(0);
+    // POSITIVE: once the 48 hours are over (its quiet entry removed from the snooze map) the invite card asks.
+    await page.evaluate((id) => {
+      for (const k of Object.keys(window.localStorage)) {
+        if (!k.includes('today_next_step_snoozed') || !k.includes(id)) continue;
+        const map = JSON.parse(window.localStorage.getItem(k) ?? '{}');
+        delete map.invite;
+        window.localStorage.setItem(k, JSON.stringify(map));
+      }
+    }, circleId);
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(card).toHaveAttribute('data-step', 'invite', { timeout: 30_000 });
     await expect(card.getByRole('heading', { name: 'Invite someone to help' })).toBeVisible();
     expect(invites(circleId)).toEqual([]);

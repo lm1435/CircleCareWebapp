@@ -110,7 +110,8 @@
     "errors": {
       "labelRequired": "Informe um nome para este documento.",
       "noteTooLong": "As notas podem ter até 500 caracteres."
-    }
+    },
+    "saveDocument": "Salvar documento"
   },
   "delete": {
     "title": "Excluir documento?",

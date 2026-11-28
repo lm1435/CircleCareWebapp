@@ -472,7 +472,7 @@ test('2. the same writes through the app UI succeed and persist (event edit, tas
   await page.goto('/profile/account', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Edit name', exact: true }).click();
   await page.locator('#profile-first-name').fill(newFirst);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save name', exact: true }).click();
   await expect(page.locator('#profile-first-name')).toBeHidden({ timeout: 20_000 });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByText(new RegExp(escapeRe(newFirst))).first()).toBeVisible({ timeout: 20_000 });
@@ -731,7 +731,7 @@ const SURFACES: Surface[] = [
       await input.fill(label);
       await input.press('Enter');
       await expect(dialog.getByRole('button', { name: `Remove ${label}` })).toBeVisible();
-      return dialog.getByRole('button', { name: 'Save', exact: true });
+      return dialog.getByRole('button', { name: 'Save medical info', exact: true });
     },
     async kept({ page, label }) {
       await expect(page.getByRole('dialog', { name: 'Medical information' }).getByRole('button', { name: `Remove ${label}` })).toBeVisible();
@@ -796,7 +796,7 @@ const SURFACES: Surface[] = [
       await ctx.page.goto('/profile/account', { waitUntil: 'domcontentloaded' });
       await ctx.page.getByRole('button', { name: 'Edit name', exact: true }).click({ timeout: 20_000 });
       await ctx.page.locator('#profile-first-name').fill(ctx.state.first);
-      return ctx.page.getByRole('button', { name: 'Save', exact: true });
+      return ctx.page.getByRole('button', { name: 'Save name', exact: true });
     },
     async kept(ctx) {
       await expect(ctx.page.locator('#profile-first-name')).toHaveValue(ctx.state.first);

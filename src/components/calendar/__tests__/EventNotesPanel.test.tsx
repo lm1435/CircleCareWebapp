@@ -189,7 +189,7 @@ describe('EventNotesPanel', () => {
     const editBox = screen.getByLabelText('Edit note');
     await user.clear(editBox);
     await user.type(editBox, 'Updated body');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
 
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpdate.mock.calls[0][0]).toEqual({
@@ -213,7 +213,7 @@ describe('EventNotesPanel', () => {
     await user.click(screen.getByRole('button', { name: /^Edit, / }));
     expect(add().className).not.toContain('bg-primary-fill');
     expect(add().className).toContain('border-primary-outline');
-    expect(screen.getByRole('button', { name: 'Save' }).className).toContain('bg-primary-fill');
+    expect(screen.getByRole('button', { name: 'Save note' }).className).toContain('bg-primary-fill');
   });
 
   // Owner design pass 2026-11-08: the composer is ONE line ("Add a note…") until it is focused or
@@ -351,7 +351,7 @@ describe('EventNotesPanel', () => {
       const editBox = screen.getByLabelText('Edit note');
       await user.clear(editBox);
       await user.type(editBox, 'Updated body');
-      await clickTwice(screen.getByRole('button', { name: 'Save' }));
+      await clickTwice(screen.getByRole('button', { name: 'Save note' }));
 
       expect(mockUpdate).toHaveBeenCalledTimes(1);
     });
@@ -367,7 +367,7 @@ describe('EventNotesPanel', () => {
 
       await user.click(screen.getByRole('button', { name: /^Edit, / }));
       await user.type(screen.getByLabelText('Edit note'), ' again');
-      await clickTwice(screen.getByRole('button', { name: 'Save' }));
+      await clickTwice(screen.getByRole('button', { name: 'Save note' }));
       expect(mockUpdate).toHaveBeenCalledTimes(1);
 
       await act(async () => {
@@ -375,7 +375,7 @@ describe('EventNotesPanel', () => {
       });
 
       // A failed save keeps the editor open, so the retry is the same button.
-      await clickTwice(screen.getByRole('button', { name: 'Save' }));
+      await clickTwice(screen.getByRole('button', { name: 'Save note' }));
       expect(mockUpdate).toHaveBeenCalledTimes(2);
     });
 

@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { answerFirstRunQuestion } from '../firstRunV2';
+import { answerFirstRunQuestion, completeFirstItem } from '../firstRunV2';
 import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
@@ -71,12 +71,13 @@ function planTier(userId: string): string | undefined {
 /** First run v2: the wizard's first screen is the first-item form (the one with the type switch). */
 const wizard = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('tablist') });
 const offerHeading = (page: Page) => page.getByText('Share the care with everyone who helps.');
-const skipSetup = (page: Page) => page.getByTestId('first-run-skip').click();
+// The first item is REQUIRED (no Skip): "getting past the setup" now means saving a task (e2e/firstRunV2.ts).
+const skipSetup = (page: Page) => completeFirstItem(page);
 
 test.describe('onboarding paywall (web)', () => {
   test.setTimeout(90_000);
 
-  test('free user, first circle: creation goes to the WIZARD (not /upgrade); Skip then shows the offer once, flag written at the ask, Continue free lands on Today', async ({
+  test('free user, first circle: creation goes to the WIZARD (not /upgrade); finishing the first item then shows the offer once, flag written at the ask, Continue free lands on Today', async ({
     page: _page,
     context,
     baseURL,

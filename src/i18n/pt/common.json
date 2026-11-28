@@ -287,5 +287,115 @@
     "notice_other": "Não foi possível salvar {{count}} alterações",
     "retry": "Tentar novamente",
     "lost": "Elas não foram salvas antes de o app fechar. Confira e refaça."
+  },
+  "appFirst": {
+    "reason": "Lembretes e alertas só chegam a você no app.",
+    "getApp": "Baixe o app",
+    "getAppToJoin": "Baixe o app para entrar",
+    "openApp": "Abrir o app",
+    "continueWeb": "Continuar no navegador",
+    "codeLabel": "Seu código de convite",
+    "copyCode": "Copiar código",
+    "codeCopied": "Código copiado",
+    "codeHint": "Abra o app e escolha “Tenho um código de convite”.",
+    "dismiss": "Agora não",
+    "qrTitle": "Baixe o app no celular",
+    "qrBody": "Escaneie com a câmera do celular.",
+    "qrAlt": "Código QR que abre a página de download do CircleCare"
+  },
+  "tips": {
+    "progress": "{{index}} de {{total}}",
+    "a11y": {
+      "card": "Dica, {{index}} de {{total}}"
+    },
+    "next": "Próxima",
+    "done": "Concluir",
+    "skip": "Pular dicas",
+    "switch": {
+      "label": "Dicas",
+      "hint": "Orientações rápidas pelo caminho"
+    },
+    "medName": {
+      "title": "Nome do medicamento",
+      "body": "Digite o nome aqui."
+    },
+    "medTime": {
+      "title": "Horário",
+      "body": "Escolha quando é tomado."
+    },
+    "reminders": {
+      "title": "Lembretes",
+      "body": "Mostra quem é lembrado e quando."
+    },
+    "apptTitle": {
+      "title": "Consulta",
+      "body": "Digite do que se trata, ou escolha uma abaixo."
+    },
+    "apptWhen": {
+      "title": "Quando",
+      "body": "Escolha o dia e a hora."
+    },
+    "taskTitle": {
+      "title": "Tarefa",
+      "body": "Digite o que precisa ser feito."
+    },
+    "taskWhen": {
+      "title": "Quando",
+      "body": "Escolha o dia do prazo."
+    },
+    "taken": {
+      "title": "Tomado",
+      "body": "Toque quando {{name}} tomar esta dose.",
+      "bodySelf": "Toque quando você tomar esta dose."
+    },
+    "allOfToday": {
+      "title": "Tudo de hoje",
+      "body": "Veja tudo que está previsto para hoje."
+    },
+    "inbox": {
+      "title": "Caixa de entrada",
+      "body": "Lembretes e novidades do círculo."
+    },
+    "tabToday": {
+      "title": "Hoje",
+      "body": "O que está previsto para hoje."
+    },
+    "tabCare": {
+      "title": "Cuidado",
+      "body": "Calendário, medicamentos, tarefas e notas."
+    },
+    "tabNew": {
+      "title": "Novo",
+      "body": "Adicione um medicamento, uma consulta, uma tarefa ou uma nota."
+    },
+    "tabHealth": {
+      "title": "Saúde",
+      "body": "Sinais vitais, informações médicas e documentos."
+    },
+    "tabAsk": {
+      "title": "Pergunte",
+      "body": "Faça uma pergunta sobre o cuidado de {{name}}.",
+      "bodySelf": "Faça uma pergunta sobre o seu cuidado."
+    },
+    "careTabs": {
+      "title": "Calendário, Medicamentos, Tarefas, Notas",
+      "body": "Toque para alternar."
+    },
+    "careScope": {
+      "title": "Agenda e Plantões",
+      "body": "Agenda mostra o que está previsto. Plantões mostra quem cobre."
+    },
+    "careRange": {
+      "title": "Dia, Semana, Mês",
+      "body": "Escolha quanto ver."
+    },
+    "careAdd": {
+      "title": "Adicionar",
+      "body": "Adicione algo ao calendário."
+    },
+    "careCircles": {
+      "title": "Círculos",
+      "body": "Troque de círculo ou veja todos os seus círculos."
+    }
   }
 }

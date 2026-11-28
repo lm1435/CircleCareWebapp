@@ -1,7 +1,8 @@
 import { consentTest as test, expect, presetAnalyticsConsent } from '../consent';
 import { sqlExec } from '../db';
+import { fillSimpleDate } from '../helpers';
 import { sqlStr } from '../unhappy';
-import { cookieLogin, createCircle, createScopedAccount, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
+import { cookieLogin, createCircle, createScopedAccount, makeLegacyCircle, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 import { createDailyMedication, dateInTz, uniqueSuffix } from '../notesFirstClassShared';
 import type { CapturedEvent } from '../unhappy';
 
@@ -30,6 +31,7 @@ async function arrange(
   const session = await ownerApi(request, owner);
   const recipient = uniq(label);
   const circleId = await createCircle(session, recipient);
+  makeLegacyCircle(circleId); // an empty sole-owner circle made today would be the required first run
   let medName: string | null = null;
   if (opts.med) {
     medName = `ZZ_E2E_EV_${uniqueSuffix()}`;
@@ -255,7 +257,8 @@ test('Appointment form: entry_form_opened + the who/what/when steps + appointmen
   });
   const dialog = page.getByRole('dialog', { name: 'New appointment' });
   await dialog.locator('#title').fill('ZZ_E2E_FUNNEL_APPT');
-  await dialog.locator('#scheduled_date').click(); // blur title (the time field opens from its tile)
+  // Set the day the way the form takes it now (sr-only native input behind the day tile): this moves focus off the title.
+  await fillSimpleDate(dialog, 'scheduled_date', dateInTz(TZ, 1));
   await posthog.waitForEvent('entry_form_step_completed', {
     timeoutMs: 20_000,
     predicate: (e) => e.properties.type === 'appointment' && e.properties.step === 'what',

@@ -200,8 +200,9 @@ test.describe('first run v2 (web)', () => {
       // The day is the form's normal default: the recipient's today (no "tomorrow once 9:00 passed" roll).
       expect(rows[0].today, 'saved on the recipient\'s today').toBe(true);
 
-      // 1.4.4: an appointment/task as the FIRST item completes the first-item step, so Today's next-step card
-      // asks for the invite (step 2), never "Add <name>'s first medication".
+      // 1.4.4: the medications step stays open (an appointment/task is not a medication): the card is the
+      // medications step in its first-medication look ("Add medication" / "No medications"); saying "No medications"
+      // confirms it and moves on to the invite step.
       await page.getByTestId('first-run-go-to-today').click();
       await expect(page).toHaveURL(/\/(upgrade|circles\/[0-9a-f-]{36})$/, { timeout: 20_000 });
       if (/\/upgrade$/.test(page.url())) {
@@ -209,10 +210,16 @@ test.describe('first run v2 (web)', () => {
       }
       await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
       const nextStep = page.getByTestId('next-step-card');
-      await expect(nextStep).toHaveAttribute('data-step', 'invite', { timeout: 30_000 });
-      await expect(nextStep).toContainText(/Next step · 2 of \d/);
-      await expect(nextStep.getByRole('heading', { name: 'Invite someone to help' })).toBeVisible();
-      await expect(page.getByText(/first medication/i)).toHaveCount(0);
+      await expect(nextStep).toHaveAttribute('data-step', 'more_meds', { timeout: 30_000 });
+      await expect(nextStep).toContainText(/Next step · 2 of 4/);
+      await expect(nextStep.getByRole('button', { name: 'No medications' })).toBeVisible();
+      await nextStep.getByRole('button', { name: 'No medications' }).click();
+      // Never answered by a second card in the same breath; the invite step shows when Today is opened again
+      // (a "later" on All set keeps it quiet for 48 hours: Go to Today was pressed without sharing, so it is quiet).
+      await expect(nextStep).toHaveCount(0);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(1_500);
+      await expect(page.getByTestId('next-step-card')).toHaveCount(0);
     });
   }
 
@@ -384,17 +391,24 @@ test.describe('first run v2: review fixes', () => {
     await expect(page).not.toHaveURL(/\/upgrade$/);
     await page.getByRole('button', { name: 'Keep editing' }).last().click();
     await expect(name).toHaveValue('Metformin');
-    await page.getByRole('button', { name: 'Close event form' }).click();
+    // 2026-11-28 (required first item): there is no x, and Discard starts the form OVER; it never leaves the run.
+    await expect(page.getByRole('button', { name: 'Close event form' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    if (!(await page.getByText('Discard changes?').isVisible())) await page.keyboard.press('Escape');
+    await expect(page.getByText('Discard changes?')).toBeVisible();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
-    await expect(page.getByRole('tablist')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('tablist')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^Medication name/ })).toHaveValue('');
+    await expect(page).not.toHaveURL(/\/upgrade$/);
   });
 
-  test('NEGATIVE: a clean first-item form closes on Escape with no confirm', async ({ page, context, baseURL }) => {
+  test('NEGATIVE: a clean first-item form does NOT close on Escape (the first item is required) and asks nothing', async ({ page, context, baseURL }) => {
     test.slow();
     await startForScoped(page, context, baseURL, 'fr2-clean');
     await page.keyboard.press('Escape');
+    await page.waitForTimeout(800);
     await expect(page.getByText('Discard changes?')).toHaveCount(0);
-    await expect(page.getByRole('tablist')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('tablist')).toBeVisible();
   });
 
   for (const lang of ['en', 'es'] as const) {

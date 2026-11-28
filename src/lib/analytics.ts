@@ -1,4 +1,5 @@
 import { SETTINGS_PAGES, type SettingsPage } from '@/lib/settingsSections';
+import { readTipsEnabled } from '@/lib/tipsFlag';
 import { env } from './env';
 import { analyticsCollectionAllowed } from './analyticsMode';
 import { withPosthog } from './posthogLoader';
@@ -81,7 +82,62 @@ function noteDraftSource(source: unknown): NoteDraftSource {
   return NOTE_DRAFT_SOURCES.includes(source as NoteDraftSource) ? (source as NoteDraftSource) : 'session';
 }
 
-function capture(event: string, props?: Record<string, unknown>): void {
+/**
+ * TIPS MEASUREMENT: the events that tell whether tips help (forms opened and abandoned, Today viewed) carry the
+ * account's resolved `tips_enabled` (false when the backend does not support tips). The value comes from a getter
+ * the tips store registers, so this module never imports it (no cycle). Boolean only.
+ */
+const TIPS_ENABLED_EVENTS: ReadonlySet<string> = new Set([
+  'entry_form_opened',
+  'medication_form_abandoned',
+  'appointment_form_abandoned',
+  'task_form_abandoned',
+  'today_viewed',
+]);
+export type NavLevel = 'bottom_bar' | 'care_tab' | 'health_tab' | 'calendar_scope' | 'calendar_range';
+const NAV_VALUES: Record<NavLevel, readonly string[]> = {
+  bottom_bar: ['today', 'care', 'health', 'new', 'ask', 'other'],
+  care_tab: ['calendar', 'meds', 'tasks', 'notes', 'other'],
+  health_tab: ['emergency', 'documents', 'other'],
+  calendar_scope: ['schedule', 'shifts'],
+  calendar_range: ['day', 'week', 'month'],
+};
+function navLevel(v: unknown): NavLevel {
+  return (typeof v === 'string' && v in NAV_VALUES ? v : 'bottom_bar') as NavLevel;
+}
+/** Closed set per level: a stray value (a path, an id, a name) can never ride along. */
+function navValue(level: NavLevel, v: unknown): string {
+  const set = NAV_VALUES[navLevel(level)];
+  return typeof v === 'string' && set.includes(v) ? v : (set.includes('other') ? 'other' : set[0]);
+}
+
+export type AppFirstSurface = 'invite' | 'post_join' | 'login' | 'signup' | 'desktop_qr';
+export type AppFirstPlatform = 'ios' | 'android' | 'unknown' | 'desktop';
+const APP_FIRST_SURFACES: readonly string[] = ['invite', 'post_join', 'login', 'signup', 'desktop_qr'];
+const APP_FIRST_PLATFORMS: readonly string[] = ['ios', 'android', 'unknown', 'desktop'];
+function appFirstSurface(v: unknown): AppFirstSurface {
+  return (typeof v === 'string' && APP_FIRST_SURFACES.includes(v) ? v : 'invite') as AppFirstSurface;
+}
+function appFirstPlatform(v: unknown): AppFirstPlatform {
+  return (typeof v === 'string' && APP_FIRST_PLATFORMS.includes(v) ? v : 'unknown') as AppFirstPlatform;
+}
+
+const TIP_GUIDES: readonly string[] = ['form_medication', 'form_appointment', 'form_task', 'today', 'menu_bar', 'care_nav'];
+/** Closed set: a stray value can never carry free text into an event. */
+function tipGuide(v: unknown): string {
+  return typeof v === 'string' && TIP_GUIDES.includes(v) ? v : 'unknown';
+}
+function tipCount(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10, Math.trunc(v))) : 0;
+}
+
+function withTipsFlag(event: string, props?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!TIPS_ENABLED_EVENTS.has(event)) return props;
+  return { ...(props ?? {}), tips_enabled: readTipsEnabled() };
+}
+
+function capture(event: string, rawProps?: Record<string, unknown>): void {
+  const props = withTipsFlag(event, rawProps);
   if (!env.VITE_POSTHOG_KEY) return;
   // CONSENT, checked on the EMIT path and not only at init.
   //
@@ -1075,6 +1131,71 @@ export const Analytics = {
   accountSettingsOpened: (source: 'today_header') =>
     capture('account_settings_opened', { source }),
 
+  // --- Navigation (owner 2026-11-28, "we should be tracking it all"). Same names, levels and enums as mobile.
+  // Fired ONLY for a change the person made on the control (a click or key press on it): never on mount, a route
+  // restore, a redirect, a deep link or programmatic navigation. Web has no swipe, so `method` is always 'tap'.
+  // `other` is web-only (pages the mobile destinations do not have: Activity, Vitals, Care team, Settings...).
+  navSelected: (props: { level: NavLevel; to: string; from: string; method?: 'tap' }) =>
+    capture('nav_selected', {
+      level: navLevel(props.level),
+      to: navValue(props.level, props.to),
+      from: navValue(props.level, props.from),
+      method: 'tap',
+    }),
+  navReselected: (props: { level: NavLevel; to: string }) =>
+    capture('nav_reselected', { level: navLevel(props.level), to: navValue(props.level, props.to) }),
+  backToCirclesTapped: (props: { fromLevelTab: string; circleCount: number }) =>
+    capture('back_to_circles_tapped', {
+      from_level_tab: navValue('bottom_bar', props.fromLevelTab),
+      circle_count_bucket: props.circleCount >= 3 ? '3_plus' : props.circleCount === 2 ? '2' : '1',
+    }),
+
+  // --- App first (docs: owner decision 2026-11-28, steer phone/tablet browsers to the mobile app). Enums and
+  // booleans only: never the invite code, never an id. ---
+  appFirstShown: (props: { surface: AppFirstSurface; platform: AppFirstPlatform }) =>
+    capture('app_first_shown', { surface: appFirstSurface(props.surface), platform: appFirstPlatform(props.platform) }),
+  appFirstStoreTapped: (props: { surface: AppFirstSurface; store: 'app_store' | 'play' }) =>
+    capture('app_first_store_tapped', {
+      surface: appFirstSurface(props.surface),
+      store: props.store === 'play' ? 'play' : 'app_store',
+    }),
+  appFirstOpenAppTapped: (props: { surface: AppFirstSurface }) =>
+    capture('app_first_open_app_tapped', { surface: appFirstSurface(props.surface) }),
+  appFirstContinueWebTapped: (props: { surface: AppFirstSurface }) =>
+    capture('app_first_continue_web_tapped', { surface: appFirstSurface(props.surface) }),
+  appFirstCodeCopied: () => capture('app_first_code_copied', {}),
+  appFirstDismissed: (props: { surface: AppFirstSurface }) =>
+    capture('app_first_dismissed', { surface: appFirstSurface(props.surface) }),
+
+  // --- Tips (first-time pointers; docs/plans/tips.md). Same names and props as mobile. Enums, counts and
+  // booleans only: never free text, never an id. ---
+  tipGuideStarted: (props: { guide: string }) => capture('tip_guide_started', { guide: tipGuide(props.guide) }),
+  /** `index` is 1-based. */
+  tipShown: (props: { guide: string; index: number; remindersState?: 'on' | 'can_ask' | 'refused' | 'n_a' }) =>
+    capture('tip_shown', {
+      guide: tipGuide(props.guide),
+      index: tipCount(props.index),
+      // The Reminders tip only. On web always 'n_a': the browser is never asked for permission.
+      ...(props.remindersState
+        ? { reminders_state: (['on', 'can_ask', 'refused', 'n_a'] as const).includes(props.remindersState) ? props.remindersState : 'n_a' }
+        : {}),
+    }),
+  tipGuideFinished: (props: {
+    guide: string;
+    outcome: 'done' | 'skipped' | 'acted';
+    lastIndex: number;
+    /** How many tips this guide actually had for this viewer (after dropping missing targets / role rules). */
+    tipCount: number;
+  }) =>
+    capture('tip_guide_finished', {
+      guide: tipGuide(props.guide),
+      outcome: props.outcome === 'skipped' || props.outcome === 'acted' ? props.outcome : 'done',
+      last_index: tipCount(props.lastIndex),
+      tip_count: tipCount(props.tipCount),
+    }),
+  tipsToggled: (props: { enabled: boolean; surface: 'today' | 'settings' }) =>
+    capture('tips_toggled', { enabled: props.enabled, surface: props.surface }),
+
   // --- Today (simple UI 1.3.1; docs/plans/simple-ui-1-3-1.md "Analytics contract") ---
   // Same names and props as mobile. Enums, counts and booleans only; NO circle_id.
   /** Today opened. `coaching` is the ONE coaching element shown ('none' when no card/hint). */
@@ -1091,11 +1212,14 @@ export const Analytics = {
   }) => capture('next_up_action', props),
   /** "All of today" was opened. */
   todayAllItemsOpened: () => capture('today_all_items_opened', {}),
-  nextStepShown: (step: 'first_med' | 'invite' | 'reminders') =>
+  /** "That's all of them" on the more-meds step. Enums / booleans only. */
+  nextStepAllMedsConfirmed: (hadMedications: boolean) =>
+    capture('next_step_all_meds_confirmed', { step: 'more_meds', had_medications: hadMedications === true }),
+  nextStepShown: (step: 'first_med' | 'more_meds' | 'reminders' | 'invite') =>
     capture('next_step_shown', { step }),
-  nextStepTapped: (step: 'first_med' | 'invite' | 'reminders') =>
+  nextStepTapped: (step: 'first_med' | 'more_meds' | 'reminders' | 'invite') =>
     capture('next_step_tapped', { step }),
-  nextStepDismissed: (step: 'first_med' | 'invite' | 'reminders') =>
+  nextStepDismissed: (step: 'first_med' | 'more_meds' | 'reminders' | 'invite') =>
     capture('next_step_dismissed', { step }),
   /** 1.4.4: the helper's calm Today card (a plain member; replaces the owner's checklist for them). */
   helperTodayCardShown: (action: 'note' | 'care_team') =>
@@ -1104,7 +1228,7 @@ export const Analytics = {
     capture('helper_today_card_action', { action: pickEnum(action, ['note', 'care_team'] as const, 'care_team') }),
   helperTodayCardDismissed: () => capture('helper_today_card_dismissed', {}),
   nextStepCompleted: (
-    step: 'first_med' | 'invite' | 'reminders',
+    step: 'first_med' | 'more_meds' | 'reminders' | 'invite',
     opts: { first_item_kind?: 'medication' | 'appointment' | 'task' | 'other' } = {}
   ) =>
     capture('next_step_completed', {
@@ -1883,6 +2007,23 @@ export const Analytics = {
 
   firstRunBackTapped: (step: FirstRunFunnelStep) => capture('first_run_back_tapped', { step }),
 
+  /**
+   * REQUIRED first run (owner 2026-11-28, "force first item"): a reloaded run came back to the item-choice
+   * step because the circle still has no first item. `source`: 'reload' on web ('relaunch' on mobile).
+   * Enum only; circle_id like the sibling first-run events (the anonymous pipeline strips it).
+   */
+  firstRunResumed: (circleId: string | undefined, source: 'relaunch' | 'reload' | 'other_device') =>
+    capture('first_run_resumed', {
+      ...(circleId ? { circle_id: circleId } : {}),
+      source: pickEnum(source, ['relaunch', 'reload', 'other_device'] as const, 'reload'),
+    }),
+
+  /** The quiet "Sign out" on the required item-choice step was tapped (the confirm may still be cancelled). */
+  firstRunSignOutTapped: (circleId: string | undefined) =>
+    capture('first_run_sign_out_tapped', {
+      ...(circleId ? { circle_id: circleId } : {}),
+    }),
+
   // --- Date of birth prompt (owner 2026-11-22, 1.4.3; same events and enums as mobile) ---
   // Onboarding no longer asks for a DOB, so Emergency info and the care summary nudge an editor to add
   // it. Enums ONLY: never the date, never circle_id.
@@ -1893,6 +2034,12 @@ export const Analytics = {
   /** A date of birth was SAVED (the server answered), from where. */
   dobAdded: (surface: DobAddedSurface) =>
     capture('dob_added', { surface: pickEnum(surface, DOB_ADDED_SURFACES, 'edit_circle') }),
+
+  /**
+   * The empty Pending invitations page's "Enter an invite code" button was tapped. No properties:
+   * no ids, no counts, no text (mobile parity: `pending_invites_enter_code_tapped`).
+   */
+  pendingInvitesEnterCodeTapped: () => capture('pending_invites_enter_code_tapped', {}),
 
   firstRunAbandoned: (lastStep: FirstRunFunnelStep) =>
     capture('first_run_abandoned', { last_step: lastStep }),
@@ -1972,7 +2119,7 @@ export const Analytics = {
    */
   firstRunActionSelected: (
     circleId: string | undefined,
-    action: 'medication' | 'appointment' | 'invite' | 'emergency',
+    action: 'medication' | 'appointment' | 'task' | 'invite' | 'emergency',
     tier?: 'primary' | 'secondary'
   ) =>
     capture('first_run_action_selected', {

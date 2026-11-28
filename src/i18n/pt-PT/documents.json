@@ -64,7 +64,8 @@
   "edit": {
     "errors": {
       "labelRequired": "Introduza um nome para este documento."
-    }
+    },
+    "saveDocument": "Guardar documento"
   },
   "delete": {
     "title": "Eliminar documento?",

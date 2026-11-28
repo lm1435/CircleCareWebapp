@@ -275,7 +275,8 @@
       "someDoseTimesFailed_one": "Salvo, mas horários de dose não adicionados: {{count}} ({{times}}). Abra o medicamento e adicione novamente.",
       "someDoseTimesFailed_other": "Salvo, mas {{count}} horários de dose não puderam ser adicionados ({{times}}). Abra o medicamento e adicione-os novamente.",
       "photoUploadFailed": "O evento foi salvo, mas o envio da foto falhou. Você pode tentar adicionar a foto depois.",
-      "photoRemoveFailed": "As alterações foram salvas, mas não foi possível remover a foto. Tente novamente mais tarde."
+      "photoRemoveFailed": "As alterações foram salvas, mas não foi possível remover a foto. Tente novamente mais tarde.",
+      "saveAnyway": "Salvar mesmo assim"
     },
     "quietHoursDoseWarning": "Este horário está dentro do horário de silêncio, então nenhum lembrete será enviado nele. Você pode alterar o horário de silêncio em Configurações, na seção Horário de silêncio.",
     "pastTimeInline": "Começa na próxima dose. Este horário já passou hoje.",
@@ -390,7 +391,8 @@
         "message": "O que você digitou aqui não será salvo.",
         "confirm": "Descartar",
         "keep": "Continuar editando"
-      }
+      },
+      "requiredHint": "Adicione uma coisa para concluir a configuração. Você pode alterar depois."
     },
     "medicationPhoto": "Foto do medicamento",
     "photoRowTitle": "Adicionar uma foto",
@@ -475,7 +477,8 @@
     "errorSaving": "Não foi possível salvar sua nota. Tente novamente.",
     "errorOccurrenceRemoved": "Este evento foi removido do calendário para esse dia.",
     "noteCount_one": "Notas: {{count}}",
-    "noteCount_other": "{{count}} notas"
+    "noteCount_other": "{{count}} notas",
+    "saveNote": "Salvar nota"
   },
   "permissionDenied": "Você não tem permissão para fazer alterações neste círculo.",
   "today": "Hoje",

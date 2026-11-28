@@ -29,6 +29,15 @@ function setup(): { onSaved: ReturnType<typeof vi.fn>; qc: QueryClient } {
   return { onSaved, qc };
 }
 
+describe('RecipientDobDialog labels (design pass 1.4.4)', () => {
+  it('P: the save button reads "Save date of birth", never a bare "Save"', () => {
+    setup();
+    expect(screen.getByTestId('recipient-dob-save')).toHaveTextContent('Save date of birth');
+    expect(screen.getByRole('button', { name: 'Save date of birth' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
 describe('RecipientDobDialog save', () => {
   beforeEach(() => {
     calls.n = 0;

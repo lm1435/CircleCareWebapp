@@ -17,7 +17,8 @@
     "cancel": "Cancel",
     "nameSuccess": "Name updated.",
     "namePlaceholder": "Add your name",
-    "changePasswordHint": "To change your password, sign out and choose 'Forgot password?' on the sign-in page."
+    "changePasswordHint": "To change your password, sign out and choose 'Forgot password?' on the sign-in page.",
+    "saveName": "Save name"
   },
   "language": {
     "description": "Choose the language used across the app.",

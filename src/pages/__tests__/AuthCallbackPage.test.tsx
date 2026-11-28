@@ -331,7 +331,7 @@ describe('AuthCallbackPage', () => {
     renderCallback();
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    const loginLink = screen.getByRole('link', { name: 'Back to Sign In' });
+    const loginLink = screen.getByRole('link', { name: 'Back to sign in' });
     expect(loginLink).toHaveAttribute('href', '/login');
     expect(mockedPost).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -355,7 +355,7 @@ describe('AuthCallbackPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       "No problem — you can sign in whenever you're ready."
     );
-    expect(screen.getByRole('link', { name: 'Back to Sign In' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
     expect(mockedPost).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });

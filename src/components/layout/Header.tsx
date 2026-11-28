@@ -1,4 +1,7 @@
 import { useState, type ReactElement } from 'react';
+import { tipTargetProps } from '@/tips/targets';
+import { Analytics } from '@/lib/analytics';
+import { mainDestinationOf } from '@/lib/navTracking';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Avatar, ConfirmDialog, Icon, Skeleton } from '@/components/ui';
@@ -148,6 +151,7 @@ function CircleSwitcher(): ReactElement {
         onKeyDown={menu.onButtonKeyDown}
         aria-haspopup="menu"
         aria-expanded={menu.open}
+        {...tipTargetProps('care_back')}
         aria-label={
           current ? `${t('header.switchCircle')}: ${current.name}` : t('header.switchCircle')
         }
@@ -187,6 +191,11 @@ function CircleSwitcher(): ReactElement {
             role="menuitem"
             onClick={() => {
               menu.close();
+              // Navigation analytics: the person chose "All circles" (mobile's back arrow to the circle list).
+              Analytics.backToCirclesTapped({
+                fromLevelTab: mainDestinationOf(location.pathname),
+                circleCount: circles.length,
+              });
               // `fromSwitcher` tells /circles this arrival was deliberate, so it
               // skips the single-circle auto-redirect that would otherwise bounce
               // the user straight back into the circle they just left (Task 13).

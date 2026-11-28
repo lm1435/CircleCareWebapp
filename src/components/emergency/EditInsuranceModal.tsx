@@ -166,7 +166,7 @@ function EditInsuranceModalForm({
               {t('edit.cancel')}
             </Button>
             <Button type="submit" offlineKind="save" form="edit-insurance-form" variant="primary" loading={update.isPending}>
-              {t('edit.save')}
+              {t('edit.saveInsurance')}
             </Button>
           </div>
         }

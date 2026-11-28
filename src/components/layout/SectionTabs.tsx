@@ -1,6 +1,9 @@
 import type { ReactElement } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SegmentedControl, type SegmentedControlOption } from '@/components/ui';
+import { tipTargetProps } from '@/tips/targets';
+import { trackSubTab } from '@/lib/navTracking';
+import type { TipTargetId } from '@/tips/guides';
 
 /**
  * The Care/Health section switcher (spec §5.3; mobile's Care/Health top tab
@@ -38,9 +41,13 @@ export interface SectionTabsProps {
   /** Accessible name for the tablist (there is no visible label). */
   label: string;
   options: SegmentedControlOption[];
+  /** Tips: the guide control this strip is (the Care strip is `care_tabs`). */
+  tip?: TipTargetId;
+  /** Which sub-navigation this strip is, for navigation analytics. */
+  navLevel?: 'care_tab' | 'health_tab';
 }
 
-export function SectionTabs({ label, options }: SectionTabsProps): ReactElement | null {
+export function SectionTabs({ label, options, tip, navLevel }: SectionTabsProps): ReactElement | null {
   const { circleId } = useParams<{ circleId: string }>();
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -53,13 +60,14 @@ export function SectionTabs({ label, options }: SectionTabsProps): ReactElement 
   // control (the calendar's date nav, the task filters) follows it with little
   // or no top spacing of its own — without this the two touched.
   return (
-    <div className="px-5 pb-3 pt-1 xl:hidden">
+    <div className="px-5 pb-3 pt-1 xl:hidden" {...(tip ? tipTargetProps(tip) : {})}>
       <SegmentedControl
         label={label}
         value={current}
         focusOnMount={consumePendingTabFocus()}
         onChange={(value, meta) => {
           if (meta?.viaKeyboard) pendingTabFocus = true;
+          if (navLevel) trackSubTab(navLevel, value, pathname);
           navigate(`/circles/${circleId}/${value}`);
         }}
         options={options}

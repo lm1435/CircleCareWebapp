@@ -48,7 +48,8 @@
       "someDoseTimesFailed_one": "Guardado, mas horários de dose não adicionados: {{count}} ({{times}}). Abra o medicamento e adicione novamente.",
       "someDoseTimesFailed_other": "Guardado, mas {{count}} horários de dose não puderam ser adicionados ({{times}}). Abra o medicamento e adicione-os novamente.",
       "photoUploadFailed": "O evento foi guardado, mas o envio da fotografia falhou. Pode tentar adicionar a fotografia mais tarde.",
-      "photoRemoveFailed": "As alterações foram guardadas, mas não foi possível remover a fotografia. Tente novamente mais tarde."
+      "photoRemoveFailed": "As alterações foram guardadas, mas não foi possível remover a fotografia. Tente novamente mais tarde.",
+      "saveAnyway": "Guardar mesmo assim"
     },
     "quietHoursDoseWarning": "Este horário está dentro do horário de silêncio, então nenhum lembrete será enviado nele. Pode alterar o horário de silêncio em Definições, na secção Horário de silêncio.",
     "pastTimeInline": "Começa na próxima dose. Esta hora já passou hoje.",
@@ -72,7 +73,8 @@
       "discard": {
         "message": "O que escreveu aqui não será guardado.",
         "keep": "Continuar a editar"
-      }
+      },
+      "requiredHint": "Adicione uma coisa para concluir a configuração. Pode alterar mais tarde."
     },
     "simple": {
       "whatNeedsDoing": "O que é preciso fazer?",
@@ -141,7 +143,8 @@
     "delete": "Eliminar",
     "deleteTitle": "Eliminar nota",
     "deleteConfirm": "Eliminar esta nota? Isto não pode ser desfeito.",
-    "errorSaving": "Não foi possível guardar a sua nota. Tente novamente."
+    "errorSaving": "Não foi possível guardar a sua nota. Tente novamente.",
+    "saveNote": "Guardar nota"
   },
   "permissionDenied": "Não tem permissão para fazer alterações neste círculo.",
   "eventTypes": {

@@ -286,5 +286,115 @@
     "notice_other": "{{count}} Änderungen konnten nicht gespeichert werden",
     "retry": "Erneut versuchen",
     "lost": "Diese wurden nicht gespeichert, bevor die App geschlossen wurde. Bitte prüfen Sie sie und wiederholen Sie sie."
+  },
+  "appFirst": {
+    "reason": "Erinnerungen und Benachrichtigungen erreichen Sie nur in der App.",
+    "getApp": "App laden",
+    "getAppToJoin": "App laden und beitreten",
+    "openApp": "App öffnen",
+    "continueWeb": "Stattdessen im Browser fortfahren",
+    "codeLabel": "Ihr Einladungscode",
+    "copyCode": "Code kopieren",
+    "codeCopied": "Code kopiert",
+    "codeHint": "Öffnen Sie die App und wählen Sie „Ich habe einen Einladungscode“.",
+    "dismiss": "Jetzt nicht",
+    "qrTitle": "App auf dem Smartphone laden",
+    "qrBody": "Scannen Sie dies mit der Kamera Ihres Smartphones.",
+    "qrAlt": "QR-Code, der die Download-Seite von CircleCare öffnet"
+  },
+  "tips": {
+    "progress": "{{index}} von {{total}}",
+    "a11y": {
+      "card": "Tipp, {{index}} von {{total}}"
+    },
+    "next": "Weiter",
+    "done": "Fertig",
+    "skip": "Tipps überspringen",
+    "switch": {
+      "label": "Tipps",
+      "hint": "Kurze Hinweise unterwegs"
+    },
+    "medName": {
+      "title": "Name des Medikaments",
+      "body": "Geben Sie hier den Namen ein."
+    },
+    "medTime": {
+      "title": "Uhrzeit",
+      "body": "Wählen Sie, wann es eingenommen wird."
+    },
+    "reminders": {
+      "title": "Erinnerungen",
+      "body": "Zeigt, wer wann erinnert wird."
+    },
+    "apptTitle": {
+      "title": "Termin",
+      "body": "Geben Sie ein, worum es geht, oder wählen Sie unten eine Vorlage."
+    },
+    "apptWhen": {
+      "title": "Wann",
+      "body": "Wählen Sie Tag und Uhrzeit."
+    },
+    "taskTitle": {
+      "title": "Aufgabe",
+      "body": "Geben Sie ein, was zu tun ist."
+    },
+    "taskWhen": {
+      "title": "Wann",
+      "body": "Wählen Sie den Tag, an dem sie fällig ist."
+    },
+    "taken": {
+      "title": "Eingenommen",
+      "body": "Tippen Sie, wenn {{name}} diese Dosis genommen hat.",
+      "bodySelf": "Tippen Sie, wenn Sie diese Dosis genommen haben."
+    },
+    "allOfToday": {
+      "title": "Alles von heute",
+      "body": "Alles, was heute fällig ist."
+    },
+    "inbox": {
+      "title": "Posteingang",
+      "body": "Erinnerungen und Neuigkeiten aus dem Kreis."
+    },
+    "tabToday": {
+      "title": "Heute",
+      "body": "Was heute fällig ist."
+    },
+    "tabCare": {
+      "title": "Pflege",
+      "body": "Kalender, Medikamente, Aufgaben und Notizen."
+    },
+    "tabNew": {
+      "title": "Neu",
+      "body": "Medikament, Termin, Aufgabe oder Notiz hinzufügen."
+    },
+    "tabHealth": {
+      "title": "Gesundheit",
+      "body": "Vitalwerte, medizinische Angaben und Dokumente."
+    },
+    "tabAsk": {
+      "title": "Fragen",
+      "body": "Stellen Sie eine Frage zur Pflege von {{name}}.",
+      "bodySelf": "Stellen Sie eine Frage zu Ihrer Pflege."
+    },
+    "careTabs": {
+      "title": "Kalender, Medikamente, Aufgaben, Notizen",
+      "body": "Tippen Sie zum Wechseln."
+    },
+    "careScope": {
+      "title": "Terminplan und Schichten",
+      "body": "Der Terminplan zeigt, was fällig ist. Schichten zeigt, wer übernimmt."
+    },
+    "careRange": {
+      "title": "Tag, Woche, Monat",
+      "body": "Wählen Sie, wie viel Sie sehen."
+    },
+    "careAdd": {
+      "title": "Hinzufügen",
+      "body": "Fügen Sie dem Kalender etwas hinzu."
+    },
+    "careCircles": {
+      "title": "Kreise",
+      "body": "Wechseln Sie den Kreis oder sehen Sie alle Ihre Kreise."
+    }
   }
 }

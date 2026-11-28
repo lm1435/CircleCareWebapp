@@ -324,7 +324,7 @@ test.describe('save failures', () => {
         const first = page.locator('#profile-first-name');
         await actInPlace(page, first, () => first.fill(uniqueLabel('TPO').slice(0, 40)), PROFILE_FOCUS_NUDGE_PX);
         const injected = await failRequest(page, 'PATCH', '/api/users/me', { status: 500, times: 1 });
-        const save = page.getByRole('button', { name: 'Save', exact: true }).first();
+        const save = page.getByRole('button', { name: 'Save name', exact: true }).first();
         await actInPlace(page, save, () => save.click(), PROFILE_FOCUS_NUDGE_PX);
         await injected.expectHits(1);
         await assertInlineError(page, errorToast(page, "Couldn't save your changes. Please try again."), '#profile-first-name', `${vp.label}] [ProfilePage`);

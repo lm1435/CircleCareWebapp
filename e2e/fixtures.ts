@@ -115,8 +115,57 @@ export interface WorkerFixtures {
   analyticsServerGuard: void;
 }
 
+export interface TestOptions {
+  /**
+   * First-time TIPS (src/tips) are OFF in every browser context a spec opens, so a spec that is about something
+   * else is never interrupted by a tip card. The mechanism is the app's own e2e override,
+   * `localStorage['cc:tips:force'] = 'off'` (src/tips/tipsStore.ts), set before any page script runs, on the
+   * default `context` AND on contexts a spec opens itself with `browser.newContext()` / `browser.newPage()` (a
+   * second member, an anonymous visitor). A spec that tests tips opts out for the whole file with
+   * `test.use({ tipsOff: false })` and turns tips on for its account with `PATCH /api/users/me/tips`
+   * (e2e/tips.ts `enableTips`).
+   */
+  tipsOff: boolean;
+}
+
+const TIPS_OFF_SCRIPT = (): void => {
+  try {
+    window.localStorage.setItem('cc:tips:force', 'off');
+  } catch {
+    // storage unavailable: nothing to override
+  }
+};
+
 function buildTest(resolveSlot: (workerInfo: WorkerInfo) => string) {
-  return base.extend<object, WorkerFixtures>({
+  return base.extend<object, WorkerFixtures & TestOptions>({
+    tipsOff: [true, { scope: 'worker', option: true }],
+    browser: [
+      async ({ browser, tipsOff }, use) => {
+        if (!tipsOff) {
+          await use(browser);
+          return;
+        }
+        const origNewContext = browser.newContext.bind(browser);
+        const origNewPage = browser.newPage.bind(browser);
+        const wrapped = Object.create(browser) as typeof browser;
+        wrapped.newContext = async (...args: Parameters<typeof origNewContext>) => {
+          const ctx = await origNewContext(...args);
+          await ctx.addInitScript(TIPS_OFF_SCRIPT);
+          return ctx;
+        };
+        wrapped.newPage = async (...args: Parameters<typeof origNewPage>) => {
+          const ctx = await wrapped.newContext(...(args as Parameters<typeof origNewContext>));
+          return ctx.newPage();
+        };
+        await use(wrapped);
+      },
+      { scope: 'worker' },
+    ],
+    context: async ({ context, tipsOff }, use) => {
+      if (tipsOff) await context.addInitScript(TIPS_OFF_SCRIPT);
+      await use(context);
+    },
+
     persona: ['premiumOwner', { scope: 'worker', option: true }],
 
     analyticsServerGuard: [

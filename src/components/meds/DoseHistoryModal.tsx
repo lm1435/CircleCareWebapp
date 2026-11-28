@@ -32,6 +32,12 @@ export interface DoseHistoryModalProps {
   name: string;
   timezone: string;
   canEdit: boolean;
+  /**
+   * The empty log's next step (design pass 1.4.4): the SAME handler as the medication's own
+   * "Gave a dose" button. Shown only to a member who can edit AND when the caller can start a dose
+   * from here; a view-only member sees the calm empty message and nothing to tap.
+   */
+  onGive?: () => void;
   onClose: () => void;
 }
 
@@ -46,6 +52,7 @@ export function DoseHistoryModal({
   name,
   timezone,
   canEdit,
+  onGive,
   onClose,
 }: DoseHistoryModalProps): ReactElement {
   const { t, i18n } = useTranslation(['meds', 'common']);
@@ -169,6 +176,16 @@ export function DoseHistoryModal({
         <div className="text-center" data-testid="dose-history-empty">
           <p className="m-0 font-medium text-ink">{t('asNeeded.history.empty')}</p>
           <p className="m-0 mt-1 text-sm text-ink-3">{t('asNeeded.history.emptyHint')}</p>
+          {canEdit && onGive && (
+            <Button
+              className="mt-4"
+              onClick={onGive}
+              offlineKind="mark"
+              data-testid="dose-history-give"
+            >
+              {t('asNeeded.card.give')}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex flex-col gap-5">

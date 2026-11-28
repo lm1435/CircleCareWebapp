@@ -308,6 +308,8 @@ test.describe('dose times are unique (owner 2026-11-11, iOS 1.4.1 screenshot)', 
 
     // The screenshot: Bedtime on, then "Other…" 9:00 AM twice.
     const bedtime = chips.getByRole('checkbox', { name: /Bedtime$/ });
+    // Let the dialog's open animation finish first: a scaled box at the first read is the sub-pixel noise below.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     const widthBefore = (await bedtime.boundingBox())?.width;
     await bedtime.click();
     // One dose: the mark turns to a check in the same slot (the chip keeps its width); the note invites a second.

@@ -6,6 +6,9 @@ import { StoreBadges } from '@/components/layout/StoreBadges';
 import { TEXT_CLASS } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
 import { Analytics } from '@/lib/analytics';
+import { useDeviceKind } from '@/hooks/useDeviceKind';
+import { recordAppFirstDismissed } from '@/lib/appFirst';
+import { DesktopQrCard } from '@/components/appFirst/DesktopQrCard';
 import { firstRunFunnel, getFirstRunPath } from '@/lib/firstRunFunnel';
 import {
   clearPendingInviteeWelcome,
@@ -35,10 +38,13 @@ interface WelcomeItem {
  */
 export default function InviteeWelcomePage(): ReactElement {
   const { t } = useTranslation('invite');
+  const { t: tc } = useTranslation('common');
   const { circleId = '' } = useParams<{ circleId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
   const userId = user?.id;
+  const device = useDeviceKind();
+  const phoneOrTablet = device.kind !== 'desktop';
 
   // Read once at mount (render-safe peek); it is cleared in the effect below, so
   // StrictMode's double render never loses it and a reload finds nothing.
@@ -61,6 +67,12 @@ export default function InviteeWelcomePage(): ReactElement {
     clearPendingInviteeWelcome(userId, circleId);
     Analytics.inviteeWelcomeViewed(welcome.role, items.length);
     Analytics.getAppPromptViewed('invitee_welcome');
+    // APP FIRST: this is the join's first screen, so the strengthened prompt below counts as the panel's showing
+    // (Today's panel then waits a week instead of repeating it straight away).
+    if (phoneOrTablet) {
+      Analytics.appFirstShown({ surface: 'post_join', platform: device.platform });
+      recordAppFirstDismissed(userId);
+    }
     if (inFirstRun) firstRunFunnel.viewed('invitee_welcome');
     headingRef.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires once per mount
@@ -129,12 +141,30 @@ export default function InviteeWelcomePage(): ReactElement {
           <h2 id="invitee-get-app" className="m-0 text-base font-semibold text-ink">
             {t('welcome.getAppTitle')}
           </h2>
-          <p className="m-0 text-sm text-ink-2">{t('welcome.getAppBody')}</p>
+          {/* Phone or tablet: the one concrete reason, and only this device's store. Desktop: the body as before,
+              plus the QR card below. */}
+          <p className="m-0 text-sm text-ink-2">
+            {phoneOrTablet ? tc('appFirst.reason') : t('welcome.getAppBody')}
+          </p>
           <StoreBadges
             layout="row"
-            onStoreClick={(store) => Analytics.getAppPromptTapped('invitee_welcome', store)}
+            only={
+              phoneOrTablet && (device.platform === 'ios' || device.platform === 'android')
+                ? device.platform
+                : undefined
+            }
+            onStoreClick={(store) => {
+              Analytics.getAppPromptTapped('invitee_welcome', store);
+              if (phoneOrTablet) {
+                Analytics.appFirstStoreTapped({
+                  surface: 'post_join',
+                  store: store === 'android' ? 'play' : 'app_store',
+                });
+              }
+            }}
           />
         </section>
+        {!phoneOrTablet && <DesktopQrCard />}
       </Card>
     </div>
   );

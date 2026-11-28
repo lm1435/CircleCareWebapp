@@ -16,7 +16,7 @@ import { Icon } from './Icon';
  * in ms. Both are comma lists (one entry per transitioned property); an empty
  * or unparseable value — jsdom, `motion-reduce:transition-none` — is 0.
  */
-function longestTransitionMs(style: CSSStyleDeclaration): number {
+export function longestTransitionMs(style: CSSStyleDeclaration): number {
   const toMs = (v: string): number => {
     const n = parseFloat(v);
     if (!Number.isFinite(n)) return 0;
@@ -31,7 +31,7 @@ function longestTransitionMs(style: CSSStyleDeclaration): number {
  * Slack added to the fallback timer past the computed transition length, so
  * the real `transitionend` wins whenever it fires at all.
  */
-const SETTLE_FALLBACK_SLACK_MS = 100;
+export const SETTLE_FALLBACK_SLACK_MS = 100;
 
 export interface AccordionProps {
   /**

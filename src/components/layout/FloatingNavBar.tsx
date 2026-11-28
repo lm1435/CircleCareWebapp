@@ -5,6 +5,9 @@ import { Icon, type IconName } from '@/components/ui';
 import type { AiNavState } from '@/lib/aiAccess';
 import { useIsOffline } from '@/hooks/useIsOffline';
 import { blockOfflineWrite, offlineDisabledProps } from '@/lib/offlineWrite';
+import { tipTargetProps } from '@/tips/targets';
+import { trackActionTap, trackMainTap } from '@/lib/navTracking';
+import type { TipTargetId } from '@/tips/guides';
 
 /**
  * Mobile `FLOATING_NAVBAR_HEIGHT` (64 phone / 72 tablet). Published to the
@@ -54,11 +57,20 @@ interface TabCellProps {
   icon: IconName;
   iconActive: IconName;
   label: string;
+  tip?: TipTargetId;
+  /** The person clicked this cell (never fired by a route change). */
+  onTap?: () => void;
 }
 
-function TabCell({ to, active, icon, iconActive, label }: TabCellProps): ReactElement {
+function TabCell({ to, active, icon, iconActive, label, tip, onTap }: TabCellProps): ReactElement {
   return (
-    <Link to={to} aria-current={active ? 'page' : undefined} className={CELL}>
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className={CELL}
+      onClick={onTap}
+      {...(tip ? tipTargetProps(tip) : {})}
+    >
       {active && <span aria-hidden="true" className={ACTIVE_DOT} />}
       <Icon name={active ? iconActive : icon} size="chrome" />
       <span className={`${LABEL} ${active ? 'text-ink' : 'text-ink-2'}`}>{label}</span>
@@ -145,6 +157,8 @@ export function FloatingNavBar({
         icon="today-outline"
         iconActive="today"
         label={t('nav.home')}
+        tip="tab_today"
+        onTap={() => trackMainTap('today', pathname)}
       />
       <TabCell
         to={`${base}/calendar`}
@@ -152,6 +166,8 @@ export function FloatingNavBar({
         icon="clipboard-outline"
         iconActive="clipboard"
         label={t('nav.careShort')}
+        tip="tab_care"
+        onTap={() => trackMainTap('care', pathname)}
       />
 
       <button
@@ -160,9 +176,11 @@ export function FloatingNavBar({
         aria-expanded={addOpen}
         aria-disabled={!canCreate}
         disabled={!canCreate}
+        {...tipTargetProps('tab_new')}
         // Offline: the menu does not open; a press explains (lib/offlineWrite.ts).
         onClick={() => {
           if (!addOpen && blockOfflineWrite('change')) return;
+          if (!addOpen) trackActionTap('new', pathname);
           onToggleAdd();
         }}
         {...offlineDisabledProps(offline && canCreate)}
@@ -186,6 +204,8 @@ export function FloatingNavBar({
         icon="medical-outline"
         iconActive="medical"
         label={t('nav.healthShort')}
+        tip="tab_health"
+        onTap={() => trackMainTap('health', pathname)}
       />
 
       {/* The assistant is a modal, not a route, so it can never be the router's
@@ -197,11 +217,19 @@ export function FloatingNavBar({
           is still resolving — see `assistantAccess` above. */}
       <button
         type="button"
-        onClick={inert ? undefined : onOpenAssistant}
+        onClick={
+          inert
+            ? undefined
+            : () => {
+                trackActionTap('ask', pathname);
+                onOpenAssistant();
+              }
+        }
         aria-expanded={assistantOpen}
         aria-disabled={inert}
         disabled={inert}
         data-ai-state={assistantAccess}
+        {...tipTargetProps('tab_ask')}
         className={`${CELL}${inert ? ' opacity-50' : ''}`}
       >
         {assistantOpen && <span aria-hidden="true" className={ACTIVE_DOT} />}

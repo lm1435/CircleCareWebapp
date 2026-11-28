@@ -1,0 +1,29 @@
+import { apiClient } from '@/lib/api';
+
+/** The ONE place the Tips write path lives (backend: routes/users.ts `PATCH /me/tips`). */
+export const TIPS_PATH = '/users/me/tips';
+
+export type TipsSeenValue = 'done' | 'skipped';
+export type TipsSeenMap = Record<string, TipsSeenValue>;
+
+export interface TipsPatch {
+  enabled?: boolean;
+  seen?: TipsSeenMap;
+  reset_skipped?: boolean;
+}
+
+export interface TipsState {
+  tips_enabled: boolean;
+  tips_seen: TipsSeenMap;
+  tips_row_until: string | null;
+}
+
+interface TipsEnvelope {
+  data: TipsState;
+}
+
+/** PATCH the Tips switch / per-guide progress. The client interceptor already resends a no-answer failure. */
+export async function patchTips(body: TipsPatch): Promise<TipsState> {
+  const response = (await apiClient.patch(TIPS_PATH, body)) as unknown as TipsEnvelope;
+  return response.data;
+}

@@ -24,7 +24,7 @@ const DRAFT_ENTRIES = (page: Page): Promise<string[]> =>
 
 async function gotoEmergency(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info', level: 1 })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info', level: 1 })).toBeVisible({ timeout: 20_000 });
 }
 
 async function openAddContact(page: Page): Promise<ReturnType<Page['getByRole']>> {
@@ -72,7 +72,7 @@ test('PK9: an emergency-contact draft from circle A is never restored into circl
     code: 'UNAUTHORIZED',
     times: 1,
   });
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
   await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
   await refresh.dispose();
   await write.dispose();

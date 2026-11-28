@@ -275,7 +275,8 @@
       "someDoseTimesFailed_one": "Saved, but {{count}} dose time could not be added ({{times}}). Open the medication and add it again.",
       "someDoseTimesFailed_other": "Saved, but {{count}} dose times could not be added ({{times}}). Open the medication and add them again.",
       "photoUploadFailed": "Event saved but photo upload failed. You can try adding the photo later.",
-      "photoRemoveFailed": "Changes saved, but the photo could not be removed. Try again later."
+      "photoRemoveFailed": "Changes saved, but the photo could not be removed. Try again later.",
+      "saveAnyway": "Save anyway"
     },
     "quietHoursDoseWarning": "This time is during quiet hours, so no reminder will be sent then. You can change quiet hours in Settings, under Quiet hours.",
     "pastTimeInline": "Starts with the next dose. This time has already passed today.",
@@ -390,7 +391,8 @@
         "message": "What you typed here won't be saved.",
         "confirm": "Discard",
         "keep": "Keep editing"
-      }
+      },
+      "requiredHint": "Add one thing to finish setting up. You can change it later."
     },
     "medicationPhoto": "Medication photo",
     "photoRowTitle": "Add a photo",
@@ -475,7 +477,8 @@
     "errorSaving": "Couldn't save your note. Please try again.",
     "errorOccurrenceRemoved": "This event was removed from the calendar for that day.",
     "noteCount_one": "{{count}} note",
-    "noteCount_other": "{{count}} notes"
+    "noteCount_other": "{{count}} notes",
+    "saveNote": "Save note"
   },
   "permissionDenied": "You don't have permission to make changes in this circle.",
   "today": "Today",

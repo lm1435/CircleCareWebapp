@@ -109,7 +109,7 @@ async function submitAndClose(page: Page, dialog: Locator, buttonName: string | 
     .waitFor({ state: 'visible', timeout: 2_000 })
     .then(() => true)
     .catch(() => false);
-  if (shown) await notice.getByRole('button', { name: /^(Continue|Continuar)$/ }).click();
+  if (shown) await notice.getByRole('button', { name: /^(Save anyway|Guardar de todos modos)$/ }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 }
 

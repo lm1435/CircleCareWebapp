@@ -52,6 +52,8 @@ import { DataExportSection } from '@/components/profile/DataExportSection';
 import { ThemePreferenceSelector } from '@/components/profile/ThemePreferenceSelector';
 import { SettingsList, type SettingsListGroup } from '@/components/profile/SettingsList';
 import { isSettingsPage, settingsPath, type SettingsPage } from '@/lib/settingsSections';
+import { setTipsEnabled, useTipsStore } from '@/tips/tipsStore';
+import { useTipsAccountFeed } from '@/tips/TipsProvider';
 import { isDarkModeEnabled, useThemeStore } from '@/lib/theme';
 import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus';
 import { useEffectivePremium } from '@/hooks/useEffectivePremium';
@@ -162,6 +164,12 @@ function formatQuietEnd(value: string, cycle: HourCycle): string {
 
 export default function ProfilePage(): ReactElement {
   const { t } = useTranslation('profile');
+  const { t: tCommon } = useTranslation('common');
+  // The Profile pages are standalone (outside AppLayout's TipsProvider): feed the tips store here too, so a fresh load
+  // of /profile/tips has the account's state.
+  useTipsAccountFeed();
+  const tipsSupported = useTipsStore((st) => st.supported);
+  const tipsOn = useTipsStore((st) => st.enabled);
   const navigate = useNavigate();
   const location = useLocation();
   // Design pass 2026-11-08: `/profile` is the header + four grouped lists of rows;
@@ -574,6 +582,7 @@ export default function ProfilePage(): ReactElement {
     language: t('sections.language'),
     units: t('settingsList.rows.units'),
     timezone: t('account.timezone'),
+    tips: tCommon('tips.switch.label'),
     privacy: t('settingsList.rows.privacySecurity'),
     data: t('dataExport.cta'),
     account: t('sections.account'),
@@ -718,6 +727,16 @@ export default function ProfilePage(): ReactElement {
           value: timezoneValue,
           to: settingsPath('timezone'),
         },
+        ...(tipsSupported
+          ? [
+              {
+                id: 'tips' as const,
+                label: pageTitles.tips,
+                value: tipsOn ? undefined : offLabel,
+                to: settingsPath('tips'),
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -888,7 +907,7 @@ export default function ProfilePage(): ReactElement {
                       offlineKind="save"
                       disabled={saveName.isPending || updateProfile.isPending}
                     >
-                      {t('account.save')}
+                      {t('account.saveName')}
                     </Button>
                     <Button
                       variant="ghost"
@@ -1170,6 +1189,23 @@ export default function ProfilePage(): ReactElement {
               ]}
             />
           </SettingsCard>
+        ) : null}
+
+        {/* ── Tips (first-time pointers; the same switch as Today's Tips row) ─────── */}
+        {section === 'tips' && tipsSupported ? (
+          <SettingsSheetSection>
+            <SheetRow>
+              <div className="w-full">
+                <Toggle
+                  id="profile-tips-switch"
+                  checked={tipsOn}
+                  onChange={(next) => setTipsEnabled(next, 'settings')}
+                  label={tCommon('tips.switch.label')}
+                  hint={tCommon('tips.switch.hint')}
+                />
+              </div>
+            </SheetRow>
+          </SettingsSheetSection>
         ) : null}
 
         {/* ── Appearance (System / Light / Dark) ─────────────────────────── */}

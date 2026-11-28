@@ -72,7 +72,7 @@ async function loggedInPage(
   await cookieLogin(context, account, baseURL);
   const page = await context.newPage();
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
   return { context, page };
 }
 
@@ -125,14 +125,14 @@ test('same section: the second caregiver is refused, sees the latest, and re-doe
     // B adds an allergy and saves first.
     await addAllergy(dialogB, 'FromB');
     const savedB = B.page.waitForResponse(PUT_RE(w.circleId));
-    await dialogB.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialogB.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
     expect((await savedB).status()).toBe(200);
     await expect(dialogB).toBeHidden({ timeout: 20_000 });
 
     // A (stale) adds a different one and saves: refused.
     await addAllergy(dialogA, 'FromA');
     const refusedA = A.page.waitForResponse(PUT_RE(w.circleId));
-    await dialogA.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialogA.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
     const res = await refusedA;
     expect(res.status(), 'the stale save is refused').toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('EMERGENCY_INFO_CHANGED');
@@ -148,7 +148,7 @@ test('same section: the second caregiver is refused, sees the latest, and re-doe
     // A makes the change again: it saves, and BOTH edits are on the server.
     await addAllergy(dialogA, 'FromA');
     const savedA = A.page.waitForResponse(PUT_RE(w.circleId));
-    await dialogA.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialogA.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
     expect((await savedA).status()).toBe(200);
     await expect(dialogA).toBeHidden({ timeout: 20_000 });
     expect((await serverInfo(w.ownerSession, w.circleId)).allergies).toEqual(['Seeded', 'FromB', 'FromA']);
@@ -172,14 +172,14 @@ test('different sections: both caregivers save, no false conflict', async ({ bro
     const dialogB = await openMedical(B.page);
     await addAllergy(dialogB, 'FromB');
     const savedB = B.page.waitForResponse(PUT_RE(w.circleId));
-    await dialogB.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialogB.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
     expect((await savedB).status()).toBe(200);
     await expect(dialogB).toBeHidden({ timeout: 20_000 });
 
     // A's contact edit is a different section: accepted.
     await dialogA.locator('#contact-name').fill('Ana Renamed');
     const savedA = A.page.waitForResponse(PUT_RE(w.circleId));
-    await dialogA.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialogA.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
     expect((await savedA).status(), 'a save to a different section is not a conflict').toBe(200);
     await expect(dialogA).toBeHidden({ timeout: 20_000 });
     await expect(A.page.getByText(/Someone else updated this/)).toHaveCount(0);

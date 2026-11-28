@@ -192,7 +192,13 @@ test.describe('Save is always visible on the add form', () => {
       // that scrolled with the form would move by hundreds of px.
       expect(Math.abs(after.y - before.y)).toBeLessThan(2);
       const footerTop = (await box(dialog.locator('[data-modal-footer]'))).y;
-      const lastField = form.locator('input:visible, textarea:visible, select:visible, button:visible').last();
+      // A collapsed "More details" panel is `inert` and clipped to zero height (design pass 1.4.4: it
+      // animates open instead of `hidden`), so its fields are not on screen: skip anything inside one.
+      const lastField = form
+        .locator(
+          'input:visible:not([inert] *), textarea:visible:not([inert] *), select:visible:not([inert] *), button:visible:not([inert] *)'
+        )
+        .last();
       const last = await box(lastField);
       expect(last.y + last.height, 'last control ends above the footer').toBeLessThanOrEqual(footerTop);
 

@@ -133,6 +133,28 @@ describe('emergency modals — null info guard', () => {
   });
 });
 
+// Design pass 1.4.4: a button that commits a write names what it saves (never a bare "Save").
+describe('emergency modals — submit labels name the object', () => {
+  const cases: [string, (info: EmergencyInfo | null) => ReactElement, string][] = [
+    ['EditContactModal', (i) => <EditContactModal circleId={CIRCLE_ID} info={i} onClose={vi.fn()} />, 'Save contact'],
+    ['EditDoctorModal', (i) => <EditDoctorModal circleId={CIRCLE_ID} info={i} target={0} onClose={vi.fn()} />, 'Save doctor'],
+    ['EditInsuranceModal', (i) => <EditInsuranceModal circleId={CIRCLE_ID} info={i} onClose={vi.fn()} />, 'Save insurance'],
+    ['EditMedicalInfoModal', (i) => <EditMedicalInfoModal circleId={CIRCLE_ID} info={i} onClose={vi.fn()} />, 'Save medical info'],
+  ];
+
+  it.each(cases)('P: %s submit reads "%s"', (_name, make, label) => {
+    render(wrap(make(baseInfo)));
+    const dialog = screen.getByRole('dialog');
+    const submit = within(dialog).getByRole('button', { name: label });
+    expect(submit).toHaveAttribute('type', 'submit');
+  });
+
+  it.each(cases)('N: %s has no bare "Save" button', (_name, make) => {
+    render(wrap(make(baseInfo)));
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
 // Modal footer convention (M4): required fields must go through TextField's
 // `required` prop (which renders the shared RequiredMarker: a visible red
 // aria-hidden asterisk, and sets aria-required on the control) rather than
@@ -197,7 +219,7 @@ describe('EditDoctorModal — add a doctor', () => {
 
     fireEvent.change(screen.getByLabelText(/^Name \*/), { target: { value: 'Dr. Lee' } });
     fireEvent.change(screen.getByLabelText('Specialty'), { target: { value: 'Oncology' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -230,7 +252,7 @@ describe('EditDoctorModal — add a doctor', () => {
       )
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     expect(mockUpdate).not.toHaveBeenCalled();
     const nameInput = screen.getByLabelText(/^Name \*/) as HTMLInputElement;
@@ -246,7 +268,7 @@ describe('EditDoctorModal — add a doctor', () => {
     );
 
     fireEvent.change(screen.getByLabelText(/^Name \*/), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(screen.getByText("Please enter the doctor's name.")).toBeInTheDocument();
@@ -261,7 +283,7 @@ describe('EditDoctorModal — add a doctor', () => {
     );
 
     fireEvent.change(screen.getByLabelText(/^Name \*/), { target: { value: 'Dr. Chen' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     const [, body] = mockUpdate.mock.calls[0];
@@ -289,7 +311,7 @@ describe('EditDoctorModal — edit through /providers (stable ids)', () => {
     render(wrap(<EditDoctorModal circleId={CIRCLE_ID} info={withIds} target={0} onClose={onClose} />));
 
     fireEvent.change(screen.getByLabelText('Specialty'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -305,7 +327,7 @@ describe('EditDoctorModal — edit through /providers (stable ids)', () => {
   it('the primary doctor is PATCHed by primary_doctor_id', async () => {
     render(wrap(<EditDoctorModal circleId={CIRCLE_ID} info={withIds} target="primary" onClose={vi.fn()} />));
     fireEvent.change(screen.getByLabelText(/^Name \*/), { target: { value: 'Dr. Chen' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
     expect(mockPatch.mock.calls[0][1]).toBe(PRIMARY_ID);
     expect(mockPatch.mock.calls[0][2]).toMatchObject({ name: 'Dr. Chen', specialty: 'GP' });
@@ -316,7 +338,7 @@ describe('EditDoctorModal — edit through /providers (stable ids)', () => {
     mockPatch.mockRejectedValue({ success: false, error: { code: 'PROVIDER_ARCHIVED' } });
     const onClose = vi.fn();
     render(wrap(<EditDoctorModal circleId={CIRCLE_ID} info={withIds} target={0} onClose={onClose} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -329,14 +351,14 @@ describe('EditDoctorModal — edit through /providers (stable ids)', () => {
         wrap(<EditDoctorModal circleId={CIRCLE_ID} info={baseInfo} target={undefined} onClose={onClose} />)
       );
       fireEvent.change(screen.getByLabelText(/^Name \*/), { target: { value: 'Dr. Lee' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
       await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
       // Still open, still typed, and a second press goes out (the guard was released).
       expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByLabelText(/^Name \*/)).toHaveValue('Dr. Lee');
       mockCreate.mockResolvedValueOnce({ provider: SAVED_PROVIDER, providers: [SAVED_PROVIDER] });
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
       await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
       unmount();
     }
@@ -344,7 +366,7 @@ describe('EditDoctorModal — edit through /providers (stable ids)', () => {
 
   it('a doctor with no id in the snapshot still takes the legacy array PUT (older backend)', async () => {
     render(wrap(<EditDoctorModal circleId={CIRCLE_ID} info={baseInfo} target={0} onClose={vi.fn()} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockPatch).not.toHaveBeenCalled();
     expect(Object.keys(mockUpdate.mock.calls[0][1])).toEqual(['additional_doctors']);
@@ -376,7 +398,7 @@ describe('EditContactModal — relationship quick-fill chips vs manual entry', (
     expect(screen.getByLabelText(/^Relationship \*/)).toHaveValue('Daughter');
     expect(screen.getByRole('radio', { name: 'Daughter' })).toBeChecked();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     const [, body] = mockUpdate.mock.calls[0];
     expect(Object.keys(body)).toEqual(['emergency_contacts']);
@@ -401,7 +423,7 @@ describe('EditContactModal — relationship quick-fill chips vs manual entry', (
       expect(chip).not.toBeChecked();
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].emergency_contacts?.[0]).toMatchObject({
       relationship: 'Niece',
@@ -435,7 +457,7 @@ describe('EditContactModal — relationship quick-fill chips vs manual entry', (
     expect(screen.getByRole('radio', { name: 'Friend' })).toBeChecked();
 
     // The field is still populated, so save proceeds normally.
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].emergency_contacts?.[0]).toMatchObject({
       relationship: 'Friend',
@@ -463,7 +485,7 @@ describe('EditDoctorModal — specialty quick-fill chips vs manual entry', () =>
     expect(screen.getByLabelText('Specialty')).toHaveValue('Cardiologist');
     expect(screen.getByRole('radio', { name: 'Cardiologist' })).toBeChecked();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     const [, body] = mockCreate.mock.calls[0];
     expect(body).toMatchObject({
@@ -486,7 +508,7 @@ describe('EditDoctorModal — specialty quick-fill chips vs manual entry', () =>
       expect(chip).not.toBeChecked();
     }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0][1]).toMatchObject({
       specialty: 'Sports Medicine',
@@ -518,7 +540,7 @@ describe('EditDoctorModal — specialty quick-fill chips vs manual entry', () =>
     expect(screen.getByLabelText('Specialty')).toHaveValue('Oncologist');
     expect(screen.getByRole('radio', { name: 'Oncologist' })).toBeChecked();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     const [, body] = mockCreate.mock.calls[0];
     expect(body.name).toBe('Dr. Lee');
@@ -550,7 +572,7 @@ describe('EditMedicalInfoModal — tag arrays via TagInput', () => {
     fireEvent.change(conditionsInput, { target: { value: 'Chronic migraines, aura' } });
     fireEvent.keyDown(conditionsInput, { key: 'Enter' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     const [, body] = mockUpdate.mock.calls[0];
@@ -568,13 +590,13 @@ describe('EditMedicalInfoModal — tag arrays via TagInput', () => {
     // Seeded 'O+' is checked; switch to AB-.
     expect(screen.getByRole('radio', { name: 'O+' })).toBeChecked();
     fireEvent.click(screen.getByRole('radio', { name: 'AB-' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].blood_type).toBe('AB-');
 
     // Deselect: clicking the now-selected chip clears it → null persists the clear.
     fireEvent.click(screen.getByRole('radio', { name: 'AB-' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
     expect(mockUpdate.mock.calls[1][1].blood_type).toBeNull();
   });
@@ -585,7 +607,7 @@ describe('EditMedicalInfoModal — tag arrays via TagInput', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Penicillin' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Peanuts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Hypertension' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     const [, body] = mockUpdate.mock.calls[0];
@@ -696,7 +718,7 @@ describe('emergency modals — double submit', () => {
     // the hook's onError), so a still-claimed guard can only mean a missing
     // release, not a race with this test.
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy', 'true')
+      expect(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ })).not.toHaveAttribute('aria-busy', 'true')
     );
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -738,7 +760,7 @@ describe('emergency modals — phone country_code', () => {
     expect(screen.getByLabelText('Country code')).toHaveValue('MX');
 
     fireEvent.change(screen.getByLabelText(/^Name \*/), { target: { value: 'Dra. Garza' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].additional_doctors?.[0]).toEqual({
@@ -754,7 +776,7 @@ describe('emergency modals — phone country_code', () => {
   it('primary doctor: sends primary_doctor_country_code with the phone', async () => {
     render(wrap(<EditDoctorModal circleId={CIRCLE_ID} info={mxInfo} target="primary" onClose={vi.fn()} />));
     fireEvent.change(screen.getByLabelText('Country code'), { target: { value: 'CO' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1]).toMatchObject({
@@ -769,7 +791,7 @@ describe('emergency modals — phone country_code', () => {
     fireEvent.change(screen.getByLabelText(/^Relationship \*/), { target: { value: 'Son' } });
     fireEvent.change(screen.getByLabelText('Country code'), { target: { value: 'MX' } });
     fireEvent.change(screen.getByLabelText(/^Phone \*/), { target: { value: '5512345678' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].emergency_contacts?.[0]).toMatchObject({
@@ -781,7 +803,7 @@ describe('emergency modals — phone country_code', () => {
 
   it('existing contact with "+52 …" and no country_code saves normalized MX', async () => {
     render(wrap(<EditContactModal circleId={CIRCLE_ID} info={mxInfo} index={0} onClose={vi.fn()} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].emergency_contacts?.[0]).toMatchObject({
       phone: '55 1234 5678',
@@ -791,7 +813,7 @@ describe('emergency modals — phone country_code', () => {
 
   it('insurance: an unresolvable Japanese number is saved verbatim; OCR fields survive', async () => {
     render(wrap(<EditInsuranceModal circleId={CIRCLE_ID} info={mxInfo} index={0} onClose={vi.fn()} />));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     const plan = mockUpdate.mock.calls[0][1].insurance_plans?.[0];
     expect(plan).toMatchObject({ phone: '+81 3 1234 5678', rx_bin: '123' });
@@ -802,7 +824,7 @@ describe('emergency modals — phone country_code', () => {
     render(wrap(<EditInsuranceModal circleId={CIRCLE_ID} info={baseInfo} onClose={vi.fn()} />));
     fireEvent.change(screen.getByLabelText(/^Carrier \*/), { target: { value: 'Aetna' } });
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '4165551234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate.mock.calls[0][1].insurance_plans?.[0]).toMatchObject({
       phone: '(416) 555-1234',

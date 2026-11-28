@@ -226,7 +226,7 @@ describe('new reply actions', () => {
     expect(screen.queryByRole('button', { name: 'Add a medication' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a task' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Invite someone' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open Vitals' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open vitals' })).toBeInTheDocument();
   });
 
   it('N: a member (not the owner) never sees open_subscription; without manage rights, no invite', async () => {
@@ -235,7 +235,7 @@ describe('new reply actions', () => {
       { type: 'open_invite' },
       { type: 'open_add_medication' },
     ]);
-    expect(screen.queryByRole('button', { name: 'See Subscription' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See subscription' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Invite someone' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add a medication' })).toBeInTheDocument();
   });
@@ -243,7 +243,7 @@ describe('new reply actions', () => {
   it('N: a host that does not say what the viewer can do gets the read-only set (fail-closed)', async () => {
     await askWithActions({}, [{ type: 'open_add_medication' }, { type: 'open_subscription' }, { type: 'open_members' }]);
     expect(screen.queryByRole('button', { name: 'Add a medication' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'See Subscription' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See subscription' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See Care team' })).toBeInTheDocument();
   });
 

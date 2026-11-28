@@ -16,7 +16,7 @@ test('edit and restore an emergency medical field', async ({ page, circleId }) =
   const newValue = uniqueLabel('ER');
 
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -32,7 +32,7 @@ test('edit and restore an emergency medical field', async ({ page, circleId }) =
   await input.press('Enter');
   // The new pill renders as a removable button.
   await expect(dialog.getByRole('button', { name: `Remove ${newValue}` })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   // New value renders as a pill in the read view (glance tiles).
@@ -54,7 +54,7 @@ test('edit and restore an emergency medical field', async ({ page, circleId }) =
   await expect(pill).toBeVisible();
   await pill.click();
   await expect(dialog.getByRole('button', { name: `Remove ${newValue}` })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   // Our unique value must no longer be present after restore.

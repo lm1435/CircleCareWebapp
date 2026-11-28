@@ -186,7 +186,7 @@ test('event note EDIT: the new body is in event_notes.body, in a fresh API read 
   await box.fill(edited);
 
   await write(page, 'note-edit', 'PATCH', NOTE_PATH, { status: 200, body: { success: true, data: { note: {} } } }, () =>
-    dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    dialog.getByRole('button', { name: 'Save note', exact: true }).click()
   );
 
   // 1. The database row.

@@ -479,8 +479,17 @@ export function EventDetailActions({
       ref={actionsRef}
       tabIndex={-1}
       data-testid="event-detail-actions"
-      className="flex flex-wrap items-center justify-end gap-2"
+      className="flex w-full flex-wrap items-center justify-end gap-2 max-[479px]:flex-col-reverse max-[479px]:items-stretch max-[479px]:[&>*]:w-full"
     >
+      <Button
+        variant="dangerGhost"
+        className="mr-auto"
+        onClick={onDelete}
+        offlineKind="change"
+        data-testid="event-detail-delete"
+      >
+        {t('deleteEvent.delete')}
+      </Button>
       {!isLockedCompletedTask && (
         <Button variant="outlineNeutral" onClick={handleEditClick} offlineKind="change">
           {t('eventDetail.edit')}
@@ -491,9 +500,6 @@ export function EventDetailActions({
           {isDiscontinued ? t('discontinueMed.reactivate') : t('discontinueMed.discontinue')}
         </Button>
       )}
-      <Button variant="dangerOutline" onClick={onDelete} offlineKind="change">
-        {t('deleteEvent.delete')}
-      </Button>
       {canConfirmDose && (
         <Button variant="secondary" onClick={() => onConfirmDose('skipped')} offlineKind="mark">
           {t('eventDetail.skipDose')}

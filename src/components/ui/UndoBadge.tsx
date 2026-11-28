@@ -202,7 +202,14 @@ export function UndoBadge({
           isTaken ? 'bg-moss-soft' : 'bg-line-2'
         }`}
       >
-        <span className={`text-sm ${isTaken ? 'font-semibold text-moss-deep' : 'text-ink-2'}`}>
+        <span
+          className={`text-sm ${
+            isTaken
+              ? 'inline-block animate-badge-pulse font-semibold text-moss-deep motion-reduce:animate-none'
+              : 'text-ink-2'
+          }`}
+          data-testid="undo-badge-label"
+        >
           {label}
         </span>
         <span aria-hidden className="w-px h-3.5 bg-moss-muted mx-0.5" />

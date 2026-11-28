@@ -12,6 +12,7 @@ import { classifyFailureCode } from '@/lib/apiErrors';
 import { createFirstCircleOnce } from '@/lib/firstRunCreate';
 import { clearFirstRun, type FirstRunDraft } from '@/lib/firstRunDraft';
 import { firstRunFailReason, firstRunFunnel } from '@/lib/firstRunFunnel';
+import { markFirstRunRequired } from '@/lib/firstRunRequired';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
 import {
   firstRunNavigationState,
@@ -78,7 +79,7 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
       });
       navigate(`/circles/${created.id}`, {
         replace: true,
-        state: firstRunNavigationState(created.recipient_name ?? recipientName),
+        state: firstRunNavigationState(created.recipient_name ?? recipientName, true),
       });
     },
     [navigate, recipientName]
@@ -105,6 +106,9 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
           window.clearTimeout(slowTimer);
           // Read once and delete: the name is never needed again.
           clearFirstRun();
+          // The first item is REQUIRED (owner 2026-11-28): persisted before anything can be reloaded, so Today
+          // returns to the item-choice step (OverviewPage). Only this path and Create circle's first circle write it.
+          markFirstRunRequired(created.id);
           void queryClient.invalidateQueries({ queryKey: queryKeys.circles });
           setCircle(created);
           setState('ready');

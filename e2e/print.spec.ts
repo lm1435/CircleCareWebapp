@@ -19,7 +19,7 @@ test('emergency info prints as a clean single column with whole cards', async ({
   browserName,
 }) => {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({
     timeout: 20_000,
   });
   // Let the emergency-info + circle-detail queries settle so the sectioned

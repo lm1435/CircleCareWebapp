@@ -33,12 +33,12 @@ describe('Sidebar', () => {
       ['Medications', '/circles/c1/meds'],
       ['Tasks', '/circles/c1/tasks'],
       ['Notes', '/circles/c1/notes'],
-      ['Emergency Info', '/circles/c1/emergency'],
+      ['Emergency info', '/circles/c1/emergency'],
       ['Documents', '/circles/c1/documents'],
       ['Activity', '/circles/c1/activity'],
       ['Vitals', '/circles/c1/vitals'],
       ['Care team', '/circles/c1/members'],
-      ['Circle Settings', '/circles/c1/settings'],
+      ['Circle settings', '/circles/c1/settings'],
     ];
     for (const [name, href] of hrefs) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
@@ -62,7 +62,7 @@ describe('Sidebar', () => {
 
     const health = screen.getByRole('list', { name: 'Health' });
     expect(within(health).getAllByRole('link').map((el) => el.textContent)).toEqual([
-      'Emergency Info',
+      'Emergency info',
       'Documents',
     ]);
 
@@ -73,7 +73,7 @@ describe('Sidebar', () => {
       'Activity',
       'Vitals',
       'Care team',
-      'Circle Settings',
+      'Circle settings',
     ]);
 
     // Home is its own group, above Care.
@@ -87,12 +87,12 @@ describe('Sidebar', () => {
     ['/circles/c1/notes', 'Notes'],
     ['/circles/c1/tasks', 'Tasks'],
     ['/circles/c1/meds', 'Medications'],
-    ['/circles/c1/emergency', 'Emergency Info'],
+    ['/circles/c1/emergency', 'Emergency info'],
     ['/circles/c1/documents', 'Documents'],
     ['/circles/c1', 'Today'],
     ['/circles/c1/vitals', 'Vitals'],
     ['/circles/c1/members', 'Care team'],
-    ['/circles/c1/settings', 'Circle Settings'],
+    ['/circles/c1/settings', 'Circle settings'],
   ])('%s paints %s with the one neutral active treatment', (path, name) => {
     renderSidebar(path);
 
@@ -109,7 +109,7 @@ describe('Sidebar', () => {
   it("keeps Emergency Info lit on a doctor's Visits & notes page", () => {
     renderSidebar('/circles/c1/providers/p1');
 
-    const link = screen.getByRole('link', { name: 'Emergency Info' });
+    const link = screen.getByRole('link', { name: 'Emergency info' });
     expect(link.className).toContain('bg-bg-2 text-ink');
     expect(screen.getByRole('link', { name: 'Today' }).className).toContain('text-ink-2');
     expect(screen.getByRole('link', { name: 'Calendar' }).className).toContain('text-ink-2');
@@ -125,7 +125,7 @@ describe('Sidebar', () => {
     ['/circles/c1', 'Today', 'today'],
     ['/circles/c1/calendar', 'Calendar', 'calendar'],
     ['/circles/c1/tasks', 'Tasks', 'checkbox'],
-    ['/circles/c1/emergency', 'Emergency Info', 'medical'],
+    ['/circles/c1/emergency', 'Emergency info', 'medical'],
   ])('%s keeps %s on its outline glyph while active', (path, name, filled) => {
     renderSidebar(path);
 

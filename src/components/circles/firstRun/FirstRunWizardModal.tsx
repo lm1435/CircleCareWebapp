@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AddEventModal, type FirstRunSavedItem } from '@/components/calendar/AddEventModal';
-import { Button, Icon, Modal, useToast } from '@/components/ui';
+import { Button, ConfirmDialog, Icon, Modal, useToast } from '@/components/ui';
 import { useCircle } from '@/hooks/useCircle';
 import { useHourCycle } from '@/hooks/useHourCycle';
 import { useCreateInvite } from '@/hooks/useInvites';
@@ -10,6 +10,8 @@ import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus';
 import { useAuthStore } from '@/store/authStore';
 import { Analytics } from '@/lib/analytics';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
+import { clearFirstRunRequired } from '@/lib/firstRunRequired';
+import { INVITE_QUIET_AFTER_FIRST_RUN_MS, quietNextStepUntil } from '@/lib/todayCoaching';
 import { recordFirstRunChoice } from '@/lib/firstRunChoice';
 import { consumeOnboardingPaywall, peekOnboardingPaywallPending } from '@/lib/onboardingPaywall';
 import { withInviteLocale } from '@/utils/inviteShareUrl';
@@ -41,12 +43,20 @@ export interface FirstRunWizardModalProps {
   circleName: string;
   /** Dismiss: the host clears whatever made the wizard render. */
   onClose: () => void;
+  /**
+   * REQUIRED first run (owner 2026-11-28, "force first item"): the owner's FIRST circle, made by the first
+   * run. The run cannot end without a first item: the form has no "Skip for now" / Back / x, Escape and
+   * the backdrop do nothing that leaves (a typed form asks "Discard changes?" and only starts over). The
+   * type switch is the choice. A quiet "Sign out" sits top-right: the one other way off the form.
+   */
+  required?: boolean;
 }
 
 export function FirstRunWizardModal({
   circleId,
   circleName,
   onClose,
+  required = false,
 }: FirstRunWizardModalProps): ReactElement | null {
   const { t, i18n } = useTranslation(['circles', 'members', 'invite', 'common']);
   const navigate = useNavigate();
@@ -58,6 +68,9 @@ export function FirstRunWizardModal({
   const createInvite = useCreateInvite(circleId);
 
   const [step, setStep] = useState<Step>('item');
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  /** Required run: bumped by a confirmed "Discard changes?" so the form starts over (default Medication tab). */
+  const [formKey, setFormKey] = useState(0);
   const [saved, setSaved] = useState<FirstRunSavedItem | null>(null);
   const savedRef = useRef<FirstRunSavedItem | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
@@ -95,6 +108,8 @@ export function FirstRunWizardModal({
   const handleItemSaved = (item: FirstRunSavedItem): void => {
     // The form calls this, then onSaved, then onClose in ONE tick: the close reads the ref.
     savedRef.current = item;
+    // The first item exists: nothing is owed any more (the persisted marker, lib/firstRunRequired).
+    clearFirstRunRequired();
     // For the first-run paywall's headline and order (lib/paywallVariant.ts). Tasks leave it unset (default).
     if (item.type === 'medication' || item.type === 'appointment') {
       recordFirstRunChoice(circleId, item.type);
@@ -109,6 +124,9 @@ export function FirstRunWizardModal({
       setStep('allSet');
       return;
     }
+    // REQUIRED: nothing on the unsaved form leaves the run (the form has no Back / x; Escape and the
+    // browser's close paths land here only through the form's own guard). Nothing is skipped.
+    if (required) return;
     Analytics.firstRunSkipped(circleId, 'close');
     // Before Today: viewing Today ends the run, and the skip belongs to it.
     firstRunFunnel.skipped('first_item');
@@ -120,6 +138,8 @@ export function FirstRunWizardModal({
   const finish = (): void => {
     if (!sharedRef.current) {
       Analytics.firstRunInviteAction({ circleId, method: 'later', completed: false });
+      // "Later" keeps Today's invite step quiet for 48 hours (owner 2026-11-28).
+      quietNextStepUntil(circleId, 'invite', Date.now() + INVITE_QUIET_AFTER_FIRST_RUN_MS);
     }
     firstRunFunnel.completed('all_set', circleId);
     // An invite link shared or copied on All set leads the paywall with people, whatever the first item was
@@ -205,19 +225,64 @@ export function FirstRunWizardModal({
     }
   };
 
+  /** The quiet "Sign out" (required run): the header's own sign-out, behind the same confirm. */
+  const handleSignOut = async (): Promise<void> => {
+    setConfirmingSignOut(false);
+    try {
+      await useAuthStore.getState().signOut();
+    } finally {
+      navigate('/login');
+    }
+  };
+
   if (step === 'item') {
     // AddEventModal itself renders nothing until the circle detail says the viewer can edit.
     if (!canEdit) return null;
     return (
+      <>
       <AddEventModal
+        key={formKey}
         circleId={circleId}
         initialType="medication"
         firstRun
+        firstRunRequired={required}
+        onFirstRunRequiredReset={() => setFormKey((k) => k + 1)}
+        firstRunHeaderAction={
+          required ? (
+            <button
+              type="button"
+              className="min-h-[44px] px-2 text-ink-3 underline"
+              onClick={() => {
+                Analytics.firstRunSignOutTapped(circleId);
+                setConfirmingSignOut(true);
+              }}
+              data-testid="first-run-sign-out"
+            >
+              {t('common:header.logout')}
+            </button>
+          ) : undefined
+        }
         firstRunTypeSwitch
         entry="first_run"
         onFirstRunItemSaved={handleItemSaved}
         onClose={handleItemClose}
       />
+      {confirmingSignOut && (
+        <ConfirmDialog
+          variant="confirm"
+          icon="log-out-outline"
+          title={t('common:header.logoutConfirmTitle')}
+          message={t('common:header.logoutConfirmBody')}
+          confirmLabel={t('common:header.logout')}
+          cancelLabel={t('common:cancel')}
+          closeLabel={t('common:close')}
+          onConfirm={() => {
+            void handleSignOut();
+          }}
+          onCancel={() => setConfirmingSignOut(false)}
+        />
+      )}
+      </>
     );
   }
 

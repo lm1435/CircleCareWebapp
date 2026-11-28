@@ -201,7 +201,7 @@ describe('header and states', () => {
     mockVisits.mockRejectedValue({ success: false, error: { code: 'NOT_FOUND' } });
     renderPage();
     expect(await screen.findByText("This doctor isn't available.")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Emergency Info' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Emergency info' })).toHaveAttribute(
       'href',
       `/circles/${CIRCLE}/emergency`
     );

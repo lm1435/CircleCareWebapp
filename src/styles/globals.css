@@ -154,6 +154,9 @@
   --color-surface-raised: #1a1916;
   --color-on-raised: #ffffff;
   --color-surface-toast: #ffffff;
+  /* Tips card (src/tips): white paper in light; one step lighter than the card surface plus a hairline in dark. */
+  --color-tip-card: #ffffff;
+  --color-tip-card-line: rgba(26, 25, 22, 0.08);
   --color-nav-pill: rgba(255, 255, 255, 0.92);
   --color-nav-pill-line: rgba(26, 25, 22, 0.18);
   --color-menu-pill: #1a1916;
@@ -243,10 +246,10 @@
   --radius-pill: 999px;
 
   /* ── Shadows (mobile shadows) ─────────────────────────────────────────── */
-  --shadow-sm: 0 1px 3px rgba(26, 25, 22, 0.04);
-  --shadow-md: 0 2px 12px rgba(26, 25, 22, 0.05); /* soft editorial card */
-  --shadow-lg: 0 4px 24px rgba(26, 25, 22, 0.08);
-  --shadow-xl: 0 8px 32px rgba(26, 25, 22, 0.1);
+  --shadow-sm: 0 1px 2px rgba(26, 25, 22, 0.02), 0 1px 3px rgba(26, 25, 22, 0.02);
+  --shadow-md: 0 1px 2px rgba(26, 25, 22, 0.02), 0 2px 12px rgba(26, 25, 22, 0.03); /* soft editorial card */
+  --shadow-lg: 0 1px 3px rgba(26, 25, 22, 0.03), 0 4px 24px rgba(26, 25, 22, 0.05);
+  --shadow-xl: 0 2px 4px rgba(26, 25, 22, 0.03), 0 8px 32px rgba(26, 25, 22, 0.07);
   --shadow-warm: 0 4px 12px rgba(198, 93, 84, 0.15);
   --shadow-btn: 0 1px 4px rgba(26, 25, 22, 0.08); /* Shell circleBtn */
   --shadow-avatar-glow: 0 4px 16px rgba(92, 107, 78, 0.18); /* hero avatarWrapper, moss */
@@ -382,10 +385,10 @@
 
     /* Non-color tokens that only make sense with the palette (shadows on charcoal
        need black, not warm ink, and a little more weight to read at all). */
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 2px 12px rgba(0, 0, 0, 0.34);
-    --shadow-lg: 0 4px 24px rgba(0, 0, 0, 0.4);
-    --shadow-xl: 0 8px 32px rgba(0, 0, 0, 0.46);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.18);
+    --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.12), 0 2px 12px rgba(0, 0, 0, 0.22);
+    --shadow-lg: 0 1px 3px rgba(0, 0, 0, 0.14), 0 4px 24px rgba(0, 0, 0, 0.26);
+    --shadow-xl: 0 2px 4px rgba(0, 0, 0, 0.16), 0 8px 32px rgba(0, 0, 0, 0.3);
     --shadow-warm: 0 4px 12px rgba(232, 146, 139, 0.14);
     --shadow-btn: 0 1px 4px rgba(0, 0, 0, 0.34);
     --shadow-avatar-glow: 0 4px 16px rgba(138, 158, 120, 0.2);
@@ -408,6 +411,8 @@
     --color-on-raised: #efe9de;
     /* Toasts: raised charcoal (owner decision 2026-10-18), white card in light. */
     --color-surface-toast: #37322b;
+    --color-tip-card: #2b2722; /* = bg-2, one step lighter than the card surface (#232019) */
+    --color-tip-card-line: rgba(239, 233, 222, 0.16); /* = line */
     --color-nav-pill: rgba(35, 32, 25, 0.92);
     --color-nav-pill-line: rgba(239, 233, 222, 0.16);
     /* ~75-80% of ink's brightness: owner asked for less glare at night. White icons
@@ -476,6 +481,9 @@
    the element already does; the global reduced-motion block also collapses their duration. */
 @utility animate-fade-in {
   animation: fade-in var(--dur-fade) ease-out;
+}
+@utility animate-badge-pulse {
+  animation: cc-badge-pulse var(--dur-fade) ease-out;
 }
 @utility animate-modal-in {
   animation: modal-in var(--dur-enter) var(--ease-spring);
@@ -654,6 +662,16 @@
     }
     to {
       opacity: 1;
+    }
+  }
+
+  /* A taken dose / done task: the status word settles 0.8 -> 1 as the undo badge appears. */
+  @keyframes cc-badge-pulse {
+    from {
+      transform: scale(0.8);
+    }
+    to {
+      transform: scale(1);
     }
   }
 
@@ -959,3 +977,4 @@
     --text-2xl: 36px;
   }
 }
+

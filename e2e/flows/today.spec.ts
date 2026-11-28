@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { sqlExec } from '../db';
 import { countRequests, dbQuery, sqlStr } from '../unhappy';
-import { cookieLogin, createCircle, createScopedAccount, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
+import { cookieLogin, createCircle, createScopedAccount, makeLegacyCircle, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 import {
   circleTimezone,
   createAppointment,
@@ -65,6 +65,7 @@ async function arrange(
   const base = uniq(label);
   const recipient = `E2E ${base}`;
   const circleId = await createCircle(session, base);
+  makeLegacyCircle(circleId); // an empty sole-owner circle made today would be the required first run
   const tz = await circleTimezone(session, circleId);
   expect(tz, 'recipient zone follows the owner profile zone').toBe(TZ);
   let medName: string | null = null;
@@ -366,13 +367,19 @@ test.describe('Today: coaching (never more than one element)', () => {
     await cookieLogin(context, a.owner, baseURL);
     await openToday(page, a);
 
-    // A med exists, so the open step is "invite"; the dose hint must NOT stack under it.
+    // One med exists, so the open step is "takes more than one?" (1.4.4); the dose hint must NOT stack under it.
     const card = page.getByTestId('next-step-card');
-    await expect(card).toHaveAttribute('data-step', 'invite', { timeout: 30_000 });
+    await expect(card).toHaveAttribute('data-step', 'more_meds', { timeout: 30_000 });
     await expect(page.getByTestId('next-up-row').filter({ hasText: a.medName! })).toHaveCount(2);
     await expect(page.getByTestId('dose-hint')).toHaveCount(0);
     expect(await coachingCount(page)).toBe(1);
 
+    await card.getByRole('button', { name: "That's all of them" }).click();
+    // Never answered by a second card in the same breath; the invite step shows when Today is opened again,
+    // and "Not now" hides it (the dose hint then shows once).
+    await expect(card).toHaveCount(0);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(card).toHaveAttribute('data-step', 'invite', { timeout: 30_000 });
     await card.getByRole('button', { name: 'Not now' }).click();
     await expect(card).toHaveCount(0);
     const hint = page.getByTestId('dose-hint');

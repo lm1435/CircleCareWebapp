@@ -197,7 +197,7 @@ const SURFACES: Surface[] = [
     toast: "We couldn't save your changes. Please try again.",
     async prepare({ page, circleId, label }) {
       await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
       await page.getByRole('button', { name: 'Edit medical information' }).first().click();
       const dialog = page.getByRole('dialog', { name: 'Medical information' });
       await expect(dialog).toBeVisible({ timeout: 20_000 });
@@ -205,7 +205,7 @@ const SURFACES: Surface[] = [
       await input.fill(label);
       await input.press('Enter');
       await expect(dialog.getByRole('button', { name: `Remove ${label}` })).toBeVisible();
-      return dialog.getByRole('button', { name: 'Save', exact: true });
+      return dialog.getByRole('button', { name: 'Save medical info', exact: true });
     },
     async inputKept({ page, label }) {
       const dialog = page.getByRole('dialog', { name: 'Medical information' });

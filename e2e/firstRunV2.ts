@@ -45,8 +45,18 @@ export async function startFirstCircle(page: Page, name: string | null = 'E2E Ro
   return circleId;
 }
 
-/** Leave the first-item form with "Skip for now" (lands on Today; the paywall stays owed). */
-export async function skipFirstItem(page: Page): Promise<void> {
-  await page.getByTestId('first-run-skip').click();
+/**
+ * The first run is REQUIRED (owner 2026-11-28): the first-item form has no "Skip for now", no Back and no close, so a spec
+ * that only wants to get PAST it saves the lightest item: a TASK at 9:00 AM (not a medication: the next-step card still
+ * offers "Add medication"), then presses Go to Today. Lands where Skip used to (the paywall for a free owner, else Today).
+ */
+export async function completeFirstItem(page: Page): Promise<void> {
+  await expect(page.getByTestId('first-run-skip')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Task' }).click();
+  await page.locator('#title').fill('E2E first task');
+  await page.locator('#scheduled_time').fill('09:00');
+  await page.getByTestId('add-event-save').click();
+  await expect(page.getByTestId('first-run-all-set')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('first-run-go-to-today').click();
   await expect(page.getByRole('tablist')).toHaveCount(0);
 }

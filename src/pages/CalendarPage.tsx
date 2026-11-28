@@ -1,4 +1,6 @@
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
+import { tipTargetProps } from '@/tips/targets';
+import { tipContext, useTipGuide } from '@/tips/TipsProvider';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -217,7 +219,7 @@ export default function CalendarPage(): ReactElement {
   // attribute a completed task's "Completed by" row: the calendar's own GET
   // does not embed the completing user (only the tasks endpoint does), so the
   // circle roster is the only fallback available to this surface.
-  const { canEdit, members, viewOnly, isPremiumCircle, isOwner, hasShifts } = useCircle(circleId);
+  const { circle, canEdit, members, viewOnly, isPremiumCircle, isOwner, hasShifts } = useCircle(circleId);
   const viewerId = useAuthStore((s) => s.user?.id ?? null);
 
   // Schedule | Shifts (care shifts). Premium circles: everyone. Free circles:
@@ -460,6 +462,20 @@ export default function CalendarPage(): ReactElement {
   const isError =
     tzQuery.isError || (shiftsMode ? shiftsQuery.isError && !shiftsQuery.data : eventsQuery.isError);
 
+  // TIPS: the first time the Care calendar is opened (docs/plans/tips.md, `care_nav`). Targets: the Care
+  // navigation (CareTabs below xl, the sidebar's Care group from xl), the Schedule / Shifts switch, Day / Week /
+  // Month, the Add control and the circle switcher in the header. Waits for the calendar to settle; a control that is
+  // not rendered for this viewer (no Shifts switch, no Add) is skipped.
+  useTipGuide({
+    guide: 'care_nav',
+    ready: !!circle && !isLoading && !isError && !removedLink,
+    ctx: tipContext({
+      canEdit: canEdit && viewOnly !== true,
+      isSelfCare: circle?.is_self_care === true,
+      name: circle?.recipient_name ?? '',
+    }),
+  });
+
   // "Now" (owner 2026-11-10): below lg the page never scrolls by itself, so the
   // week grid's lead-in jump is this control instead. Only when the timed week
   // grid is actually on screen AND its week contains today (there is no
@@ -588,6 +604,8 @@ export default function CalendarPage(): ReactElement {
                     ? shiftDialogs.openCreate('header', anchor ?? undefined)
                     : openAddEvent('header'),
                 offlineKind: 'change',
+                // Tips: the Schedule add control (not the Shifts "Add shift").
+                tipTarget: shiftsMode ? undefined : 'care_add',
               }
             : undefined
         }
@@ -608,7 +626,7 @@ export default function CalendarPage(): ReactElement {
           toolbar and grid 12px inside the title and "Add event" button. */}
       <div className="px-5 pb-8">
         {shiftsEntry !== 'hidden' && (
-          <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2">
+          <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2" {...tipTargetProps('care_scope')}>
             <SegmentedControl
               label={t('shifts:mode.label')}
               value={shiftsMode ? 'shifts' : 'schedule'}
@@ -617,6 +635,12 @@ export default function CalendarPage(): ReactElement {
                   setTeaserOpen(true);
                   return;
                 }
+                // Navigation analytics: a real change made on the control (the teaser above is not one).
+                Analytics.navSelected({
+                  level: 'calendar_scope',
+                  to: next,
+                  from: shiftsMode ? 'shifts' : 'schedule',
+                });
                 setMode(next as CalendarMode);
               }}
               options={[
@@ -709,12 +733,17 @@ export default function CalendarPage(): ReactElement {
 
           <div
             data-testid="calendar-view-toggle-wrap"
+            {...tipTargetProps('care_range')}
             className="ml-auto w-64 shrink-0 max-[480px]:order-last max-[480px]:w-full"
           >
             <UnderlineTabs
               label={t('calendar:viewLabel')}
               value={view}
-              onChange={(next) => setView(next as CalendarView)}
+              onChange={(next) => {
+                // Navigation analytics: only a change the person made on this control (not a day click or a deep link).
+                Analytics.navSelected({ level: 'calendar_range', to: next, from: view });
+                setView(next as CalendarView);
+              }}
               options={[
                 { value: 'day', label: t('calendar:day') },
                 { value: 'week', label: t('calendar:week') },

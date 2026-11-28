@@ -150,7 +150,11 @@
       "otherAllergiesPlaceholder": "Busca o agrega una alergia…",
       "conditionsPlaceholder": "Busca o agrega una condición…"
     },
-    "addMedication": "Agregar medicamento"
+    "addMedication": "Agregar medicamento",
+    "saveMedicalInfo": "Guardar información médica",
+    "saveDoctor": "Guardar doctor",
+    "saveContact": "Guardar contacto",
+    "saveInsurance": "Guardar seguro"
   },
   "errors": {
     "permissionDenied": "No tienes permiso para editar este círculo.",
@@ -451,6 +455,7 @@
     "missing": "No se ha indicado la fecha de nacimiento.",
     "missingBody": "Ayuda a los paramédicos y médicos a confirmar quién es {{name}}.",
     "addShort": "Agregar",
-    "exportAnyway": "Exportar de todos modos"
+    "exportAnyway": "Exportar de todos modos",
+    "save": "Guardar fecha de nacimiento"
   }
 }

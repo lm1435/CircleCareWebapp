@@ -46,7 +46,7 @@ test('emergency medical info: double save while the PUT is pending sends one PUT
   const c = `${sqlStr(circleId)}::uuid`;
   try {
     await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Edit medical information' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Medical information' });
     await expect(dialog).toBeVisible({ timeout: 20_000 });
@@ -57,7 +57,7 @@ test('emergency medical info: double save while the PUT is pending sends one PUT
     await doubleSubmitWhileHeld(page, {
       method: 'PUT',
       path: '/api/circles/:id/emergency-info',
-      submit: dialog.getByRole('button', { name: 'Save', exact: true }),
+      submit: dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }),
       form: page.locator('#edit-medical-form'),
     });
     await expect(dialog).toBeHidden({ timeout: 20_000 });
@@ -75,7 +75,7 @@ test('emergency contact add: double save while the PUT is pending adds one conta
      where e.circle_id = ${c} and x->>'name' = ${sqlStr(name)}`;
   try {
     await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Add contact' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Add emergency contact' });
     await expect(dialog).toBeVisible({ timeout: 20_000 });
@@ -85,7 +85,7 @@ test('emergency contact add: double save while the PUT is pending adds one conta
     await doubleSubmitWhileHeld(page, {
       method: 'PUT',
       path: '/api/circles/:id/emergency-info',
-      submit: dialog.getByRole('button', { name: 'Save', exact: true }),
+      submit: dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }),
       form: page.locator('#edit-contact-form'),
     });
     await expect(dialog).toBeHidden({ timeout: 20_000 });

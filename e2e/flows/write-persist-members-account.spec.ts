@@ -369,7 +369,7 @@ test('rename then delete a document through the Documents page: label and row pe
   await expect(edit).toBeVisible();
   await edit.locator('#document-edit-label').fill(renamed);
   const patched = responseTo(page, 'PATCH', DOC_RE);
-  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await edit.getByRole('button', { name: 'Save document', exact: true }).click();
   expect((await patched).status(), 'PATCH document').toBe(200);
 
   // (1) the database

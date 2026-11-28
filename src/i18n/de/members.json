@@ -247,6 +247,7 @@
     "declineErrorInactive": "Diese Einladung ist nicht mehr gültig.",
     "declineErrorExpired": "Diese Einladung ist abgelaufen.",
     "declineErrorRateLimit": "Zu viele Versuche. Bitte warten Sie ein paar Minuten und versuchen Sie es erneut.",
-    "declineErrorGeneric": "Die Einladung konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut."
+    "declineErrorGeneric": "Die Einladung konnte nicht abgelehnt werden. Bitte versuchen Sie es erneut.",
+    "enterCode": "Einladungscode eingeben"
   }
 }

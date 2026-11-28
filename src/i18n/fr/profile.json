@@ -17,7 +17,8 @@
     "cancel": "Annuler",
     "nameSuccess": "Nom mis à jour.",
     "namePlaceholder": "Ajoutez votre nom",
-    "changePasswordHint": "Pour changer votre mot de passe, déconnectez-vous et choisissez « Mot de passe oublié ? » sur la page de connexion."
+    "changePasswordHint": "Pour changer votre mot de passe, déconnectez-vous et choisissez « Mot de passe oublié ? » sur la page de connexion.",
+    "saveName": "Enregistrer le nom"
   },
   "language": {
     "description": "Choisissez la langue utilisée dans toute l’application.",

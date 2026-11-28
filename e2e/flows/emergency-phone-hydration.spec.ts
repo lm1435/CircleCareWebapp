@@ -82,7 +82,7 @@ async function withSeeded(
 
 async function gotoEmergency(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
 }
 
 /** Open a card's overflow menu and choose its Edit item; returns the open dialog. */
@@ -162,7 +162,7 @@ test('additional doctor with +52 opens with its number, and a name-only edit pre
             new URL(r.url()).pathname.startsWith(`/api/circles/${circleId}/providers/`),
           { timeout: 20_000 }
         ),
-        dialog.getByRole('button', { name: 'Save', exact: true }).click(),
+        dialog.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }).click(),
       ]);
       expect(saved.ok(), `PATCH providers from the modal → ${saved.status()}`).toBe(true);
       // The edit names every field, so phone and country code travel with the rename.

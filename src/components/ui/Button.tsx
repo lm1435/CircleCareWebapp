@@ -11,7 +11,7 @@ import { useIsOffline } from '@/hooks/useIsOffline';
 import { explainOfflineWrite, type OfflineWriteKind } from '@/lib/offlineWrite';
 
 /** Canonical variants (spec §4.5 — mobile parity). */
-export type ButtonVariant = 'primary' | 'outline' | 'outlineNeutral' | 'dangerOutline' | 'secondary' | 'ghost' | 'danger' | 'dangerFilled';
+export type ButtonVariant = 'primary' | 'outline' | 'outlineNeutral' | 'dangerOutline' | 'secondary' | 'ghost' | 'danger' | 'dangerFilled' | 'dangerGhost';
 
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -43,6 +43,9 @@ const VARIANT = {
   ghost: 'bg-transparent text-moss hover:bg-moss-soft',
   // `tone="neutral"` ghost: a quiet "Done" / "Cancel" text button under a filled primary (one-accent rule).
   ghostNeutral: 'bg-transparent text-ink-2 hover:bg-bg-2',
+  // Quiet destructive text button, far left of the detail actions row (detail Delete): no fill, no
+  // edge, terracotta-deep label. Mobile `dangerGhost`.
+  dangerGhost: 'bg-transparent text-terracotta-deep hover:bg-terracotta-soft',
   // Destructive CONFIRM inside a dialog: the old tinted fill, kept so the final step stands out.
   dangerFilled:
     'bg-terracotta-soft text-terracotta-deep hover:bg-[color-mix(in_oklab,var(--color-terracotta-soft),black_6%)]',
@@ -63,6 +66,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost: VARIANT.ghost,
   danger: VARIANT.dangerOutline,
   dangerFilled: VARIANT.dangerFilled,
+  dangerGhost: VARIANT.dangerGhost,
   outlineNeutral: VARIANT.outlineNeutral,
   dangerOutline: VARIANT.dangerOutline,
 };

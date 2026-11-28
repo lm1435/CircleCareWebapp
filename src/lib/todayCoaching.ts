@@ -27,7 +27,7 @@ export function firstItemKind(
   return null;
 }
 
-export type NextStepKey = 'first_med' | 'invite' | 'reminders';
+export type NextStepKey = 'first_med' | 'more_meds' | 'reminders' | 'invite';
 
 const NEXT_STEP_BASE = 'today_next_step_snoozed';
 const DOSE_HINT_BASE = 'today_dose_hint_seen';
@@ -75,6 +75,29 @@ export function isNextStepSnoozed(circleId: string, step: NextStepKey, now = Dat
 
 export function snoozeNextStep(circleId: string, step: NextStepKey, now = Date.now()): void {
   write(snoozeKey(circleId), JSON.stringify({ ...readSnoozes(circleId), [step]: now }));
+}
+
+/**
+ * 1.4.4 rework (owner 2026-11-28; mirror of mobile utils/nextStep). Stored in the snooze map for `more_meds` once
+ * the owner says "That's all of them": that step is DONE for good for this user and circle (not a 3-day snooze).
+ * Negative on purpose: as a snooze start time it is long past, so it can never hide anything by accident.
+ */
+export const NEXT_STEP_CONFIRMED = -1;
+
+/** The invite step stays quiet this long after "later" on the first run's All set invite. */
+export const INVITE_QUIET_AFTER_FIRST_RUN_MS = 48 * 60 * 60 * 1000;
+
+export function hasConfirmedAllMeds(circleId: string): boolean {
+  return readSnoozes(circleId).more_meds === NEXT_STEP_CONFIRMED;
+}
+
+export function confirmAllMeds(circleId: string): void {
+  write(snoozeKey(circleId), JSON.stringify({ ...readSnoozes(circleId), more_meds: NEXT_STEP_CONFIRMED }));
+}
+
+/** Quiet `step` until `until` (an absolute time) in the same map (this map stores snooze STARTS, so shift by the window). */
+export function quietNextStepUntil(circleId: string, step: NextStepKey, until: number): void {
+  write(snoozeKey(circleId), JSON.stringify({ ...readSnoozes(circleId), [step]: until - NEXT_STEP_SNOOZE_MS }));
 }
 
 /** First-dose hint: shown once per signed-in user, ever. */
@@ -139,14 +162,14 @@ export function nextStepViewerRole(v: {
 
 /**
  * Steps this role can do (identical to mobile's applicableSteps; the invite step still needs the invite right,
- * checked by the caller): owner and recipient all three (the recipient's copy is first person, and a recipient
+ * checked by the caller): owner and recipient all four (first item, more medications, reminders, invite) (the recipient's copy is first person, and a recipient
  * with manage rights is offered the invite step like on mobile); a manager invite + reminders ("add the first
  * medication" is setup that belongs to the owner and the recipient); a helper none.
  */
 export function applicableNextSteps(role: NextStepViewerRole, order: readonly NextStepKey[]): NextStepKey[] {
   return order.filter((s) => {
     if (role === 'helper') return false;
-    if (s === 'first_med') return role === 'owner' || role === 'recipient';
+    if (s === 'first_med' || s === 'more_meds') return role === 'owner' || role === 'recipient';
     return true;
   });
 }

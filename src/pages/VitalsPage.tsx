@@ -324,7 +324,7 @@ function VitalRow({
   );
 
   return (
-    <li className={careCardShell}>
+    <li className={`${careCardShell} tabular-nums`}>
       <div className={careCardTopRow}>
         <IconTile size={36} tone={config.tone} name={config.icon} />
 
@@ -421,7 +421,7 @@ function LatestVitalHero({
           summary of the period like the three stats under the hairline. */}
       <Eyebrow>{t('detail.latest')}</Eyebrow>
       <p className="m-0 mt-2">
-        <span className="text-xl font-semibold leading-[38px] text-ink">
+        <span className="text-xl font-semibold leading-[38px] tabular-nums text-ink">
           {formatVitalValue(type, latestValue1, latest.value2, unit, { unit: false })}
         </span>
         {/* Blood oxygen reads "96%": its sign sits against the number. */}
@@ -440,19 +440,19 @@ function LatestVitalHero({
           <div className="flex">
             <div className="flex-1">
               <Eyebrow>{t('detail.average')}</Eyebrow>
-              <span className="mt-0.5 block text-md text-ink">
+              <span className="mt-0.5 block text-md tabular-nums text-ink">
                 {formatStat(stats.avg, stats.avg2)}
               </span>
             </div>
             <div className="flex-1">
               <Eyebrow>{t('detail.min')}</Eyebrow>
-              <span className="mt-0.5 block text-md text-ink">
+              <span className="mt-0.5 block text-md tabular-nums text-ink">
                 {formatStat(stats.min, stats.min2)}
               </span>
             </div>
             <div className="flex-1">
               <Eyebrow>{t('detail.max')}</Eyebrow>
-              <span className="mt-0.5 block text-md text-ink">
+              <span className="mt-0.5 block text-md tabular-nums text-ink">
                 {formatStat(stats.max, stats.max2)}
               </span>
             </div>

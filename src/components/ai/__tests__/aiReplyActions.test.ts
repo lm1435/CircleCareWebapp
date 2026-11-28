@@ -80,8 +80,8 @@ describe('labels', () => {
   it('uses the real English UI labels', async () => {
     await i18n.changeLanguage('en');
     const t = i18n.getFixedT('en', 'ai');
-    expect(replyActionLabel(t, { type: 'open_notes' })).toBe('Open Notes');
-    expect(replyActionLabel(t, { type: 'open_doctors' })).toBe('See Doctors');
+    expect(replyActionLabel(t, { type: 'open_notes' })).toBe('Open notes');
+    expect(replyActionLabel(t, { type: 'open_doctors' })).toBe('See doctors');
     expect(replyActionLabel(t, { type: 'open_provider', provider_id: ID, provider_name: 'Dr Patel' })).toBe(
       'Dr Patel: Visits & notes'
     );
@@ -104,7 +104,7 @@ describe('labels', () => {
 
   it('mobile and web use the same notes/doctors button copy', async () => {
     // Parity: identical strings to mobile/src/i18n/locales/<code>.json aiAssistant.actions.
-    expect([en.actions.openNotes, en.actions.openDoctors]).toEqual(['Open Notes', 'See Doctors']);
+    expect([en.actions.openNotes, en.actions.openDoctors]).toEqual(['Open notes', 'See doctors']);
     expect([es.actions.openNotes, es.actions.openDoctors]).toEqual(['Abrir notas', 'Ver doctores']);
   });
 });

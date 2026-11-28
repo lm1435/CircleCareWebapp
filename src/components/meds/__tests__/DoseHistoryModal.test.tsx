@@ -35,7 +35,9 @@ const dose = (id: string, given_at: string, over: Record<string, unknown> = {}) 
   ...over,
 });
 
-function renderModal(opts: { canEdit?: boolean; timezone?: string; doses?: unknown[] } = {}) {
+function renderModal(
+  opts: { canEdit?: boolean; timezone?: string; doses?: unknown[]; onGive?: () => void } = {}
+) {
   const doses = opts.doses ?? [
     dose('d1', '2026-06-12T13:15:00Z', { note: 'after lunch' }),
     dose('d2', '2026-06-11T20:00:00Z', {
@@ -55,6 +57,7 @@ function renderModal(opts: { canEdit?: boolean; timezone?: string; doses?: unkno
           name="Ibuprofen"
           timezone={opts.timezone ?? 'America/New_York'}
           canEdit={opts.canEdit ?? true}
+          onGive={opts.onGive}
           onClose={vi.fn()}
         />
       </ToastProvider>
@@ -150,6 +153,36 @@ describe('DoseHistoryModal', () => {
     renderModal({ canEdit: false });
     expect(await screen.findAllByTestId('dose-row')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /Remove this dose/ })).toBeNull();
+  });
+
+  // Design pass 1.4.4: the empty log offers the next step to an editor.
+  it('P: an empty log offers "Gave a dose" to an editor, and it starts the give flow', async () => {
+    const onGive = vi.fn();
+    renderModal({ doses: [], onGive });
+    await screen.findByTestId('dose-history-empty');
+    const give = screen.getByRole('button', { name: 'Gave a dose' });
+    expect(give).toBeInTheDocument();
+    await userEvent.click(give);
+    expect(onGive).toHaveBeenCalledTimes(1);
+  });
+
+  it('N1: a view-only member sees the calm empty message and no give action', async () => {
+    renderModal({ doses: [], canEdit: false, onGive: vi.fn() });
+    expect(await screen.findByTestId('dose-history-empty')).toHaveTextContent('No doses logged yet');
+    expect(screen.queryByRole('button', { name: 'Gave a dose' })).toBeNull();
+    expect(screen.queryByTestId('dose-history-give')).toBeNull();
+  });
+
+  it('N: an editor with no give handler (caller cannot start a dose) sees no action; a log with doses never shows it', async () => {
+    renderModal({ doses: [] });
+    await screen.findByTestId('dose-history-empty');
+    expect(screen.queryByTestId('dose-history-give')).toBeNull();
+  });
+
+  it('N: a non-empty log shows no "Gave a dose" action even for an editor with a handler', async () => {
+    renderModal({ onGive: vi.fn() });
+    await screen.findAllByTestId('dose-row');
+    expect(screen.queryByTestId('dose-history-give')).toBeNull();
   });
 
   it('empty log: "No doses logged yet"', async () => {

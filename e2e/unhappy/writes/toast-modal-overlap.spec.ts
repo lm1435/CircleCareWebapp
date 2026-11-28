@@ -101,7 +101,7 @@ const MODALS: ModalCase[] = [
     path: '/api/circles/:id/emergency-info',
     toast: "We couldn't save your changes. Please try again.",
     file: 'emergency',
-    keys: { trigger: 'edit.editMedicalInfo', dialog: 'edit.medical.title', save: 'edit.save' },
+    keys: { trigger: 'edit.editMedicalInfo', dialog: 'edit.medical.title', save: 'edit.saveMedicalInfo' },
     async fill(dialog) {
       const label = uniqueLabel('TOV');
       const input = dialog.locator('#allergies-input');

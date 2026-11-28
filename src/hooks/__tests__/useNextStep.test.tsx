@@ -3,18 +3,26 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useNextStep } from '../useNextStep';
 import { useCircle } from '../useCircle';
-import { useEventsPresence } from '../useCalendarEvents';
+import { useCalendarEvents, useEventsPresence } from '../useCalendarEvents';
 import { getCurrentUser } from '@/api/users';
-import { snoozeNextStep, NEXT_STEP_SNOOZE_MS } from '@/lib/todayCoaching';
+import {
+  snoozeNextStep,
+  NEXT_STEP_SNOOZE_MS,
+  INVITE_QUIET_AFTER_FIRST_RUN_MS,
+  confirmAllMeds,
+  quietNextStepUntil,
+} from '@/lib/todayCoaching';
 import { Analytics } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 
 vi.mock('../useCircle', () => ({ useCircle: vi.fn() }));
-vi.mock('../useCalendarEvents', () => ({ useEventsPresence: vi.fn() }));
+vi.mock('../useCalendarEvents', () => ({ useEventsPresence: vi.fn(), useCalendarEvents: vi.fn() }));
 vi.mock('@/api/users', () => ({ getCurrentUser: vi.fn() }));
 
 interface World {
   hasMed: boolean;
+  /** How many DISTINCT medications the list read returns: default 2 with a medication, 0 without; null = not known. */
+  medCount?: number | null;
   hasAppt?: boolean;
   hasTask?: boolean;
   /** presence still loading */
@@ -60,6 +68,13 @@ function apply(): void {
     isFallback: false,
     refetch: vi.fn(),
   } as unknown as ReturnType<typeof useEventsPresence>);
+  const distinct = world.medCount === undefined ? (world.hasMed ? 2 : 0) : world.medCount;
+  vi.mocked(useCalendarEvents).mockReturnValue({
+    data:
+      distinct === null
+        ? undefined
+        : Array.from({ length: distinct }, (_, i) => ({ id: `m${i}`, event_type: 'medication', parent_event_id: null })),
+  } as unknown as ReturnType<typeof useCalendarEvents>);
   vi.mocked(getCurrentUser).mockResolvedValue({
     notification_preferences: world.medRemindersOff
       ? { medication_confirmations: false, missed_medications: false }
@@ -101,16 +116,16 @@ describe('useNextStep', () => {
     vi.spyOn(Analytics, 'nextStepCompleted').mockImplementation(() => {});
   });
 
-  it('starts at step 1 (first medication) of 3', async () => {
+  it('starts at step 1 (first item) of 4', async () => {
     const { result } = await mount();
-    expect(result.current).toMatchObject({ status: 'step', step: 'first_med', position: 1, total: 3 });
+    expect(result.current).toMatchObject({ status: 'step', step: 'first_med', position: 1, total: 4 });
   });
 
-  it('then invite once a medication exists', async () => {
+  it('then (two medications, reminders on) the invite, LAST, once a medication exists', async () => {
     world.hasMed = true;
     apply();
     const { result } = await mount();
-    expect(result.current).toMatchObject({ status: 'step', step: 'invite', position: 2, total: 3 });
+    expect(result.current).toMatchObject({ status: 'step', step: 'invite', position: 4, total: 4 });
   });
 
   it('a live pending invite counts as invited; an EXPIRED one does not', async () => {
@@ -141,37 +156,38 @@ describe('useNextStep', () => {
     expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'reminders', position: 3 });
   });
 
-  it('is gone for good once all three are done', async () => {
+  it('is gone for good once all four are done', async () => {
     world.hasMed = true;
     world.members = 2;
     apply();
     expect((await mount()).result.current.status).toBe('none');
   });
 
-  it('a care recipient (cannot invite) gets a 2-step list and never the invite step', async () => {
+  it('a care recipient (cannot invite) gets a 3-step list and never the invite step', async () => {
     world.canManage = false;
     world.isOwner = false;
     world.iAmRecipient = true;
     world.hasMed = true;
     world.medRemindersOff = true;
     apply();
-    expect((await mount()).result.current).toMatchObject({ step: 'reminders', position: 2, total: 2 });
+    expect((await mount()).result.current).toMatchObject({ step: 'reminders', position: 3, total: 3 });
   });
 
   describe('role-aware (1.4.4)', () => {
-    it('POSITIVE: a manager gets invite + reminders, never "add the first medication"', async () => {
+    it('POSITIVE: a manager gets reminders then invite, never the first item or more meds', async () => {
       world.isOwner = false;
       world.canManage = true;
       apply();
-      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'invite', position: 1, total: 2 });
+      // reminders are on, so the manager's first OPEN step is the invite (2 of 2)
+      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'invite', position: 2, total: 2 });
     });
 
-    it('S1 POSITIVE: a care recipient WITH manage rights gets all three steps (same as mobile)', async () => {
+    it('S1 POSITIVE: a care recipient WITH manage rights gets all four steps (same as mobile)', async () => {
       world.isOwner = false;
       world.canManage = true;
       world.iAmRecipient = true;
       apply();
-      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'first_med', total: 3 });
+      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'first_med', total: 4 });
     });
 
     it('POSITIVE: the care recipient keeps the first-medication step', async () => {
@@ -179,7 +195,7 @@ describe('useNextStep', () => {
       world.canManage = false;
       world.iAmRecipient = true;
       apply();
-      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'first_med', total: 2 });
+      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'first_med', total: 3 });
     });
 
     it('NEGATIVE: a helper (editor, empty circle, reminders off) sees NO checklist step at all', async () => {
@@ -190,9 +206,9 @@ describe('useNextStep', () => {
       expect((await mount()).result.current.status).toBe('none');
     });
 
-    it('NEGATIVE: the owner still sees the full 3-step checklist', async () => {
+    it('NEGATIVE: the owner sees the full 4-step checklist', async () => {
       const { result } = await mount();
-      expect(result.current).toMatchObject({ status: 'step', step: 'first_med', total: 3 });
+      expect(result.current).toMatchObject({ status: 'step', step: 'first_med', total: 4 });
     });
   });
 
@@ -257,37 +273,39 @@ describe('useNextStep', () => {
   });
 
   describe('first item of ANY kind completes step 1 (1.4.4)', () => {
+    // 1.4.4 rework (owner 2026-11-28; was "invite (2 of 3)"): an appointment or task leaves more meds asking for the
+    // first medication; two medications go on to the invite, which is now LAST.
     it.each([
-      ['appointment', { hasAppt: true }],
-      ['task', { hasTask: true }],
-      ['medication', { hasMed: true }],
-    ])('POSITIVE: owner with only a %s -> invite (2 of 3)', async (_k, over) => {
+      ['appointment', { hasAppt: true }, 'more_meds', 2],
+      ['task', { hasTask: true }, 'more_meds', 2],
+      ['medication', { hasMed: true }, 'invite', 4],
+    ])('POSITIVE: owner with only a %s -> %s (%i of 4)', async (_k, over, step, position) => {
       Object.assign(world, over);
       apply();
       const { result } = await mount();
-      expect(result.current).toMatchObject({ status: 'step', step: 'invite', position: 2, total: 3 });
+      expect(result.current).toMatchObject({ status: 'step', step, position, total: 4 });
     });
 
     it('NEGATIVE: an empty circle keeps step 1', async () => {
       const { result } = await mount();
-      expect(result.current).toMatchObject({ status: 'step', step: 'first_med', position: 1, total: 3 });
+      expect(result.current).toMatchObject({ status: 'step', step: 'first_med', position: 1, total: 4 });
     });
 
-    it('NEGATIVE: a step-1 snooze does not suppress the invite step once an appointment completes step 1', async () => {
+    it('NEGATIVE: a step-1 snooze does not suppress the next step once an appointment completes step 1', async () => {
       snoozeNextStep('c1', 'first_med');
       world.hasAppt = true;
       apply();
       const { result } = await mount();
-      expect(result.current).toMatchObject({ status: 'step', step: 'invite' });
+      expect(result.current).toMatchObject({ status: 'step', step: 'more_meds' });
     });
 
-    it('NEGATIVE: appointment first item + invited -> reminders, not invite', async () => {
+    it('NEGATIVE: appointment first item + invited -> still the first medication (more meds), never the invite', async () => {
       world.hasAppt = true;
       world.members = 2;
       world.medRemindersOff = true;
       apply();
       const { result } = await mount();
-      expect(result.current).toMatchObject({ status: 'step', step: 'reminders', position: 3 });
+      expect(result.current).toMatchObject({ status: 'step', step: 'more_meds', position: 2 });
     });
 
     it('NEGATIVE: a helper with an appointment-only circle still sees no checklist', async () => {
@@ -299,11 +317,11 @@ describe('useNextStep', () => {
       expect((await mount()).result.current.status).toBe('none');
     });
 
-    it('NEGATIVE: a manager is unchanged (invite first, 2 steps)', async () => {
+    it('NEGATIVE: a manager gets 2 steps, reminders then invite (invite is the open one)', async () => {
       world.isOwner = false;
       apply();
       const { result } = await mount();
-      expect(result.current).toMatchObject({ step: 'invite', position: 1, total: 2 });
+      expect(result.current).toMatchObject({ step: 'invite', position: 2, total: 2 });
     });
 
     it('NEGATIVE: presence still loading -> unknown, no step', () => {
@@ -328,11 +346,17 @@ describe('useNextStep', () => {
       expect(result.current).toMatchObject({ step: 'first_med' });
       expect(Analytics.nextStepCompleted).not.toHaveBeenCalled();
       world.hasMed = true;
+      world.medCount = 1; // the FIRST medication: more_meds is not done by it
       apply();
       rerender();
       expect(Analytics.nextStepCompleted).toHaveBeenCalledWith('first_med', { first_item_kind: 'medication' });
       rerender();
       expect(Analytics.nextStepCompleted).toHaveBeenCalledTimes(1);
+      // a second medication completes more_meds, carrying its own step enum
+      world.medCount = 2;
+      apply();
+      rerender();
+      expect(Analytics.nextStepCompleted).toHaveBeenLastCalledWith('more_meds', undefined);
     });
 
     it('does NOT fire for a step that was already done when the page opened', async () => {
@@ -341,6 +365,159 @@ describe('useNextStep', () => {
       const { rerender } = await mount();
       rerender();
       expect(Analytics.nextStepCompleted).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── 1.4.4 rework (owner 2026-11-28): more_meds, reminders before invite, invite quiet after "later" ──
+  describe('more_meds', () => {
+    it('P: exactly one medication -> more meds; the card carries the count (1)', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      apply();
+      const { result } = await mount();
+      expect(result.current).toMatchObject({ status: 'step', step: 'more_meds', position: 2, total: 4, medCount: 1 });
+    });
+
+    it('P: no medication but a first appointment -> more meds asks for the first one (count 0)', async () => {
+      world.hasAppt = true;
+      apply();
+      expect((await mount()).result.current).toMatchObject({ step: 'more_meds', medCount: 0 });
+    });
+
+    it('P: two medications -> done on its own', async () => {
+      world.hasMed = true;
+      world.medCount = 2;
+      apply();
+      expect((await mount()).result.current).toMatchObject({ step: 'invite' });
+    });
+
+    it('P: "That\'s all of them" is stored per user and circle, hides the card now, and the next mount moves on', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.medRemindersOff = true;
+      apply();
+      const first = await mount();
+      if (first.result.current.status !== 'step') throw new Error('expected a step');
+      act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
+      // not answered by a second card in the same breath
+      expect(first.result.current.status).toBe('none');
+      first.unmount();
+      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'reminders' });
+    });
+
+    it('P: "No medications" on the zero-medication variant is done for good: hides now, next mount moves on, a later medication leaves it done', async () => {
+      world.hasAppt = true;
+      world.medRemindersOff = true;
+      apply();
+      const first = await mount();
+      if (first.result.current.status !== 'step') throw new Error('expected a step');
+      expect(first.result.current).toMatchObject({ step: 'more_meds', medCount: 0 });
+      act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
+      expect(first.result.current.status).toBe('none');
+      first.unmount();
+      expect((await mount()).result.current).toMatchObject({ step: 'reminders' });
+      world.hasMed = true;
+      world.medCount = 1;
+      apply();
+      expect((await mount()).result.current).toMatchObject({ step: 'reminders' });
+    });
+
+    it('N: "No medications" confirmed for another circle or user does not hide this circle', async () => {
+      world.hasAppt = true;
+      apply();
+      confirmAllMeds('other-circle');
+      expect((await mount()).result.current).toMatchObject({ step: 'more_meds' });
+    });
+
+    it('N: an UNKNOWN medication count shows nothing, and does not skip ahead', async () => {
+      world.hasMed = true;
+      world.medCount = null;
+      world.medRemindersOff = true;
+      apply();
+      const hook = renderHook(() => useNextStep('c1', 'America/Denver'), { wrapper });
+      await waitFor(() => expect(hook.result.current.status).not.toBe('unknown'));
+      expect(hook.result.current.status).toBe('none');
+    });
+
+    it('N: a manager never gets more meds or the first item', async () => {
+      world.isOwner = false;
+      world.canManage = true;
+      world.hasMed = true;
+      world.medCount = 1;
+      apply();
+      const { result } = await mount();
+      expect(result.current).toMatchObject({ step: 'invite', total: 2 });
+    });
+
+    it('N: a helper never gets a card, even with one medication', async () => {
+      world.isOwner = false;
+      world.canManage = false;
+      world.hasMed = true;
+      world.medCount = 1;
+      apply();
+      expect((await mount()).result.current.status).toBe('none');
+    });
+
+    it('N: view-only and read-only circles get no add-medication ask', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.viewOnly = true;
+      apply();
+      expect((await mount()).result.current.status).toBe('none');
+      world.viewOnly = false;
+      world.canEdit = false;
+      apply();
+      expect((await mount()).result.current.status).toBe('none');
+    });
+
+    it('N: a snoozed more_meds hides the card and does not reveal reminders', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.medRemindersOff = true;
+      apply();
+      snoozeNextStep('c1', 'more_meds');
+      expect((await mount()).result.current.status).toBe('none');
+    });
+
+    it('N: a stale "that\'s all" from ANOTHER circle or user does not hide this circle\'s step', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      apply();
+      confirmAllMeds('other-circle');
+      expect((await mount()).result.current).toMatchObject({ step: 'more_meds' });
+      localStorage.clear();
+      useAuthStore.setState({ user: { id: 'u2', email: 'x@y.z', first_name: 'X', last_name: 'Y' } } as never);
+      confirmAllMeds('c1');
+      useAuthStore.setState({ user: { id: 'u1', email: 'a@b.c', first_name: 'A', last_name: 'B' } } as never);
+      expect((await mount()).result.current).toMatchObject({ step: 'more_meds' });
+    });
+  });
+
+  describe('invite quiet for 48 hours after "later" on the first run', () => {
+    beforeEach(() => {
+      world.hasMed = true;
+      apply();
+    });
+
+    it('P: hidden for 48 hours, then the normal rules apply', async () => {
+      quietNextStepUntil('c1', 'invite', Date.now() + INVITE_QUIET_AFTER_FIRST_RUN_MS);
+      expect((await mount()).result.current.status).toBe('none');
+      localStorage.clear();
+      quietNextStepUntil('c1', 'invite', Date.now() - 1000);
+      expect((await mount()).result.current).toMatchObject({ step: 'invite' });
+    });
+
+    it('N: it does not hide an earlier step (reminders still shows)', async () => {
+      world.medRemindersOff = true;
+      apply();
+      quietNextStepUntil('c1', 'invite', Date.now() + INVITE_QUIET_AFTER_FIRST_RUN_MS);
+      expect((await mount()).result.current).toMatchObject({ step: 'reminders' });
+    });
+
+    it('N: after the 48 hours a "Not now" still snoozes for 3 days', async () => {
+      quietNextStepUntil('c1', 'invite', Date.now() - 1000);
+      snoozeNextStep('c1', 'invite');
+      expect((await mount()).result.current.status).toBe('none');
     });
   });
 });

@@ -48,9 +48,12 @@ describe('form funnel events', () => {
   it('entry_form_opened {type, entry}', async () => {
     const A = await load();
     A.entryFormOpened({ type: 'medication', entry: 'add_menu' });
+    // Tips measurement (this change): these funnel events also carry the account's resolved `tips_enabled` boolean
+    // (false here: no signed-in account with tips has been adopted).
     expect(capture).toHaveBeenCalledWith('entry_form_opened', {
       type: 'medication',
       entry: 'add_menu',
+      tips_enabled: false,
     });
   });
 
@@ -88,12 +91,14 @@ describe('form funnel events', () => {
       last_field: 'who',
       entry_source: 'next_step',
       seconds_open: 10,
+      tips_enabled: false,
     });
     A.appointmentFormAbandoned({ lastField: 'none', entrySource: 'other', secondsOpen: 100 });
     expect(capture).toHaveBeenLastCalledWith('appointment_form_abandoned', {
       last_field: 'none',
       entry_source: 'other',
       seconds_open: 90,
+      tips_enabled: false,
     });
     // Same bucketing as medication_form_abandoned for the same duration.
     A.medicationFormAbandoned({
@@ -124,6 +129,7 @@ describe('form funnel events', () => {
       entry: 'form',
       entry_source: 'empty_state',
       seconds_open: 5,
+      tips_enabled: false,
     });
   });
 

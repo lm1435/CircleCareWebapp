@@ -22,19 +22,19 @@
     "invalidMessage": "I couldn't process that message. Try rephrasing your question about care or health."
   },
   "actions": {
-    "openNotes": "Open Notes",
-    "openDoctors": "See Doctors",
+    "openNotes": "Open notes",
+    "openDoctors": "See doctors",
     "openProvider": "{{name}}: Visits & notes",
-    "openActivity": "Open Activity",
-    "openMedications": "Open Medications",
+    "openActivity": "Open activity",
+    "openMedications": "Open medications",
     "openEmergencyInfo": "Open Emergency info",
-    "openVitals": "Open Vitals",
+    "openVitals": "Open vitals",
     "openMembers": "See Care team",
     "openAddMedication": "Add a medication",
     "openAddAppointment": "Add an appointment",
     "openAddTask": "Add a task",
     "openInvite": "Invite someone",
     "openSettingsNotifications": "Alert settings",
-    "openSubscription": "See Subscription"
+    "openSubscription": "See subscription"
   }
 }

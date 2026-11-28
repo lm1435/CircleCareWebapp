@@ -17,7 +17,8 @@
     "cancel": "Annulla",
     "nameSuccess": "Nome aggiornato.",
     "namePlaceholder": "Aggiungi il tuo nome",
-    "changePasswordHint": "Per cambiare la password, esci e scegli 'Hai dimenticato la password?' nella pagina di accesso."
+    "changePasswordHint": "Per cambiare la password, esci e scegli 'Hai dimenticato la password?' nella pagina di accesso.",
+    "saveName": "Salva nome"
   },
   "language": {
     "description": "Scegli la lingua usata in tutta l'app.",

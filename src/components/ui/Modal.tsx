@@ -55,6 +55,13 @@ export interface ModalProps {
    */
   dismissible?: boolean;
   /**
+   * When true the × is not rendered at all (use with `dismissible={false}`): a step the person must
+   * complete, such as the required first run's item choice. Default false.
+   */
+  hideClose?: boolean;
+  /** Rendered in the header row where the × would be (with `hideClose`): a quiet text action. */
+  headerAction?: ReactNode;
+  /**
    * When true, `title` stays in the tree as an sr-only `<h2>` — it still
    * supplies the dialog's `aria-labelledby` name — but the header renders as
    * a compact row (no bottom border, tighter top padding, close button only)
@@ -124,7 +131,9 @@ function toastControlsFor(dialog: HTMLElement): HTMLElement[] {
 
 /**
  * Spec §4.5 footer convention: one row, right-aligned, gap 12, secondary then
- * primary — stacked full width (primary on top) only below 480px. Owned by the
+ * primary — stacked full width (primary on top) only below 480px. `flex-wrap` only
+ * matters when the two labels cannot share a row (a long Spanish pair clipped the
+ * left button out of the panel); the last item (the primary) then wraps ABOVE (`flex-wrap-reverse`), matching the <480px stacked order, still right-aligned. Owned by the
  * shell so every dialog gets the same footer without restating it.
  *
  * The top rule mirrors the header's bottom rule (full-bleed via `-mx-6`): a
@@ -133,7 +142,7 @@ function toastControlsFor(dialog: HTMLElement): HTMLElement[] {
  * more content is hidden — the rule is the affordance.
  */
 const MODAL_FOOTER_CLASS =
-  '-mx-6 -mb-6 mt-4 flex shrink-0 justify-end gap-3 border-t border-line px-6 pb-6 pt-4 max-[479px]:flex-col-reverse max-[479px]:[&>*]:w-full ' +
+  '-mx-6 -mb-6 mt-4 flex shrink-0 flex-wrap-reverse justify-end gap-3 border-t border-line px-6 pb-6 pt-4 max-[479px]:flex-col-reverse max-[479px]:[&>*]:w-full ' +
   // Footer buttons sit at 44px, not the `md` Button's 56px: `md` is mobile's
   // thumb target (16px padding, verbatim), and a dialog footer on a desktop
   // is a mouse target beside another button. Set here, once, so every
@@ -183,6 +192,8 @@ export function Modal({
   size = 'md',
   closeOnBackdropClick = true,
   dismissible = true,
+  hideClose = false,
+  headerAction,
   hideTitle = false,
   header,
   initialFocusRef,
@@ -580,16 +591,20 @@ export function Modal({
             {title}
           </Text>
           {header ? <div className="min-w-0 flex-1">{header}</div> : null}
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label={closeLabel}
-            onClick={dismissible ? requestClose : undefined}
-            disabled={!dismissible}
-            className="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-bg-2 hover:text-ink disabled:pointer-events-none disabled:opacity-50"
-          >
-            <Icon name="close-outline" size="chrome" />
-          </button>
+          {hideClose ? (
+            headerAction ?? null
+          ) : (
+            <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label={closeLabel}
+              onClick={dismissible ? requestClose : undefined}
+              disabled={!dismissible}
+              className="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-bg-2 hover:text-ink disabled:pointer-events-none disabled:opacity-50"
+            >
+              <Icon name="close-outline" size="chrome" />
+            </button>
+          )}
         </div>
 
         {/*

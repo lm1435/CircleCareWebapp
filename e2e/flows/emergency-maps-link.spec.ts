@@ -54,7 +54,7 @@ test('doctor: the saved address is a maps link that opens in a new tab', async (
       Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'Win32' });
     });
     await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({ timeout: 20_000 });
 
     const link = page.getByRole('link', {
       name: 'Open 123 Main St, Suite #4, Denver, CO & Café in Maps',

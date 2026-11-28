@@ -1037,7 +1037,7 @@ function PlansView({
           className="mt-3 flex flex-col text-left"
         >
           <p className="m-0 flex flex-wrap items-baseline gap-x-1.5">
-            <Text variant="pageTitle" as="span" data-price="">
+            <Text variant="pageTitle" as="span" data-price="" className="tabular-nums">
               {selectedPlan.formattedPrice}
             </Text>
             <Text variant="caption" as="span">
@@ -1099,7 +1099,7 @@ function PlansView({
         {/* Row 9: ALWAYS on the first view, never behind the details link
             (Google: terms visible without an extra action). */}
         {selectedPlan && (
-          <Text variant="caption" data-testid="upgrade-terms" className="text-center">
+          <Text variant="caption" data-testid="upgrade-terms" className="text-left">
             {termsLine(selectedPlan, selectedKey)}
           </Text>
         )}
@@ -1144,11 +1144,11 @@ function PlansView({
       <Text variant="caption" className="mt-2 text-center">
         {t('securedByStripe')}
       </Text>
-      <div className="mt-6 w-full border-t border-line pt-6 pb-8 text-center">
+      <div className="mt-6 w-full border-t border-line pt-6 pb-8 text-left">
         <Text variant="caption" className="mb-3">
           {t('orUseApp')}
         </Text>
-        <div className="flex justify-center">
+        <div className="flex justify-start">
           <StoreBadges layout="row" />
         </div>
       </div>

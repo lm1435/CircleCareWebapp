@@ -18,6 +18,13 @@ export interface NextStepCardProps {
   isSelfCare: boolean;
   onAction: () => void;
   onNotNow: () => void;
+  /**
+   * `more_meds` with exactly one medication: the quiet second button is "That's all of them" (the step is done for
+   * good) instead of "Not now". With no medication yet (the first item was an appointment or a task) the card asks
+   * for the FIRST one, with the first-medication words and "Not now". Mirror of mobile.
+   */
+  medCount?: number;
+  onAllMeds?: () => void;
   /** False when Next up below already shows a filled Taken / Done: this CTA is then the outline. Default true. */
   primaryAllowed?: boolean;
 }
@@ -30,9 +37,15 @@ export function NextStepCard({
   isSelfCare,
   onAction,
   onNotNow,
+  medCount,
+  onAllMeds,
   primaryAllowed = true,
 }: NextStepCardProps): ReactElement {
   const { t } = useTranslation('overview');
+
+  // No medication yet: the more-meds step asks for the first one, in the first-medication words.
+  const shownStep: NextStepKey = step === 'more_meds' && medCount === 0 ? 'first_med' : step;
+  const allMeds = step === 'more_meds' && !!onAllMeds;
 
   // Shown: once per step per mount of the card.
   useEffect(() => {
@@ -49,6 +62,11 @@ export function NextStepCard({
       body: self ? t('today.nextStep.first_med.bodySelf') : t('today.nextStep.first_med.body', params),
       cta: t('today.nextStep.first_med.cta'),
     },
+    more_meds: {
+      title: self ? t('today.nextStep.more_meds.titleSelf') : t('today.nextStep.more_meds.title', params),
+      body: self ? t('today.nextStep.more_meds.bodySelf') : t('today.nextStep.more_meds.body', params),
+      cta: t('today.nextStep.more_meds.cta'),
+    },
     invite: {
       title: self ? t('today.nextStep.invite.titleSelf') : t('today.nextStep.invite.title', params),
       body: self ? t('today.nextStep.invite.bodySelf') : t('today.nextStep.invite.body', params),
@@ -59,7 +77,7 @@ export function NextStepCard({
       body: self ? t('today.nextStep.reminders.bodySelf') : t('today.nextStep.reminders.body', params),
       cta: t('today.nextStep.reminders.cta'),
     },
-  }[step];
+  }[shownStep === 'first_med' && step === 'more_meds' ? 'first_med' : step];
 
   return (
     <Sheet
@@ -90,16 +108,30 @@ export function NextStepCard({
         >
           {copy.cta}
         </Button>
-        <button
-          type="button"
-          onClick={() => {
-            Analytics.nextStepDismissed(step);
-            onNotNow();
-          }}
-          className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-moss-deep"
-        >
-          {t('today.notNow')}
-        </button>
+        {allMeds ? (
+          <button
+            type="button"
+            onClick={() => {
+              Analytics.nextStepAllMedsConfirmed((medCount ?? 0) > 0);
+              onAllMeds?.();
+            }}
+            className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-moss-deep"
+            data-testid="next-step-all-meds"
+          >
+            {medCount === 0 ? t('today.nextStep.more_meds.noMeds') : t('today.nextStep.more_meds.allOfThem')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              Analytics.nextStepDismissed(step);
+              onNotNow();
+            }}
+            className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-moss-deep"
+          >
+            {t('today.notNow')}
+          </button>
+        )}
       </div>
     </Sheet>
   );

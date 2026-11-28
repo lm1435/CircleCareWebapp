@@ -120,7 +120,7 @@ test('upload, rename, and delete a document', async ({ page, circleId }) => {
     const editDialog = page.getByRole('dialog');
     await expect(editDialog).toBeVisible();
     await editDialog.locator('#document-edit-label').fill(renamed);
-    await editDialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await editDialog.getByRole('button', { name: 'Save document', exact: true }).click();
 
     await expect(editDialog).toBeHidden({ timeout: 20_000 });
     await expect(page.getByText(rx(renamed), { exact: false }).first()).toBeVisible({

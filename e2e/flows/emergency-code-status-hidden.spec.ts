@@ -43,7 +43,7 @@ test('code status on file is never shown, and a medical-info save keeps it', asy
 
   try {
     await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Emergency Info' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Emergency info' })).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.locator('.emergency-sections')).toBeVisible({ timeout: 20_000 });
@@ -62,7 +62,7 @@ test('code status on file is never shown, and a medical-info save keeps it', asy
     const saved = page.waitForResponse(
       (r) => r.url().includes(`/circles/${circleId}/emergency-info`) && r.request().method() === 'PUT'
     );
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await dialog.getByRole('button', { name: 'Save medical info' }).click();
     const response = await saved;
     expect(response.ok()).toBe(true);
     const sent = response.request().postDataJSON() as Json;

@@ -17,7 +17,8 @@
     "cancel": "Abbrechen",
     "nameSuccess": "Name aktualisiert.",
     "namePlaceholder": "Namen hinzufügen",
-    "changePasswordHint": "Um Ihr Passwort zu ändern, melden Sie sich ab und wählen Sie auf der Anmeldeseite „Passwort vergessen?“."
+    "changePasswordHint": "Um Ihr Passwort zu ändern, melden Sie sich ab und wählen Sie auf der Anmeldeseite „Passwort vergessen?“.",
+    "saveName": "Namen speichern"
   },
   "language": {
     "description": "Wählen Sie die Sprache für die gesamte App.",

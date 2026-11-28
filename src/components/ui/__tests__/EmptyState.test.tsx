@@ -125,3 +125,14 @@ describe('EmptyState', () => {
     expect(screen.getByText('not-an-icon')).toBeInTheDocument();
   });
 });
+
+// Design pass 1.4.4 (N5): empty states stay centred (only long paragraphs were left-aligned).
+describe('EmptyState alignment', () => {
+  it('N5: the empty state and its description are still centred', () => {
+    const { container } = render(
+      <EmptyState icon={<svg />} title="No documents yet" description="They will appear here." />
+    );
+    expect(container.firstElementChild).toHaveClass('text-center', 'items-center');
+    expect(screen.getByText('They will appear here.')).not.toHaveClass('text-left');
+  });
+});

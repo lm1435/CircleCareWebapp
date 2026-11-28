@@ -20,7 +20,8 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "errorPosting": "Ihre Notiz konnte nicht veröffentlicht werden. Sie ist noch hier – versuchen Sie es erneut.",
-    "errorSaving": "Die Notiz konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    "errorSaving": "Die Notiz konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "saveNote": "Notiz speichern"
   },
   "moods": {
     "great": "Toller Tag",

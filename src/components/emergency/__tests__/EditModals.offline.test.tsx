@@ -74,7 +74,7 @@ it('EditContactModal offline: Save explains, sends nothing, keeps the input; onl
   });
 
   act(() => onlineManager.setOnline(false));
-  const save = screen.getByRole('button', { name: 'Save' });
+  const save = screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ });
   expect(save).toHaveAttribute('aria-disabled', 'true');
   fireEvent.click(save);
 
@@ -91,6 +91,6 @@ it('EditContactModal offline: Save explains, sends nothing, keeps the input; onl
     await new Promise((r) => setTimeout(r, 50));
   });
   expect(mockUpdate).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
   await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
 });

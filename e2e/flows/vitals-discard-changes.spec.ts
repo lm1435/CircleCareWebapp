@@ -81,7 +81,7 @@ test('typed reading: Cancel asks, Keep editing keeps it, a sidebar link asks, Di
 
   // The modal's backdrop covers the sidebar for a pointer; the click is
   // dispatched on the link itself (what react-router's Link sees).
-  await page.locator('aside').first().getByRole('link', { name: 'Emergency Info' }).dispatchEvent('click');
+  await page.locator('aside').first().getByRole('link', { name: 'Emergency info' }).dispatchEvent('click');
   await expect(prompt(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/vitals(?:[?#]|$)`));
   await prompt(page).getByRole('button', { name: 'Discard', exact: true }).click();

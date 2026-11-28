@@ -15,7 +15,8 @@ test.setTimeout(180_000);
 interface Scene {
   session: ApiSession;
   circleId: string;
-  today: string;
+  /** The shift's day: TOMORROW in the circle's zone, so no time-of-day check ("hasn't passed yet") can ever fire. */
+  day: string;
   owner: Awaited<ReturnType<typeof createScopedAccount>>;
 }
 
@@ -24,15 +25,15 @@ async function scene(request: APIRequestContext): Promise<Scene> {
   const session = await apiSession(request, owner);
   const circleId = await createCircle(session, uniq('shiftadd'));
   const tz = await circleTimezone(session, circleId);
-  return { session, circleId, today: dateInTz(tz, 0), owner };
+  return { session, circleId, day: dateInTz(tz, 1), owner };
 }
 
-/** Today 06:00 to midnight: not "ended" before midnight, and 03:00 is OUTSIDE it (before the start = tomorrow). */
+/** Tomorrow 06:00 to midnight: not "ended" before midnight, and 03:00 is OUTSIDE it (before the start = tomorrow). */
 async function seedShift(s: Scene): Promise<void> {
   const res = await s.session.post(`/api/circles/${s.circleId}/events`, {
     event_type: 'shift',
     title: 'Afternoons',
-    scheduled_date: s.today,
+    scheduled_date: s.day,
     scheduled_time: '06:00',
     duration_minutes: 1080,
     reminder_lead_minutes: null,
@@ -41,12 +42,14 @@ async function seedShift(s: Scene): Promise<void> {
   expect(res.ok(), `seed shift: ${await res.text()}`).toBeTruthy();
 }
 
+/** The shift sits on TOMORROW (the Day view opens on today): step one day forward. */
 async function openDetail(page: Page, circleId: string) {
   await page.goto(`/circles/${circleId}/calendar`, { waitUntil: 'domcontentloaded' });
   const modes = page.getByRole('tablist', { name: 'Calendar mode' });
   await expect(modes).toBeVisible({ timeout: 20_000 });
   await modes.getByRole('tab', { name: /^Shifts/ }).click();
   await page.getByRole('tablist', { name: 'Calendar view' }).getByRole('tab', { name: 'Day' }).click();
+  await page.getByRole('button', { name: 'Next day' }).click();
   await page.getByTestId('shifts-day-list').getByRole('button', { name: /^Afternoons, / }).click();
   const detail = page.getByRole('dialog', { name: 'Afternoons' });
   await expect(detail).toBeVisible({ timeout: 20_000 });
@@ -123,11 +126,11 @@ test.describe('add to this shift', () => {
     await expect(back.getByTestId('shift-also-list')).toContainText('Dr Rivera visit');
 
     // And on the calendar: an ordinary appointment on the shift's day.
-    const res = await s.session.get(`/api/circles/${s.circleId}/events?start_date=${s.today}&end_date=${s.today}`);
+    const res = await s.session.get(`/api/circles/${s.circleId}/events?start_date=${s.day}&end_date=${s.day}`);
     const rows = ((await res.json()) as { data: { events: Array<Record<string, any>> } }).data.events;
     const visit = rows.filter((e) => e.event_type === 'appointment' && e.title === 'Dr Rivera visit');
     expect(visit).toHaveLength(1);
-    expect(visit[0].scheduled_date).toBe(s.today);
+    expect(visit[0].scheduled_date).toBe(s.day);
     expect((visit[0].scheduled_time as string).slice(0, 5)).toBe('22:00');
     expect(visit[0].shift ?? null).toBeNull();
   });
@@ -170,7 +173,7 @@ test.describe('add to this shift', () => {
     expect(created).toBe(0);
     expect(medCount()).toBe(0);
 
-    // P3: one in-window "Other" time (latest still ahead today, 23:45): exactly ONE POST and ONE row.
+    // P3: one in-window "Other" time (latest start, 23:45; the day is tomorrow, so never past): exactly ONE POST and ONE row.
     await form.locator('#scheduled_time').fill('23:45');
     await form.getByTestId('add-event-save').click();
     await expect(page.getByRole('dialog', { name: 'Afternoons' })).toBeVisible({ timeout: 20_000 });
@@ -179,7 +182,7 @@ test.describe('add to this shift', () => {
       `select scheduled_date::text, scheduled_time::text from calendar_events where circle_id = ${sqlStr(s.circleId)}::uuid and event_type = 'medication' and parent_event_id is null and deleted_at is null`
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].scheduled_date).toBe(s.today);
+    expect(rows[0].scheduled_date).toBe(s.day);
     expect(rows[0].scheduled_time.slice(0, 5)).toBe('23:45');
   });
 
@@ -222,13 +225,13 @@ test.describe('add to this shift', () => {
       await expect(form.getByText('Outside this shift: 3:00 AM. Pick a time inside the shift hours.')).toBeVisible();
       expect(rowsOf()).toHaveLength(0);
 
-      // POSITIVE: one in-window time (still ahead today) writes exactly ONE row at that time.
+      // POSITIVE: one in-window time (the day is tomorrow, so never past) writes exactly ONE row at that time.
       await fillSimpleTime(form, '23:00');
       await form.getByTestId('add-event-save').click();
       await expect(page.getByRole('dialog', { name: 'Afternoons' })).toBeVisible({ timeout: 20_000 });
       const rows = rowsOf();
       expect(rows).toHaveLength(1);
-      expect(rows[0].scheduled_date).toBe(s.today);
+      expect(rows[0].scheduled_date).toBe(s.day);
       expect((rows[0].scheduled_time ?? '').slice(0, 5)).toBe('23:00');
     });
   }

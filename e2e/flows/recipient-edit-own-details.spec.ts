@@ -74,7 +74,7 @@ test('POSITIVE: recipient at 390px sees the gear, edits name + DOB only, saves, 
   await expect(page.getByLabel('Date of birth', { exact: true })).toHaveValue(NEW_DOB);
 });
 
-test('POSITIVE: at xl the sidebar "Circle Settings" link reaches the same recipient form', async ({
+test('POSITIVE: at xl the sidebar "Circle settings" link reaches the same recipient form', async ({
   page,
   circleId,
 }) => {
@@ -82,7 +82,7 @@ test('POSITIVE: at xl the sidebar "Circle Settings" link reaches the same recipi
   await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
   // The header gear is a below-xl affordance.
   await expect(page.getByTestId('today-circle-settings')).toBeHidden();
-  const link = page.getByRole('link', { name: 'Circle Settings' });
+  const link = page.getByRole('link', { name: 'Circle settings' });
   await expect(link).toBeVisible({ timeout: 20_000 });
   await link.click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/settings$`));

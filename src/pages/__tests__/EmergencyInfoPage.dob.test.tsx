@@ -465,7 +465,7 @@ describe('Care summary: the DOB note before exporting', () => {
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
     fireEvent.click(share);
     const note = await screen.findByRole('dialog', { name: "Date of birth isn't set." });
-    fireEvent.click(within(note).getByRole('button', { name: 'Add' }));
+    fireEvent.click(within(note).getByRole('button', { name: 'Add date of birth' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add date of birth' });
     mockedPatch.mockImplementation(async () => {
       detailDob = '1950-06-15';

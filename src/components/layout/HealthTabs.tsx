@@ -16,6 +16,7 @@ export function HealthTabs(): ReactElement | null {
   const { t } = useTranslation('common');
   return (
     <SectionTabs
+      navLevel="health_tab"
       label={t('nav.healthShort')}
       options={[
         { value: 'emergency', label: t('nav.emergencyShort') },

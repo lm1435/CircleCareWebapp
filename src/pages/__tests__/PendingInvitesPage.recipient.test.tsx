@@ -7,6 +7,9 @@ import type { PendingInvite } from '@/api/invites';
 const result: { data: PendingInvite[]; isPending: boolean; isError: boolean; refetch: () => void } =
   { data: [], isPending: false, isError: false, refetch: vi.fn() };
 
+vi.mock('@/hooks/useCircles', () => ({
+  useCircles: () => ({ data: [], isPending: false, isError: false }),
+}));
 vi.mock('@/hooks/useInvites', () => ({
   useDeclineInvite: () => ({ mutate: vi.fn(), isPending: false }),
   usePendingInvites: () => result,

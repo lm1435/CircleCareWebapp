@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { StoreBadges } from '@/components/layout/StoreBadges';
 import { AddMenu, type AddMenuType } from '@/components/layout/AddMenu';
 import { Button, Eyebrow, Icon, Sheet, Text, type IconName } from '@/components/ui';
+import { tipTargetProps } from '@/tips/targets';
+import { trackActionTap, trackSidebarTap } from '@/lib/navTracking';
+import type { TipTargetId } from '@/tips/guides';
 
 /**
  * ONE active treatment for every item (owner 2026-11-07, "one accent"): a neutral fill with ink
@@ -21,9 +24,13 @@ interface NavItem {
   segment: string;
   labelKey: string;
   icon: IconName;
+  /** The menu-bar tip that points at this item (Care and Health point at their first item). */
+  tip?: TipTargetId;
 }
 
 interface NavGroup {
+  /** Tips: the guide control the whole group is (the Care group is `care_tabs` on a wide screen). */
+  tip?: TipTargetId;
   /** `common` key for the eyebrow, or `null` for the unlabelled middle group. */
   labelKey: string | null;
   items: NavItem[];
@@ -38,16 +45,19 @@ const GROUPS: readonly NavGroup[] = [
         segment: '',
         labelKey: 'nav.home',
         icon: 'today-outline',
+        tip: 'tab_today',
       },
     ],
   },
   {
     labelKey: 'nav.careShort',
+    tip: 'care_tabs',
     items: [
       {
         segment: 'calendar',
         labelKey: 'nav.calendar',
         icon: 'calendar-outline',
+        tip: 'tab_care',
       },
       { segment: 'meds', labelKey: 'nav.meds', icon: 'medkit-outline' },
       {
@@ -69,6 +79,7 @@ const GROUPS: readonly NavGroup[] = [
         segment: 'emergency',
         labelKey: 'nav.emergency',
         icon: 'medical-outline',
+        tip: 'tab_health',
       },
       {
         segment: 'documents',
@@ -160,7 +171,11 @@ export function Sidebar({
             aria-expanded={addOpen}
             aria-disabled={!canCreate}
             disabled={!canCreate}
-            onClick={() => setAddOpen((prev) => !prev)}
+            {...tipTargetProps('tab_new')}
+            onClick={() => {
+              if (!addOpen) trackActionTap('new', pathname);
+              setAddOpen((prev) => !prev);
+            }}
             offlineKind="change"
           >
             {t('nav.new')}
@@ -188,6 +203,7 @@ export function Sidebar({
               )}
               <ul
                 aria-label={label}
+                {...(group.tip ? tipTargetProps(group.tip) : {})}
                 className={`m-0 flex list-none flex-col gap-1 p-0 ${label ? '' : 'pt-4'}`}
               >
                 {group.items.map((item) => (
@@ -195,7 +211,11 @@ export function Sidebar({
                     <NavLink
                       to={item.segment ? `${base}/${item.segment}` : base}
                       end={item.segment === ''}
-                      onClick={onNavigate}
+                      {...(item.tip ? tipTargetProps(item.tip) : {})}
+                      onClick={() => {
+                        trackSidebarTap(item.segment, pathname);
+                        onNavigate?.();
+                      }}
                       className={({ isActive }) =>
                         `${LINK_BASE} ${
                           isActive || (item.segment === 'emergency' && onDoctorVisits)
@@ -227,8 +247,10 @@ export function Sidebar({
                   type="button"
                   disabled={assistantDisabled}
                   aria-disabled={assistantDisabled}
+                  {...tipTargetProps('tab_ask')}
                   onClick={() => {
                     if (assistantDisabled) return;
+                    trackActionTap('ask', pathname);
                     onOpenAssistant();
                     onNavigate?.();
                   }}

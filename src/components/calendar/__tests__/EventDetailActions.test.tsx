@@ -1296,14 +1296,12 @@ describe('EventDetailActions', () => {
   });
 
   // ==========================================================================
-  // FOOTER CONVENTION (M2) — one filled button, last in DOM order; Delete
-  // never renders filled at rest, whether it's inline (the solo-overflow
-  // case) or inside the MoreMenu.
+  // FOOTER CONVENTION (M2) — ONE row: Delete first (far left, mr-auto, quiet danger text), the other
+  // actions grouped right, the one filled button LAST. Delete is never filled or outlined.
   // ==========================================================================
   describe('footer convention', () => {
     // ONE filled button per screen (owner one-accent rule): `bg-primary-fill` is the only filled
-    // background. Delete is the SOFT danger button (`bg-terracotta-soft` + terracotta-deep text),
-    // never a filled one. Exact token match: a ghost button's `hover:bg-moss-soft` would satisfy
+    // background. Exact token match: a ghost button's `hover:bg-moss-soft` would satisfy
     // a naive substring regex.
     function isFilled(button: HTMLElement): boolean {
       return button.className.split(/\s+/).includes('bg-primary-fill');
@@ -1311,10 +1309,35 @@ describe('EventDetailActions', () => {
     function filledButtons(): HTMLElement[] {
       return screen.getAllByRole('button').filter(isFilled);
     }
+    // Every button in the one row, DOM order, INCLUDING Delete (first).
     function labels(): string[] {
       return within(screen.getByTestId('event-detail-actions'))
-        .getAllByRole('button')
+        .queryAllByRole('button')
         .map((b) => b.textContent ?? '');
+    }
+    function deleteButton(): HTMLElement {
+      return within(screen.getByTestId('event-detail-actions')).getByRole('button', { name: 'Delete' });
+    }
+    function expectDeleteFarLeft(): void {
+      const row = screen.getByTestId('event-detail-actions');
+      const del = deleteButton();
+      expect(row.firstElementChild).toBe(del);
+      expect(del).toHaveClass('mr-auto', 'bg-transparent', 'text-terracotta-deep', 'min-h-[44px]');
+      expect(row).toHaveClass('w-full', 'flex-wrap', 'justify-end');
+      // Below 480px the row stacks reversed: the FIRST child (Delete) is the LAST item visually.
+      expect(row.className).toContain('max-[479px]:flex-col-reverse');
+      // The row is flat: only buttons, no divider or border element between Delete and the rest.
+      expect(Array.from(row.children).every((c) => c.tagName === 'BUTTON')).toBe(true);
+      expect(row.className).not.toMatch(/(^|\s)(border|divide)-?/);
+      // N2: never filled, never outlined, never next to the filled primary.
+      expect(isFilled(del)).toBe(false);
+      expect(del.className).not.toMatch(/(^|\s)border-/);
+      expect(del.className).not.toContain('border-[1.5px]');
+      const buttons = within(row).getAllByRole('button');
+      const filledIdx = buttons.findIndex(isFilled);
+      if (filledIdx >= 0 && buttons.length > 2) {
+        expect(Math.abs(filledIdx - buttons.indexOf(del))).toBeGreaterThan(1);
+      }
     }
     const task = (over: Partial<CalendarEvent> = {}): CalendarEvent =>
       makeMed({
@@ -1340,45 +1363,59 @@ describe('EventDetailActions', () => {
       );
     }
 
-    it('a medication dose in its confirm window: Edit, Discontinue, Delete, Skip dose, Taken (the one filled, last)', () => {
+    it('a medication dose in its confirm window: row = Delete, Edit, Discontinue, Skip dose, Taken (the one filled, last)', () => {
       renderActions(makeMed({ scheduled_date: '2020-01-02', scheduled_time: '08:00:00' }));
 
       expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-      expect(labels()).toEqual(['Edit', 'Discontinue', 'Delete', 'Skip dose', 'Taken']);
+      expect(labels()).toEqual(['Delete', 'Edit', 'Discontinue', 'Skip dose', 'Taken']);
+      expectDeleteFarLeft();
       const filled = filledButtons();
       expect(filled).toHaveLength(1);
       // The visible word is Today's "Taken" (1.4.0 owner decision); its name is the action.
       expect(filled[0]).toHaveTextContent(/^Taken$/);
       expect(filled[0]).toHaveAccessibleName('Mark Metformin as taken');
+      const buttons = within(screen.getByTestId('event-detail-actions')).getAllByRole('button');
+      expect(buttons[buttons.length - 1]).toBe(filled[0]);
     });
 
-    it('an open task: Edit, Delete, Done (the one filled, last)', () => {
+    it('an open task: row = Delete, Edit, Done (the one filled, last)', () => {
       renderActions(task());
-      expect(labels()).toEqual(['Edit', 'Delete', 'Done']);
+      expect(labels()).toEqual(['Delete', 'Edit', 'Done']);
+      expectDeleteFarLeft();
       expect(filledButtons().map((b) => b.textContent)).toEqual(['Done']);
     });
 
     it('an open appointment keeps its "Mark complete" wording', () => {
       renderActions(task({ event_type: 'appointment', title: 'Cardiology' }));
-      expect(labels()).toEqual(['Edit', 'Delete', 'Mark complete']);
+      expect(labels()).toEqual(['Delete', 'Edit', 'Mark complete']);
+      expectDeleteFarLeft();
       expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
     });
 
-    it('a completed task has NO filled button, and Delete is the soft danger button', () => {
+    it('a completed task has NO filled button; Delete alone, the quiet danger text button', () => {
       renderActions(task({ id: 't-done', completed_at: '2026-07-29T15:00:00Z' }));
 
       expect(filledButtons()).toHaveLength(0);
+      // Edit is locked and there is nothing to complete: Delete is the only button.
       expect(labels()).toEqual(['Delete']);
-      const deleteButton = screen.getByRole('button', { name: 'Delete' });
-      expect(deleteButton.className).toContain('text-terracotta-deep');
-      expect(deleteButton.className).toContain('bg-terracotta-soft');
+      expectDeleteFarLeft();
     });
 
-    it('a medication outside its window shows Edit, Discontinue, Delete and nothing filled', () => {
+    it('a medication outside its window shows Delete, Edit, Discontinue and nothing filled', () => {
       renderActions(makeMed({ scheduled_date: '2099-01-01' }));
-      expect(labels()).toEqual(['Edit', 'Discontinue', 'Delete']);
+      expect(labels()).toEqual(['Delete', 'Edit', 'Discontinue']);
       expect(filledButtons()).toHaveLength(0);
-      expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('text-terracotta-deep');
+      expectDeleteFarLeft();
+    });
+
+    // N2 for every event type: Delete is first, quiet, never filled/outlined, never beside the primary.
+    it.each([
+      ['medication', makeMed({ scheduled_date: '2020-01-02', scheduled_time: '08:00:00' })],
+      ['task', task()],
+      ['appointment', task({ event_type: 'appointment', title: 'Cardiology' })],
+    ] as const)('N2 (%s): Delete is first, never filled/outlined, never beside the primary', (_t, event) => {
+      renderActions(event);
+      expectDeleteFarLeft();
     });
   });
 

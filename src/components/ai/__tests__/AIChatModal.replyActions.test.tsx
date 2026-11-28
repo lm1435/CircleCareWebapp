@@ -62,10 +62,10 @@ describe('AIChatModal — FIND_NOTES reply actions', () => {
       notes_path: { target: 'notes', doctor_named: false, doctor_matched: false },
     });
     expect(screen.getByTestId('ai-chat-reply-actions')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Open Notes' }));
+    await user.click(screen.getByRole('button', { name: 'Open notes' }));
     expect(tapped).toHaveBeenCalledWith({ action: 'open_notes' });
     expect(onOpenAction).toHaveBeenCalledWith({ type: 'open_notes' });
-    await user.click(screen.getByRole('button', { name: 'See Doctors' }));
+    await user.click(screen.getByRole('button', { name: 'See doctors' }));
     expect(onOpenAction).toHaveBeenLastCalledWith({ type: 'open_doctors' });
   });
 
@@ -111,7 +111,7 @@ describe('AIChatModal — FIND_NOTES reply actions', () => {
       { message: 'Daily care notes are under Care > Notes.', intent: 'FIND_NOTES', actions: [{ type: 'open_notes' }] },
       null
     );
-    expect(screen.queryByRole('button', { name: 'Open Notes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open notes' })).not.toBeInTheDocument();
   });
 
   it('Spanish labels come from the es locale', async () => {

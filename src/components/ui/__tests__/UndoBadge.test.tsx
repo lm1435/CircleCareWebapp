@@ -139,4 +139,28 @@ describe('UndoBadge', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm' })).toHaveFocus());
     });
   });
+
+  // Design pass 1.4.4 (G1, P11/N10): the status word settles 0.8 -> 1 as the badge appears.
+  describe('pulse', () => {
+    it.each(['taken', 'done'] as const)('P11: a %s badge pulses its status word', (kind) => {
+      render(<UndoBadge kind={kind} label="Taken" undoLabel="Undo" onUndo={() => {}} />);
+      expect(screen.getByTestId('undo-badge-label')).toHaveClass('animate-badge-pulse');
+    });
+
+    it('N10: the pulse opts out of motion when the user prefers reduced motion', () => {
+      render(<UndoBadge kind="taken" label="Taken" undoLabel="Undo" onUndo={() => {}} />);
+      expect(screen.getByTestId('undo-badge-label')).toHaveClass('motion-reduce:animate-none');
+    });
+
+    it('N: a skipped badge does not pulse (only a completed action celebrates)', () => {
+      render(<UndoBadge kind="skipped" label="Skipped" undoLabel="Undo" onUndo={() => {}} />);
+      expect(screen.getByTestId('undo-badge-label')).not.toHaveClass('animate-badge-pulse');
+    });
+
+    it('N: the pulse never changes what is announced (same label text, one status region)', () => {
+      render(<UndoBadge kind="taken" label="Taken" undoLabel="Undo" onUndo={() => {}} />);
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(screen.getByTestId('undo-badge-label')).toHaveTextContent('Taken');
+    });
+  });
 });

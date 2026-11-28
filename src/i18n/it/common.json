@@ -286,5 +286,115 @@
     "notice_other": "Impossibile salvare {{count}} modifiche",
     "retry": "Riprova",
     "lost": "Non sono state salvate prima della chiusura dell'app. Controllale e rifalle."
+  },
+  "appFirst": {
+    "reason": "Promemoria e avvisi ti arrivano solo nell’app.",
+    "getApp": "Scarica l’app",
+    "getAppToJoin": "Scarica l’app per unirti",
+    "openApp": "Apri l’app",
+    "continueWeb": "Continua nel browser",
+    "codeLabel": "Il tuo codice di invito",
+    "copyCode": "Copia codice",
+    "codeCopied": "Codice copiato",
+    "codeHint": "Apri l’app e scegli «Ho un codice d'invito».",
+    "dismiss": "Non ora",
+    "qrTitle": "Scarica l’app sul telefono",
+    "qrBody": "Inquadralo con la fotocamera del telefono.",
+    "qrAlt": "Codice QR che apre la pagina di download di CircleCare"
+  },
+  "tips": {
+    "progress": "{{index}} di {{total}}",
+    "a11y": {
+      "card": "Suggerimento, {{index}} di {{total}}"
+    },
+    "next": "Avanti",
+    "done": "Fatto",
+    "skip": "Salta i suggerimenti",
+    "switch": {
+      "label": "Suggerimenti",
+      "hint": "Brevi indicazioni lungo il percorso"
+    },
+    "medName": {
+      "title": "Nome del farmaco",
+      "body": "Scrivi qui il nome."
+    },
+    "medTime": {
+      "title": "Orario",
+      "body": "Scegli quando si prende."
+    },
+    "reminders": {
+      "title": "Promemoria",
+      "body": "Mostra chi viene avvisato e quando."
+    },
+    "apptTitle": {
+      "title": "Appuntamento",
+      "body": "Scrivi di cosa si tratta, o scegline uno qui sotto."
+    },
+    "apptWhen": {
+      "title": "Quando",
+      "body": "Scegli il giorno e l’ora."
+    },
+    "taskTitle": {
+      "title": "Attività",
+      "body": "Scrivi cosa c’è da fare."
+    },
+    "taskWhen": {
+      "title": "Quando",
+      "body": "Scegli il giorno di scadenza."
+    },
+    "taken": {
+      "title": "Presa",
+      "body": "Tocca quando {{name}} ha preso questa dose.",
+      "bodySelf": "Tocca quando hai preso questa dose."
+    },
+    "allOfToday": {
+      "title": "Tutto di oggi",
+      "body": "Guarda tutto ciò che è previsto oggi."
+    },
+    "inbox": {
+      "title": "Posta in arrivo",
+      "body": "Promemoria e novità dal cerchio."
+    },
+    "tabToday": {
+      "title": "Oggi",
+      "body": "Cosa è previsto oggi."
+    },
+    "tabCare": {
+      "title": "Cura",
+      "body": "Calendario, farmaci, attività e note."
+    },
+    "tabNew": {
+      "title": "Nuovo",
+      "body": "Aggiungi un farmaco, un appuntamento, un’attività o una nota."
+    },
+    "tabHealth": {
+      "title": "Salute",
+      "body": "Parametri vitali, info mediche e documenti."
+    },
+    "tabAsk": {
+      "title": "Chiedi",
+      "body": "Fai una domanda sulla cura di {{name}}.",
+      "bodySelf": "Fai una domanda sulla tua cura."
+    },
+    "careTabs": {
+      "title": "Calendario, Farmaci, Incarichi, Note",
+      "body": "Tocca per cambiare."
+    },
+    "careScope": {
+      "title": "Agenda e Turni",
+      "body": "Agenda mostra cosa è previsto. Turni mostra chi copre."
+    },
+    "careRange": {
+      "title": "Giorno, Settimana, Mese",
+      "body": "Scegli quanto vedere."
+    },
+    "careAdd": {
+      "title": "Aggiungi",
+      "body": "Aggiungi qualcosa al calendario."
+    },
+    "careCircles": {
+      "title": "Cerchi",
+      "body": "Cambia cerchio o vedi tutti i tuoi cerchi."
+    }
   }
 }

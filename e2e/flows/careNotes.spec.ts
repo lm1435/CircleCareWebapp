@@ -74,7 +74,7 @@ test('compose, edit, and delete a daily care note', async ({ page, circleId }) =
   // AFTER the textarea, so a positional `textbox().last()` lands on the date.
   const editField = page.locator('textarea[id^="note-edit-"][id$="-body"]');
   await editField.fill(editedBody);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save note', exact: true }).click();
   await expect(page.getByText(new RegExp(escapeRe(editedBody))).first()).toBeVisible({
     timeout: 20_000,
   });

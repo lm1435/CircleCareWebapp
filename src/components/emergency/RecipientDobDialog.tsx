@@ -86,7 +86,7 @@ export function RecipientDobDialog({
             disabled={update.isPending || !dob}
             data-testid="recipient-dob-save"
           >
-            {t('common:save')}
+            {t('emergency:dobPrompt.save')}
           </Button>
         </div>
       }

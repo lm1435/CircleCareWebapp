@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures';
 import { sqlExec } from '../db';
 import { holdRequest, sqlStr } from '../unhappy';
-import { cookieLogin, createCircle, createScopedAccount, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
+import { cookieLogin, createCircle, createScopedAccount, makeLegacyCircle, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 
 // TODAY'S SHIFTS NUDGE ("{member} joined {name}'s circle" / "Share the care with shifts").
 // Shown when the circle's NEWEST caregiver joined < 14 days ago and no shifts exist yet,
@@ -22,6 +22,7 @@ async function arrange(request: import('@playwright/test').APIRequestContext, la
   const base = uniq(label);
   const recipient = `E2E ${base}`;
   const circleId = await createCircle(session, base);
+  makeLegacyCircle(circleId); // an empty sole-owner circle made today would be the required first run
   const c = `${sqlStr(circleId)}::uuid`;
   sqlExec(`
     insert into circle_memberships (circle_id, user_id, role, is_care_recipient, joined_at, view_only)

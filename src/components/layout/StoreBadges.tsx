@@ -54,10 +54,21 @@ export interface StoreBadgesProps {
   className?: string;
   /** A badge was pressed (the link still opens the store). Enum only, for the caller's analytics. */
   onStoreClick?: (store: 'ios' | 'android') => void;
+  /** Show one store only (the visitor's own platform). Omitted or undefined: both. */
+  only?: 'ios' | 'android';
+  /** The Play Store link to use (the invite page adds the install referrer carrying the invite code). */
+  playHref?: string;
 }
 
-export function StoreBadges({ layout = 'stack', className = '', onStoreClick }: StoreBadgesProps): ReactElement {
+export function StoreBadges({
+  layout = 'stack',
+  className = '',
+  onStoreClick,
+  only,
+  playHref = PLAY_STORE_URL,
+}: StoreBadgesProps): ReactElement {
   const { t } = useTranslation('common');
+  const playStoreHref = playHref;
 
   // Spec §4.5 shape: r16, hairline on ink, 44 minimum target, spring lift.
   const badgeClass =
@@ -67,6 +78,7 @@ export function StoreBadges({ layout = 'stack', className = '', onStoreClick }: 
     <div
       className={`flex ${layout === 'row' ? 'flex-row flex-wrap' : 'flex-col'} gap-2.5 ${className}`}
     >
+      {only !== 'android' && (
       <a
         href={APP_STORE_URL}
         target="_blank"
@@ -88,8 +100,10 @@ export function StoreBadges({ layout = 'stack', className = '', onStoreClick }: 
           </span>
         </span>
       </a>
+      )}
+      {only !== 'ios' && (
       <a
-        href={PLAY_STORE_URL}
+        href={playStoreHref}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={t('downloadApp.googlePlay')}
@@ -106,6 +120,7 @@ export function StoreBadges({ layout = 'stack', className = '', onStoreClick }: 
           </span>
         </span>
       </a>
+      )}
     </div>
   );
 }

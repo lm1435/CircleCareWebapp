@@ -28,6 +28,10 @@ import { Analytics } from '@/lib/analytics';
 import { failureContext, isUnreportedFailure } from '@/lib/apiErrors';
 import { isCompleteJoinCode } from '@/lib/joinCode';
 import { readDeclineError } from '@/lib/inviteDecline';
+import { useDeviceKind } from '@/hooks/useDeviceKind';
+import { openAppUrlFor, playStoreUrlFor } from '@/lib/appFirst';
+import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
+import { DesktopQrCard } from '@/components/appFirst/DesktopQrCard';
 
 // Invite-link sharing is SHIPPED: the mobile app's InviteMemberScreen shows
 // Share/Copy actions on the inline success panel after an invite is created,
@@ -137,6 +141,7 @@ function acceptErrorMessage(t: (key: string) => string, code: string | undefined
  */
 export default function InviteLandingPage(): ReactElement {
   const { t, i18n } = useTranslation('invite');
+  const { t: tc } = useTranslation('common');
   // Decline copy is SHARED with the pending-invites list (members:pending.*), so
   // the two decline doors can never word it differently.
   const { t: tm } = useTranslation('members');
@@ -211,6 +216,16 @@ export default function InviteLandingPage(): ReactElement {
     }
   }, [isBootstrapping, isAuthenticated, isError, malformedCode, error]);
 
+  // APP FIRST (owner decision 2026-11-28): on a phone or tablet the primary action is to get the app (the invite
+  // code is shown big, selectable and copyable); "Continue in the browser instead" is the quiet way to today's
+  // web join. Someone who already pressed "Sign in / Create account" on this page (a parked code for this invite)
+  // chose the browser: they are never put back in front of the app step. Never blocks: the browser path is one
+  // tap away and the web join itself is untouched.
+  const device = useDeviceKind();
+  const phoneOrTablet = device.kind !== 'desktop';
+  const [browserChosen, setBrowserChosen] = useState(() => peekPendingInviteCode() === displayCode);
+  const appFirst = phoneOrTablet && !browserChosen;
+  const appFirstShownRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const copyTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -419,6 +434,7 @@ export default function InviteLandingPage(): ReactElement {
       await navigator.clipboard.writeText(displayCode);
       setCopyFailed(false);
       setCopied(true);
+      if (appFirst) Analytics.appFirstCodeCopied();
       if (copyTimeout.current) clearTimeout(copyTimeout.current);
       copyTimeout.current = setTimeout(() => setCopied(false), COPIED_FEEDBACK_MS);
     } catch {
@@ -427,7 +443,7 @@ export default function InviteLandingPage(): ReactElement {
       setCopied(false);
       setCopyFailed(true);
     }
-  }, [displayCode]);
+  }, [displayCode, appFirst]);
 
   // SPA NOTE: react-helmet-async updates these tags at runtime, which link
   // crawlers (iMessage, WhatsApp, Facebook...) do NOT execute. The deployment
@@ -448,6 +464,14 @@ export default function InviteLandingPage(): ReactElement {
   // silently coerces a null interpolation to '', which would otherwise leave
   // "  invited you to CircleCare".
   const inviterName = invite?.invited_by_name ?? t('inviterFallback');
+
+  // app_first_shown: once per arrival, when a usable invite is on screen for a phone or tablet.
+  const appFirstVisible = !!invite && !ownInvite && !declined && !viewerPending && !isBootstrapping && appFirst;
+  useEffect(() => {
+    if (!appFirstVisible || appFirstShownRef.current) return;
+    appFirstShownRef.current = true;
+    Analytics.appFirstShown({ surface: 'invite', platform: device.platform });
+  }, [appFirstVisible, device.platform]);
 
   // `expires_at` is a real instant, so the reader's own locale/zone is the right
   // formatter — same call mobile's invite preview makes on the same field.
@@ -581,7 +605,64 @@ export default function InviteLandingPage(): ReactElement {
               </p>
             )}
 
-            {!isBootstrapping && !viewerPending && !ownInvite && !declined && (
+            {appFirstVisible && (
+              <div className="flex flex-col items-center gap-4 text-center" data-testid="invite-app-first">
+                <section aria-labelledby="invite-app-first-title" className="flex w-full flex-col items-center gap-3">
+                  <h2 id="invite-app-first-title" className="m-0 text-lg font-semibold text-ink">
+                    {tc('appFirst.getAppToJoin')}
+                  </h2>
+                  <p className="m-0 text-sm text-ink-2 text-balance">{tc('appFirst.reason')}</p>
+                  <StoreBadges
+                    layout="stack"
+                    className="w-full max-w-xs"
+                    only={device.platform === 'ios' || device.platform === 'android' ? device.platform : undefined}
+                    playHref={playStoreUrlFor(displayCode)}
+                    onStoreClick={(store) =>
+                      Analytics.appFirstStoreTapped({ surface: 'invite', store: store === 'android' ? 'play' : 'app_store' })
+                    }
+                  />
+                </section>
+                <div className="flex w-full flex-col items-center gap-2 border-t border-line-2 pt-4">
+                  <p className="m-0 text-sm text-ink-2">{tc('appFirst.codeLabel')}</p>
+                  <p
+                    className="m-0 select-all break-all font-mono text-lg font-semibold tracking-widest text-ink"
+                    data-testid="invite-app-first-code"
+                  >
+                    {displayCode}
+                  </p>
+                  <Button variant="secondary" onClick={() => void handleCopy()} data-testid="invite-app-first-copy">
+                    {copied ? tc('appFirst.codeCopied') : tc('appFirst.copyCode')}
+                  </Button>
+                  <p className="m-0 text-sm text-ink-2 text-balance">{tc('appFirst.codeHint')}</p>
+                  {copyFailed ? <p className="m-0 text-sm text-ink-3 text-balance">{t('copyFailed')}</p> : null}
+                  <span aria-live="polite" className="sr-only" data-testid="invite-copy-announcement">
+                    {copied ? t('codeCopied') : copyFailed ? t('copyFailed') : ''}
+                  </span>
+                </div>
+                <a
+                  href={openAppUrlFor(displayCode)}
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline"
+                  data-testid="invite-open-app"
+                  onClick={() => Analytics.appFirstOpenAppTapped({ surface: 'invite' })}
+                >
+                  {tc('appFirst.openApp')}
+                </a>
+                <Button
+                  variant="ghost"
+                  tone="neutral"
+                  size="sm"
+                  data-testid="invite-continue-browser"
+                  onClick={() => {
+                    Analytics.appFirstContinueWebTapped({ surface: 'invite' });
+                    setBrowserChosen(true);
+                  }}
+                >
+                  {tc('appFirst.continueWeb')}
+                </Button>
+              </div>
+            )}
+
+            {!appFirst && !isBootstrapping && !viewerPending && !ownInvite && !declined && (
               <div className="flex flex-col items-center gap-3">
                 {isAuthenticated ? (
                   <>
@@ -628,8 +709,9 @@ export default function InviteLandingPage(): ReactElement {
               </div>
             )}
 
-            <DownloadButtons prompt={t('downloadPromptValid')} />
+            {!appFirstVisible && <DownloadButtons prompt={t('downloadPromptValid')} />}
 
+            {!appFirstVisible && (
             <div className="flex flex-col items-center gap-2 border-t border-line-2 pt-4">
               <p className="m-0 text-sm text-ink-2">
                 {t('codeLabel')} <span className="font-mono font-semibold text-ink">{displayCode}</span>
@@ -647,6 +729,12 @@ export default function InviteLandingPage(): ReactElement {
                 {copied ? t('codeCopied') : copyFailed ? t('copyFailed') : ''}
               </span>
             </div>
+            )}
+
+            {/* A desktop keeps today's flow; a QR card is the way to get the app onto the phone (this page already shows the code). */}
+            {!phoneOrTablet && !ownInvite && !declined && (
+              <DesktopQrCard />
+            )}
 
             <p className="m-0 text-center text-sm text-ink-3 text-balance">{t('appDescription')}</p>
           </>

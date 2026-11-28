@@ -32,6 +32,8 @@ vi.mock('@/api/emergencyInfo', () => ({ getEmergencyInfo: vi.fn().mockResolvedVa
 vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
 vi.mock('@/lib/analytics', () => ({
   Analytics: {
+    // Navigation analytics (this change): the Schedule | Shifts and Day | Week | Month controls report their changes.
+    navSelected: vi.fn(),
     calendarViewed: vi.fn(),
     shiftsViewOpened: vi.fn(),
     shiftsTeaserShown: vi.fn(),
@@ -151,6 +153,39 @@ beforeEach(() => {
     SHIFTS.filter((s) => s.scheduled_date >= start && s.scheduled_date <= end)
   );
   Element.prototype.scrollIntoView = vi.fn();
+});
+
+describe('navigation analytics (owner 2026-11-28): nav_selected on the calendar controls', () => {
+  it('POSITIVE: Schedule -> Shifts fires calendar_scope once with from/to; never on mount', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const tab = await screen.findByRole('tab', { name: 'Shifts' });
+    expect(Analytics.navSelected).not.toHaveBeenCalled();
+    await user.click(tab);
+    expect(Analytics.navSelected).toHaveBeenCalledTimes(1);
+    expect(Analytics.navSelected).toHaveBeenCalledWith({ level: 'calendar_scope', to: 'shifts', from: 'schedule' });
+  });
+
+  it('POSITIVE: Week -> Month fires calendar_range once; the view you are already on fires nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const month = await screen.findByRole('tab', { name: 'Month' });
+    await user.click(month);
+    expect(Analytics.navSelected).toHaveBeenCalledTimes(1);
+    expect(Analytics.navSelected).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: 'calendar_range', to: 'month' })
+    );
+    await user.click(screen.getByRole('tab', { name: 'Month' }));
+    expect(Analytics.navSelected).toHaveBeenCalledTimes(1);
+  });
+
+  it('NEGATIVE: the free owner\'s Shifts teaser is not a scope change and fires nothing', async () => {
+    mockMembersDetail.mockResolvedValue(detail({ is_premium_circle: false }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'Shifts' }));
+    expect(Analytics.navSelected).not.toHaveBeenCalled();
+  });
 });
 
 const modeTabs = () => screen.queryByRole('tablist', { name: 'Calendar mode' });

@@ -64,6 +64,15 @@
         "bodySelf": "Você verá aqui, com um lembrete na hora certa.",
         "cta": "Adicionar medicamento"
       },
+      "more_meds": {
+        "title": "{{name}} toma mais de um? Adicione o próximo.",
+        "titleSelf": "Você toma mais de um? Adicione o próximo.",
+        "body": "Todos que ajudam veem cada um aqui, com um lembrete na hora certa.",
+        "bodySelf": "Você verá cada um aqui, com um lembrete na hora certa.",
+        "cta": "Adicionar o próximo",
+        "allOfThem": "São todos",
+        "noMeds": "Sem medicamentos"
+      },
       "invite": {
         "title": "Convide alguém para ajudar",
         "titleSelf": "Convide alguém para ajudar",

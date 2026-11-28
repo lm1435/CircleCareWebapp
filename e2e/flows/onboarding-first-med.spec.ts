@@ -5,7 +5,7 @@ import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import { sqlExec } from '../db';
 import { refuseZoneSync } from '../helpers';
 import { cookieLogin, stubJson, uniq } from '../unhappy/auth-invites/_helpers';
-import { startFirstCircle } from '../firstRunV2';
+import { completeFirstItem, startFirstCircle } from '../firstRunV2';
 
 // Onboarding 1.3.1 (docs/plans/onboarding-1-3-1.md), the FIRST-MED path end to end against the
 // real backend: owner creates their first circle -> Setup (1) -> the ONE simple form in
@@ -182,8 +182,8 @@ test.describe('onboarding first med (web)', () => {
     const a = await freeAccount('obtw');
     await cookieLogin(context, a, baseURL);
     const circleId = await createFirstCircle(page, uniq('ObTw'));
-    // Skip the first item, take the paywall exit, land on Today with no medication.
-    await page.getByTestId('first-run-skip').click();
+    // First item is required: save a task (not a medication), take the paywall exit, land on Today with no medication.
+    await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
     await page.getByRole('button', { name: /Continue with free plan/ }).click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });

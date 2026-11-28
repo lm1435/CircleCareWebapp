@@ -858,7 +858,7 @@ describe('AddEventModal', () => {
         screen.getByRole('dialog', { name: 'Time already passed' })
       ).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await user.click(screen.getByRole('button', { name: 'Save anyway' }));
       await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
       // The client never rolls the date — it sends what the user picked.
       expect(mutateUpdate.mock.calls[0][0].data.scheduled_date).toBe('2026-06-15');

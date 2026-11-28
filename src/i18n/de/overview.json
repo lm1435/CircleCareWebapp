@@ -61,6 +61,15 @@
         "bodySelf": "Sie sehen es hier, mit einer Erinnerung zur richtigen Zeit.",
         "cta": "Medikament hinzufügen"
       },
+      "more_meds": {
+        "title": "Nimmt {{name}} mehr als eins? Fügen Sie das nächste hinzu.",
+        "titleSelf": "Nehmen Sie mehr als eins? Fügen Sie das nächste hinzu.",
+        "body": "Alle, die helfen, sehen jedes hier, mit einer Erinnerung zur richtigen Zeit.",
+        "bodySelf": "Sie sehen jedes hier, mit einer Erinnerung zur richtigen Zeit.",
+        "cta": "Nächstes hinzufügen",
+        "allOfThem": "Das sind alle",
+        "noMeds": "Keine Medikamente"
+      },
       "invite": {
         "title": "Jemanden zum Helfen einladen",
         "titleSelf": "Jemanden zum Helfen einladen",

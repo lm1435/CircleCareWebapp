@@ -275,7 +275,8 @@
       "someDoseTimesFailed_one": "Gespeichert, aber {{count}} Einnahmezeit konnte nicht hinzugefügt werden ({{times}}). Öffnen Sie das Medikament und fügen Sie sie erneut hinzu.",
       "someDoseTimesFailed_other": "Gespeichert, aber {{count}} Einnahmezeiten konnten nicht hinzugefügt werden ({{times}}). Öffnen Sie das Medikament und fügen Sie sie erneut hinzu.",
       "photoUploadFailed": "Der Eintrag wurde gespeichert, aber das Foto konnte nicht hochgeladen werden. Sie können es später hinzufügen.",
-      "photoRemoveFailed": "Die Änderungen wurden gespeichert, aber das Foto konnte nicht entfernt werden. Versuchen Sie es später erneut."
+      "photoRemoveFailed": "Die Änderungen wurden gespeichert, aber das Foto konnte nicht entfernt werden. Versuchen Sie es später erneut.",
+      "saveAnyway": "Trotzdem speichern"
     },
     "quietHoursDoseWarning": "Diese Uhrzeit liegt in den Ruhezeiten, daher wird dann keine Erinnerung gesendet. Sie können die Ruhezeiten unter Einstellungen im Bereich Ruhezeiten ändern.",
     "pastTimeInline": "Beginnt mit der nächsten Dosis. Diese Uhrzeit ist heute bereits vorbei.",
@@ -390,7 +391,8 @@
         "message": "Was Sie hier eingegeben haben, wird nicht gespeichert.",
         "confirm": "Verwerfen",
         "keep": "Weiter bearbeiten"
-      }
+      },
+      "requiredHint": "Fügen Sie eine Sache hinzu, um die Einrichtung abzuschließen. Sie können sie später ändern."
     },
     "medicationPhoto": "Foto des Medikaments",
     "photoRowTitle": "Foto hinzufügen",
@@ -475,7 +477,8 @@
     "errorSaving": "Ihre Notiz konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     "errorOccurrenceRemoved": "Dieser Eintrag wurde für diesen Tag aus dem Kalender entfernt.",
     "noteCount_one": "{{count}} Notiz",
-    "noteCount_other": "{{count}} Notizen"
+    "noteCount_other": "{{count}} Notizen",
+    "saveNote": "Notiz speichern"
   },
   "permissionDenied": "Sie haben keine Berechtigung, in diesem Kreis Änderungen vorzunehmen.",
   "today": "Heute",

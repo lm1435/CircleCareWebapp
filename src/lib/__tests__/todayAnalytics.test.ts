@@ -53,10 +53,11 @@ describe('Today analytics contract', () => {
     A.todayViewed({ has_items: true, next_up_count: 4, coaching: 'next_step' });
     expect(last()).toEqual([
       'today_viewed',
-      { has_items: true, next_up_count: 4, coaching: 'next_step' },
+      // `tips_enabled` rides on today_viewed (tips measurement, this change); false with no tips account adopted.
+      { has_items: true, next_up_count: 4, coaching: 'next_step', tips_enabled: false },
     ]);
     A.todayViewed({ has_items: false, next_up_count: 0, coaching: 'none' });
-    expect(last()[1]).toEqual({ has_items: false, next_up_count: 0, coaching: 'none' });
+    expect(last()[1]).toEqual({ has_items: false, next_up_count: 0, coaching: 'none', tips_enabled: false });
   });
 
   it('next_up_action carries action, item_type and position', async () => {

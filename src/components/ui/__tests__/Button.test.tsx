@@ -124,6 +124,24 @@ describe('Button', () => {
       expect(cls).toBe(btn(render(<Button variant="dangerOutline">D</Button>).container).className);
     });
 
+    // Design pass 1.4.4: the detail screens' Delete is a quiet red text button (first in the actions row, pushed left).
+    it('dangerGhost: transparent, no border, terracotta-deep text (the accessible danger token), 44px tall', () => {
+      const cls = btn(render(<Button variant="dangerGhost">Delete task</Button>).container).className;
+      expect(cls).toContain('bg-transparent');
+      expect(cls).toContain('text-terracotta-deep');
+      expect(cls).toContain('hover:bg-terracotta-soft');
+      expect(cls).toContain('min-h-[44px]');
+      expect(cls).not.toContain('border-[1.5px]');
+      expect(cls.split(/\s+/)).not.toContain('text-terracotta');
+      expect(cls.split(/\s+/)).not.toContain('bg-primary-fill');
+    });
+
+    it('N: dangerGhost is a different look from dangerOutline and dangerFilled', () => {
+      const ghost = btn(render(<Button variant="dangerGhost">D</Button>).container).className;
+      expect(ghost).not.toBe(btn(render(<Button variant="dangerOutline">D</Button>).container).className);
+      expect(ghost).not.toBe(btn(render(<Button variant="dangerFilled">D</Button>).container).className);
+    });
+
     it('dangerFilled (destructive confirm): terracotta-soft fill, terracotta-deep text, no border', () => {
       const cls = btn(render(<Button variant="dangerFilled">D</Button>).container).className;
       expect(cls).toContain('bg-terracotta-soft');

@@ -72,7 +72,7 @@ describe('FirstRunCircleMoment', () => {
       () =>
         expect(navigate).toHaveBeenCalledWith('/circles/c1', {
           replace: true,
-          state: { firstRun: true, firstRunRecipientName: 'Rosa' },
+          state: { firstRun: true, firstRunRecipientName: 'Rosa', firstRunRequired: true },
         }),
       { timeout: 3000 }
     );

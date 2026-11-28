@@ -355,11 +355,11 @@ describe('EmergencyInfoPage', () => {
     const glance = await screen.findByRole('region', { name: 'At a glance' });
     expect(glance).toBeInTheDocument();
     // Blood type, allergies, and primary contact tiles all present.
-    expect(within(glance).getByText('Blood Type')).toBeInTheDocument();
+    expect(within(glance).getByText('Blood type')).toBeInTheDocument();
     expect(within(glance).getByText('O+')).toBeInTheDocument();
     // Allergies split into two labeled tiles: medication vs other.
-    expect(within(glance).getByText('Medication Allergies')).toBeInTheDocument();
-    expect(within(glance).getByText('Other Allergies')).toBeInTheDocument();
+    expect(within(glance).getByText('Medication allergies')).toBeInTheDocument();
+    expect(within(glance).getByText('Other allergies')).toBeInTheDocument();
     expect(within(glance).getByText('Penicillin')).toBeInTheDocument();
     expect(within(glance).getByText('Peanuts')).toBeInTheDocument();
     expect(within(glance).getByText('Emergency Contact')).toBeInTheDocument();
@@ -384,7 +384,7 @@ describe('EmergencyInfoPage', () => {
     const glance = await screen.findByRole('region', { name: 'At a glance' });
     // Only the contact tile remains; the absent facts produce no tiles.
     expect(within(glance).getByText('Emergency Contact')).toBeInTheDocument();
-    expect(within(glance).queryByText('Blood Type')).not.toBeInTheDocument();
+    expect(within(glance).queryByText('Blood type')).not.toBeInTheDocument();
     expect(within(glance).queryByText('Allergies')).not.toBeInTheDocument();
     expect(within(glance).queryByText('Conditions')).not.toBeInTheDocument();
   });
@@ -698,7 +698,7 @@ describe('EmergencyInfoPage', () => {
 
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText(/^Name \*/), { target: { value: 'Dr. Lee' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save doctor' }));
 
     await waitFor(() => expect(mockedPost).toHaveBeenCalledTimes(1));
     expect(mockedPost.mock.calls[0][0]).toBe(`/circles/${CIRCLE_ID}/providers`);
@@ -752,7 +752,7 @@ describe('EmergencyInfoPage', () => {
     fireEvent.change(within(dialog).getByLabelText(/^Phone/), {
       target: { value: '(303) 555-0199' },
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save contact' }));
 
     await waitFor(() => expect(mockedPut).toHaveBeenCalledTimes(1));
     expect(mockedPut.mock.calls[0][0]).toBe(`/circles/${CIRCLE_ID}/emergency-info`);

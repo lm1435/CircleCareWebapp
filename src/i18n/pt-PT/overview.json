@@ -9,6 +9,11 @@
         "body": "Todos os que ajudam veem aqui, com um lembrete à hora certa.",
         "bodySelf": "Vai vê-lo aqui, com um lembrete à hora certa."
       },
+      "more_meds": {
+        "titleSelf": "Toma mais do que um? Adicione o seguinte.",
+        "body": "Todos os que ajudam veem cada um aqui, com um lembrete à hora certa.",
+        "bodySelf": "Vai vê-los aqui, com um lembrete à hora certa."
+      },
       "invite": {
         "bodySelf": "Família, um amigo ou um cuidador contratado. Eles veem os seus medicamentos e recebem um aviso se uma dose não for marcada como tomada."
       }

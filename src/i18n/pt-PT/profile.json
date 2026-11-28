@@ -3,7 +3,8 @@
     "lastName": "Apelido",
     "save": "Guardar",
     "changePasswordHint": "Para alterar a sua palavra-passe, termine a sessão e escolha 'Esqueceu-se da palavra-passe?' na página de início de sessão.",
-    "namePlaceholder": "Adicione o seu nome"
+    "namePlaceholder": "Adicione o seu nome",
+    "saveName": "Guardar nome"
   },
   "language": {
     "description": "Escolha o idioma usado em toda a app."

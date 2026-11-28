@@ -49,7 +49,7 @@ describe('DocumentEditModal', () => {
     await user.clear(labelInput);
     await user.type(labelInput, 'Insurance Card (2026)');
 
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
 
     await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
     const [variables] = mutateUpdate.mock.calls[0];
@@ -64,7 +64,7 @@ describe('DocumentEditModal', () => {
     const onClose = vi.fn();
     render(<DocumentEditModal circleId={CIRCLE_ID} doc={makeDoc()} onClose={onClose} />);
 
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
 
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe('DocumentEditModal', () => {
     render(<DocumentEditModal circleId={CIRCLE_ID} doc={makeDoc()} onClose={vi.fn()} />);
 
     await user.clear(screen.getByLabelText('Name'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
 
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(screen.getByText('Enter a name for this document.')).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe('DocumentEditModal', () => {
     render(<DocumentEditModal circleId={CIRCLE_ID} doc={makeDoc()} onClose={vi.fn()} />);
 
     await user.clear(screen.getByLabelText('Note'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save document' }));
 
     await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
     const [variables] = mutateUpdate.mock.calls[0];

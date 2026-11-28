@@ -247,6 +247,7 @@
     "declineErrorInactive": "Esta invitación ya no está activa.",
     "declineErrorExpired": "Esta invitación venció.",
     "declineErrorRateLimit": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
-    "declineErrorGeneric": "No pudimos rechazar esta invitación. Inténtalo de nuevo."
+    "declineErrorGeneric": "No pudimos rechazar esta invitación. Inténtalo de nuevo.",
+    "enterCode": "Ingresar un código de invitación"
   }
 }

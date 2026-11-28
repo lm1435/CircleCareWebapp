@@ -138,8 +138,8 @@ export const KINDS: Kind[] = [
 /** Every string the specs read, in both languages (src/i18n/{en,es}/emergency.json). */
 export const COPY = {
   en: {
-    heading: 'Emergency Info',
-    save: 'Save',
+    heading: 'Emergency info',
+    save: /^Save (contact|doctor|insurance)$/,
     del: 'Delete',
     actionsFor: 'Actions for',
     edit: 'Edit',
@@ -157,7 +157,7 @@ export const COPY = {
   },
   es: {
     heading: 'Información de emergencia',
-    save: 'Guardar',
+    save: /^Guardar (contacto|doctor|seguro)$/,
     del: 'Eliminar',
     actionsFor: 'Acciones para',
     edit: 'Editar',

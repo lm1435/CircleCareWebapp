@@ -20,7 +20,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "errorPosting": "Couldn't post your note. Your note is still here — try again.",
-    "errorSaving": "Couldn't save the note. Try again."
+    "errorSaving": "Couldn't save the note. Try again.",
+    "saveNote": "Save note"
   },
   "moods": {
     "great": "Great day",

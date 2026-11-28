@@ -187,8 +187,14 @@ export function TaskRow({
     // flips once the currentUser query resolves.
   }, [task.scheduled_date, task.scheduled_time, timezone, t, hourCycle, i18n.language]);
 
-  const titleClass = `${careCardTitle} font-semibold leading-[21px] ${
-    isDone ? 'line-through text-ink-3' : ''
+  // Completion eases in like mobile's: the colour fades to ink-3 and the strike draws in by
+  // animating its colour from transparent (`text-decoration-color` is part of transition-colors).
+  const titleClass = `${careCardTitle} font-semibold leading-[21px] line-through transition-colors duration-normal motion-reduce:transition-none ${
+    isDone
+      ? 'decoration-current text-ink-3'
+      : // Forced-colors (Windows High Contrast) overrides the transparent decoration colour with the
+        // text colour, which would strike through every open task: drop the line there.
+        'decoration-transparent forced-colors:no-underline'
   }`;
 
   // Title text + its sr-only completion status — identical across the three

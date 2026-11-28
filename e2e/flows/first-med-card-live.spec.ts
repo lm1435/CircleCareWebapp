@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { skipFirstItem, startFirstCircle } from '../firstRunV2';
+import { completeFirstItem, startFirstCircle } from '../firstRunV2';
 import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
@@ -66,14 +66,14 @@ function updateRoot(id: string, set: string): void {
   sqlExec(`update calendar_events set ${set}, updated_at = now() where id = ${sqlStr(id)}::uuid;`);
 }
 
-/** Owner, first circle, Setup skipped, first med saved from the add menu at 00:01 (past -> rolled). */
+/** Owner, first circle, first item (a task: the run is required),  first med saved from the add menu at 00:01 (past -> rolled). */
 async function rolledFirstMed(page: Page, context: any, baseURL: string | undefined, prefix: string) {
   await stubJson(page, 'GET', '/api/drugs/search', { body: { success: true, data: { drugs: [] } } });
   const a = await freeAccount(prefix);
   await cookieLogin(context, a, baseURL);
   // First run v2: Start -> the one question -> the circle forms -> skip the first item.
   const circleId = await startFirstCircle(page, uniq('Live'));
-  await skipFirstItem(page);
+  await completeFirstItem(page);
   await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
   await page.getByRole('button', { name: /Continue with free plan/ }).click();
   await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });

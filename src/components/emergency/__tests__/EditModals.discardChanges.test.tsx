@@ -217,7 +217,7 @@ describe.each(cases)('$name — discard changes prompt', ({ render: ui, edit, ed
     render(<Providers>{ui(onClose)}</Providers>);
     await edit();
 
-    await userEvent.click(within(formDialog()).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(formDialog()).getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(mockUpdate).toHaveBeenCalledTimes(1);
@@ -237,7 +237,7 @@ describe.each(cases)('$name — discard changes prompt', ({ render: ui, edit, ed
     await edit();
     expect(fire()).toBe(true);
 
-    await userEvent.click(within(formDialog()).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(formDialog()).getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     // `onClose` is a spy here, so the form is STILL mounted — and still differs
     // from its baseline. The save alone must have disarmed it.
@@ -339,7 +339,7 @@ describe('emergency edit modal — router navigation blocker', () => {
   it('after a successful save, navigation is not blocked', async () => {
     const router = renderRouter();
     await cases[0].edit();
-    await userEvent.click(within(formDialog()).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(formDialog()).getByRole('button', { name: /^Save (doctor|contact|insurance|medical info)$/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await router.navigate('/circles/c/meds');

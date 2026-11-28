@@ -144,7 +144,7 @@ async function changeTimeAndSave(page: Page, dialog: Locator, circleId: string, 
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   const notice = page.getByRole('dialog', { name: 'Time already passed' });
   if (await notice.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true).catch(() => false)) {
-    await notice.getByRole('button', { name: 'Continue' }).click();
+    await notice.getByRole('button', { name: 'Save anyway' }).click();
   }
   const res = await patch;
   expect(res.ok(), `PATCH ${res.url()} -> ${res.status()} ${await res.text().catch(() => '')}`).toBe(true);

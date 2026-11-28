@@ -611,6 +611,29 @@ describe('giving a dose', () => {
   });
 });
 
+describe('empty dose history: the give action (design pass 1.4.4)', () => {
+  it('P: an editor opens the empty history, taps "Gave a dose", and the log dialog replaces the history', async () => {
+    mockApi();
+    renderHome();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'History for Ibuprofen' }));
+    await screen.findByTestId('dose-history-empty');
+    await user.click(screen.getByTestId('dose-history-give'));
+    expect(await screen.findByRole('dialog', { name: 'Log a dose of Ibuprofen?' })).toBeInTheDocument();
+    expect(screen.queryByTestId('dose-history-empty')).toBeNull();
+  });
+
+  it('N1: a view-only member opens the empty history and sees no give action', async () => {
+    mockApi({ canEdit: false });
+    renderHome();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'History for Ibuprofen' }));
+    await screen.findByTestId('dose-history-empty');
+    expect(screen.queryByTestId('dose-history-give')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
 describe('coordination: "Jennie logged a dose 1 minute ago. Log another?"', () => {
   const conflict = {
     success: false,

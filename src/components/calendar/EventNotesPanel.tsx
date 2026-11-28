@@ -104,7 +104,7 @@ function NoteRow({
             onClick={() => onSaveEdit(draft.trim())}
             disabled={!draft.trim() || savePending}
           >
-            {t('calendar:notes.save')}
+            {t('calendar:notes.saveNote')}
           </Button>
         </div>
       </li>

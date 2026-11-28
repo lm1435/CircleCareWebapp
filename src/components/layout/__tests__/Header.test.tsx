@@ -201,7 +201,7 @@ describe('Header', () => {
       for (const [name, href] of [
         ['Vitals', '/circles/c1/vitals'],
         ['Care team', '/circles/c1/members'],
-        ['Circle Settings', '/circles/c1/settings'],
+        ['Circle settings', '/circles/c1/settings'],
       ] as const) {
         const item = screen.getByRole('menuitem', { name });
         // Above the sidebar breakpoint the sidebar already lists these, so the
@@ -214,7 +214,7 @@ describe('Header', () => {
     it.each([
       ['Vitals', '/circles/c1/vitals'],
       ['Care team', '/circles/c1/members'],
-      ['Circle Settings', '/circles/c1/settings'],
+      ['Circle settings', '/circles/c1/settings'],
     ])('the %s item navigates to %s', async (name, href) => {
       const user = userEvent.setup();
       renderHeader('/circles/c1/calendar');

@@ -63,7 +63,11 @@
       "carrierRequired": "Indique a seguradora do seguro de saúde.",
       "removeTitle": "Remover seguro de saúde",
       "removeMessage": "Isto remove este seguro de saúde da ficha."
-    }
+    },
+    "saveMedicalInfo": "Guardar informações médicas",
+    "saveDoctor": "Guardar médico",
+    "saveContact": "Guardar contacto",
+    "saveInsurance": "Guardar seguro"
   },
   "errors": {
     "permissionDenied": "Não tem permissão para editar este círculo.",
@@ -156,6 +160,7 @@
   },
   "dobPrompt": {
     "missing": "A data de nascimento não está definida.",
-    "missingBody": "Ajuda os socorristas e os médicos a confirmar quem é {{name}}."
+    "missingBody": "Ajuda os socorristas e os médicos a confirmar quem é {{name}}.",
+    "save": "Guardar data de nascimento"
   }
 }

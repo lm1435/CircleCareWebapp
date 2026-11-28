@@ -407,7 +407,7 @@ export function AIChatModal({
                   go on. Dropping it when chips exist is what keeps the modal
                   under Modal's max-h-[90vh] without an inner scrollbar. */}
               {suggestions.length === 0 ? (
-                <Text variant="caption" className="mt-2">
+                <Text variant="caption" className="mt-2 text-left">
                   {t('intro')}
                 </Text>
               ) : null}
@@ -572,7 +572,7 @@ export function AIChatModal({
         </Sheet>
       </form>
 
-      <Text variant="caption" className="text-center mt-2">
+      <Text variant="caption" className="text-left mt-2">
         {t('disclaimer')}
       </Text>
     </Modal>

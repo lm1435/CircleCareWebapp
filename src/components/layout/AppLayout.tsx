@@ -5,6 +5,7 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import { AddMenu, type AddMenuType } from './AddMenu';
 import { FloatingNavBar } from './FloatingNavBar';
+import { TipsProvider } from '@/tips/TipsProvider';
 import { AddMenuContext, type AddMenuEntry, type OpenAddMenuOptions } from './AddMenuContext';
 import { TranslateLanguageBanner } from '@/components/TranslateLanguageBanner';
 import { StoreReviewBanner } from '@/components/StoreReviewBanner';
@@ -274,6 +275,9 @@ export function AppLayout(): ReactElement {
       >
         {t('skipToContent')}
       </a>
+
+      {/* First-time tips: feeds the tips store from the account and draws the overlay (a portal; no layout). */}
+      <TipsProvider />
 
       <Header />
 

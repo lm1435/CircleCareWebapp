@@ -414,6 +414,7 @@ export function InboxPage({ circleId }: InboxPageProps = {}): ReactElement {
             </Text>
             <Link
               to={activityTo}
+              data-testid="inbox-see-older"
               className="mt-1 inline-flex min-h-[44px] items-center gap-1 text-md font-medium text-ink-2 no-underline hover:text-ink"
             >
               {t('inbox.seeOlder')}
@@ -421,6 +422,7 @@ export function InboxPage({ circleId }: InboxPageProps = {}): ReactElement {
             </Link>
             <Link
               to="/profile"
+              data-testid="inbox-settings"
               className="inline-flex min-h-[44px] items-center text-md font-semibold text-moss-deep no-underline hover:text-ink"
             >
               {t('inbox.settings')}

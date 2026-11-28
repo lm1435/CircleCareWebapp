@@ -60,7 +60,7 @@ async function parkLikeSignup(page: Page): Promise<void> {
 async function expectErrorState(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: "Sign-in didn't complete" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('alert')).toHaveText(ERROR_COPY);
-  await expect(page.getByRole('link', { name: 'Back to Sign In' })).toHaveAttribute('href', '/login');
+  await expect(page.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
 }
 
 test('no code in the return: error state, no exchange, no session, parked analytics answer cleared', async ({
@@ -125,7 +125,7 @@ test('provider access_denied: calm cancelled state, no exchange, parked analytic
 
   await expect(page.getByRole('status')).toHaveText(CANCEL_COPY, { timeout: 20_000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Back to Sign In' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to sign in' })).toBeVisible();
   expect(new URL(page.url()).search, 'query scrubbed').toBe('');
   await exchanges.expectCount(0);
   expect(await hasRefreshCookie(context)).toBe(false);

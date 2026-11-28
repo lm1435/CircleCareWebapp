@@ -39,11 +39,11 @@ test('sidebar links navigate', async ({ page, circleId }) => {
     { name: 'Calendar', segment: 'calendar' },
     { name: 'Tasks', segment: 'tasks' },
     { name: 'Activity', segment: 'activity' },
-    { name: 'Emergency Info', segment: 'emergency' },
+    { name: 'Emergency info', segment: 'emergency' },
     { name: 'Documents', segment: 'documents' },
     { name: 'Vitals', segment: 'vitals' },
     { name: 'Care team', segment: 'members' },
-    { name: 'Circle Settings', segment: 'settings' },
+    { name: 'Circle settings', segment: 'settings' },
   ];
 
   for (const { name, segment } of links) {

@@ -78,7 +78,7 @@ export function OAuthButtons({
         {googleLabel}
       </button>
 
-      <Text variant="caption" className="mt-3 text-center text-ink-3!">
+      <Text variant="caption" className="mt-3 text-left text-ink-3!">
         {/* These links sit under 44px, but WCAG 2.5.8 exempts an inline link
             within a run of text (Target Size (Minimum), "Exception: ...The
             target is in a sentence or block of text") — enlarging just these

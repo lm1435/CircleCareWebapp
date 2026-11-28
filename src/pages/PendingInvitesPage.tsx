@@ -1,4 +1,5 @@
 import { type ReactElement, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -20,6 +21,10 @@ import { formatInviteExpiryDate } from '@/lib/inviteExpiry';
 import { Analytics } from '@/lib/analytics';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
+import { JoinCircleModal } from '@/components/circles/JoinCircleModal';
+import { useCircles } from '@/hooks/useCircles';
+import { useAuth } from '@/hooks/useAuth';
+import { inviteeWelcomePath, peekPendingInviteeWelcome } from '@/lib/inviteeWelcome';
 
 // Task 5.5 — list the current user's pending invites with Accept.
 //
@@ -55,6 +60,14 @@ function InviteRowSkeleton(): ReactElement {
 export default function PendingInvitesPage(): ReactElement {
   const { t, i18n } = useTranslation('members');
   const openJoinedCircle = useOpenJoinedCircle();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  // The empty state's "Enter an invite code" opens the same join-by-code modal as the circle picker.
+  const [showJoin, setShowJoin] = useState(false);
+  // Same rule as CirclePickerPage's `isEmpty`: the circles list has loaded and is empty. Joining from
+  // here then IS this person's first run, so the modal reports the funnel's `join` step.
+  const { data: circles, isPending: circlesPending, isError: circlesError } = useCircles();
+  const joinIsFirstRun = !circlesPending && !circlesError && (!circles || circles.length === 0);
   const { data: invites, isPending, isError, refetch } = usePendingInvites();
   const acceptInvite = useAcceptInvite();
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
@@ -179,7 +192,21 @@ export default function PendingInvitesPage(): ReactElement {
           icon="mail-outline"
           title={t('pending.emptyTitle')}
           description={t('pending.emptyBody')}
-          actions={<HowDoesThisWork slug="join-a-circle" />}
+          actions={
+            <div className="flex flex-col items-center gap-3">
+              <Button
+                variant="primary"
+                data-testid="pending-invites-enter-code"
+                onClick={() => {
+                  Analytics.pendingInvitesEnterCodeTapped();
+                  setShowJoin(true);
+                }}
+              >
+                {t('pending.enterCode')}
+              </Button>
+              <HowDoesThisWork slug="join-a-circle" />
+            </div>
+          }
         />
       </div>
     );
@@ -285,6 +312,19 @@ export default function PendingInvitesPage(): ReactElement {
           confirmDisabled={decliningId != null}
           onConfirm={handleDecline}
           onCancel={() => setInviteToDecline(null)}
+        />
+      ) : null}
+      {showJoin ? (
+        <JoinCircleModal
+          firstRun={joinIsFirstRun}
+          onClose={() => setShowJoin(false)}
+          onJoined={(circleId) =>
+            navigate(
+              peekPendingInviteeWelcome(user?.id, circleId)
+                ? inviteeWelcomePath(circleId)
+                : `/circles/${circleId}`
+            )
+          }
         />
       ) : null}
     </section>

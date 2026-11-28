@@ -149,7 +149,7 @@ function isMedsPresenceWindow(url: URL): boolean {
 }
 
 test.describe('next-step card (first medication)', () => {
-  test('control: the prompt is on a truly empty circle; a circle with a medication moves on to the invite step and never offers "Add medication"', async ({
+  test('control: the prompt is on a truly empty circle; a circle with a medication moves on to the more-medications step (1.4.4) and never offers "Add medication"', async ({
     page,
     request,
     account,
@@ -163,7 +163,7 @@ test.describe('next-step card (first medication)', () => {
 
       await seedFutureMedication(api, circleId, tz);
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('next-step-card')).toHaveAttribute('data-step', 'invite', { timeout: 20_000 });
+      await expect(page.getByTestId('next-step-card')).toHaveAttribute('data-step', 'more_meds', { timeout: 20_000 });
       await expectNoFirstMedCtaWhileSettled(page);
     } finally {
       await removeCircle(api, circleId);
@@ -190,7 +190,7 @@ test.describe('next-step card (first medication)', () => {
       // Recovery: the read answers, and the REAL state (a medication exists) lands.
       await presence.dispose();
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('next-step-card')).toHaveAttribute('data-step', 'invite', { timeout: 20_000 });
+      await expect(page.getByTestId('next-step-card')).toHaveAttribute('data-step', 'more_meds', { timeout: 20_000 });
       await expectNoFirstMedCtaWhileSettled(page);
     } finally {
       await removeCircle(api, circleId);
@@ -306,7 +306,7 @@ test.describe('offline', () => {
       expect(got.filter((s) => s.emptyClaim).length, 'an empty-day claim while the day\'s reads were paused').toBe(0);
 
       await page.context().setOffline(false);
-      await expect(page.getByTestId('next-step-card')).toHaveAttribute('data-step', 'invite', { timeout: 20_000 });
+      await expect(page.getByTestId('next-step-card')).toHaveAttribute('data-step', 'more_meds', { timeout: 20_000 });
       await expect(page.locator(NEXT_UP).getByText(/^Nothing else scheduled for .* today\.$/)).toBeVisible({ timeout: 20_000 });
       await expectNoFirstMedCtaWhileSettled(page);
     } finally {

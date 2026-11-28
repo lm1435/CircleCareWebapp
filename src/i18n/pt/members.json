@@ -247,6 +247,7 @@
     "declineErrorInactive": "Este convite não está mais ativo.",
     "declineErrorExpired": "Este convite expirou.",
     "declineErrorRateLimit": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
-    "declineErrorGeneric": "Não foi possível recusar o convite. Tente de novo."
+    "declineErrorGeneric": "Não foi possível recusar o convite. Tente de novo.",
+    "enterCode": "Inserir um código de convite"
   }
 }

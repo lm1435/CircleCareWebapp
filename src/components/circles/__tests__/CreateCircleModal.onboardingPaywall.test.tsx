@@ -83,7 +83,13 @@ async function createCircleNamed(name = 'Rose Meza'): Promise<void> {
   await waitFor(() => expect(createMutate).toHaveBeenCalled());
 }
 
+// Required first run (owner 2026-11-28): the owner's FIRST circle (list known empty) makes the first item required.
 const FIRST_RUN_NAV = [
+  '/circles/circle-new',
+  { state: { firstRun: true, firstRunRecipientName: 'Rose Meza', firstRunRequired: true } },
+] as const;
+// A SECOND circle keeps the optional wizard: no `firstRunRequired`.
+const SECOND_CIRCLE_NAV = [
   '/circles/circle-new',
   { state: { firstRun: true, firstRunRecipientName: 'Rose Meza' } },
 ] as const;
@@ -125,7 +131,9 @@ describe('CreateCircleModal — onboarding paywall (owed, not shown: onboarding 
 
     await createCircleNamed();
 
-    expect(navigate).toHaveBeenCalledWith(...FIRST_RUN_NAV);
+    // NEGATIVE (required first run): never forced for an existing owner's second circle.
+    expect(navigate).toHaveBeenCalledWith(...SECOND_CIRCLE_NAV);
+    expect(window.localStorage.getItem(`cc:firstRunRequired:${USER_ID}`)).toBeNull();
     expect(peekOnboardingPaywallPending()).toBeNull();
   });
 

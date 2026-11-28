@@ -31,6 +31,7 @@ import {
 } from '@/utils/timezone';
 import { shiftTaskMeta } from '@/components/shifts/shiftTasks';
 import type { NextUpItem } from './nextUpItems';
+import { tipTargetProps } from '@/tips/targets';
 
 // "Next up" on Today (docs/plans/simple-ui-1-3-1.md; hi-fi HiToday): today's
 // doses, appointments and tasks in time order, the first 3 shown, then
@@ -294,6 +295,8 @@ export function NextUp({
     return item.type === 'task' && !!item.event && canEdit && !tasks.pendingIds.has(item.id);
   };
   const firstActionKey = visible.find(hasActionButton)?.key ?? null;
+  // Tips: the Taken tip points at the first dose row that really has a Taken button.
+  const firstTakenKey = visible.find((i) => i.med && hasActionButton(i))?.key ?? null;
 
   const renderRow = (item: NextUpItem, index: number): ReactElement => {
     const actionVariant = item.key === firstActionKey ? 'primary' : 'outline';
@@ -372,6 +375,7 @@ export function NextUp({
           aria-label={t('today.nextUp.takenLabel', { name: item.title, when })}
           className={`${stacked ? 'w-full' : 'flex-none'}`}
           data-next-up-taken=""
+          {...(item.key === firstTakenKey ? tipTargetProps('taken_button') : {})}
           {...offlineDisabledProps(offline)}
           onClick={() => {
             if (blockOfflineWrite('mark')) return;
@@ -488,6 +492,7 @@ export function NextUp({
         <Link
           to={`${base}/calendar`}
           onClick={() => Analytics.todayAllItemsOpened()}
+          {...tipTargetProps('all_of_today')}
           className="flex min-h-11 items-center justify-between gap-2 border-t border-line-2 py-3 text-md font-medium text-ink no-underline"
         >
           <span>{t('today.nextUp.allOfToday', { count: items.length })}</span>

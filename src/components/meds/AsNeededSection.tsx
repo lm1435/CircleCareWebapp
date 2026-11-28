@@ -58,7 +58,11 @@ export function AsNeededSection({ circleId, meds }: AsNeededSectionProps): React
     enabled: meds.length > 0,
   });
   const give = useAsNeededGive({ circleId, timezone, summaries, surface: 'home' });
-  const [historyFor, setHistoryFor] = useState<{ id: string; name: string } | null>(null);
+  const [historyFor, setHistoryFor] = useState<{
+    id: string;
+    name: string;
+    dosage?: string | null;
+  } | null>(null);
 
   if (!circleId || timezone === null || meds.length === 0) return null;
 
@@ -131,7 +135,7 @@ export function AsNeededSection({ circleId, meds }: AsNeededSectionProps): React
                 pending={!!give.pending[med.id]}
                 inFlight={!!give.inFlight[med.id]}
                 onGive={() => give.requestGive({ id: med.id, name, dosage: med.medication_dosage })}
-                onHistory={() => setHistoryFor({ id: med.id, name })}
+                onHistory={() => setHistoryFor({ id: med.id, name, dosage: med.medication_dosage })}
                 onUndo={() => give.undo(med.id)}
                 onHoldUndo={(held) => give.hold(med.id, held)}
               />
@@ -156,6 +160,11 @@ export function AsNeededSection({ circleId, meds }: AsNeededSectionProps): React
           name={historyFor.name}
           timezone={timezone}
           canEdit={canEdit}
+          onGive={() => {
+            const target = historyFor;
+            setHistoryFor(null);
+            give.requestGive({ id: target.id, name: target.name, dosage: target.dosage });
+          }}
           onClose={() => setHistoryFor(null)}
         />
       )}

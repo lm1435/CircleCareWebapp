@@ -162,7 +162,7 @@ function EditContactModalForm({
               {t('edit.cancel')}
             </Button>
             <Button type="submit" offlineKind="save" form="edit-contact-form" variant="primary" loading={update.isPending}>
-              {t('edit.save')}
+              {t('edit.saveContact')}
             </Button>
           </div>
         }
