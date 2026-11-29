@@ -145,15 +145,19 @@ describe('a guide on a settled screen', () => {
     // The stubbed box is x20 y100 220x44; jsdom has no computed radius (0): a target with none of its own uses the
     // field radius (12), so the window = box + 6px, radius = 12 + 6.
     expect(screen.getByTestId('tip-outline').getAttribute('data-plate')).toBe('14,94,232,56,r18');
-    // The cut-out is a mask (WebKit ignores backdrop-filter under clip-path); the veil itself never takes clicks.
+    // The cut-out is a clip-path on the tint; the tint itself never takes clicks.
     expect(screen.getByTestId('tip-veil').getAttribute('data-veil-path')).toMatch(/^M0 0H\d+V\d+H0Z/);
     expect(screen.getByTestId('tip-veil').getAttribute('style')).toMatch(/pointer-events:\s*none/i);
     expect(screen.getByTestId('tip-veil').getAttribute('style')).toMatch(/clip-path/i);
     // ONE invisible blocker whose hit area is the viewport minus the rounded window (clip-path clips hit-testing),
-    // and blur panels that are NOT masked or clipped (WebKit needs backdrop-filter on a plain element).
+    // FADE ONLY: no blur panels, no backdrop-filter anywhere; one tint, the hairline and the card border are 1.5px ink.
     expect(screen.getAllByTestId('tip-blocker')).toHaveLength(1);
     expect(screen.getByTestId('tip-blocker').getAttribute('style')).toMatch(/clip-path:\s*path\(evenodd/i);
-    for (const panel of screen.getAllByTestId('tip-blur')) expect(panel.getAttribute('style') ?? '').not.toMatch(/mask|clip/i);
+    expect(screen.queryAllByTestId('tip-blur')).toHaveLength(0);
+    expect(document.querySelector('[data-tip-overlay]')!.innerHTML).not.toMatch(/backdrop/i);
+    expect(screen.getByTestId('tip-card').className).toMatch(/border-\[1\.5px\]/);
+    expect(screen.getByTestId('tip-card').className).toMatch(/border-ink/);
+    expect(screen.getByTestId('tip-hairline').className).toMatch(/w-\[1\.5px\]/);
     // No fill, no backing: the window is clear (the outline holds one stroked path only).
     expect(screen.getByTestId('tip-outline').children).toHaveLength(0);
   });

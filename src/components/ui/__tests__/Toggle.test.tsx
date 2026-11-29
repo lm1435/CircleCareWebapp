@@ -85,4 +85,20 @@ describe('Toggle', () => {
     await user.keyboard(' ');
     expect(onChange).toHaveBeenCalledWith(false);
   });
+
+  it('compact: hint stays visible and the switch is centred against the whole row', () => {
+    const { container, rerender } = render(
+      <Toggle checked onChange={vi.fn()} label="Tips" hint="Short pointers" id="c" compact />
+    );
+    const control = screen.getByRole('switch', { name: 'Tips' });
+    expect(control).toHaveAttribute('aria-describedby', 'c-hint');
+    expect(container.firstElementChild).toHaveClass('items-center');
+    expect(document.getElementById('c-hint')).not.toHaveClass('sr-only');
+    expect(document.getElementById('c-hint')).toHaveClass('mt-0');
+    expect(document.getElementById('c-hint')).toHaveTextContent('Short pointers');
+    // NEGATIVE: the default (non-compact) toggle still draws its hint and top-aligns.
+    rerender(<Toggle checked onChange={vi.fn()} label="Tips" hint="Short pointers" id="c" />);
+    expect(container.firstElementChild).toHaveClass('items-start');
+    expect(document.getElementById('c-hint')).toHaveClass('mt-0.5');
+  });
 });

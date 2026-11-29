@@ -4,7 +4,7 @@ import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { sqlExec } from '../db';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
-import { cookieLogin, uniq } from '../unhappy/auth-invites/_helpers';
+import { cookieLogin, makeLegacyCircle, uniq } from '../unhappy/auth-invites/_helpers';
 
 // The EARNED upsell on web (PK28(1), docs/plans/approved-recs-2026-09-30.md): the SERVER decides
 // (GET /subscription-status `upsell`: free OWNER, account >= 24 h, a co-member joined or >= 3 doses,
@@ -39,6 +39,9 @@ function circleWithMember(owner: Acct, member: Acct): string {
     values (${sqlStr(id)}, ${sqlStr(owner.userId)}, 'owner'), (${sqlStr(id)}, ${sqlStr(member.userId)}, 'member')
     on conflict (circle_id, user_id) do nothing;
   `);
+  // 1.4.4: a circle made today with no item is the REQUIRED first run (its form sits over Today and the earned ask
+  // would never be reached). The earned upsell is for an established circle, so make this one a legacy circle.
+  makeLegacyCircle(id);
   return id;
 }
 

@@ -100,7 +100,7 @@ describe('the guide lifecycle and its analytics', () => {
 
   it('POSITIVE: Next advances, the last tip finishes as done, one write, events fire', async () => {
     beginGuide('form_medication', [...GUIDES.form_medication.tips]);
-    expect(Analytics.tipGuideStarted).toHaveBeenCalledWith({ guide: 'form_medication' });
+    expect(Analytics.tipGuideStarted).toHaveBeenCalledWith({ guide: 'form_medication', tipsMode: null });
     expect(Analytics.tipShown).toHaveBeenLastCalledWith({ guide: 'form_medication', index: 1 });
     nextTip();
     nextTip();

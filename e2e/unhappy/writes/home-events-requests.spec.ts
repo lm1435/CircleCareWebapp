@@ -164,10 +164,16 @@ test('a cold Today load reads only the windows it renders: no list over 15 days,
     const events = rec.reads.filter((r) => r.kind === 'events');
     const presence = rec.reads.filter((r) => r.kind === 'presence');
 
+    // 1.4.4: the next-step card's "more meds" step counts distinct medications over the next 31 days
+    // (today..today+30, hooks/useNextStep.ts, mirror of mobile). That ONE read is intended; anything else
+    // over 15 days is still the old whole-calendar read this spec guards against.
+    const nextStepMedCount = `events ${today}..${dateInZone(tz, 30)}`;
+    const longReads = events.filter((r) => spanDays(r) > 15).map(label);
     expect(
-      events.filter((r) => spanDays(r) > 15).map(label),
-      'GET /events requests spanning more than 15 days'
+      longReads.filter((l) => l !== nextStepMedCount),
+      'GET /events requests spanning more than 15 days (besides the next-step medication count)'
     ).toEqual([]);
+    expect(longReads.length, 'at most one next-step 31-day read').toBeLessThanOrEqual(1);
     expect(adjacentReads(rec.reads), 'adjacent-window prefetch requests on Today').toEqual([]);
     expect(presence.map(label), 'exactly one presence read, over today-30..today+180').toEqual([
       `presence ${dateInZone(tz, -30)}..${dateInZone(tz, 180)}`,
@@ -177,6 +183,7 @@ test('a cold Today load reads only the windows it renders: no list over 15 days,
         `events ${today}..${today} event_type=medication`,
         `events ${dateInZone(tz, -1)}..${dateInZone(tz, -1)} event_type=medication`,
         `events ${today}..${dateInZone(tz, 14)}`,
+        nextStepMedCount, // 1.4.4 next-step card: distinct medications over the next 31 days (owner, medication exists)
       ].sort()
     );
   } finally {

@@ -97,6 +97,7 @@ import { useLargeTextLayoutEvent } from '@/lib/largeText';
 import { TimeChips } from './TimeChips';
 import { tipTargetProps } from '@/tips/targets';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
+import { TipsOffer } from '@/tips/TipsOffer';
 import { PickerTile } from '@/components/ui/PickerTile';
 import { VALUE_TILE_LABEL } from '@/components/ui/ChoiceTileButton';
 import { DisclosureRow } from './DisclosureRow';
@@ -1415,10 +1416,13 @@ function AddEventForm({
   const recipientZone = timezone ? getTimezoneLabel(timezone) : '';
   const recipientName = circle?.recipient_name;
   // TIPS (docs/plans/tips.md): the first time a person adds a medication / appointment / task. Never an edit, never
-  // the required first run (its own headline), never the shift task form. The form is the one dialog on screen.
+  // the shift task form; on the required first run only as the mode allows (see firstRunForm). The form is the one dialog on screen.
   useTipGuide({
     guide: simpleKind === 'medication' ? 'form_medication' : simpleKind === 'appointment' ? 'form_appointment' : 'form_task',
-    ready: !isEditing && !firstRunMode && !shiftMode && canEdit,
+    // The REQUIRED first-run form takes part too (firstRunForm): no marker block there, but only when the mode starts
+    // guides by itself (`on`, or `ask` once answered "Show me"); the other first-run steps never run one.
+    ready: !isEditing && !shiftMode && canEdit && (!firstRunMode || firstRunRequired),
+    firstRunForm: firstRunMode && firstRunRequired,
     allowedDialogs: 1,
     ctx: tipContext({ canEdit, isSelfCare: circle?.is_self_care === true, name: recipientName ?? '' }),
   });
@@ -4894,6 +4898,8 @@ function AddEventForm({
           />
           </div>
         )}
+        {/* "Want tips as you go?": only on the REQUIRED first-run form, only in `ask` mode until answered. */}
+        {firstRunMode && firstRunRequired ? <TipsOffer surface="first_run" /> : null}
         {firstRun && (
           <header className="flex flex-col gap-1.5" data-testid="first-run-form-heading">
             <Eyebrow>

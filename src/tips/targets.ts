@@ -53,7 +53,7 @@ function resolveField(el: HTMLElement): HTMLElement {
 function isDisabled(el: HTMLElement): boolean {
   return (
     (el as HTMLButtonElement).disabled === true ||
-    el.getAttribute('aria-disabled') === 'true' ||
+    (el.getAttribute('aria-disabled') === 'true' && !el.hasAttribute('data-tip-allow-disabled')) ||
     el.closest('[inert]') !== null
   );
 }

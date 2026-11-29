@@ -12,6 +12,7 @@ import {
   adoptUser,
   beginGuide,
   flushTips,
+  guidesMayAutoStart,
   interruptGuide,
   setTipsRefetch,
   tipsForcedOff,
@@ -78,7 +79,7 @@ export function TipsProvider({ children }: { children?: ReactNode }): ReactEleme
       return;
     }
     if (startedAt.current === null) startedAt.current = pathname;
-    else if (startedAt.current !== pathname) interruptGuide();
+    else if (startedAt.current !== pathname) interruptGuide({ restore: false });
   }, [active, pathname]);
 
   // Something lands on top mid-guide (a paywall, a dialog, a menu): the guide closes, unmarked.
@@ -111,6 +112,12 @@ export interface UseTipGuideOptions {
   ctx: TipContext;
   /** Dialogs that belong to this guide's own screen (the add form is 1; Today and the menu bar 0). */
   allowedDialogs?: number;
+  /**
+   * This is the REQUIRED first-run item form. The first-run marker does not block it, but it only starts when the
+   * mode allows it (`on`, or `ask` once answered "Show me"; an older backend never starts one here), and only ONE
+   * guide per visit: switching the type mid-guide ends it unmarked and the other type's guide does not follow.
+   */
+  firstRunForm?: boolean;
 }
 
 /**
@@ -120,10 +127,20 @@ export interface UseTipGuideOptions {
  * should keep its own coaching quiet (while a guide is up, and on the first Today visit while it settles).
  */
 export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
-  const { guide, ready, allowedDialogs = 0 } = opts;
+  const { guide, ready, allowedDialogs = 0, firstRunForm = false } = opts;
+  const startedOnce = useRef(false);
   const ctxRef = useRef(opts.ctx);
   ctxRef.current = opts.ctx;
-  const enabled = useTipsStore((s) => s.supported && s.enabled) && !tipsForcedOff();
+  const mayStart = useTipsStore(
+    (s) =>
+      s.supported &&
+      s.enabled &&
+      s.mode !== 'off' &&
+      (s.mode === 'ask' ? s.answered : true) &&
+      // An older backend (no mode) keeps today's rule: never during the required first run.
+      (!firstRunForm || s.mode !== null)
+  );
+  const enabled = mayStart && !tipsForcedOff();
   const seen = useTipsStore((s) => s.seen[guide]);
   const active = useTipsStore((s) => s.active);
   const [settling, setSettling] = useState(false);
@@ -133,7 +150,11 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       setSettling(false);
       return;
     }
-    if (readFirstRunRequired() !== null) {
+    if (readFirstRunRequired() !== null && !firstRunForm) {
+      setSettling(false);
+      return;
+    }
+    if (firstRunForm && startedOnce.current) {
       setSettling(false);
       return;
     }
@@ -141,8 +162,9 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
     const id = window.setTimeout(() => {
       setSettling(false);
       const st = useTipsStore.getState();
-      if (!st.supported || !st.enabled || tipsForcedOff() || st.active || st.seen[guide]) return;
-      if (readFirstRunRequired() !== null) return;
+      if (!guidesMayAutoStart() || st.active || st.seen[guide]) return;
+      if (readFirstRunRequired() !== null && !firstRunForm) return;
+      if (firstRunForm && startedOnce.current) return;
       if (
         guide === 'menu_bar' &&
         !menuBarMayStart({
@@ -158,15 +180,24 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       if (somethingOnTop()) return;
       const steps = tipsForRole(guide, ctxRef.current).filter((tip) => findTipTarget(tip.target) !== null);
       if (steps.length === 0) return;
+      if (firstRunForm) startedOnce.current = true;
       beginGuide(guide, steps);
     }, SETTLE_MS);
     return () => window.clearTimeout(id);
-  }, [ready, enabled, seen, active, guide, allowedDialogs]);
+  }, [ready, enabled, seen, active, guide, allowedDialogs, firstRunForm]);
 
-  // Leaving the screen closes its guide without marking it.
+  // Leaving the screen closes its guide without marking it. (Declared first: on unmount this cleanup runs before
+  // the guide one, so a screen going away never scrolls the page; a type switch on the same screen does restore.)
+  const unmounting = useRef(false);
   useEffect(
     () => () => {
-      if (useTipsStore.getState().active?.guide === guide) interruptGuide();
+      unmounting.current = true;
+    },
+    []
+  );
+  useEffect(
+    () => () => {
+      if (useTipsStore.getState().active?.guide === guide) interruptGuide({ restore: !unmounting.current });
     },
     [guide]
   );

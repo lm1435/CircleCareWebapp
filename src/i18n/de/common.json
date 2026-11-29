@@ -314,6 +314,11 @@
       "label": "Tipps",
       "hint": "Kurze Hinweise unterwegs"
     },
+    "offer": {
+      "title": "Möchten Sie Tipps unterwegs?",
+      "show": "Zeigen Sie mir",
+      "no": "Nein, danke"
+    },
     "medName": {
       "title": "Name des Medikaments",
       "body": "Geben Sie hier den Namen ein."
@@ -324,7 +329,8 @@
     },
     "reminders": {
       "title": "Erinnerungen",
-      "body": "Zeigt, wer wann erinnert wird."
+      "body": "Zeigt, wer wann erinnert wird.",
+      "bodyNoTime": "Wählen Sie eine Uhrzeit, um Erinnerungen einzuschalten."
     },
     "apptTitle": {
       "title": "Termin",

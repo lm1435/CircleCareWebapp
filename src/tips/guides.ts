@@ -159,11 +159,13 @@ export function tipsForRole(guide: GuideId, ctx: Pick<TipContext, TipRule>): Tip
 }
 
 /** The copy keys + interpolation for one tip (self-care circles read "you"). */
-export function tipCopyKeys(tip: TipDef, ctx: Pick<TipContext, 'isSelfCare' | 'name'>): {
+export function tipCopyKeys(tip: TipDef, ctx: Pick<TipContext, 'isSelfCare' | 'name'>, state?: 'no_time' | null): {
   titleKey: string;
   bodyKey: string;
   params: { name: string };
 } {
+  // The Reminders row in its "off, pick a time" state: say what to do about it.
+  if (tip.reminders && state === 'no_time') return { titleKey: tip.titleKey, bodyKey: 'tips.reminders.bodyNoTime', params: { name: ctx.name } };
   const self = ctx.isSelfCare === true && !!tip.bodySelfKey;
   return { titleKey: tip.titleKey, bodyKey: self ? (tip.bodySelfKey as string) : tip.bodyKey, params: { name: ctx.name } };
 }

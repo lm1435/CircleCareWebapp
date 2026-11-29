@@ -127,6 +127,9 @@ const TIP_GUIDES: readonly string[] = ['form_medication', 'form_appointment', 'f
 function tipGuide(v: unknown): string {
   return typeof v === 'string' && TIP_GUIDES.includes(v) ? v : 'unknown';
 }
+function tipsMode(v: unknown): { tips_mode: 'ask' | 'on' | 'off' } | Record<string, never> {
+  return v === 'ask' || v === 'on' || v === 'off' ? { tips_mode: v } : {};
+}
 function tipCount(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10, Math.trunc(v))) : 0;
 }
@@ -1169,15 +1172,32 @@ export const Analytics = {
 
   // --- Tips (first-time pointers; docs/plans/tips.md). Same names and props as mobile. Enums, counts and
   // booleans only: never free text, never an id. ---
-  tipGuideStarted: (props: { guide: string }) => capture('tip_guide_started', { guide: tipGuide(props.guide) }),
+  tipGuideStarted: (props: { guide: string; tipsMode?: 'ask' | 'on' | 'off' | null }) =>
+    capture('tip_guide_started', { guide: tipGuide(props.guide), ...tipsMode(props.tipsMode) }),
+  /** The "Want tips as you go?" question was shown (once per mount). Enums only. */
+  tipsOfferShown: (props: { surface: 'first_run' | 'today'; tipsMode?: 'ask' | 'on' | 'off' | null }) =>
+    capture('tips_offer_shown', {
+      surface: props.surface === 'first_run' ? 'first_run' : 'today',
+      ...tipsMode(props.tipsMode),
+    }),
+  tipsOfferAnswered: (props: {
+    surface: 'first_run' | 'today';
+    answer: 'show' | 'no_thanks';
+    tipsMode?: 'ask' | 'on' | 'off' | null;
+  }) =>
+    capture('tips_offer_answered', {
+      surface: props.surface === 'first_run' ? 'first_run' : 'today',
+      answer: props.answer === 'show' ? 'show' : 'no_thanks',
+      ...tipsMode(props.tipsMode),
+    }),
   /** `index` is 1-based. */
-  tipShown: (props: { guide: string; index: number; remindersState?: 'on' | 'can_ask' | 'refused' | 'n_a' }) =>
+  tipShown: (props: { guide: string; index: number; remindersState?: 'on' | 'can_ask' | 'refused' | 'n_a' | 'no_time' }) =>
     capture('tip_shown', {
       guide: tipGuide(props.guide),
       index: tipCount(props.index),
       // The Reminders tip only. On web always 'n_a': the browser is never asked for permission.
       ...(props.remindersState
-        ? { reminders_state: (['on', 'can_ask', 'refused', 'n_a'] as const).includes(props.remindersState) ? props.remindersState : 'n_a' }
+        ? { reminders_state: (['on', 'can_ask', 'refused', 'n_a', 'no_time'] as const).includes(props.remindersState) ? props.remindersState : 'n_a' }
         : {}),
     }),
   tipGuideFinished: (props: {

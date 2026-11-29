@@ -245,9 +245,18 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await expect(tipOverlay(page)).toHaveCount(0);
   });
 
-  test('NEGATIVE nothing shows during the required first run (the first-item form is the only thing up)', async ({ page, context, request, baseURL }) => {
+  test('NEGATIVE an OLD backend (no tips_mode): nothing shows during the required first run (modes: flows/tips-modes.spec.ts)', async ({ page, context, request, baseURL }) => {
     const owner = await createScopedAccount('tipsh');
     await resetTips(request, owner, true);
+    // Simulate an OLD backend: the account read carries none of the newer mode fields (the local backend may serve them).
+    await page.route(/\/api\/users\/me(\?.*)?$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const res = await route.fetch();
+      const body = (await res.json()) as { data?: Record<string, unknown> };
+      const t = ((body.data as { user?: Record<string, unknown> } | undefined)?.user ?? body.data) as Record<string, unknown> | undefined;
+      if (t) for (const k of ['tips_mode', 'tips_supported']) delete t[k];
+      await route.fulfill({ response: res, json: body });
+    });
     await cookieLogin(context, owner, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
@@ -314,10 +323,17 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
       await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: new RegExp(`^(${kind})$`) }).click();
       await waitForGuide(page, guide);
       await expect(tipTitle(page)).toHaveText(first);
-      const titles = await walkGuide(page);
-      // The Reminders tip follows only when the form shows its reminders row (it does not on a fresh appointment / task form).
-      expect(titles.slice(0, 2)).toEqual([first, 'When']);
-      expect(titles.length).toBeLessThanOrEqual(3);
+      // The Reminders tip shows on all three forms in every row state: a fresh appointment / task has no time, so the
+      // row is "off, pick a time" and the third tip points at it with that copy.
+      await tipNext(page).click();
+      await expect(tipTitle(page)).toHaveText('When');
+      await tipNext(page).click();
+      await expect(tipProgress(page)).toHaveText('3 of 3');
+      await expect(tipTitle(page)).toHaveText('Reminders');
+      await expect(tipBody(page)).toHaveText('Pick a time to turn on reminders.');
+      await expect(page.locator('[data-tip-target="reminders_row"][data-tip-state="no_time"]')).toBeVisible();
+      await tipNext(page).click();
+      await expect(tipOverlay(page)).toHaveCount(0);
       await page.getByRole('dialog').getByRole('button', { name: /^cancel$/i }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }

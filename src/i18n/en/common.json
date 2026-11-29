@@ -314,6 +314,11 @@
       "label": "Tips",
       "hint": "Short pointers as you go"
     },
+    "offer": {
+      "title": "Want tips as you go?",
+      "show": "Show me",
+      "no": "No thanks"
+    },
     "medName": {
       "title": "Medication name",
       "body": "Type the name here."
@@ -324,7 +329,8 @@
     },
     "reminders": {
       "title": "Reminders",
-      "body": "Shows who is reminded and when."
+      "body": "Shows who is reminded and when.",
+      "bodyNoTime": "Pick a time to turn on reminders."
     },
     "apptTitle": {
       "title": "Appointment",

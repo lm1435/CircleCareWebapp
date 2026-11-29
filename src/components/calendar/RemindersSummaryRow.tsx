@@ -59,6 +59,10 @@ export function RemindersSummaryRow(props: RemindersSummaryRowProps): ReactEleme
         aria-label={t('addEvent.reminders.summary.pickTimeLabel')}
         data-testid="reminders-summary-row"
         data-variant="off"
+        // The tips guide points at this row too (owner 2026-11-28): the "off, pick a time" state still gets its tip.
+        {...tipTargetProps('reminders_row')}
+        data-tip-state="no_time"
+        data-tip-allow-disabled=""
         // The field box with the softer `line` edge on the page tone instead of the strong field edge.
         className={`${FIELD_BOX_OFF} w-full`}
       >

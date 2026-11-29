@@ -13,6 +13,8 @@ export interface TipTargetState {
   settled: boolean;
   /** At settle time the element at the control's centre is the control (or inside it): nothing covers it. */
   reachable: boolean;
+  /** Extra px of clear space the window needs below the control (an underline / divider on its bottom edge). */
+  extraBottom: number;
   viewport: { width: number; height: number };
 }
 
@@ -40,6 +42,25 @@ function controlRadius(el: HTMLElement, rect: Rect): number {
   // A multi-row group (a sidebar group of links) is never an oval: at most the card radius.
   if (rect.height > 80) radius = Math.min(radius, GROUP_MAX_RADIUS);
   return clampRadius(radius, rect.width, rect.height);
+}
+
+/**
+ * Does the control draw an underline or a divider ON its bottom edge (the Day / Week / Month control's active underline
+ * and rule)? Then the window leaves extra clear space below it so the line is never crowded or clipped by the outline.
+ */
+export const UNDERLINE_CLEARANCE = 6;
+function bottomLineClearance(el: HTMLElement, rect: Rect): number {
+  const bottom = rect.y + rect.height;
+  const nodes: HTMLElement[] = [el, ...Array.from(el.querySelectorAll<HTMLElement>('*')).slice(0, 200)];
+  for (const n of nodes) {
+    const r = n.getBoundingClientRect();
+    if (r.width <= 0 || Math.abs(r.bottom - bottom) > 4) continue;
+    const cs = window.getComputedStyle(n);
+    const hasRule = Number.parseFloat(cs.borderBottomWidth) > 0 && cs.borderBottomStyle !== 'none' && cs.borderBottomStyle !== 'hidden';
+    const isBar = r.height > 0 && r.height <= 4 && r.width >= 12;
+    if (hasRule || isBar) return UNDERLINE_CLEARANCE;
+  }
+  return 0;
 }
 
 /** The element at the control's centre is the control (or inside it): nothing covers it. */
@@ -103,6 +124,7 @@ export function useTipTarget(id: TipTargetId | null, stepKey: string): TipTarget
     radius: 0,
     settled: false,
     reachable: true,
+    extraBottom: 0,
     viewport: viewportSize(),
   }));
   const elRef = useRef<HTMLElement | null>(null);
@@ -117,6 +139,7 @@ export function useTipTarget(id: TipTargetId | null, stepKey: string): TipTarget
     const rect = measureElement(el);
     const viewport = viewportSize();
     const radius = rect && el ? controlRadius(el, rect) : 0;
+    const extraBottom = rect && el ? bottomLineClearance(el, rect) : 0;
     if (!sameRect(elRectRef.current, rect)) {
       elRectRef.current = rect;
       changedAt.current = Date.now();
@@ -125,10 +148,11 @@ export function useTipTarget(id: TipTargetId | null, stepKey: string): TipTarget
       prev.el === el &&
       sameRect(prev.rect, rect) &&
       prev.radius === radius &&
+      prev.extraBottom === extraBottom &&
       prev.viewport.width === viewport.width &&
       prev.viewport.height === viewport.height
         ? prev
-        : { ...prev, el, rect, radius, viewport, settled: prev.settled }
+        : { ...prev, el, rect, radius, extraBottom, viewport, settled: prev.settled }
     );
   }, [id]);
 

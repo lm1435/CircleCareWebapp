@@ -12,14 +12,13 @@ import { useTipTarget } from './useTipTarget';
 /**
  * LOOK B, "paper card" (docs/mocks-144/first-item-required/06-tips-paper-card.png), drawn in a portal.
  *
- * HOW THE LIFT WORKS: the page is softened and blurred by ONE veil with a rounded cut-out (the plate: the control's box
+ * HOW THE LIFT WORKS: the page is faded (no blur) by ONE tint layer with a rounded cut-out (the plate: the control's box
  * plus an even 6px margin, radius = the control's own radius + margin). The control itself is never moved, re-parented or re-styled, so it keeps
  * its place, its stacking, its focus and its real click handler; a click on it simply passes through the hole.
- * Around the hole: a thin ink outline and a soft shadow, a hairline down to the card, and the card.
+ * Around the hole: a 1.5px ink outline, a 1.5px ink hairline down to the card, and the card with the same 1.5px ink border.
  *
- * THEMING: veil = the page colour at 70% over a backdrop blur (opaque 92% where `backdrop-filter` is not
- * supported), outline and hairline = ink, card = the `tip-card` token (white in light; in dark one step lighter
- * than the card surface, with a 1px line border). Forced colours: the veil goes opaque Canvas, the outline and
+ * THEMING: tint = the page colour at 90%, outline, hairline AND card border = the one ink colour at 1.5px, card =
+ * the `tip-card` token (white in light; in dark one step lighter than the card surface). Forced colours: the veil goes opaque Canvas, the outline and
  * card use system colours, so the card and the target outline still show.
  *
  * KEYBOARD: while a tip is up, Tab cycles the lifted control (and its inner controls) and the card's two
@@ -30,18 +29,16 @@ import { useTipTarget } from './useTipTarget';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// The tint (page colour) over the page. The BLUR is on separate, unmasked panels (see BLUR below): WebKit does not
-// apply backdrop-filter to an element that is itself masked or clipped.
-const TINT = 'fixed bg-bg/92 supports-[backdrop-filter]:bg-bg/70 motion-safe:animate-fade-in forced-colors:bg-[Canvas]';
-const BLUR =
-  'fixed pointer-events-none [backdrop-filter:blur(6px)] [-webkit-backdrop-filter:blur(6px)] forced-colors:backdrop-blur-none';
+// FADE ONLY (owner 2026-11-28, "fade it"): ONE tint in the theme's page colour, no blur anywhere, so Chromium and WebKit
+// look the same. Strong enough that the page clearly recedes, light enough that it stays faintly visible.
+const TINT = 'fixed bg-bg/90 motion-safe:animate-fade-in forced-colors:bg-[Canvas]';
 
 export function TipOverlay(): ReactElement | null {
   const { t } = useTranslation('common');
   const active = useTipsStore((s) => s.active);
   const step = active ? active.steps[active.index] : undefined;
   const stepKey = active ? `${active.guide}:${active.index}` : '';
-  const { el, rect, radius, settled, reachable, viewport } = useTipTarget(step?.target ?? null, stepKey);
+  const { el, rect, radius, extraBottom, settled, reachable, viewport } = useTipTarget(step?.target ?? null, stepKey);
   const cardRef = useRef<HTMLDivElement>(null);
   const cardBodyRef = useRef<HTMLDivElement>(null);
   const cardButtonsRef = useRef<HTMLDivElement>(null);
@@ -133,7 +130,7 @@ export function TipOverlay(): ReactElement | null {
   }, [active !== null, el]);
 
   // THE PLATE (tips/plate.ts): one rounded shape around the control; the card is placed against it.
-  const geo = rect ? computePlate({ rect, radius, viewport }) : null;
+  const geo = rect ? computePlate({ rect, radius, viewport, extraBottom }) : null;
   const placement =
     geo && step
       ? computeTipPlacement({
@@ -148,7 +145,7 @@ export function TipOverlay(): ReactElement | null {
   if (!active || !step || !rect || !geo || !placement || !settled || !reachable) return null;
 
   const ctx = getActiveCtx();
-  const keys = tipCopyKeys(step, ctx);
+  const keys = tipCopyKeys(step, ctx, el?.getAttribute('data-tip-state') === 'no_time' ? 'no_time' : null);
   const total = active.steps.length;
   const index = active.index + 1;
   const last = active.index >= total - 1;
@@ -159,14 +156,6 @@ export function TipOverlay(): ReactElement | null {
   const cardLeft = Math.round(Math.min(Math.max(center - cardWidth / 2, 16), viewport.width - 16 - cardWidth));
   // The hairline starts at the plate's edge, centred on the control (never on a corner curve).
   const hairX = hairlineX(plate, center);
-  // Blur panels: four UNMASKED rectangles around the window's bounding box (blur edge is rectangular where the
-  // rounded tint is not; it is only visible in the four 6px corner slivers).
-  const panels = [
-    { left: 0, top: 0, width: viewport.width, height: plate.y },
-    { left: 0, top: plate.y + plate.height, width: viewport.width, height: Math.max(0, viewport.height - plate.y - plate.height) },
-    { left: 0, top: plate.y, width: plate.x, height: plate.height },
-    { left: plate.x + plate.width, top: plate.y, width: Math.max(0, viewport.width - plate.x - plate.width), height: plate.height },
-  ];
   // The click blocker: one invisible full-viewport layer whose hit area is the viewport MINUS the rounded window
   // (clip-path also clips hit-testing), so a click inside the window reaches the control and a click anywhere else,
   // the four corner slivers included, is swallowed.
@@ -174,9 +163,6 @@ export function TipOverlay(): ReactElement | null {
 
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide}>
-      {panels.map((b, i) => (
-        <div key={i} aria-hidden="true" data-testid="tip-blur" className={BLUR} style={b} />
-      ))}
       <div
         className={TINT}
         data-testid="tip-veil"
@@ -209,8 +195,8 @@ export function TipOverlay(): ReactElement | null {
         <div
           aria-hidden="true"
           data-testid="tip-hairline"
-          className="pointer-events-none fixed w-px bg-ink forced-colors:bg-[CanvasText]"
-          style={{ left: hairX, top: placement.hairline.top, height: placement.hairline.height }}
+          className="pointer-events-none fixed w-[1.5px] bg-ink forced-colors:bg-[CanvasText]"
+          style={{ left: hairX - 0.75, top: placement.hairline.top, height: placement.hairline.height }}
         />
       )}
       <div
@@ -220,7 +206,7 @@ export function TipOverlay(): ReactElement | null {
         data-tip-card
         data-testid="tip-card"
         aria-label={t('tips.a11y.card', { index, total })}
-        className="pointer-events-auto fixed flex flex-col overflow-hidden rounded-2xl border border-tip-card-line bg-tip-card shadow-xl outline-none! focus-visible:outline-none! forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] motion-safe:animate-fade-in"
+        className="pointer-events-auto fixed flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-ink bg-tip-card shadow-md outline-none! focus-visible:outline-none! forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] motion-safe:animate-fade-in"
         style={{ left: cardLeft, top: placement.top, width: cardWidth, maxHeight: placement.maxHeight }}
       >
         {/* The text scrolls inside the card when the screen is too short (200% zoom, large text); the buttons below it

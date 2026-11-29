@@ -3,6 +3,7 @@ import { apiClient } from '@/lib/api';
 /** The ONE place the Tips write path lives (backend: routes/users.ts `PATCH /me/tips`). */
 export const TIPS_PATH = '/users/me/tips';
 
+export type TipsMode = 'ask' | 'on' | 'off';
 export type TipsSeenValue = 'done' | 'skipped';
 export type TipsSeenMap = Record<string, TipsSeenValue>;
 
@@ -16,6 +17,9 @@ export interface TipsState {
   tips_enabled: boolean;
   tips_seen: TipsSeenMap;
   tips_row_until: string | null;
+  /** Optional (newer backends): how tips behave for this account. */
+  tips_mode?: TipsMode;
+  tips_supported?: boolean;
 }
 
 interface TipsEnvelope {

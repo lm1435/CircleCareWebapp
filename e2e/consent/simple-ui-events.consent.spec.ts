@@ -46,7 +46,7 @@ function props(e: CapturedEvent): Record<string, unknown> {
   // Only the event's own props (drop posthog's $-prefixed bookkeeping and the session/identity fields).
   return Object.fromEntries(
     Object.entries(e.properties).filter(
-      ([k]) => !k.startsWith('$') && !['distinct_id', 'token', 'time', 'app_env', 'platform', 'theme', 'theme_preference', 'upsell'].includes(k)
+      ([k]) => !k.startsWith('$') && !['distinct_id', 'token', 'time', 'app_env', 'platform', 'theme', 'theme_preference', 'upsell', 'tips_enabled'].includes(k)
     )
   );
 }
@@ -294,7 +294,14 @@ test('first-dose hint: coaching_hint_shown then dismissed ("Got it") and acted (
   // The invite step sits above the hint: snooze it so the hint can show.
   const card = page.getByTestId('next-step-card');
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await card.getByRole('button', { name: 'Not now' }).click();
+  // 1.4.4: the card walks first med -> "more meds" -> invite. Answer whichever steps sit above the hint
+  // ("That's all of them" for the more-meds step, "Not now" for the others) until the card is gone.
+  for (let i = 0; i < 4 && (await card.isVisible()); i += 1) {
+    const allOfThem = card.getByRole('button', { name: /that.s all of them/i });
+    if (await allOfThem.count()) await allOfThem.click();
+    else await card.getByRole('button', { name: 'Not now' }).click();
+    await page.waitForTimeout(500);
+  }
   await expect(page.getByTestId('dose-hint')).toBeVisible();
   expect(props(await posthog.waitForEvent('coaching_hint_shown', { timeoutMs: 20_000 }))).toEqual({
     hint: 'first_dose',

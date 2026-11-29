@@ -314,6 +314,11 @@
       "label": "Suggerimenti",
       "hint": "Brevi indicazioni lungo il percorso"
     },
+    "offer": {
+      "title": "Vuoi dei suggerimenti mentre procedi?",
+      "show": "Mostrami",
+      "no": "No, grazie"
+    },
     "medName": {
       "title": "Nome del farmaco",
       "body": "Scrivi qui il nome."
@@ -324,7 +329,8 @@
     },
     "reminders": {
       "title": "Promemoria",
-      "body": "Mostra chi viene avvisato e quando."
+      "body": "Mostra chi viene avvisato e quando.",
+      "bodyNoTime": "Scegli un orario per attivare i promemoria."
     },
     "apptTitle": {
       "title": "Appuntamento",

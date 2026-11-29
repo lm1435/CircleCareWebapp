@@ -314,6 +314,11 @@
       "label": "Astuces",
       "hint": "Courts conseils au fil de l’eau"
     },
+    "offer": {
+      "title": "Voulez-vous des conseils en chemin ?",
+      "show": "Montrez-moi",
+      "no": "Non merci"
+    },
     "medName": {
       "title": "Nom du médicament",
       "body": "Saisissez le nom ici."
@@ -324,7 +329,8 @@
     },
     "reminders": {
       "title": "Rappels",
-      "body": "Indique qui est rappelé et quand."
+      "body": "Indique qui est rappelé et quand.",
+      "bodyNoTime": "Choisissez une heure pour activer les rappels."
     },
     "apptTitle": {
       "title": "Rendez-vous",

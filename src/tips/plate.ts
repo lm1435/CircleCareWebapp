@@ -50,6 +50,8 @@ export function computePlate(p: {
   radius: number;
   viewport: { width: number; height: number };
   margin?: number;
+  /** Extra clear space below the control (it draws an underline or divider on its bottom edge). */
+  extraBottom?: number;
 }): { plate: Plate; control: Plate } {
   const margin = p.margin ?? PLATE_MARGIN;
   const control: Plate = {
@@ -63,14 +65,14 @@ export function computePlate(p: {
   const left = Math.max(0, p.rect.x - margin);
   const top = Math.max(0, p.rect.y - margin);
   const right = Math.min(p.viewport.width, p.rect.x + p.rect.width + margin);
-  const bottom = Math.min(p.viewport.height, p.rect.y + p.rect.height + margin);
+  const bottom = Math.min(p.viewport.height, p.rect.y + p.rect.height + margin + (p.extraBottom ?? 0));
   const width = Math.max(0, right - left);
   const height = Math.max(0, bottom - top);
   const flush = {
     left: p.rect.x - margin < 0,
     right: p.rect.x + p.rect.width + margin > p.viewport.width,
     top: p.rect.y - margin < 0,
-    bottom: p.rect.y + p.rect.height + margin > p.viewport.height,
+    bottom: p.rect.y + p.rect.height + margin + (p.extraBottom ?? 0) > p.viewport.height,
   };
   return {
     control,

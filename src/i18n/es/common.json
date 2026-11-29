@@ -314,6 +314,11 @@
       "label": "Consejos",
       "hint": "Breves indicaciones sobre la marcha"
     },
+    "offer": {
+      "title": "¿Quieres consejos sobre la marcha?",
+      "show": "Muéstrame",
+      "no": "No, gracias"
+    },
     "medName": {
       "title": "Nombre del medicamento",
       "body": "Escribe el nombre aquí."
@@ -324,7 +329,8 @@
     },
     "reminders": {
       "title": "Recordatorios",
-      "body": "Muestra a quién se le recuerda y cuándo."
+      "body": "Muestra a quién se le recuerda y cuándo.",
+      "bodyNoTime": "Elige una hora para activar los recordatorios."
     },
     "apptTitle": {
       "title": "Cita",

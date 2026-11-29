@@ -124,3 +124,23 @@ describe('tips registry parity with the plan', () => {
     });
   });
 });
+
+describe('the Reminders tip in the "off, pick a time" state', () => {
+  const remindersTip = GUIDES.form_appointment.tips.at(-1)!;
+  it('POSITIVE: the no-time state says to pick a time (title unchanged)', () => {
+    const k = tipCopyKeys(remindersTip, { isSelfCare: false, name: 'Rosa' }, 'no_time');
+    expect(k.titleKey).toBe('tips.reminders.title');
+    expect(k.bodyKey).toBe('tips.reminders.bodyNoTime');
+  });
+  it('NEGATIVE: any other state, and any other tip, keeps its normal body', () => {
+    expect(tipCopyKeys(remindersTip, { isSelfCare: false, name: 'Rosa' }, null).bodyKey).toBe('tips.reminders.body');
+    const medName = GUIDES.form_medication.tips[0];
+    expect(tipCopyKeys(medName, { isSelfCare: false, name: 'Rosa' }, 'no_time').bodyKey).toBe(medName.bodyKey);
+  });
+  it('POSITIVE: every locale has the pick-a-time body, ending in a period', () => {
+    for (const l of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      const json = JSON.parse(readFileSync(resolve(__dirname, `../../i18n/${l}/common.json`), 'utf8'));
+      expect(json.tips.reminders.bodyNoTime, l).toMatch(/\.$/);
+    }
+  });
+});

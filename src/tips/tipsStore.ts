@@ -1,10 +1,12 @@
 import { create } from 'zustand';
-import { patchTips, type TipsPatch, type TipsSeenMap, type TipsState } from '@/api/tips';
+import { patchTips, type TipsMode, type TipsPatch, type TipsSeenMap, type TipsState } from '@/api/tips';
 import type { User } from '@/api/users';
 import { Analytics } from '@/lib/analytics';
 import { setTipsEnabledGetter } from '@/lib/tipsFlag';
 import { isRetryableTransportFailure } from '@/lib/writeRetryQueue';
 import { isGuideId, type GuideId, type TipDef } from './guides';
+import { findTipTarget } from './targets';
+import { forgetScroll, recordScroll, restoreScroll } from './scrollRestore';
 
 /**
  * TIPS STATE (web twin of mobile/src/tips/tipsStore.ts): the Tips switch, per-guide progress and the active guide.
@@ -38,6 +40,8 @@ interface Cached {
   rowUntil: string | null;
   todayVisits: number;
   pending: TipsPatch | null;
+  /** The person answered "Want tips as you go?" (or used the switch). Local only, no backend field. */
+  answered?: boolean;
 }
 
 export interface TipsStoreState {
@@ -49,6 +53,10 @@ export interface TipsStoreState {
   rowUntil: string | null;
   todayVisits: number;
   pending: TipsPatch | null;
+  /** `tips_mode` from the backend; null = an older backend (legacy logic: on when the switch is on). */
+  mode: TipsMode | null;
+  /** The offer question has been answered on this account (local). */
+  answered: boolean;
   active: ActiveGuide | null;
   /** A guide ended in THIS page session: the next guide waits for a later one. */
   guideEndedThisSession: boolean;
@@ -64,6 +72,8 @@ const INITIAL: TipsStoreState = {
   rowUntil: null,
   todayVisits: 0,
   pending: null,
+  mode: null,
+  answered: false,
   active: null,
   guideEndedThisSession: false,
   guideShownThisVisit: false,
@@ -152,6 +162,7 @@ function persist(): void {
     rowUntil: s.rowUntil,
     todayVisits: s.todayVisits,
     pending: s.pending,
+    answered: s.answered,
   };
   try {
     window.localStorage.setItem(cacheKey(s.userId), JSON.stringify(value));
@@ -178,6 +189,7 @@ export function hydrateTips(userId: string): void {
             seen: mergeSeen(c.seen, undefined),
             rowUntil: typeof c.rowUntil === 'string' ? c.rowUntil : null,
           }),
+      answered: cur.answered || c.answered === true,
       pending: cur.pending ?? (c.pending && typeof c.pending === 'object' ? (c.pending as TipsPatch) : null),
     });
     if (get().pending) scheduleFlush(0);
@@ -188,10 +200,29 @@ export function hydrateTips(userId: string): void {
 
 // ── account adoption ─────────────────────────────────────────────────────────
 
+/** The optional newer fields. Absent = an older backend: supported (tips_enabled was a boolean), no mode. */
+function serverExtras(src: {
+  tips_mode?: unknown;
+  tips_supported?: unknown;
+}): { supported: boolean; mode: TipsMode | null } {
+  const mode = src.tips_mode === 'ask' || src.tips_mode === 'on' || src.tips_mode === 'off' ? src.tips_mode : null;
+  return { supported: src.tips_supported !== false, mode };
+}
+
+/** Close the active guide without marking it; `restore` puts the scroll back (false when the screen is going away). */
+function endActiveUnmarked(restore: boolean): void {
+  set({ active: null });
+  if (restore) restoreScroll();
+  else forgetScroll();
+}
+
 /** Called with every `GET /users/me` payload. A payload without `tips_enabled` is an old backend (or another read). */
 export function adoptUser(
   userId: string | null,
-  user: Pick<User, 'tips_enabled' | 'tips_seen' | 'tips_row_until'> | null | undefined
+  user:
+    | Pick<User, 'tips_enabled' | 'tips_seen' | 'tips_row_until' | 'tips_mode' | 'tips_supported'>
+    | null
+    | undefined
 ): void {
   const cur = get();
   if (cur.userId !== userId) {
@@ -207,14 +238,19 @@ export function adoptUser(
     seen: mergeSeen(user.tips_seen as Record<string, unknown> | undefined, undefined),
   };
   const view = applyPending(server, get().pending);
+  const extra = serverExtras(user);
   set({
-    supported: true,
-    enabled: view.enabled,
+    supported: extra.supported,
+    // `off` for this account: the switch reads off everywhere (the backend's effective mode wins).
+    enabled: extra.mode === 'off' ? false : view.enabled,
     seen: view.seen,
     rowUntil: typeof user.tips_row_until === 'string' ? user.tips_row_until : null,
+    mode: extra.mode,
   });
-  // The flag flipped off (another device): any guide in flight closes, unmarked.
-  if (!view.enabled && get().active) set({ active: null });
+  // Emergency kill (tips_supported false): hide everything and end an open guide, unmarked.
+  if (!extra.supported && get().active) endActiveUnmarked(false);
+  // The flag flipped off (another device): any guide in flight closes, unmarked. A mode flip alone never yanks one.
+  else if (!view.enabled && extra.mode !== 'off' && get().active) endActiveUnmarked(true);
   persist();
   if (get().pending) scheduleFlush(0);
 }
@@ -262,12 +298,17 @@ export async function flushTips(): Promise<void> {
       seen: mergeSeen(res.tips_seen as Record<string, unknown>, undefined),
     };
     const view = applyPending(server, get().pending);
+    const extra = serverExtras(res);
+    // A PATCH response from an older backend carries none of the newer fields: keep what the account read said.
+    const hasExtras = res.tips_mode !== undefined || res.tips_supported !== undefined;
     set({
-      supported: true,
+      supported: hasExtras ? extra.supported : true,
       enabled: view.enabled,
       seen: view.seen,
       rowUntil: res.tips_row_until ?? get().rowUntil,
+      ...(hasExtras ? { mode: extra.mode } : {}),
     });
+    if (hasExtras && !extra.supported && get().active) endActiveUnmarked(false);
     persist();
     if (get().pending) scheduleFlush(0);
   } catch (error) {
@@ -312,9 +353,11 @@ function write(patch: TipsPatch): void {
 export function setTipsEnabled(enabled: boolean, surface: 'today' | 'settings'): void {
   if (!get().supported) return;
   Analytics.tipsToggled({ enabled, surface });
+  set({ answered: true });
   if (enabled) write({ enabled: true, reset_skipped: true });
   else {
     set({ active: null });
+    forgetScroll();
     write({ enabled: false });
   }
 }
@@ -331,7 +374,9 @@ export function resetVisitFlag(): void {
 
 export function beginGuide(guide: GuideId, steps: TipDef[]): void {
   if (steps.length === 0 || get().active) return;
-  Analytics.tipGuideStarted({ guide });
+  if (!get().supported) return;
+  Analytics.tipGuideStarted({ guide, tipsMode: get().mode });
+  recordScroll(steps.map((tip) => findTipTarget(tip.target)));
   set({ active: { guide, steps, index: 0 } });
   shownEvent(guide, steps, 0);
 }
@@ -340,7 +385,14 @@ function shownEvent(guide: GuideId, steps: TipDef[], index: number): void {
   Analytics.tipShown({
     guide,
     index: index + 1,
-    ...(steps[index]?.reminders ? { remindersState: 'n_a' as const } : {}),
+    ...(steps[index]?.reminders
+      ? {
+          remindersState:
+            findTipTarget(steps[index].target)?.getAttribute('data-tip-state') === 'no_time'
+              ? ('no_time' as const)
+              : ('n_a' as const),
+        }
+      : {}),
   });
 }
 
@@ -367,6 +419,9 @@ export function finishGuide(outcome: 'done' | 'skipped' | 'acted'): void {
     tipCount: a.steps.length,
   });
   set({ active: null, guideEndedThisSession: true, guideShownThisVisit: true });
+  // Back to where they were, unless they used the lifted control (then they are where they chose to be).
+  if (outcome === 'acted') forgetScroll();
+  else restoreScroll();
   write({ seen: { [a.guide]: outcome === 'skipped' ? 'skipped' : 'done' } });
 }
 
@@ -380,6 +435,7 @@ export function dropCurrentTip(): void {
   const steps = a.steps.filter((_, i) => i !== a.index);
   if (steps.length === 0) {
     set({ active: null });
+    restoreScroll();
     return;
   }
   // The same position now holds the next tip; past the end, the last one is shown.
@@ -394,8 +450,38 @@ export function dropCurrentTip(): void {
 }
 
 /** The guide closes WITHOUT being marked (navigation, a dialog on top, the form changed, tips off). */
-export function interruptGuide(): void {
-  if (get().active) set({ active: null });
+export function interruptGuide(opts: { restore?: boolean } = {}): void {
+  if (get().active) endActiveUnmarked(opts.restore !== false);
+}
+
+// ── modes and the offer ──────────────────────────────────────────────────────
+
+/**
+ * May a guide START by itself right now? Needs support and the switch on; then by mode: `on` always; `ask` only once
+ * the person said "Show me" (an unanswered question starts nothing); `off` never; an older backend (no mode) keeps
+ * the legacy rule (on when the switch is on).
+ */
+export function guidesMayAutoStart(): boolean {
+  const s = get();
+  if (!s.supported || !s.enabled || tipsForcedOff()) return false;
+  if (s.mode === 'off') return false;
+  if (s.mode === 'ask') return s.answered;
+  return true;
+}
+
+/** Should the "Want tips as you go?" question be offered (any surface)? ask mode, not yet answered, tips supported. */
+export function tipsOfferDue(): boolean {
+  const s = get();
+  return s.supported && s.mode === 'ask' && !s.answered && !tipsForcedOff();
+}
+
+/** "Show me" turns tips on (replaying skipped guides); "No thanks" turns them off. Either way the question is done. */
+export function answerTipsOffer(answer: 'show' | 'no_thanks', surface: 'first_run' | 'today'): void {
+  if (!get().supported) return;
+  Analytics.tipsOfferAnswered({ surface, answer, tipsMode: get().mode });
+  set({ answered: true });
+  if (answer === 'show') write({ enabled: true, reset_skipped: true });
+  else write({ enabled: false });
 }
 
 export function __resetTipsStoreForTests(): void {

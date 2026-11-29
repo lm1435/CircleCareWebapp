@@ -20,6 +20,11 @@ export interface ToggleProps {
   busy?: boolean;
   /** Optional explicit id; auto-generated otherwise. */
   id?: string;
+  /**
+   * Compact two-line row: label and hint on the left (tight spacing), the switch vertically centred against the
+   * whole block.
+   */
+  compact?: boolean;
 }
 
 /**
@@ -39,6 +44,7 @@ export function Toggle({
   disabled = false,
   busy = false,
   id,
+  compact = false,
 }: ToggleProps): ReactNode {
   const generatedId = useId();
   const switchId = id ?? generatedId;
@@ -46,7 +52,7 @@ export function Toggle({
   const hintId = `${switchId}-hint`;
 
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className={`flex justify-between gap-4 ${compact ? 'items-center' : 'items-start'}`}>
       <div className="min-w-0 flex-1">
         <label
           id={labelId}
@@ -58,7 +64,7 @@ export function Toggle({
           </Text>
         </label>
         {hint ? (
-          <Text variant="caption" id={hintId} className="mt-0.5">
+          <Text variant="caption" id={hintId} className={compact ? 'mt-0' : 'mt-0.5'}>
             {hint}
           </Text>
         ) : null}
