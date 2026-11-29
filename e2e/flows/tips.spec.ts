@@ -58,7 +58,7 @@ async function openToday(page: Page, circleId: string) {
 }
 
 test.describe('tips: Today, menu bar, Care, forms', () => {
-  test('POSITIVE Today guide: Taken, All of today, Inbox, "1 of 3" to Done; marked done; a reload does not repeat it', async ({
+  test('POSITIVE Today guide: ONE guide: Taken, All of today, Inbox, then the navigation ("1 of 7" to Done); both ids marked done; a reload does not repeat it', async ({
     page,
     context,
     request,
@@ -68,25 +68,27 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await cookieLogin(context, a.owner, baseURL);
     await openToday(page, a.circleId);
     const total = await waitForGuide(page, 'today');
-    expect(total).toBe(3);
+    expect(total).toBe(7);
     await expect(tipTitle(page)).toHaveText('Taken');
     await expect(tipBody(page)).toContainText('Tap when');
     await expect(tipNext(page)).toHaveText('Next');
     await expect(tipSkip(page)).toHaveText('Skip tips');
+    await expect(page.getByTestId('tip-back'), 'Back is absent on the first tip').toHaveCount(0);
     // The card's lifted control is the first Taken button, and the card never covers it.
     const box = await tipTarget(page, 'taken_button').boundingBox();
     const card = await tipCard(page).boundingBox();
     expect(box && card && (card.y >= box.y + box.height - 1 || card.y + card.height <= box.y + 1), 'card does not cover its control').toBe(true);
     const titles = await walkGuide(page);
-    expect(titles).toEqual(['Taken', 'All of today', 'Inbox']);
-    await expect.poll(async () => (await tipsState(request, a.owner)).seen.today).toBe('done');
+    expect(titles).toEqual(['Taken', 'All of today', 'Notifications', 'Care', 'New', 'Health', 'Ask']);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen).toMatchObject({ today: 'done', menu_bar: 'done' });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
-    // Today stays quiet (NEGATIVE: never repeated); the menu-bar guide is the one that may follow on this later visit.
-    await expect(page.locator('[data-tip-overlay][data-tip-guide="today"]')).toHaveCount(0);
+    // NEGATIVE: neither guide comes back (the combined guide recorded both ids).
+    await page.waitForTimeout(2_000);
+    await expect(tipOverlay(page)).toHaveCount(0);
   });
 
-  test('POSITIVE order across visits: Today, then (a later visit) the menu bar, then (a later page session) Care; each once', async ({
+  test('POSITIVE order: the combined Today guide, then Care on its first open in the SAME session; each once', async ({
     page,
     context,
     request,
@@ -97,18 +99,12 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await openToday(page, a.circleId);
     await waitForGuide(page, 'today');
     await walkGuide(page);
-    // Same page session: the menu bar never runs straight after another guide.
+    // No separate menu-bar guide follows: it was part of Today's.
     await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0);
-    // Later visit: the menu bar, one tip per tab (sidebar at this width), Today / Care / New / Health / Ask.
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    const n = await waitForGuide(page, 'menu_bar');
-    expect(n).toBe(5);
-    const menu = await walkGuide(page);
-    expect(menu).toEqual(['Today', 'Care', 'New', 'Health', 'Ask']);
-    await expect.poll(async () => (await tipsState(request, a.owner)).seen.menu_bar).toBe('done');
-    // Care: the Care guide on the calendar, in a new page session.
-    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    // Care starts the first time Care is opened, even though another guide ended earlier in this session (in-app
+    // navigation keeps the session).
+    await page.getByRole('link', { name: 'Calendar', exact: true }).first().click();
     await waitForGuide(page, 'care_nav');
     const care = await walkGuide(page);
     expect(care[care.length - 1]).toBe('Circles');
@@ -447,4 +443,50 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
       expect(hits.length).toBeGreaterThan(0);
     });
   }
+});
+
+test.describe('tips: an account that already saw the old Today guide', () => {
+  test('POSITIVE `today` recorded but not `menu_bar`: the navigation is its own four-tip guide on the next Today landing; NEGATIVE it never repeats', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsnavonly');
+    sqlExec(`update users set tips_seen = '{"today":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    const n = await waitForGuide(page, 'menu_bar');
+    expect(n).toBe(4);
+    expect(await walkGuide(page)).toEqual(['Care', 'New', 'Health', 'Ask']);
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen).toMatchObject({ today: 'done', menu_bar: 'done' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2_000);
+    await expect(tipOverlay(page)).toHaveCount(0);
+  });
+
+  test('POSITIVE Back: absent on tip 1, from 3 shows 2, Done after going back records once; Skip absent on the last tip; the card never overlaps the lifted control', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsback');
+    await cookieLogin(context, a.owner, baseURL);
+    await openToday(page, a.circleId);
+    await waitForGuide(page, 'today');
+    await tipNext(page).click();
+    await tipNext(page).click();
+    await expect(tipProgress(page)).toHaveText('3 of 7');
+    await page.getByTestId('tip-back').click();
+    await expect(tipProgress(page)).toHaveText('2 of 7');
+    await expect(tipTitle(page)).toHaveText('All of today');
+    expect((await tipsState(request, a.owner)).seen).toEqual({});
+    for (let i = 0; i < 5; i += 1) await tipNext(page).click();
+    await expect(tipProgress(page)).toHaveText('7 of 7');
+    await expect(page.getByTestId('tip-skip')).toHaveCount(0);
+    await expect(tipNext(page)).toHaveText('Done');
+    await tipNext(page).click();
+    await expect.poll(async () => (await tipsState(request, a.owner)).seen).toEqual({ today: 'done', menu_bar: 'done' });
+  });
 });

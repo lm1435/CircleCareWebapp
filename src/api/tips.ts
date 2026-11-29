@@ -20,6 +20,8 @@ export interface TipsState {
   /** Optional (newer backends): how tips behave for this account. */
   tips_mode?: TipsMode;
   tips_supported?: boolean;
+  /** The "Tips are in Settings now" note shows from `tips_row_until` until this instant (ISO), else null. */
+  tips_note_until?: string | null;
 }
 
 interface TipsEnvelope {

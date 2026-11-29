@@ -310,9 +310,15 @@
     "next": "Weiter",
     "done": "Fertig",
     "skip": "Tipps überspringen",
+    "back": "Zurück",
     "switch": {
       "label": "Tipps",
       "hint": "Kurze Hinweise unterwegs"
+    },
+    "moved": {
+      "title": "Die Tipps finden Sie jetzt in den Einstellungen.",
+      "open": "Einstellungen öffnen",
+      "gotIt": "Verstanden"
     },
     "offer": {
       "title": "Möchten Sie Tipps unterwegs?",
@@ -353,17 +359,18 @@
       "body": "Tippen Sie, wenn {{name}} diese Dosis genommen hat.",
       "bodySelf": "Tippen Sie, wenn Sie diese Dosis genommen haben."
     },
+    "taskDone": {
+      "body": "Tippen Sie, wenn es erledigt ist."
+    },
+    "nextUpItem": {
+      "body": "Tippen Sie, um die Details zu sehen."
+    },
     "allOfToday": {
       "title": "Alles von heute",
       "body": "Alles, was heute fällig ist."
     },
     "inbox": {
-      "title": "Posteingang",
       "body": "Erinnerungen und Neuigkeiten aus dem Kreis."
-    },
-    "tabToday": {
-      "title": "Heute",
-      "body": "Was heute fällig ist."
     },
     "tabCare": {
       "title": "Pflege",

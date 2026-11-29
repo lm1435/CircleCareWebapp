@@ -7,7 +7,7 @@ import type { TipContext } from './guides';
 
 /** Dialogs, menus and sheets that count as "something on top". The tip card itself is excluded. */
 const COVER_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [data-tip-cover]';
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [data-tip-cover]';
 
 export function coverCount(): number {
   const found = new Set<Element>();

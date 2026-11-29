@@ -23,6 +23,8 @@ export type TipTargetId =
   | 'task_when'
   | 'reminders_row'
   | 'taken_button'
+  | 'next_up_task'
+  | 'next_up_appointment'
   | 'all_of_today'
   | 'inbox_bell'
   | 'tab_today'
@@ -77,6 +79,20 @@ export interface GuideDef {
   tips: readonly TipDef[];
 }
 
+const NAV_TIPS: TipDef[] = [
+  { id: 'tab_care', target: 'tab_care', titleKey: 'tips.tabCare.title', bodyKey: 'tips.tabCare.body' },
+  { id: 'tab_new', target: 'tab_new', requires: ['canEdit'], titleKey: 'tips.tabNew.title', bodyKey: 'tips.tabNew.body' },
+  { id: 'tab_health', target: 'tab_health', titleKey: 'tips.tabHealth.title', bodyKey: 'tips.tabHealth.body' },
+  {
+    id: 'tab_ask',
+    target: 'tab_ask',
+    usesName: true,
+    titleKey: 'tips.tabAsk.title',
+    bodyKey: 'tips.tabAsk.body',
+    bodySelfKey: 'tips.tabAsk.bodySelf',
+  },
+];
+
 export const GUIDES: Record<GuideId, GuideDef> = {
   form_medication: {
     id: 'form_medication',
@@ -102,6 +118,10 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       remindersTip,
     ],
   },
+  // ONE continuous guide on Today (owner 2026-11-28): the first next-up action (a dose's Taken, a task's Done or an
+  // appointment's open link: whichever the first row has, chosen when the guide starts), All of today, Inbox, then
+  // the navigation (Care, New, Health, Ask). One counter, one Skip tips, Done on the last. Finishing or skipping
+  // writes BOTH `today` and `menu_bar` (the backend ids are unchanged).
   today: {
     id: 'today',
     tips: [
@@ -114,26 +134,25 @@ export const GUIDES: Record<GuideId, GuideDef> = {
         bodyKey: 'tips.taken.body',
         bodySelfKey: 'tips.taken.bodySelf',
       },
+      { id: 'next_up_task', target: 'next_up_task', requires: ['canEdit'], titleKey: 'overview:today.nextUp.done', bodyKey: 'tips.taskDone.body' },
+      {
+        id: 'next_up_appointment',
+        target: 'next_up_appointment',
+        // Title = the visible label of the row's section ("Next up"); the row only opens, so the body says so (mobile keys).
+        titleKey: 'overview:today.nextUp.heading',
+        bodyKey: 'tips.nextUpItem.body',
+      },
       { id: 'all_of_today', target: 'all_of_today', titleKey: 'tips.allOfToday.title', bodyKey: 'tips.allOfToday.body' },
-      { id: 'inbox', target: 'inbox_bell', titleKey: 'tips.inbox.title', bodyKey: 'tips.inbox.body' },
+      // Title = the bell's real name in this locale ("Notifications"), the same word its accessible name uses.
+      { id: 'inbox', target: 'inbox_bell', titleKey: 'inbox.bell', bodyKey: 'tips.inbox.body' },
+      ...NAV_TIPS,
     ],
   },
+  // The navigation on its own: for an account that already has `today` recorded but not `menu_bar` (it saw the old
+  // Today guide). Starts the next time it lands on Today, never straight after another guide on the same visit.
   menu_bar: {
     id: 'menu_bar',
-    tips: [
-      { id: 'tab_today', target: 'tab_today', titleKey: 'tips.tabToday.title', bodyKey: 'tips.tabToday.body' },
-      { id: 'tab_care', target: 'tab_care', titleKey: 'tips.tabCare.title', bodyKey: 'tips.tabCare.body' },
-      { id: 'tab_new', target: 'tab_new', requires: ['canEdit'], titleKey: 'tips.tabNew.title', bodyKey: 'tips.tabNew.body' },
-      { id: 'tab_health', target: 'tab_health', titleKey: 'tips.tabHealth.title', bodyKey: 'tips.tabHealth.body' },
-      {
-        id: 'tab_ask',
-        target: 'tab_ask',
-        usesName: true,
-        titleKey: 'tips.tabAsk.title',
-        bodyKey: 'tips.tabAsk.body',
-        bodySelfKey: 'tips.tabAsk.bodySelf',
-      },
-    ],
+    tips: NAV_TIPS,
   },
   // Care > Calendar (owner 2026-11-28: the navigation is not being simplified; show people how to use it).
   care_nav: {
@@ -170,21 +189,26 @@ export function tipCopyKeys(tip: TipDef, ctx: Pick<TipContext, 'isSelfCare' | 'n
   return { titleKey: tip.titleKey, bodyKey: self ? (tip.bodySelfKey as string) : tip.bodyKey, params: { name: ctx.name } };
 }
 
+/** Does a tip belong to the navigation part of the Today guide? */
 /**
- * SEQUENCING. Today's guide runs on the first eligible visit. The menu-bar guide waits for a LATER visit and never
- * runs in the same app session as another guide. `todayVisits` counts settled Today visits (persisted per person).
+ * Do the card's two buttons fit one row? A rough width estimate (labels at the small button size) against the card's
+ * inner width; when they do not (long labels, a 320px card, 200% zoom) the card stacks them: primary on top, Back below.
  */
-export function careNavMayStart(p: { guideEndedThisSession: boolean }): boolean {
-  return !p.guideEndedThisSession;
+export function cardButtonsStacked(cardWidth: number, primaryLabel: string, backLabel: string | null): boolean {
+  if (cardWidth < 260) return true;
+  if (!backLabel) return false;
+  const needed = (primaryLabel.length + backLabel.length) * 9 + 2 * 40 + 16;
+  return needed > cardWidth - 32;
 }
 
-export function menuBarMayStart(p: {
-  todayVisits: number;
-  guideEndedThisSession: boolean;
-  guideShownThisVisit: boolean;
-}): boolean {
-  if (p.guideEndedThisSession || p.guideShownThisVisit) return false;
-  return p.todayVisits >= 2;
+export function isNavTip(tip: Pick<TipDef, 'id'>): boolean {
+  return tip.id.startsWith('tab_');
+}
+
+/** Which first next-up action a Today guide opened with (analytics `next_up_kind`). */
+export function nextUpKindOf(steps: readonly Pick<TipDef, 'target'>[]): 'dose' | 'task' | 'appointment' | 'none' {
+  const first = steps[0]?.target;
+  return first === 'taken_button' ? 'dose' : first === 'next_up_task' ? 'task' : first === 'next_up_appointment' ? 'appointment' : 'none';
 }
 
 /**

@@ -68,6 +68,9 @@ function isReachable(el: HTMLElement, rect: Rect): boolean {
   if (typeof document.elementFromPoint !== 'function') return true;
   const x = rect.x + rect.width / 2;
   const y = rect.y + rect.height / 2;
+  // Still outside the visible viewport after the scroll-into-view (a locked or clipped container): not reachable, so the
+  // tip is dropped instead of waited on.
+  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false;
   // The tip's OWN layers (veil, blocker, card of this or the previous tip) are never "something covering the
   // control": skip every node inside the overlay and judge the first real element under them.
   const stack =
@@ -177,11 +180,10 @@ export function useTipTarget(id: TipTargetId | null, stepKey: string): TipTarget
         el.style.scrollMarginTop = prevTop;
         el.style.scrollMarginBottom = prevBottom;
       };
-      const reduced =
-        typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // `auto`, not smooth: a smooth scroll can still be moving when the first measure lands (the plate then
-      // drew on whatever had scrolled under the old position).
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'auto' });
+      // INSTANT, not `auto`: the page sets `scroll-behavior: smooth` on <html>, which turns `auto` into an animation, so the
+      // "did it scroll?" check below saw no movement, judged the old (off-screen) box and dropped the tip: a target below
+      // the fold (a banner pushing Today down) was skipped. An instant jump moves it before the first measure.
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' as ScrollBehavior });
     }
     // Already in the clear area (nothing scrolled): settled at once, so Next never blanks the card.
     if (el && before) {

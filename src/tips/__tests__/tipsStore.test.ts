@@ -22,6 +22,7 @@ import { tipsRowVisible } from '../TipsRow';
 import {
   __resetTipsStoreForTests,
   adoptUser,
+  announceTip,
   beginGuide,
   finishGuide,
   FORCE_KEY,
@@ -100,10 +101,18 @@ describe('the guide lifecycle and its analytics', () => {
 
   it('POSITIVE: Next advances, the last tip finishes as done, one write, events fire', async () => {
     beginGuide('form_medication', [...GUIDES.form_medication.tips]);
+    // Nothing is announced until a tip is actually DRAWN (the overlay calls announceTip).
+    expect(Analytics.tipGuideStarted).not.toHaveBeenCalled();
+    expect(Analytics.tipShown).not.toHaveBeenCalled();
+    announceTip();
+    announceTip(); // the same tip again (a re-render): not announced twice
     expect(Analytics.tipGuideStarted).toHaveBeenCalledWith({ guide: 'form_medication', tipsMode: null });
+    expect(Analytics.tipShown).toHaveBeenCalledTimes(1);
     expect(Analytics.tipShown).toHaveBeenLastCalledWith({ guide: 'form_medication', index: 1 });
     nextTip();
+    announceTip();
     nextTip();
+    announceTip();
     // The third tip is the Reminders tip: only it carries reminders_state, and on web it is always n_a.
     expect(Analytics.tipShown).toHaveBeenLastCalledWith({ guide: 'form_medication', index: 3, remindersState: 'n_a' });
     expect(vi.mocked(Analytics.tipShown).mock.calls[0][0]).not.toHaveProperty('remindersState');
@@ -123,8 +132,14 @@ describe('the guide lifecycle and its analytics', () => {
   it('POSITIVE: tip_count is the number of tips the viewer actually had (dropped targets adjust it)', () => {
     beginGuide('today', GUIDES.today.tips.slice(1));
     finishGuide('skipped');
-    expect(Analytics.tipGuideFinished).toHaveBeenCalledWith({ guide: 'today', outcome: 'skipped', lastIndex: 1, tipCount: 2 });
-    expect(state().seen.today).toBe('skipped');
+    expect(Analytics.tipGuideFinished).toHaveBeenCalledWith({
+      guide: 'today',
+      outcome: 'skipped',
+      lastIndex: 1,
+      tipCount: GUIDES.today.tips.length - 1,
+    });
+    // Today's guide is also the navigation guide: skipping it records BOTH ids.
+    expect(state().seen).toMatchObject({ today: 'skipped', menu_bar: 'skipped' });
   });
 
   it('POSITIVE: acting on the control ends the guide as acted and counts as done', () => {
@@ -147,6 +162,7 @@ describe('the guide lifecycle and its analytics', () => {
     beginGuide('today', [...GUIDES.today.tips]);
     beginGuide('menu_bar', [...GUIDES.menu_bar.tips]);
     expect(state().active?.guide).toBe('today');
+    announceTip();
     interruptGuide();
     beginGuide('menu_bar', []);
     expect(state().active).toBeNull();

@@ -325,6 +325,45 @@ describe('the Today row', () => {
   });
 });
 
+describe('the moved-to-Settings note on Today', () => {
+  const NOW = Date.parse('2026-12-03T00:00:00Z');
+  const acct = (over: Over = {}) => ({ tips_mode: 'on', tips_row_until: '2026-12-01T00:00:00Z', tips_note_until: '2026-12-06T00:00:00Z', ...over });
+  const seenRow = () => window.localStorage.setItem('cc:tips:u1', JSON.stringify({ enabled: true, seen: {}, rowUntil: null, todayVisits: 0, pending: null, rowShown: true }));
+
+  it('POSITIVE: in the window, for someone who saw the row: the note replaces the row; Got it dismisses for good (persisted)', async () => {
+    const user = userEvent.setup();
+    seenRow();
+    getUser.mockResolvedValue(account(acct()));
+    renderIn(<TipsRow now={NOW} />);
+    expect(await screen.findByTestId('tips-moved-note')).toHaveTextContent('Tips are in Settings now.');
+    expect(screen.queryByTestId('tips-row')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('tips-moved-dismiss'));
+    expect(screen.queryByTestId('tips-moved-note')).not.toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem('cc:tips:u1') ?? '{}').noteDismissed).toBe(true);
+  });
+
+  it('NEGATIVE: never together with the row, none without the field, none under the kill switch, none for someone who never saw the row', async () => {
+    // During the row window: the row, no note.
+    getUser.mockResolvedValue(account(acct()));
+    const early = Date.parse('2026-11-20T00:00:00Z');
+    const a = renderIn(<TipsRow now={early} />);
+    await screen.findByTestId('tips-row');
+    expect(screen.queryByTestId('tips-moved-note')).not.toBeInTheDocument();
+    a.unmount();
+    for (const [over, saw] of [[{ tips_note_until: null }, true], [{ tips_supported: false }, true], [{}, false]] as const) {
+      __resetTipsStoreForTests();
+      queryClient.clear();
+      window.localStorage.clear();
+      if (saw) seenRow();
+      getUser.mockResolvedValue(account(acct(over)));
+      const v = renderIn(<TipsRow now={NOW} />);
+      await waitFor(() => expect(useTipsStore.getState().mode).toBe('on'));
+      expect(screen.queryByTestId('tips-moved-note'), JSON.stringify(over)).not.toBeInTheDocument();
+      v.unmount();
+    }
+  });
+});
+
 describe('return to where they were', () => {
   function Scroller({ children }: { children: ReactElement }): ReactElement {
     return <div data-testid="panel">{children}</div>;

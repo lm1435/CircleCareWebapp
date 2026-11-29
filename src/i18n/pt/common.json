@@ -311,9 +311,15 @@
     "next": "Próxima",
     "done": "Concluir",
     "skip": "Pular dicas",
+    "back": "Voltar",
     "switch": {
       "label": "Dicas",
       "hint": "Orientações rápidas pelo caminho"
+    },
+    "moved": {
+      "title": "As dicas agora estão em Ajustes.",
+      "open": "Abrir Ajustes",
+      "gotIt": "Entendi"
     },
     "offer": {
       "title": "Quer dicas pelo caminho?",
@@ -354,17 +360,18 @@
       "body": "Toque quando {{name}} tomar esta dose.",
       "bodySelf": "Toque quando você tomar esta dose."
     },
+    "taskDone": {
+      "body": "Toque quando estiver concluída."
+    },
+    "nextUpItem": {
+      "body": "Toque para ver os detalhes."
+    },
     "allOfToday": {
       "title": "Tudo de hoje",
       "body": "Veja tudo que está previsto para hoje."
     },
     "inbox": {
-      "title": "Caixa de entrada",
       "body": "Lembretes e novidades do círculo."
-    },
-    "tabToday": {
-      "title": "Hoje",
-      "body": "O que está previsto para hoje."
     },
     "tabCare": {
       "title": "Cuidado",

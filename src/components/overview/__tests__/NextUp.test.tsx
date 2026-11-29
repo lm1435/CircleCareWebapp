@@ -335,6 +335,38 @@ describe('NextUp', () => {
     });
   });
 
+  describe('tips: which control the Today guide points at', () => {
+    const targets = () =>
+      Array.from(document.querySelectorAll('[data-tip-target]')).map((el) => `${el.getAttribute('data-tip-target')}:${el.textContent?.slice(0, 12)}`);
+
+    it('POSITIVE: an appointment above a dose: the FIRST row that has an action (Taken) is the target, the appointment is not', () => {
+      medPending = {};
+      renderNextUp({ items: [appt('a'), dose('1')] });
+      expect(document.querySelectorAll('[data-tip-target="taken_button"]')).toHaveLength(1);
+      expect(document.querySelector('[data-tip-target="taken_button"]')).toBe(screen.getByRole('button', { name: /^Taken, Med 1/ }));
+      expect(document.querySelector('[data-tip-target="next_up_appointment"]')).toBeNull();
+    });
+
+    it('POSITIVE: a task above a dose: the task Done is the target; only one next-up target ever', () => {
+      medPending = {};
+      renderNextUp({ items: [task('2'), dose('1')] });
+      expect(targets().filter((t) => /taken_button|next_up_task|next_up_appointment/.test(t))).toHaveLength(1);
+      expect(document.querySelector('[data-tip-target="next_up_task"]')).toBe(screen.getByRole('button', { name: /^Done, Task 2/ }));
+    });
+
+    it('POSITIVE: only an appointment: its open link; NEGATIVE: a view-only viewer has no Taken / Done target at all', () => {
+      medPending = {};
+      renderNextUp({ items: [appt('a')] });
+      expect(document.querySelector('[data-tip-target="next_up_appointment"]')).not.toBeNull();
+      document.body.innerHTML = '';
+      renderNextUp({ items: [dose('1'), task('2')], canEdit: false });
+      expect(document.querySelector('[data-tip-target="taken_button"]')).toBeNull();
+      expect(document.querySelector('[data-tip-target="next_up_task"]')).toBeNull();
+      // A read-only circle (a lapse before choosing) still gets the first row's open link as the "Next up" tip.
+      expect(document.querySelectorAll('[data-tip-target="next_up_appointment"]')).toHaveLength(1);
+    });
+  });
+
   describe('states', () => {
     it('empty: names the person', () => {
       renderNextUp();

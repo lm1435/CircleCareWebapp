@@ -1172,8 +1172,22 @@ export const Analytics = {
 
   // --- Tips (first-time pointers; docs/plans/tips.md). Same names and props as mobile. Enums, counts and
   // booleans only: never free text, never an id. ---
-  tipGuideStarted: (props: { guide: string; tipsMode?: 'ask' | 'on' | 'off' | null }) =>
-    capture('tip_guide_started', { guide: tipGuide(props.guide), ...tipsMode(props.tipsMode) }),
+  tipGuideStarted: (props: {
+    guide: string;
+    tipsMode?: 'ask' | 'on' | 'off' | null;
+    /** Today's combined guide only: does it carry the navigation tips? */
+    includesMenuBar?: boolean;
+    /** Today's guide only: what the first tip points at. */
+    nextUpKind?: 'dose' | 'task' | 'appointment' | 'none';
+  }) =>
+    capture('tip_guide_started', {
+      guide: tipGuide(props.guide),
+      ...tipsMode(props.tipsMode),
+      ...(typeof props.includesMenuBar === 'boolean' ? { includes_menu_bar: props.includesMenuBar } : {}),
+      ...(props.nextUpKind && ['dose', 'task', 'appointment', 'none'].includes(props.nextUpKind)
+        ? { next_up_kind: props.nextUpKind }
+        : {}),
+    }),
   /** The "Want tips as you go?" question was shown (once per mount). Enums only. */
   tipsOfferShown: (props: { surface: 'first_run' | 'today'; tipsMode?: 'ask' | 'on' | 'off' | null }) =>
     capture('tips_offer_shown', {
@@ -1213,6 +1227,20 @@ export const Analytics = {
       last_index: tipCount(props.lastIndex),
       tip_count: tipCount(props.tipCount),
     }),
+  /** A guide ended without being finished: `reason` is navigation | blocker | target_lost | timeout. */
+  tipGuideInterrupted: (props: { guide: string; atIndex: number; reason: 'navigation' | 'blocker' | 'target_lost' | 'timeout' }) =>
+    capture('tip_guide_interrupted', {
+      guide: tipGuide(props.guide),
+      at_index: tipCount(props.atIndex),
+      reason: (['navigation', 'blocker', 'target_lost', 'timeout'] as const).includes(props.reason) ? props.reason : 'blocker',
+    }),
+  /** Back on the tip card; `from_index` is the 1-based tip the person left. A revisited tip does not re-fire tip_shown. */
+  tipBack: (props: { guide: string; fromIndex: number }) =>
+    capture('tip_back', { guide: tipGuide(props.guide), from_index: tipCount(props.fromIndex) }),
+  /** The "Tips are in Settings now" note was shown. */
+  tipsMovedNoteShown: () => capture('tips_moved_note_shown', {}),
+  tipsMovedNoteAction: (props: { action: 'open_settings' | 'dismiss' }) =>
+    capture('tips_moved_note_action', { action: props.action === 'open_settings' ? 'open_settings' : 'dismiss' }),
   tipsToggled: (props: { enabled: boolean; surface: 'today' | 'settings' }) =>
     capture('tips_toggled', { enabled: props.enabled, surface: props.surface }),
 

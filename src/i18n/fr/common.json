@@ -310,9 +310,15 @@
     "next": "Suivant",
     "done": "Terminé",
     "skip": "Passer les astuces",
+    "back": "Retour",
     "switch": {
       "label": "Astuces",
       "hint": "Courts conseils au fil de l’eau"
+    },
+    "moved": {
+      "title": "Les conseils sont maintenant dans les Réglages.",
+      "open": "Ouvrir les Réglages",
+      "gotIt": "Compris"
     },
     "offer": {
       "title": "Voulez-vous des conseils en chemin ?",
@@ -353,17 +359,18 @@
       "body": "Touchez quand {{name}} a pris cette dose.",
       "bodySelf": "Touchez quand vous avez pris cette dose."
     },
+    "taskDone": {
+      "body": "Touchez quand c’est fait."
+    },
+    "nextUpItem": {
+      "body": "Touchez pour voir les détails."
+    },
     "allOfToday": {
       "title": "Tout aujourd’hui",
       "body": "Voyez tout ce qui est prévu aujourd’hui."
     },
     "inbox": {
-      "title": "Boîte de réception",
       "body": "Rappels et nouvelles du cercle."
-    },
-    "tabToday": {
-      "title": "Jour",
-      "body": "Ce qui est prévu aujourd’hui."
     },
     "tabCare": {
       "title": "Soins",

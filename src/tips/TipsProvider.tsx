@@ -6,7 +6,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { queryClient } from '@/lib/queryClient';
 import { readFirstRunRequired } from '@/lib/firstRunRequired';
 import { useAuthStore } from '@/store/authStore';
-import { careNavMayStart, menuBarMayStart, tipsForRole, type GuideId, type TipContext } from './guides';
+import { tipsForRole, type GuideId, type TipContext } from './guides';
 import { findTipTarget } from './targets';
 import {
   adoptUser,
@@ -79,7 +79,7 @@ export function TipsProvider({ children }: { children?: ReactNode }): ReactEleme
       return;
     }
     if (startedAt.current === null) startedAt.current = pathname;
-    else if (startedAt.current !== pathname) interruptGuide({ restore: false });
+    else if (startedAt.current !== pathname) interruptGuide('navigation');
   }, [active, pathname]);
 
   // Something lands on top mid-guide (a paywall, a dialog, a menu): the guide closes, unmarked.
@@ -165,17 +165,9 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       if (!guidesMayAutoStart() || st.active || st.seen[guide]) return;
       if (readFirstRunRequired() !== null && !firstRunForm) return;
       if (firstRunForm && startedOnce.current) return;
-      if (
-        guide === 'menu_bar' &&
-        !menuBarMayStart({
-          todayVisits: st.todayVisits,
-          guideEndedThisSession: st.guideEndedThisSession,
-          guideShownThisVisit: st.guideShownThisVisit,
-        })
-      ) {
-        return;
-      }
-      if (guide === 'care_nav' && !careNavMayStart({ guideEndedThisSession: st.guideEndedThisSession })) return;
+      // The navigation on its own (an account that already saw Today's guide): the next time it lands on Today, in
+      // the same session, but never straight after another guide on this visit. Care starts on its first open.
+      if (guide === 'menu_bar' && st.guideShownThisVisit) return;
       setActiveRuntime({ allowedCovers: allowedDialogs, ctx: ctxRef.current });
       if (somethingOnTop()) return;
       const steps = tipsForRole(guide, ctxRef.current).filter((tip) => findTipTarget(tip.target) !== null);
@@ -187,7 +179,7 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
   }, [ready, enabled, seen, active, guide, allowedDialogs, firstRunForm]);
 
   // Leaving the screen closes its guide without marking it. (Declared first: on unmount this cleanup runs before
-  // the guide one, so a screen going away never scrolls the page; a type switch on the same screen does restore.)
+  // the guide one, to report why it ended. The scroll is never restored on an interruption.)
   const unmounting = useRef(false);
   useEffect(
     () => () => {
@@ -197,7 +189,7 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
   );
   useEffect(
     () => () => {
-      if (useTipsStore.getState().active?.guide === guide) interruptGuide({ restore: !unmounting.current });
+      if (useTipsStore.getState().active?.guide === guide) interruptGuide(unmounting.current ? 'navigation' : 'blocker');
     },
     [guide]
   );

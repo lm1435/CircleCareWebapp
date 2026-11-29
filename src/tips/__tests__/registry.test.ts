@@ -10,13 +10,20 @@ const PLAN: Record<string, { target: TipTargetId; requires?: string[] }[]> = {
   form_medication: [{ target: 'med_name' }, { target: 'med_time' }, { target: 'reminders_row' }],
   form_appointment: [{ target: 'appt_title' }, { target: 'appt_when' }, { target: 'reminders_row' }],
   form_task: [{ target: 'task_title' }, { target: 'task_when' }, { target: 'reminders_row' }],
+  // ONE continuous guide on Today (owner 2026-11-28): the first next-up action (dose / task / appointment, whichever
+  // the first row has), All of today, Inbox, then the navigation; the standalone navigation guide has the same four.
   today: [
     { target: 'taken_button', requires: ['canConfirmDose'] },
+    { target: 'next_up_task', requires: ['canEdit'] },
+    { target: 'next_up_appointment' },
     { target: 'all_of_today' },
     { target: 'inbox_bell' },
+    { target: 'tab_care' },
+    { target: 'tab_new', requires: ['canEdit'] },
+    { target: 'tab_health' },
+    { target: 'tab_ask' },
   ],
   menu_bar: [
-    { target: 'tab_today' },
     { target: 'tab_care' },
     { target: 'tab_new', requires: ['canEdit'] },
     { target: 'tab_health' },
@@ -59,11 +66,18 @@ describe('tips registry parity with the plan', () => {
     const get = (obj: unknown, key: string): unknown =>
       key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), obj);
     const base = ['en', 'es', 'fr', 'de', 'it', 'pt'];
+    // A key may borrow another namespace's visible label ("overview:today.nextUp.done"): read it from that file.
+    const read = (loc: string, key: string): unknown => {
+      const m = /^(\w+):(.*)$/.exec(key);
+      if (!m) return get(dirs[loc], key);
+      const file = JSON.parse(readFileSync(resolve(__dirname, `../../i18n/${loc}/${m[1]}.json`), 'utf8'));
+      return get(file, m[2]);
+    };
     for (const loc of base) {
       for (const id of GUIDE_IDS) {
         for (const tip of GUIDES[id].tips) {
           for (const key of [tip.titleKey, tip.bodyKey, tip.bodySelfKey].filter(Boolean) as string[]) {
-            expect(typeof get(dirs[loc], key), `${loc}:${key}`).toBe('string');
+            expect(typeof read(loc, key), `${loc}:${key}`).toBe('string');
           }
         }
       }
@@ -109,8 +123,12 @@ describe('tips registry parity with the plan', () => {
 
   it('NEGATIVE: a viewer who cannot confirm a dose never gets the Taken tip; a viewer who cannot edit never gets New', () => {
     expect(tipsForRole('today', { canEdit: false, canConfirmDose: false }).map((t) => t.target)).toEqual([
+      'next_up_appointment',
       'all_of_today',
       'inbox_bell',
+      'tab_care',
+      'tab_health',
+      'tab_ask',
     ]);
     expect(tipsForRole('menu_bar', { canEdit: false, canConfirmDose: false }).map((t) => t.target)).not.toContain('tab_new');
   });

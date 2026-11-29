@@ -22,7 +22,7 @@ const SHOTS = process.env.TIPS_SHOTS_DIR;
 
 type Mode = 'ask' | 'on' | 'off';
 
-async function driveMode(page: Page, extra: { tips_mode?: Mode; tips_supported?: boolean }) {
+async function driveMode(page: Page, extra: { tips_mode?: Mode; tips_supported?: boolean; [k: string]: unknown }) {
   await page.route(/\/api\/users\/me(\?.*)?$/, async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     const res = await route.fetch();
@@ -226,5 +226,57 @@ test.describe('tips modes: Today and ordinary forms', () => {
     await page.waitForTimeout(2_500);
     await expect(page.getByTestId('tips-row')).toHaveCount(0);
     await expect(tipOverlay(page)).toHaveCount(0);
+  });
+});
+
+test.describe('tips: the Tips row, then the moved-to-Settings note, then nothing', () => {
+  test('POSITIVE the three periods follow the server timestamps; Open Settings lands on the focused switch; Got it is for good; NEGATIVE never the note without having seen the row', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrangeToday(request, 'tipmnote');
+    sqlExec(`update users set tips_seen = '{"today":"done","menu_bar":"done","care_nav":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    const today = async () => {
+      await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
+    };
+    // Period 1: the row (this also records that the row was seen in this browser).
+    await driveMode(page, { tips_mode: 'on', tips_row_until: '2099-01-01T00:00:00Z', tips_note_until: '2099-02-01T00:00:00Z' });
+    await today();
+    await expect(page.getByTestId('tips-row').getByRole('switch')).toBeVisible();
+    await expect(page.getByTestId('tips-moved-note')).toHaveCount(0);
+    // Period 2: the row ended, the note runs.
+    await page.unroute(/\/api\/users\/me(\?.*)?$/);
+    await driveMode(page, { tips_mode: 'on', tips_row_until: '2020-01-01T00:00:00Z', tips_note_until: '2099-01-01T00:00:00Z' });
+    await today();
+    await expect(page.getByTestId('tips-moved-note')).toContainText('Tips are in Settings now.');
+    await expect(page.getByTestId('tips-row')).toHaveCount(0);
+    await page.getByTestId('tips-moved-open').click();
+    await expect(page).toHaveURL(/\/profile\/tips/);
+    await expect(page.locator('#profile-tips-switch')).toBeFocused({ timeout: 5_000 });
+    await today();
+    await page.getByTestId('tips-moved-dismiss').click();
+    await expect(page.getByTestId('tips-moved-note')).toHaveCount(0);
+    await today();
+    await expect(page.getByTestId('tips-moved-note'), 'Got it is for good').toHaveCount(0);
+    // Period 3: the note ended too: nothing, even for a fresh browser profile state.
+    await page.unroute(/\/api\/users\/me(\?.*)?$/);
+    await driveMode(page, { tips_mode: 'on', tips_row_until: '2020-01-01T00:00:00Z', tips_note_until: '2020-02-01T00:00:00Z' });
+    await today();
+    await expect(page.getByTestId('tips-moved-note')).toHaveCount(0);
+    await expect(page.getByTestId('tips-row')).toHaveCount(0);
+  });
+
+  test('NEGATIVE an account that never saw the row in this browser gets no note, nor without tips_note_until', async ({ page, context, request, baseURL }) => {
+    const a = await arrangeToday(request, 'tipmnote2');
+    await driveMode(page, { tips_mode: 'on', tips_row_until: '2020-01-01T00:00:00Z', tips_note_until: '2099-01-01T00:00:00Z' });
+    await cookieLogin(context, a.owner, baseURL);
+    await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1_500);
+    await expect(page.getByTestId('tips-moved-note')).toHaveCount(0);
   });
 });

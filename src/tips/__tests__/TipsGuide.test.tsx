@@ -20,6 +20,7 @@ vi.mock('@/lib/analytics', async () => {
       tipShown: vi.fn(),
       tipGuideFinished: vi.fn(),
       tipsToggled: vi.fn(),
+      tipBack: vi.fn(),
     },
   };
 });
@@ -270,34 +271,111 @@ describe('Today and the menu bar', () => {
     expect(screen.getByTestId('tip-body')).toHaveTextContent('Tap when you have had this dose.');
   });
 
-  it('NEGATIVE: the menu bar never starts on the first Today visit, nor right after another guide this session', async () => {
+  it('NEGATIVE: the standalone navigation guide never starts straight after another guide on the SAME Today visit', async () => {
     getUser.mockResolvedValue(account({ tips_seen: { today: 'done' } }));
-    const nav: TipTargetId[] = ['tab_today', 'tab_care', 'tab_new', 'tab_health', 'tab_ask'];
-    const { unmount } = renderGuide(<Host guide="menu_bar" targets={nav} />);
+    const nav: TipTargetId[] = ['tab_care', 'tab_new', 'tab_health', 'tab_ask'];
+    const view = renderGuide(<Host guide="menu_bar" targets={nav} ready={false} />);
     await waitFor(() => expect(useTipsStore.getState().seen.today).toBe('done'));
-    useTipsStore.setState({ todayVisits: 1 });
-    await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
-    unmount();
-
-    useTipsStore.setState({ todayVisits: 2, guideEndedThisSession: true });
-    renderGuide(<Host guide="menu_bar" targets={nav} />);
+    act(() => useTipsStore.setState({ guideShownThisVisit: true }));
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <TipsProvider />
+          <Host guide="menu_bar" targets={nav} ready />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
   });
 
-  it('POSITIVE: the menu bar starts on a later visit with its five tips, one per destination', async () => {
+  it('POSITIVE: an account that already has `today` recorded gets the navigation as its own four-tip guide on the next landing, even in the same session', async () => {
     getUser.mockResolvedValue(account({ tips_seen: { today: 'done' } }));
-    const nav: TipTargetId[] = ['tab_today', 'tab_care', 'tab_new', 'tab_health', 'tab_ask'];
-    // The visit counter is per person and persisted: this is the person's second Today visit.
-    window.localStorage.setItem(
-      'cc:tips:u1',
-      JSON.stringify({ enabled: true, seen: { today: 'done' }, rowUntil: null, todayVisits: 2, pending: null })
-    );
+    const nav: TipTargetId[] = ['tab_care', 'tab_new', 'tab_health', 'tab_ask'];
     renderGuide(<Host guide="menu_bar" targets={nav} />);
+    useTipsStore.setState({ guideEndedThisSession: true, todayVisits: 1 });
     await card();
-    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 5');
-    expect(screen.getByTestId('tip-title')).toHaveTextContent('Today');
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 4');
+    expect(screen.getByTestId('tip-title')).toHaveTextContent('Care');
+  });
+
+  it('POSITIVE: Today is ONE guide: next-up action, All of today, Inbox, then the navigation, one counter; Done records BOTH ids once', async () => {
+    const user = userEvent.setup();
+    const all: TipTargetId[] = ['taken_button', 'all_of_today', 'inbox_bell', 'tab_care', 'tab_new', 'tab_health', 'tab_ask'];
+    renderGuide(<Host guide="today" targets={all} />);
+    await card();
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 7');
+    expect(Analytics.tipGuideStarted).toHaveBeenCalledWith(
+      expect.objectContaining({ guide: 'today', includesMenuBar: true, nextUpKind: 'dose' })
+    );
+    for (let i = 0; i < 6; i += 1) await user.click(screen.getByTestId('tip-next'));
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('7 of 7');
+    expect(screen.getByTestId('tip-next')).toHaveTextContent('Done');
+    await user.click(screen.getByTestId('tip-next'));
+    await waitFor(() => expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument());
+    expect(useTipsStore.getState().seen).toMatchObject({ today: 'done', menu_bar: 'done' });
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(patch).toHaveBeenCalledWith({ seen: { today: 'done', menu_bar: 'done' } });
+  });
+
+  it('POSITIVE per next-up kind: a task or an appointment first row gets its own first tip; nothing due has none', async () => {
+    const rest: TipTargetId[] = ['all_of_today', 'inbox_bell', 'tab_care'];
+    for (const [first, kind, title] of [
+      ['next_up_task', 'task', 'Done'],
+      ['next_up_appointment', 'appointment', 'Next up'],
+    ] as const) {
+      __resetTipsStoreForTests();
+      vi.clearAllMocks();
+      const { unmount } = renderGuide(<Host guide="today" targets={[first, ...rest]} />);
+      await card();
+      expect(screen.getByTestId('tip-title')).toHaveTextContent(title);
+      expect(Analytics.tipGuideStarted).toHaveBeenCalledWith(expect.objectContaining({ nextUpKind: kind }));
+      unmount();
+    }
+    __resetTipsStoreForTests();
+    vi.clearAllMocks();
+    renderGuide(<Host guide="today" targets={rest} />);
+    await card();
+    expect(screen.getByTestId('tip-title')).toHaveTextContent('All of today');
+    expect(Analytics.tipGuideStarted).toHaveBeenCalledWith(expect.objectContaining({ nextUpKind: 'none' }));
+  });
+
+  it('NEGATIVE: no Taken tip without a dose, and no task tip for a viewer who cannot edit', async () => {
+    renderGuide(<Host guide="today" canWrite={false} targets={['taken_button', 'next_up_task', 'all_of_today']} />);
+    await card();
+    expect(screen.getByTestId('tip-title')).toHaveTextContent('All of today');
+  });
+
+  it('Back: absent on tip 1, from 3 shows 2 without re-firing tip_shown, records nothing; Skip absent on the last; Escape goes back, then skips on the first', async () => {
+    const user = userEvent.setup();
+    renderGuide(<Host guide="form_medication" targets={MED} />);
+    await card();
+    expect(screen.queryByTestId('tip-back')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('tip-next'));
+    await user.click(screen.getByTestId('tip-next'));
+    expect(screen.queryByTestId('tip-skip')).not.toBeInTheDocument();
+    expect(Analytics.tipShown).toHaveBeenCalledTimes(3);
+    await user.click(screen.getByTestId('tip-back'));
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('2 of 3');
+    expect(Analytics.tipShown).toHaveBeenCalledTimes(3);
+    expect(Analytics.tipBack).toHaveBeenCalledWith({ guide: 'form_medication', fromIndex: 3 });
+    expect(useTipsStore.getState().seen.form_medication).toBeUndefined();
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 3');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(useTipsStore.getState().seen.form_medication).toBe('skipped'));
+  });
+
+  it('Done after going back records once', async () => {
+    const user = userEvent.setup();
+    renderGuide(<Host guide="form_medication" targets={MED} />);
+    await card();
+    await user.click(screen.getByTestId('tip-next'));
+    await user.click(screen.getByTestId('tip-back'));
+    for (let i = 0; i < 3; i += 1) await user.click(screen.getByTestId('tip-next'));
+    await waitFor(() => expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument());
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(Analytics.tipGuideFinished).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -401,7 +479,7 @@ describe('the Care calendar guide (care_nav)', () => {
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 4');
   });
 
-  it('NEGATIVE: never in the same session as another guide that already ended (Today or the menu bar)', async () => {
+  it('POSITIVE: Care starts on its first open even when another guide ended earlier in the same session', async () => {
     const view = renderGuide(<Host guide="care_nav" targets={ALL} ready={false} />);
     await waitFor(() => expect(useTipsStore.getState().supported).toBe(true));
     act(() => useTipsStore.setState({ guideEndedThisSession: true }));
@@ -413,8 +491,7 @@ describe('the Care calendar guide (care_nav)', () => {
         </MemoryRouter>
       </QueryClientProvider>
     );
-    await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
+    await card();
   });
 
   it('NEGATIVE: a viewer who cannot edit gets no Add tip', async () => {
@@ -518,11 +595,11 @@ describe('when nothing may show', () => {
     await card();
     await userEvent.click(screen.getByTestId('tip-next'));
     await userEvent.click(screen.getByTestId('tip-next'));
-    // On the Reminders tip: only Done and Skip tips; nothing that turns reminders on.
+    // On the Reminders tip (the last): only Done and Back; nothing that turns reminders on.
     expect(screen.getByTestId('tip-title')).toHaveTextContent('Reminders');
     expect(screen.queryByRole('button', { name: /turn on/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(
-      expect.arrayContaining(['Done', 'Skip tips'])
+      expect.arrayContaining(['Done', 'Back'])
     );
     await userEvent.click(screen.getByTestId('tip-next'));
     expect(requestPermission).not.toHaveBeenCalled();

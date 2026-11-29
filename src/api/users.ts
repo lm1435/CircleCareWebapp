@@ -70,6 +70,7 @@ export interface User {
   tips_row_until?: string | null;
   tips_mode?: 'ask' | 'on' | 'off';
   tips_supported?: boolean;
+  tips_note_until?: string | null;
   analytics_consent_withdrawn_at?: string | null;
   analytics_consent_granted_at?: string | null;
   /**

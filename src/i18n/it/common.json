@@ -310,9 +310,15 @@
     "next": "Avanti",
     "done": "Fatto",
     "skip": "Salta i suggerimenti",
+    "back": "Indietro",
     "switch": {
       "label": "Suggerimenti",
       "hint": "Brevi indicazioni lungo il percorso"
+    },
+    "moved": {
+      "title": "I suggerimenti ora sono nelle Impostazioni.",
+      "open": "Apri Impostazioni",
+      "gotIt": "Ho capito"
     },
     "offer": {
       "title": "Vuoi dei suggerimenti mentre procedi?",
@@ -353,17 +359,18 @@
       "body": "Tocca quando {{name}} ha preso questa dose.",
       "bodySelf": "Tocca quando hai preso questa dose."
     },
+    "taskDone": {
+      "body": "Tocca quando è fatto."
+    },
+    "nextUpItem": {
+      "body": "Tocca per vedere i dettagli."
+    },
     "allOfToday": {
       "title": "Tutto di oggi",
       "body": "Guarda tutto ciò che è previsto oggi."
     },
     "inbox": {
-      "title": "Posta in arrivo",
       "body": "Promemoria e novità dal cerchio."
-    },
-    "tabToday": {
-      "title": "Oggi",
-      "body": "Cosa è previsto oggi."
     },
     "tabCare": {
       "title": "Cura",

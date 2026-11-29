@@ -20,13 +20,14 @@ test('NEGATIVE a view-only member sees no tip for what they cannot use: no Taken
   await waitForGuide(page, 'today');
   const today = await walkGuide(page);
   expect(today).not.toContain('Taken');
-  expect(today).toContain('All of today');
-  // Later visit: the menu bar without "New" and without "Ask" (the assistant control is DISABLED for a view-only seat, and
-  // a tip never points at a disabled control).
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await waitForGuide(page, 'menu_bar');
-  const menu = await walkGuide(page);
-  expect(menu).toEqual(['Today', 'Care', 'Health']);
+  // "All of today" only shows when that row is rendered (this persona has nothing due today).
+  // Read-only rows: the first row's "Next up" tip (no Taken / Done), then the rest; the tail is fixed.
+  expect(today.slice(-3)).toEqual(['Notifications', 'Care', 'Health']);
+  expect(today).not.toContain('Done');
+  // The navigation is part of Today's guide: without "New" and without "Ask" (the assistant control is DISABLED for a
+  // view-only seat, and a tip never points at a disabled control).
+  expect(today).not.toContain('New');
+  expect(today).not.toContain('Ask');
   // Care: no Add.
   await page.goto(`/circles/${circleId}/calendar`, { waitUntil: 'domcontentloaded' });
   await waitForGuide(page, 'care_nav');

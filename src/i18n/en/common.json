@@ -310,9 +310,15 @@
     "next": "Next",
     "done": "Done",
     "skip": "Skip tips",
+    "back": "Back",
     "switch": {
       "label": "Tips",
       "hint": "Short pointers as you go"
+    },
+    "moved": {
+      "title": "Tips are in Settings now.",
+      "open": "Open Settings",
+      "gotIt": "Got it"
     },
     "offer": {
       "title": "Want tips as you go?",
@@ -353,17 +359,18 @@
       "body": "Tap when {{name}} has had this dose.",
       "bodySelf": "Tap when you have had this dose."
     },
+    "taskDone": {
+      "body": "Tap when it is done."
+    },
+    "nextUpItem": {
+      "body": "Tap to see the details."
+    },
     "allOfToday": {
       "title": "All of today",
       "body": "See everything due today."
     },
     "inbox": {
-      "title": "Inbox",
       "body": "Reminders and updates from the circle."
-    },
-    "tabToday": {
-      "title": "Today",
-      "body": "What is due today."
     },
     "tabCare": {
       "title": "Care",

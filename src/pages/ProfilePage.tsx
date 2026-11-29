@@ -172,6 +172,17 @@ export default function ProfilePage(): ReactElement {
   const tipsOn = useTipsStore((st) => st.enabled);
   const navigate = useNavigate();
   const location = useLocation();
+  // Arriving from Today's "Tips are in Settings now" note: bring the Tips switch into view and focus it.
+  const focusTipsSwitch = (location.state as { focusTipsSwitch?: boolean } | null)?.focusTipsSwitch === true;
+  useEffect(() => {
+    if (!focusTipsSwitch) return;
+    const id = window.setTimeout(() => {
+      const el = document.getElementById('profile-tips-switch');
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus();
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [focusTipsSwitch, tipsSupported]);
   // Design pass 2026-11-08: `/profile` is the header + four grouped lists of rows;
   // `/profile/:section` is one row's page (lib/settingsSections.ts). One component
   // serves both so every control keeps its handlers, state and testIDs unchanged.

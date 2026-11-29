@@ -295,8 +295,11 @@ export function NextUp({
     return item.type === 'task' && !!item.event && canEdit && !tasks.pendingIds.has(item.id);
   };
   const firstActionKey = visible.find(hasActionButton)?.key ?? null;
-  // Tips: the Taken tip points at the first dose row that really has a Taken button.
-  const firstTakenKey = visible.find((i) => i.med && hasActionButton(i))?.key ?? null;
+  // Tips: the Today guide's first tip points at the first row that HAS an action (a dose's Taken, a task's Done), even
+  // below an appointment; when no row has one (an appointment only, a read-only circle, a view-only viewer), at the
+  // first row's open link, titled "Next up". Nothing else.
+  const actionRowKey = visible.find(hasActionButton)?.key ?? null;
+  const tipRowKey = actionRowKey ?? visible[0]?.key ?? null;
 
   const renderRow = (item: NextUpItem, index: number): ReactElement => {
     const actionVariant = item.key === firstActionKey ? 'primary' : 'outline';
@@ -375,7 +378,7 @@ export function NextUp({
           aria-label={t('today.nextUp.takenLabel', { name: item.title, when })}
           className={`${stacked ? 'w-full' : 'flex-none'}`}
           data-next-up-taken=""
-          {...(item.key === firstTakenKey ? tipTargetProps('taken_button') : {})}
+          {...(item.key === tipRowKey ? tipTargetProps('taken_button') : {})}
           {...offlineDisabledProps(offline)}
           onClick={() => {
             if (blockOfflineWrite('mark')) return;
@@ -400,6 +403,7 @@ export function NextUp({
           variant={actionVariant}
           aria-label={t('today.nextUp.doneLabel', { name: item.title, when })}
           className={`${stacked ? 'w-full' : 'flex-none'}`}
+          {...(item.key === tipRowKey ? tipTargetProps('next_up_task') : {})}
           {...offlineDisabledProps(offline)}
           onClick={() => {
             if (blockOfflineWrite('mark')) return;
@@ -449,6 +453,7 @@ export function NextUp({
               badgeShown && !stacked ? BADGE_ROW_NAME_BASIS : 'flex-1'
             }`}
             data-next-up-name=""
+            {...(item.key === tipRowKey && !actionRowKey ? tipTargetProps('next_up_appointment') : {})}
           >
             {/* Body size (text-base) at every width: text-lg wrapped titles to 2-3 lines on a phone. */}
             <span className="break-words text-base font-semibold text-ink">{item.title}</span>

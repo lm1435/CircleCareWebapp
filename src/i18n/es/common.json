@@ -310,9 +310,15 @@
     "next": "Siguiente",
     "done": "Listo",
     "skip": "Omitir consejos",
+    "back": "Atrás",
     "switch": {
       "label": "Consejos",
       "hint": "Breves indicaciones sobre la marcha"
+    },
+    "moved": {
+      "title": "Los consejos ahora están en Ajustes.",
+      "open": "Abrir Ajustes",
+      "gotIt": "Entendido"
     },
     "offer": {
       "title": "¿Quieres consejos sobre la marcha?",
@@ -353,17 +359,18 @@
       "body": "Toca cuando {{name}} haya tomado esta dosis.",
       "bodySelf": "Toca cuando hayas tomado esta dosis."
     },
+    "taskDone": {
+      "body": "Toca cuando esté hecha."
+    },
+    "nextUpItem": {
+      "body": "Toca para ver los detalles."
+    },
     "allOfToday": {
       "title": "Todo lo de hoy",
       "body": "Mira todo lo que toca hoy."
     },
     "inbox": {
-      "title": "Bandeja",
       "body": "Recordatorios y novedades del círculo."
-    },
-    "tabToday": {
-      "title": "Hoy",
-      "body": "Lo que toca hoy."
     },
     "tabCare": {
       "title": "Cuidado",

@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui';
-import { tipCopyKeys } from './guides';
+import { cardButtonsStacked, tipCopyKeys } from './guides';
 import { computeTipPlacement } from './placement';
 import { computePlate, cornerRadii, hairlineX, veilPath } from './plate';
-import { useTipsStore, dropCurrentTip, finishGuide, nextTip } from './tipsStore';
+import { useTipsStore, announceTip, dropCurrentTip, finishGuide, nextTip, prevTip } from './tipsStore';
 import { getActiveCtx } from './tipsRuntime';
 import { useTipTarget } from './useTipTarget';
 
@@ -21,8 +21,8 @@ import { useTipTarget } from './useTipTarget';
  * the `tip-card` token (white in light; in dark one step lighter than the card surface). Forced colours: the veil goes opaque Canvas, the outline and
  * card use system colours, so the card and the target outline still show.
  *
- * KEYBOARD: while a tip is up, Tab cycles the lifted control (and its inner controls) and the card's two
- * buttons only; Escape is Skip; focus lands on the card (announced "Tip, 1 of 3") and returns afterwards.
+ * KEYBOARD: while a tip is up, Tab cycles the lifted control (and its inner controls) and the card's buttons
+ * (Next, Back, Skip) only; Escape is the previous tip, or Skip on the first; focus lands on the card (announced "Tip, 1 of 3") and returns afterwards.
  * Clicking (or typing in) the lifted control performs it and ends the guide as `acted`.
  */
 
@@ -32,6 +32,9 @@ const FOCUSABLE =
 // FADE ONLY (owner 2026-11-28, "fade it"): ONE tint in the theme's page colour, no blur anywhere, so Chromium and WebKit
 // look the same. Strong enough that the page clearly recedes, light enough that it stays faintly visible.
 const TINT = 'fixed bg-bg/90 motion-safe:animate-fade-in forced-colors:bg-[Canvas]';
+
+/** How long a tip's control may take to be found, scrolled into view and settled before it is skipped. */
+const TARGET_WAIT_MS = 2500;
 
 export function TipOverlay(): ReactElement | null {
   const { t } = useTranslation('common');
@@ -71,8 +74,26 @@ export function TipOverlay(): ReactElement | null {
   // A control that is covered, or could not be brought into a clear area, is never pointed at: the tip is dropped
   // (the count adjusts) rather than drawing a plate over whatever sits there.
   useEffect(() => {
-    if (settled && !reachable) dropCurrentTip();
+    if (settled && !reachable) dropCurrentTip('target_lost');
   }, [settled, reachable, stepKey]);
+
+  // Nothing waits silently: a target that is still not drawn after this long (absent, never laid out, never settling)
+  // is skipped and the count adjusts. A tip that needs a scroll draws within about a second; one that does not, at once.
+  const drawn = !!(rect && settled && reachable);
+  useEffect(() => {
+    if (!stepKey || drawn) return;
+    // Never drawn for this step: a timeout; drawn before and gone now (the item was completed elsewhere): target lost.
+    const timer = window.setTimeout(() => dropCurrentTip(wasDrawn.current === stepKey ? 'target_lost' : 'timeout'), TARGET_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [stepKey, drawn]);
+
+  // The tip is actually on screen: announce it (guide started with the first one, tip_shown once per tip).
+  const wasDrawn = useRef('');
+  useEffect(() => {
+    if (!drawn) return;
+    wasDrawn.current = stepKey;
+    announceTip();
+  }, [drawn, stepKey]);
 
   useLayoutEffect(() => {
     // The card's NATURAL height (its text uncut + its buttons + the 2px border), not the height it was squeezed to.
@@ -89,7 +110,9 @@ export function TipOverlay(): ReactElement | null {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        finishGuide('skipped');
+        // Back to the previous tip when there is one; Skip on the first.
+        if ((useTipsStore.getState().active?.index ?? 0) > 0) prevTip();
+        else finishGuide('skipped');
         return;
       }
       if (e.key !== 'Tab') return;
@@ -142,7 +165,18 @@ export function TipOverlay(): ReactElement | null {
       : null;
   modeRef.current = placement?.mode ?? 'below';
 
-  if (!active || !step || !rect || !geo || !placement || !settled || !reachable) return null;
+  if (!active || !step) return null;
+  // Between tips (the next control is being scrolled into view, measured or checked) the overlay NEVER drops: the same
+  // tint and a full-screen click blocker stay, so the page never looks idle or clickable. Only the card waits.
+  if (!rect || !geo || !placement || !settled || !reachable) {
+    return createPortal(
+      <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide} data-tip-waiting="">
+        <div className={TINT.replace('motion-safe:animate-fade-in', '')} style={{ left: 0, top: 0, width: viewport.width, height: viewport.height }} />
+        <div aria-hidden="true" className="pointer-events-auto fixed left-0 top-0" style={{ width: viewport.width, height: viewport.height }} />
+      </div>,
+      document.body
+    );
+  }
 
   const ctx = getActiveCtx();
   const keys = tipCopyKeys(step, ctx, el?.getAttribute('data-tip-state') === 'no_time' ? 'no_time' : null);
@@ -212,7 +246,7 @@ export function TipOverlay(): ReactElement | null {
         {/* The text scrolls inside the card when the screen is too short (200% zoom, large text); the buttons below it
             never scroll away. */}
         <div ref={cardBodyRef} className="min-h-0 overflow-y-auto px-4 pb-1 pt-4" data-testid="tip-card-body">
-          <p className="m-0 text-sm text-ink-3" data-testid="tip-progress">
+          <p className="m-0 pr-24 text-sm text-ink-3" data-testid="tip-progress">
             {t('tips.progress', { index, total })}
           </p>
           <p className="m-0 mt-1 text-lg font-semibold text-ink" data-testid="tip-title">
@@ -222,14 +256,43 @@ export function TipOverlay(): ReactElement | null {
             {t(keys.bodyKey, keys.params)}
           </p>
         </div>
-        <div ref={cardButtonsRef} className="flex shrink-0 flex-wrap items-center gap-3 px-4 pb-4 pt-3">
-          <Button size="sm" variant="primary" onClick={() => nextTip()} data-testid="tip-next">
+        {/* Bottom row: Back far left (none on the first tip), the primary far right and never moving. DOM order is the
+            keyboard order: primary, Back, then Skip (last in the DOM, drawn top right). Too narrow to share a row
+            (200% zoom): stacked, primary on top at full width, Back below; Skip stays top right. */}
+        <div
+          ref={cardButtonsRef}
+          className={`flex shrink-0 gap-4 px-4 pb-4 pt-3 ${
+            cardButtonsStacked(cardWidth, last ? t('tips.done') : t('tips.next'), active.index > 0 ? t('tips.back') : null) ? 'flex-col items-stretch' : 'flex-row-reverse items-center justify-between'
+          }`}
+        >
+          <Button size="sm" variant="primary" onClick={() => nextTip()} data-testid="tip-next" className="min-h-[44px]">
             {last ? t('tips.done') : t('tips.next')}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => finishGuide('skipped')} data-testid="tip-skip">
+          {active.index > 0 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              tone="neutral"
+              onClick={() => prevTip()}
+              data-testid="tip-back"
+              className="min-h-[44px] text-ink-2"
+            >
+              {t('tips.back')}
+            </Button>
+          ) : null}
+        </div>
+        {last ? null : (
+          <Button
+            size="sm"
+            variant="ghost"
+            tone="neutral"
+            onClick={() => finishGuide('skipped')}
+            data-testid="tip-skip"
+            className="absolute right-2 top-1 min-h-[44px] text-ink-2"
+          >
             {t('tips.skip')}
           </Button>
-        </div>
+        )}
       </div>
     </div>,
     document.body
