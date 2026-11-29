@@ -58,6 +58,14 @@ function isDisabled(el: HTMLElement): boolean {
   );
 }
 
+/**
+ * A target that exists but is disabled ONLY because its availability is still resolving (Ask while access loads:
+ * `data-ai-state="pending"`). The guide's plan waits a moment for it instead of dropping it for good.
+ */
+export function tipTargetUnresolved(id: TipTargetId, root: ParentNode = document): boolean {
+  return root.querySelector(`[${TIP_TARGET_ATTR}="${id}"][data-ai-state="pending"]`) !== null;
+}
+
 /** The element a tip points at: laid out (non-empty box), not hidden, not disabled. null = not on screen. */
 export function findTipTarget(id: TipTargetId, root: ParentNode = document): HTMLElement | null {
   const nodes = root.querySelectorAll<HTMLElement>(`[${TIP_TARGET_ATTR}="${id}"]`);

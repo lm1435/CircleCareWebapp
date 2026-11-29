@@ -7,7 +7,7 @@ import { queryClient } from '@/lib/queryClient';
 import { readFirstRunRequired } from '@/lib/firstRunRequired';
 import { useAuthStore } from '@/store/authStore';
 import { tipsForRole, type GuideId, type TipContext } from './guides';
-import { findTipTarget } from './targets';
+import { findTipTarget, tipTargetUnresolved } from './targets';
 import {
   adoptUser,
   beginGuide,
@@ -104,6 +104,8 @@ export function TipsProvider({ children }: { children?: ReactNode }): ReactEleme
 // ── host hook ────────────────────────────────────────────────────────────────
 
 const SETTLE_MS = import.meta.env.MODE === 'test' ? 0 : 700;
+/** How long the plan waits for a control whose availability is still resolving. */
+export const PLAN_WAIT_MS = import.meta.env.MODE === 'test' ? 400 : 2500;
 
 export interface UseTipGuideOptions {
   guide: GuideId;
@@ -159,7 +161,9 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       return;
     }
     setSettling(guide === 'today');
-    const id = window.setTimeout(() => {
+    let timer = 0;
+    let waitedSince = 0;
+    const attempt = (): void => {
       setSettling(false);
       const st = useTipsStore.getState();
       if (!guidesMayAutoStart() || st.active || st.seen[guide]) return;
@@ -169,13 +173,26 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       // the same session, but never straight after another guide on this visit. Care starts on its first open.
       if (guide === 'menu_bar' && st.guideShownThisVisit) return;
       setActiveRuntime({ allowedCovers: allowedDialogs, ctx: ctxRef.current });
+      // Re-checked right before starting (not only before the settle wait).
       if (somethingOnTop()) return;
-      const steps = tipsForRole(guide, ctxRef.current).filter((tip) => findTipTarget(tip.target) !== null);
+      const allowed = tipsForRole(guide, ctxRef.current);
+      // A tip whose control exists but is only waiting for its availability (Ask while access resolves): the plan
+      // waits for it, bounded; after that it plans without it and does not record the navigation as seen.
+      const unresolved = allowed.filter((tip) => tipTargetUnresolved(tip.target));
+      if (unresolved.length > 0) {
+        if (waitedSince === 0) waitedSince = Date.now();
+        if (Date.now() - waitedSince < PLAN_WAIT_MS) {
+          timer = window.setTimeout(attempt, 250);
+          return;
+        }
+      }
+      const steps = allowed.filter((tip) => findTipTarget(tip.target) !== null);
       if (steps.length === 0) return;
       if (firstRunForm) startedOnce.current = true;
-      beginGuide(guide, steps);
-    }, SETTLE_MS);
-    return () => window.clearTimeout(id);
+      beginGuide(guide, steps, { deferNav: unresolved.length > 0 });
+    };
+    timer = window.setTimeout(attempt, SETTLE_MS);
+    return () => window.clearTimeout(timer);
   }, [ready, enabled, seen, active, guide, allowedDialogs, firstRunForm]);
 
   // Leaving the screen closes its guide without marking it. (Declared first: on unmount this cleanup runs before

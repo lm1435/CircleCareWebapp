@@ -116,6 +116,8 @@ export interface SidebarProps {
   onOpenAssistant?: () => void;
   /** Access pending OR resolved-hidden: the entry renders dimmed + inert (nav parity). */
   assistantDisabled?: boolean;
+  /** Why it is disabled: `pending` (access still resolving) lets the tips guide wait for it. */
+  assistantState?: 'allowed' | 'pending' | 'hidden';
   /** Opens a create flow (modal mounted by AppLayout). When omitted, New is hidden. */
   onCreate?: (kind: AddMenuType) => void;
   /** Requester can create calendar/med/task/note items (editable circle). */
@@ -136,6 +138,7 @@ export function Sidebar({
   onNavigate,
   onOpenAssistant,
   assistantDisabled = false,
+  assistantState,
   onCreate,
   canCreate = false,
 }: SidebarProps = {}): ReactElement {
@@ -247,6 +250,7 @@ export function Sidebar({
                   type="button"
                   disabled={assistantDisabled}
                   aria-disabled={assistantDisabled}
+                  data-ai-state={assistantState}
                   {...tipTargetProps('tab_ask')}
                   onClick={() => {
                     if (assistantDisabled) return;

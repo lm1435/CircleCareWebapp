@@ -40,7 +40,8 @@ export function TipOverlay(): ReactElement | null {
   const { t } = useTranslation('common');
   const active = useTipsStore((s) => s.active);
   const step = active ? active.steps[active.index] : undefined;
-  const stepKey = active ? `${active.guide}:${active.index}` : '';
+  // The step's id is part of the key: after a dropped tip the same index holds the NEXT tip, which needs its own timer.
+  const stepKey = active ? `${active.guide}:${active.index}:${step?.id ?? ''}` : '';
   const { el, rect, radius, extraBottom, settled, reachable, viewport } = useTipTarget(step?.target ?? null, stepKey);
   const cardRef = useRef<HTMLDivElement>(null);
   const cardBodyRef = useRef<HTMLDivElement>(null);
@@ -75,7 +76,10 @@ export function TipOverlay(): ReactElement | null {
   // (the count adjusts) rather than drawing a plate over whatever sits there.
   useEffect(() => {
     if (settled && !reachable) dropCurrentTip('target_lost');
-  }, [settled, reachable, stepKey]);
+    // Not keyed on the step: right after a drop the new step still carries the OLD tip's settled / reachable for one
+    // render; reacting to that would drop the next tip unseen. The target hook resets `settled` for the new tip.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled, reachable]);
 
   // Nothing waits silently: a target that is still not drawn after this long (absent, never laid out, never settling)
   // is skipped and the count adjusts. A tip that needs a scroll draws within about a second; one that does not, at once.

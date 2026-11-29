@@ -390,7 +390,8 @@ describe('reachability and the lifted backing', () => {
       return document.querySelector(`[data-tip-target="${target}"]`);
     }) as never;
     renderGuide(<Host guide="form_medication" targets={MED} />);
-    await card();
+    // The dropped tip's successor is measured and settled on its own (about 0.3 s under load).
+    await screen.findByTestId('tip-card', undefined, { timeout: 4000 });
     expect(screen.getByTestId('tip-title')).toHaveTextContent('Time');
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 2');
     document.elementFromPoint = real;

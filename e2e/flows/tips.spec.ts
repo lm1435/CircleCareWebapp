@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { sqlExec } from '../db';
 import { checkA11y } from '../helpers';
-import { sqlStr } from '../unhappy';
+import { dbCount, sqlStr } from '../unhappy';
 import { cookieLogin, createCircle, createScopedAccount, ownerApi } from '../unhappy/auth-invites/_helpers';
 import { createDailyMedication, circleTimezone, dateInTz } from '../notesFirstClassShared';
 import {
@@ -488,5 +488,41 @@ test.describe('tips: an account that already saw the old Today guide', () => {
     await expect(tipNext(page)).toHaveText('Done');
     await tipNext(page).click();
     await expect.poll(async () => (await tipsState(request, a.owner)).seen).toEqual({ today: 'done', menu_bar: 'done' });
+  });
+});
+
+test.describe('tips: the click blocker holds between tips', () => {
+  test('POSITIVE a fast double click on Next: the second click reaches nothing on the page (no field focused, no chip toggled, nothing saved, the form stays open)', async ({
+    page,
+    context,
+    request,
+    baseURL,
+  }) => {
+    const a = await arrange(request, 'tipsdbl');
+    sqlExec(`update users set tips_seen = '{"today":"done","menu_bar":"done","care_nav":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+    await cookieLogin(context, a.owner, baseURL);
+    await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Add event', exact: true }).first().click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: /^(Med|Medication)$/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'New medication' });
+    await expect(dialog).toBeVisible();
+    await waitForGuide(page, 'form_medication');
+    const meds = () => dbCount(`select 1 from calendar_events where circle_id = ${sqlStr(a.circleId)}::uuid and event_type = 'medication'`);
+    const before = meds();
+    const pressedBefore = await dialog.locator('[aria-pressed="true"]').count();
+    const box = (await tipNext(page).boundingBox())!;
+    // Two clicks 30 ms apart on the SAME screen point: the first advances the tip, the second must not fall through.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(30);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(600);
+    const active = await page.evaluate(() => {
+      const el = document.activeElement;
+      return { tag: el?.tagName ?? '', inCard: !!el?.closest('[data-tip-card]'), inForm: !!el?.closest('#add-event-form') };
+    });
+    expect(active.inForm, 'no form control took focus from the stray click').toBe(false);
+    expect(await dialog.locator('[aria-pressed="true"]').count(), 'no chip toggled').toBe(pressedBefore);
+    await expect(dialog).toBeVisible();
+    expect(meds(), 'nothing was saved').toBe(before);
   });
 });

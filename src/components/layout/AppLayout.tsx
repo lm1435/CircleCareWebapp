@@ -296,6 +296,7 @@ export function AppLayout(): ReactElement {
           // is the same disabled, inert entry — no prompt, no handler.
           onOpenAssistant={circleId ? openAssistant : undefined}
           assistantDisabled={aiNav !== 'allowed'}
+          assistantState={aiNav}
           onCreate={circleId ? openCreate : undefined}
           canCreate={canEdit}
         />

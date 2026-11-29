@@ -148,6 +148,7 @@ test.describe('dark theme', () => {
     for (let i = 0; i < 10; i += 1) {
       await expect(tipCard(page)).toBeVisible({ timeout: 2_500 });
       const title = ((await tipTitle(page).textContent()) ?? '').trim();
+      if (process.env.TIPS_SHOTS_DIR) await page.waitForTimeout(600); // let the card's fade-in finish before a shot
       if (title === 'Notifications' && process.env.TIPS_SHOTS_DIR) {
         await page.screenshot({ path: `${process.env.TIPS_SHOTS_DIR}/17-inbox-tip-dark.png` });
       }
@@ -157,7 +158,7 @@ test.describe('dark theme', () => {
         const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
         expect(color, 'the bell icon is not the same colour as the page behind it').not.toBe(bg);
       }
-      if (process.env.TIPS_SHOTS_DIR && i === 1) await page.screenshot({ path: `${process.env.TIPS_SHOTS_DIR}/17-banner-mid-guide-dark.png` });
+      if (process.env.TIPS_SHOTS_DIR && i === 0) await page.screenshot({ path: `${process.env.TIPS_SHOTS_DIR}/17-banner-mid-guide-dark.png` });
       const label = ((await tipNext(page).textContent()) ?? '').trim();
       await tipNext(page).click();
       if (label === 'Done') break;

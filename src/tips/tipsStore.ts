@@ -32,6 +32,8 @@ export interface ActiveGuide {
   steps: TipDef[];
   /** 0-based position in `steps`. */
   index: number;
+  /** A tip was left out only because its availability was still unresolved at plan time: do not record `menu_bar`. */
+  deferNav?: boolean;
   /** One number per started guide run: events are announced once per run (never for a tip that is not drawn). */
   runId: number;
 }
@@ -402,12 +404,12 @@ export function resetVisitFlag(): void {
   set({ guideShownThisVisit: false });
 }
 
-export function beginGuide(guide: GuideId, steps: TipDef[]): void {
+export function beginGuide(guide: GuideId, steps: TipDef[], opts: { deferNav?: boolean } = {}): void {
   if (steps.length === 0 || get().active) return;
   if (!get().supported) return;
   recordScroll(steps.map((tip) => findTipTarget(tip.target)));
   runCounter += 1;
-  set({ active: { guide, steps, index: 0, runId: runCounter } });
+  set({ active: { guide, steps, index: 0, runId: runCounter, ...(opts.deferNav ? { deferNav: true } : {}) } });
 }
 
 let runCounter = 0;
@@ -487,7 +489,17 @@ export function finishGuide(outcome: 'done' | 'skipped' | 'acted'): void {
   else restoreScroll();
   const mark = outcome === 'skipped' ? 'skipped' : 'done';
   // Today's guide is also the navigation guide now: finishing or skipping it records BOTH ids.
-  write({ seen: a.guide === 'today' ? { today: mark, menu_bar: mark } : { [a.guide]: mark } });
+  // A navigation tip that was dropped only because it was unresolved is not "seen": menu_bar stays unrecorded so the short
+  // navigation guide offers it on a later landing.
+  const seenPatch: TipsSeenMap =
+    a.guide === 'today'
+      ? a.deferNav
+        ? { today: mark }
+        : { today: mark, menu_bar: mark }
+      : a.guide === 'menu_bar' && a.deferNav
+        ? {}
+        : { [a.guide]: mark };
+  if (Object.keys(seenPatch).length > 0) write({ seen: seenPatch });
 }
 
 /**
