@@ -311,6 +311,7 @@
     "done": "Listo",
     "skip": "Omitir consejos",
     "back": "Atrás",
+    "loading": "Cargando consejo",
     "switch": {
       "label": "Consejos",
       "hint": "Breves indicaciones sobre la marcha"

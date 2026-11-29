@@ -172,6 +172,8 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       // The navigation on its own (an account that already saw Today's guide): the next time it lands on Today, in
       // the same session, but never straight after another guide on this visit. Care starts on its first open.
       if (guide === 'menu_bar' && st.guideShownThisVisit) return;
+      // Only `today: done` earns the short navigation guide: someone who SKIPPED tips sees no more until they turn tips back on.
+      if (guide === 'menu_bar' && st.seen.today === 'skipped') return;
       setActiveRuntime({ allowedCovers: allowedDialogs, ctx: ctxRef.current });
       // Re-checked right before starting (not only before the settle wait).
       if (somethingOnTop()) return;

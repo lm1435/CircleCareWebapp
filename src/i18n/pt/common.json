@@ -312,6 +312,7 @@
     "done": "Concluir",
     "skip": "Pular dicas",
     "back": "Voltar",
+    "loading": "Carregando dica",
     "switch": {
       "label": "Dicas",
       "hint": "Orientações rápidas pelo caminho"

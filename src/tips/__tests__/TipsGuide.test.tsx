@@ -289,6 +289,14 @@ describe('Today and the menu bar', () => {
     expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
   });
 
+  it('NEGATIVE: an account that SKIPPED the Today guide (`today: skipped`) never gets the short navigation guide', async () => {
+    getUser.mockResolvedValue(account({ tips_seen: { today: 'skipped' } }));
+    renderGuide(<Host guide="menu_bar" targets={['tab_care', 'tab_new', 'tab_health', 'tab_ask']} />);
+    await waitFor(() => expect(useTipsStore.getState().seen.today).toBe('skipped'));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
+  });
+
   it('POSITIVE: an account that already has `today` recorded gets the navigation as its own four-tip guide on the next landing, even in the same session', async () => {
     getUser.mockResolvedValue(account({ tips_seen: { today: 'done' } }));
     const nav: TipTargetId[] = ['tab_care', 'tab_new', 'tab_health', 'tab_ask'];

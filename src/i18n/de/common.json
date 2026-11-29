@@ -311,6 +311,7 @@
     "done": "Fertig",
     "skip": "Tipps überspringen",
     "back": "Zurück",
+    "loading": "Tipp wird geladen",
     "switch": {
       "label": "Tipps",
       "hint": "Kurze Hinweise unterwegs"

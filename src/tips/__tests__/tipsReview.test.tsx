@@ -27,6 +27,7 @@ import {
   announceTip,
   beginGuide,
   dropCurrentTip,
+  dropUnfindableFrom,
   finishGuide,
   guidesMayAutoStart,
   hydrateTips,
@@ -118,9 +119,10 @@ describe('review items on web: analytics, interruption and scroll', () => {
     beginGuide('form_medication', tips().slice(0, 1));
     dropCurrentTip('timeout');
     expect(Analytics.tipGuideInterrupted).toHaveBeenLastCalledWith({ guide: 'form_medication', atIndex: 1, reason: 'timeout' });
-    beginGuide('form_medication', tips().slice(0, 1));
+    // (A guide abandoned by timeout is not re-offered in this session, so the next reason uses another guide.)
+    beginGuide('form_appointment', [...GUIDES.form_appointment.tips].slice(0, 1));
     dropCurrentTip('target_lost');
-    expect(Analytics.tipGuideInterrupted).toHaveBeenLastCalledWith({ guide: 'form_medication', atIndex: 1, reason: 'target_lost' });
+    expect(Analytics.tipGuideInterrupted).toHaveBeenLastCalledWith({ guide: 'form_appointment', atIndex: 1, reason: 'target_lost' });
     expect(st().seen.form_medication).toBeUndefined();
   });
 
@@ -165,5 +167,64 @@ describe('(15) the card buttons stack when they do not fit, with the longest lab
     expect(cardButtonsStacked(288, 'Erinnerungen aktivieren', 'Zurück')).toBe(true);
     expect(cardButtonsStacked(360, 'Next', 'Back')).toBe(false);
     expect(cardButtonsStacked(200, 'Next', null)).toBe(true);
+  });
+});
+
+describe('second review: acted, restart loops, stacked waits, old caches, skipped accounts', () => {
+  beforeEach(() => adoptUser('u1', SERVER as never));
+  const today = () => [...GUIDES.today.tips];
+
+  it('(1) acting on the highlighted control of a PAGE tip records `today` only; on a NAVIGATION tip it records both', () => {
+    beginGuide('today', today());
+    finishGuide('acted'); // index 0 = the first page tip
+    expect(st().seen).toEqual({ today: 'done' });
+    __resetTipsStoreForTests();
+    adoptUser('u1', SERVER as never);
+    beginGuide('today', today());
+    const navIndex = GUIDES.today.tips.findIndex((t) => t.id.startsWith('tab_'));
+    for (let i = 0; i < navIndex; i += 1) nextTip();
+    finishGuide('acted');
+    expect(st().seen).toMatchObject({ today: 'done', menu_bar: 'done' });
+  });
+
+  it('(2) a guide that ended by timeout or target_lost is not offered again in this session (no restart loop)', () => {
+    beginGuide('form_medication', GUIDES.form_medication.tips.slice(0, 1));
+    dropCurrentTip('timeout');
+    expect(st().active).toBeNull();
+    beginGuide('form_medication', [...GUIDES.form_medication.tips]);
+    expect(st().active).toBeNull();
+    expect(Analytics.tipGuideInterrupted).toHaveBeenCalledTimes(1);
+    // Another guide is unaffected; a finished or skipped guide is not "abandoned".
+    beginGuide('form_task', [...GUIDES.form_task.tips]);
+    expect(st().active?.guide).toBe('form_task');
+  });
+
+  it('(3) one pass drops every later tip whose target cannot be found; findable ones stay; no stacked waits', () => {
+    const present = document.createElement('button');
+    present.setAttribute('data-tip-target', 'tab_health');
+    present.getBoundingClientRect = () => ({ width: 40, height: 40, x: 0, y: 0, top: 0, left: 0, right: 40, bottom: 40 }) as DOMRect;
+    document.body.appendChild(present);
+    // Today's list: the first tips and `tab_care`, `tab_new` have no node; `tab_health` is present; `tab_ask` is absent.
+    beginGuide('today', today());
+    for (let i = 0; i < 4; i += 1) nextTip(); // index 4 = inbox_bell (absent)
+    dropUnfindableFrom('timeout');
+    const ids = st().active!.steps.map((s) => s.id);
+    expect(ids).toContain('tab_health');
+    expect(ids).not.toContain('tab_care');
+    expect(ids).not.toContain('tab_new');
+    expect(ids).not.toContain('tab_ask');
+    expect(ids).not.toContain('inbox');
+    present.remove();
+  });
+
+  it('(4) a cache from the previous build (no `supported` / `mode`) starts nothing and shows nothing until the server answers', () => {
+    __resetTipsStoreForTests();
+    window.localStorage.setItem('cc:tips:u1', JSON.stringify({ enabled: true, seen: {}, rowUntil: null, todayVisits: 3, pending: null }));
+    adoptUser('u1', null);
+    expect(st().supported).toBe(false);
+    expect(guidesMayAutoStart()).toBe(false);
+    adoptUser('u1', { ...SERVER, tips_mode: 'on' } as never);
+    expect(st().supported).toBe(true);
+    expect(guidesMayAutoStart()).toBe(true);
   });
 });

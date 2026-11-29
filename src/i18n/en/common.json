@@ -311,6 +311,7 @@
     "done": "Done",
     "skip": "Skip tips",
     "back": "Back",
+    "loading": "Loading tip",
     "switch": {
       "label": "Tips",
       "hint": "Short pointers as you go"

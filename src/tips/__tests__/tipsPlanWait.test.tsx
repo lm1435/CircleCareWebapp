@@ -150,6 +150,8 @@ describe('a tip that never gets drawn is skipped after 2.5 s (fake timers)', () 
     fireEvent.click(screen.getByTestId('tip-next'));
     // The overlay never drops while it waits: the blocker stays.
     expect(document.querySelector('[data-tip-waiting]')).not.toBeNull();
+    // Assistive technology hears something short while the blocker is up.
+    expect(document.querySelector('[data-tip-waiting] [role="status"]')).toHaveTextContent('Loading tip');
     await act(async () => { vi.advanceTimersByTime(2400); });
     expect(useTipsStore.getState().active?.steps).toHaveLength(3);
     await act(async () => { vi.advanceTimersByTime(200); });
@@ -157,15 +159,14 @@ describe('a tip that never gets drawn is skipped after 2.5 s (fake timers)', () 
     expect(Analytics.tipGuideInterrupted).not.toHaveBeenCalled();
   });
 
-  it('POSITIVE: consecutive vanished targets are each skipped in turn (the next tip gets its own timer); the last one dropped ends the guide as done', async () => {
+  it('POSITIVE: consecutive vanished targets are dropped in ONE pass (no stacked 2.5 s waits); the last one dropped ends the guide as done', async () => {
     renderApp(<Form />);
     await screen.findByTestId('tip-card');
     vi.useFakeTimers();
     document.getElementById('time')!.remove();
     document.getElementById('rem')!.remove();
     fireEvent.click(screen.getByTestId('tip-next'));
-    await act(async () => { vi.advanceTimersByTime(2600); });
-    expect(useTipsStore.getState().active?.steps.map((s) => s.id)).toEqual(['med_name', 'reminders']);
+    // ONE pass drops both vanished tips (their waits do not stack): the guide ends at the first timeout.
     await act(async () => { vi.advanceTimersByTime(2600); });
     expect(useTipsStore.getState().active).toBeNull();
     expect(useTipsStore.getState().seen.form_medication).toBe('done');
@@ -186,5 +187,9 @@ describe('a tip that never gets drawn is skipped after 2.5 s (fake timers)', () 
     await waitFor(() => expect(useTipsStore.getState().active).toBeNull(), { timeout: 6000 });
     expect(useTipsStore.getState().seen.form_medication).toBeUndefined();
     expect(Analytics.tipGuideInterrupted).toHaveBeenCalledWith({ guide: 'form_medication', atIndex: 1, reason: 'target_lost' });
-  }, 15000);
+    // No restart loop: long enough for the settle wait and a re-offer, the guide does not come back.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(useTipsStore.getState().active).toBeNull();
+    expect(Analytics.tipGuideStarted).toHaveBeenCalledTimes(1);
+  }, 20000);
 });

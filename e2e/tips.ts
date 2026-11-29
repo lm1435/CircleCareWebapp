@@ -64,11 +64,52 @@ export async function waitForGuide(page: Page, guide: string, timeout = 20_000):
   return Number(/of (\d+)/.exec(text)![1]);
 }
 
+/**
+ * On every tip the highlighted CONTROL itself must be visible inside the window: a drawn outline alone passed while the
+ * control inside it was empty / invisible (the dark-theme Notifications bug on mobile). Checks the control is laid out, drawn
+ * (visible, not transparent), inside the outline, and that the element under its centre is the control or part of it.
+ */
+export async function expectControlVisibleInWindow(page: Page): Promise<void> {
+  const overlay = page.locator('[data-tip-overlay][data-tip-target-id]');
+  const id = await overlay.getAttribute('data-tip-target-id');
+  expect(id, 'the overlay names its target').toBeTruthy();
+  const outline = await page.getByTestId('tip-outline').boundingBox();
+  expect(outline, 'the window outline is drawn').not.toBeNull();
+  const result = await page.evaluate(
+    ([targetId, ox, oy, ow, oh]) => {
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>(`[data-tip-target="${targetId}"]`));
+      for (const node of nodes) {
+        const el = node.hasAttribute('data-tip-field')
+          ? (node.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select') ?? node)
+          : node;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const cs = getComputedStyle(el);
+        const cx = r.x + r.width / 2;
+        const cy = r.y + r.height / 2;
+        const under = Array.from(document.elementsFromPoint(cx, cy)).find((n) => !n.closest('[data-tip-overlay]'));
+        return {
+          found: true,
+          visible: cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.5,
+          inside: cx >= ox && cx <= ox + ow && cy >= oy && cy <= oy + oh,
+          reachable: !!under && (under === el || el.contains(under) || under.contains(el)),
+          // An icon-only control must actually draw its icon: some svg / img / text with a size.
+          drawn: Array.from(el.querySelectorAll('svg, img, span, p')).some((c) => (c as HTMLElement).getBoundingClientRect().width > 0) || (el.textContent ?? '').trim().length > 0,
+        };
+      }
+      return { found: false, visible: false, inside: false, reachable: false, drawn: false };
+    },
+    [id as string, outline!.x, outline!.y, outline!.width, outline!.height] as const
+  );
+  expect(result, `the control "${id}" is visible inside its window`).toEqual({ found: true, visible: true, inside: true, reachable: true, drawn: true });
+}
+
 /** Press Next until the guide ends; returns every tip title seen, in order. */
 export async function walkGuide(page: Page): Promise<string[]> {
   const titles: string[] = [];
   for (let i = 0; i < 12; i += 1) {
     await expect(tipCard(page)).toBeVisible();
+    await expectControlVisibleInWindow(page);
     titles.push(((await tipTitle(page).textContent()) ?? '').trim());
     const label = ((await tipNext(page).textContent()) ?? '').trim();
     await tipNext(page).click();

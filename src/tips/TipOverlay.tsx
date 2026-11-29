@@ -5,7 +5,7 @@ import { Button } from '@/components/ui';
 import { cardButtonsStacked, tipCopyKeys } from './guides';
 import { computeTipPlacement } from './placement';
 import { computePlate, cornerRadii, hairlineX, veilPath } from './plate';
-import { useTipsStore, announceTip, dropCurrentTip, finishGuide, nextTip, prevTip } from './tipsStore';
+import { useTipsStore, announceTip, dropCurrentTip, dropUnfindableFrom, finishGuide, nextTip, prevTip } from './tipsStore';
 import { getActiveCtx } from './tipsRuntime';
 import { useTipTarget } from './useTipTarget';
 
@@ -87,7 +87,7 @@ export function TipOverlay(): ReactElement | null {
   useEffect(() => {
     if (!stepKey || drawn) return;
     // Never drawn for this step: a timeout; drawn before and gone now (the item was completed elsewhere): target lost.
-    const timer = window.setTimeout(() => dropCurrentTip(wasDrawn.current === stepKey ? 'target_lost' : 'timeout'), TARGET_WAIT_MS);
+    const timer = window.setTimeout(() => dropUnfindableFrom(wasDrawn.current === stepKey ? 'target_lost' : 'timeout'), TARGET_WAIT_MS);
     return () => window.clearTimeout(timer);
   }, [stepKey, drawn]);
 
@@ -175,6 +175,10 @@ export function TipOverlay(): ReactElement | null {
   if (!rect || !geo || !placement || !settled || !reachable) {
     return createPortal(
       <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide} data-tip-waiting="">
+        {/* Between tips assistive technology hears something short instead of silence. */}
+        <p role="status" aria-live="polite" className="sr-only">
+          {t('tips.loading')}
+        </p>
         <div className={TINT.replace('motion-safe:animate-fade-in', '')} style={{ left: 0, top: 0, width: viewport.width, height: viewport.height }} />
         <div aria-hidden="true" className="pointer-events-auto fixed left-0 top-0" style={{ width: viewport.width, height: viewport.height }} />
       </div>,
@@ -200,7 +204,7 @@ export function TipOverlay(): ReactElement | null {
   const blockerClip = `path(evenodd, '${veilPath(viewport, plate)}')`;
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide}>
+    <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide} data-tip-target-id={step.target}>
       <div
         className={TINT}
         data-testid="tip-veil"

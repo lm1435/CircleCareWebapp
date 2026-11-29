@@ -311,6 +311,7 @@
     "done": "Terminé",
     "skip": "Passer les astuces",
     "back": "Retour",
+    "loading": "Chargement du conseil",
     "switch": {
       "label": "Astuces",
       "hint": "Courts conseils au fil de l’eau"

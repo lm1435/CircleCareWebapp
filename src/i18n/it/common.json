@@ -311,6 +311,7 @@
     "done": "Fatto",
     "skip": "Salta i suggerimenti",
     "back": "Indietro",
+    "loading": "Caricamento del suggerimento",
     "switch": {
       "label": "Suggerimenti",
       "hint": "Brevi indicazioni lungo il percorso"

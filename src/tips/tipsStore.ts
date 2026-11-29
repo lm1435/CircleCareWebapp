@@ -211,7 +211,9 @@ export function hydrateTips(userId: string): void {
       ...(cur.supported || cur.serverSeen
         ? {}
         : {
-            supported: typeof c.enabled === 'boolean' && c.supported !== false,
+            // A cache from an older build has no `supported` / `mode` yet: it starts nothing (and shows nothing) until
+            // the server has answered in this session.
+            supported: typeof c.enabled === 'boolean' && c.supported === true && 'mode' in c,
             enabled: c.enabled === true,
             seen: mergeSeen(c.seen, undefined),
             rowUntil: typeof c.rowUntil === 'string' ? c.rowUntil : null,
@@ -404,8 +406,11 @@ export function resetVisitFlag(): void {
   set({ guideShownThisVisit: false });
 }
 
+/** Guides that ended by `timeout` / `target_lost` in this page session: never offered again until a reload (no restart loop). */
+const abandoned = new Set<GuideId>();
+
 export function beginGuide(guide: GuideId, steps: TipDef[], opts: { deferNav?: boolean } = {}): void {
-  if (steps.length === 0 || get().active) return;
+  if (steps.length === 0 || get().active || abandoned.has(guide)) return;
   if (!get().supported) return;
   recordScroll(steps.map((tip) => findTipTarget(tip.target)));
   runCounter += 1;
@@ -491,9 +496,12 @@ export function finishGuide(outcome: 'done' | 'skipped' | 'acted'): void {
   // Today's guide is also the navigation guide now: finishing or skipping it records BOTH ids.
   // A navigation tip that was dropped only because it was unresolved is not "seen": menu_bar stays unrecorded so the short
   // navigation guide offers it on a later landing.
+  // Acting on the highlighted control of a PAGE tip records `today` only: the navigation was not seen (the short guide
+  // follows on the next landing). On a navigation tip it records both.
+  const actedOnPageTip = outcome === 'acted' && !isNavTip(a.steps[a.index] ?? { id: '' });
   const seenPatch: TipsSeenMap =
     a.guide === 'today'
-      ? a.deferNav
+      ? a.deferNav || actedOnPageTip
         ? { today: mark }
         : { today: mark, menu_bar: mark }
       : a.guide === 'menu_bar' && a.deferNav
@@ -512,6 +520,7 @@ export function dropCurrentTip(reason: 'timeout' | 'target_lost' = 'timeout'): v
   const steps = a.steps.filter((_, i) => i !== a.index);
   if (steps.length === 0) {
     Analytics.tipGuideInterrupted({ guide: a.guide, atIndex: a.index + 1, reason });
+    abandoned.add(a.guide);
     set({ active: null });
     forgetScroll();
     return;
@@ -519,6 +528,31 @@ export function dropCurrentTip(reason: 'timeout' | 'target_lost' = 'timeout'): v
   // The same position now holds the next tip; past the end, the last one is shown.
   if (a.index >= steps.length) {
     // The dropped tip was the last: the guide is over (done), not stuck on the previous tip.
+    set({ active: { ...a, steps, index: steps.length - 1 } });
+    finishGuide('done');
+    return;
+  }
+  set({ active: { ...a, steps, index: a.index } });
+}
+
+/**
+ * The current tip timed out: drop it AND every later tip whose target cannot be found right now, in one pass, so
+ * unreachable tips never stack their waits (no 2.5 s of blank veil per tip). Findable later tips stay.
+ */
+export function dropUnfindableFrom(reason: 'timeout' | 'target_lost' = 'timeout'): void {
+  const a = get().active;
+  if (!a) return;
+  const steps = a.steps.filter((tip, i) => i < a.index || (i > a.index && findTipTarget(tip.target) !== null));
+  if (steps.length === a.steps.length - 1) {
+    dropCurrentTip(reason); // only the current one: the usual path (events, rules)
+    return;
+  }
+  if (steps.length === 0) {
+    dropCurrentTip(reason);
+    return;
+  }
+  // Several went at once: one update, then the usual end rules.
+  if (a.index >= steps.length) {
     set({ active: { ...a, steps, index: steps.length - 1 } });
     finishGuide('done');
     return;
@@ -596,6 +630,7 @@ export function answerTipsOffer(answer: 'show' | 'no_thanks', surface: 'first_ru
 }
 
 export function __resetTipsStoreForTests(): void {
+  abandoned.clear();
   clearTimers();
   inflight = false;
   refetchHook = null;
