@@ -78,7 +78,6 @@ import {
   useToast,
   type SelectOption,
 } from '@/components/ui';
-import pkg from '../../package.json';
 import { blockOfflineWrite } from '@/lib/offlineWrite';
 import { clearParkedNoteDrafts } from '@/lib/parkedNoteDraft';
 
@@ -856,7 +855,7 @@ export default function ProfilePage(): ReactElement {
         {dialogs}
 
         <Eyebrow as="p" className="mt-8 text-center">
-          {t('footer.version', { version: pkg.version })}
+          {t('footer.version', { version: __APP_VERSION__ })}
         </Eyebrow>
       </section>
     );
@@ -1210,7 +1209,7 @@ export default function ProfilePage(): ReactElement {
                 <Toggle
                   id="profile-tips-switch"
                   checked={tipsOn}
-                  onChange={(next) => setTipsEnabled(next, 'settings')}
+                  onChange={(next) => setTipsEnabled(next)}
                   label={tCommon('tips.switch.label')}
                   hint={tCommon('tips.switch.hint')}
                 />

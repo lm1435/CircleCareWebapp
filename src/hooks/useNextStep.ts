@@ -29,7 +29,8 @@ import { getDateInTimezone } from '@/utils/timezone';
 // just declined; the invite is last and stays quiet 48 hours after "later" on the first run's All set.)
 // "Not now" hides the CURRENT step for 3 days (the card, not the next step: a
 // dismissal must never be answered by a second card; same rule as mobile's
-// utils/nextStep.ts). The card is gone for good once all three are done.
+// utils/nextStep.ts). "That's all of them" COMPLETES the more-meds step, so the
+// next applicable step shows at once (owner 2026-11-30). The card is gone for good once all are done.
 //
 // WEB divergence (reported): mobile's "reminders" step is the push permission,
 // which a browser cannot grant on the user's behalf. On web the step is the
@@ -68,8 +69,6 @@ export function useNextStep(circleId: string, timezone: string | null): NextStep
   );
   // Bumped by "Not now" / "That's all of them" so the snooze read is re-evaluated.
   const [, setSnoozeTick] = useState(0);
-  // "That's all of them" must never be answered by a SECOND card in the same breath: held until this card remounts.
-  const [heldAfterConfirm, setHeldAfterConfirm] = useState(false);
 
   const blocked = !canEdit || circle?.view_only === true;
 
@@ -139,7 +138,7 @@ export function useNextStep(circleId: string, timezone: string | null): NextStep
   );
 
   if (!known) return { status: 'unknown' };
-  if (blocked || open.length === 0 || countUnknown || heldAfterConfirm) return { status: 'none' };
+  if (blocked || open.length === 0 || countUnknown) return { status: 'none' };
   const current = open[0];
   if (isNextStepSnoozed(circleId, current)) return { status: 'none' };
   return {
@@ -149,8 +148,8 @@ export function useNextStep(circleId: string, timezone: string | null): NextStep
     total: applicable.length,
     snooze: () => snooze(current),
     confirmAllMeds: () => {
+      // COMPLETES the step (owner 2026-11-30): the next applicable step shows at once, unless it is snoozed.
       storeConfirmAllMeds(circleId);
-      setHeldAfterConfirm(true);
       setSnoozeTick((n) => n + 1);
     },
     medCount: medCount ?? 0,

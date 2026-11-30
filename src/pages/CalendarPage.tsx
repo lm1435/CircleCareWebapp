@@ -1,5 +1,6 @@
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { tipTargetProps } from '@/tips/targets';
+import { TipsReplayButton } from '@/tips/TipsReplayButton';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -462,7 +463,7 @@ export default function CalendarPage(): ReactElement {
   const isError =
     tzQuery.isError || (shiftsMode ? shiftsQuery.isError && !shiftsQuery.data : eventsQuery.isError);
 
-  // TIPS: the first time the Care calendar is opened (docs/plans/tips.md, `care_nav`). Targets: the Care
+  // TIPS: the first time the Care calendar is opened (docs/plans/tips-whole-picture.md, `care_nav`). Targets: the Care
   // navigation (CareTabs below xl, the sidebar's Care group from xl), the Schedule / Shifts switch, Day / Week /
   // Month, the Add control and the circle switcher in the header. Waits for the calendar to settle; a control that is
   // not rendered for this viewer (no Shifts switch, no Add) is skipped.
@@ -604,8 +605,9 @@ export default function CalendarPage(): ReactElement {
                     ? shiftDialogs.openCreate('header', anchor ?? undefined)
                     : openAddEvent('header'),
                 offlineKind: 'change',
-                // Tips: the Schedule add control (not the Shifts "Add shift").
-                tipTarget: shiftsMode ? undefined : 'care_add',
+                // Tips: the Add control in both modes; in Shifts the tip says it adds a shift.
+                tipTarget: 'care_add',
+                ...(shiftsMode ? { tipState: 'shifts' as const } : {}),
               }
             : undefined
         }
@@ -625,6 +627,8 @@ export default function CalendarPage(): ReactElement {
       {/* px-5 at every width: the PageMasthead gutter. `md:px-8` put the
           toolbar and grid 12px inside the title and "Add event" button. */}
       <div className="px-5 pb-8">
+        {/* "Replay tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
+        <TipsReplayButton surface="care" guide="care_nav" className="-ml-4" />
         {shiftsEntry !== 'hidden' && (
           <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2" {...tipTargetProps('care_scope')}>
             <SegmentedControl

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getCurrentUser } from '@/api/users';
@@ -19,13 +19,17 @@ import {
   useTipsStore,
 } from './tipsStore';
 import { TipOverlay } from './TipOverlay';
-import { setActiveRuntime, somethingOnTop } from './tipsRuntime';
+import {
+  getGuideHost,
+  guideHostsVersion,
+  registerGuideHost,
+  setActiveRuntime,
+  somethingOnTop,
+  textFieldHasFocus,
+  isTextField,
+  subscribeGuideHosts,
+} from './tipsRuntime';
 
-/**
- * Mounts once inside the signed-in app shell (AppLayout). It feeds the tips store from the account read
- * (`GET /users/me`, the shared react-query entry), flushes pending writes when the tab is visible again, and
- * draws the overlay. Screens never talk to the store directly: they call `useTipGuide`.
- */
 /**
  * Feeds the tips store from the account (`GET /users/me`, the shared react-query entry) and flushes pending writes when
  * the tab is visible again. Used by the provider in the app shell AND by standalone pages that read the store (the
@@ -64,15 +68,36 @@ export function useTipsAccountFeed(opts: { sharedClient?: boolean } = {}): void 
   }, []);
 }
 
+/** If the overlay throws, the guide is interrupted (unmarked) and nothing is drawn, so `active` never stays set for a retry to throw again. */
+class TipOverlayBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  componentDidCatch(): void {
+    interruptGuide('blocker');
+  }
+  render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/**
+ * Mounts once inside the signed-in app shell (AppLayout). It feeds the tips store from the account read
+ * (`GET /users/me`, the shared react-query entry), flushes pending writes when the tab is visible again, and
+ * draws the overlay. Screens never talk to the store directly: they call `useTipGuide`.
+ */
 export function TipsProvider({ children }: { children?: ReactNode }): ReactElement {
   useTipsAccountFeed({ sharedClient: true });
+
+  // Leaving the shell (browser Back to a page outside AppLayout) closes a guide that is up, unmarked.
+  useEffect(() => () => interruptGuide('navigation'), []);
 
   const active = useTipsStore((s) => s.active);
   const { pathname } = useLocation();
   const startedAt = useRef<string | null>(null);
 
-  // Navigation closes the guide WITHOUT marking it (a pointed-at control that was clicked ended it as `acted`
-  // before this runs).
+  // Navigation closes the guide WITHOUT marking it.
   useEffect(() => {
     if (!active) {
       startedAt.current = null;
@@ -96,7 +121,11 @@ export function TipsProvider({ children }: { children?: ReactNode }): ReactEleme
   return (
     <>
       {children}
-      {active ? <TipOverlay /> : null}
+      {active ? (
+        <TipOverlayBoundary key={active.runId}>
+          <TipOverlay />
+        </TipOverlayBoundary>
+      ) : null}
     </>
   );
 }
@@ -115,8 +144,13 @@ export interface UseTipGuideOptions {
   /** Dialogs that belong to this guide's own screen (the add form is 1; Today and the menu bar 0). */
   allowedDialogs?: number;
   /**
+   * False = no AUTOMATIC start (an edit form) while the screen stays registered so "Replay tips" can start its guide.
+   * Default true.
+   */
+  autoStart?: boolean;
+  /**
    * This is the REQUIRED first-run item form. The first-run marker does not block it, but it only starts when the
-   * mode allows it (`on`, or `ask` once answered "Show me"; an older backend never starts one here), and only ONE
+   * mode allows it (`on`, or `ask` once answered "Show me"; a server that sent no mode never starts one here), and only ONE
    * guide per visit: switching the type mid-guide ends it unmarked and the other type's guide does not follow.
    */
   firstRunForm?: boolean;
@@ -124,13 +158,25 @@ export interface UseTipGuideOptions {
 
 /**
  * A screen offers its guide. The store starts it only when tips are on, the guide is unseen, nothing else is up
- * (no first run or resume pending, no dialog, menu or sheet on top), the sequencing allows it (the menu bar waits
- * for a LATER Today visit) and at least one tip's target is really on screen. Returns `holding`: the screen
+ * (no first run pending, no dialog, menu or sheet on top), and at least one tip's target is really on screen. Returns `holding`: the screen
  * should keep its own coaching quiet (while a guide is up, and on the first Today visit while it settles).
  */
 export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
-  const { guide, ready, allowedDialogs = 0, firstRunForm = false } = opts;
+  const { guide, ready, allowedDialogs = 0, firstRunForm = false, autoStart = true } = opts;
   const startedOnce = useRef(false);
+  // An add / edit form: a text field that has had focus in this visit ends automatic starts for the visit. (The required
+  // first-run form focuses its name field on open, so it only waits for a field that has focus right now.)
+  const isForm = guide.startsWith('form_') && !firstRunForm;
+  const fieldTouched = useRef(false);
+  useEffect(() => {
+    if (!isForm) return undefined;
+    if (textFieldHasFocus()) fieldTouched.current = true;
+    const onFocusIn = (e: FocusEvent): void => {
+      if (isTextField(e.target)) fieldTouched.current = true;
+    };
+    document.addEventListener('focusin', onFocusIn, true);
+    return () => document.removeEventListener('focusin', onFocusIn, true);
+  }, [isForm]);
   const ctxRef = useRef(opts.ctx);
   ctxRef.current = opts.ctx;
   const mayStart = useTipsStore(
@@ -139,7 +185,7 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       s.enabled &&
       s.mode !== 'off' &&
       (s.mode === 'ask' ? s.answered : true) &&
-      // An older backend (no mode) keeps today's rule: never during the required first run.
+      // A server that sent no mode (rollback) never starts a guide on the required first-run form.
       (!firstRunForm || s.mode !== null)
   );
   const enabled = mayStart && !tipsForcedOff();
@@ -147,8 +193,28 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
   const active = useTipsStore((s) => s.active);
   const [settling, setSettling] = useState(false);
 
+  // The screen offers its guide to "Replay tips" while it is settled. Today's screen hosts `today` under either guide id
+  // (it runs the short navigation guide once Today was seen, but a replay is always the full Today guide).
+  const allowedRef = useRef(allowedDialogs);
+  allowedRef.current = allowedDialogs;
+  const firstRunRef = useRef(firstRunForm);
+  firstRunRef.current = firstRunForm;
   useEffect(() => {
-    if (!ready || !enabled || seen !== undefined || active) {
+    if (!ready) return undefined;
+    const host = {
+      ctx: () => ctxRef.current,
+      get allowedDialogs() {
+        return allowedRef.current;
+      },
+      get firstRunForm() {
+        return firstRunRef.current;
+      },
+    };
+    return registerGuideHost(guide, host);
+  }, [ready, guide]);
+
+  useEffect(() => {
+    if (!ready || !autoStart || !enabled || seen !== undefined || active) {
       setSettling(false);
       return;
     }
@@ -167,13 +233,16 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       setSettling(false);
       const st = useTipsStore.getState();
       if (!guidesMayAutoStart() || st.active || st.seen[guide]) return;
+      // Never while a text field has focus (the keyboard is up on a phone, the person is typing): wait for it to leave.
+      // On an add / edit form, once any field has had focus in this visit the guide does not start by itself in this visit.
+      // (The required first-run form focuses its name field on open: that is not typing, so it neither waits nor counts.)
+      if (isForm && fieldTouched.current) return;
+      if (!firstRunForm && textFieldHasFocus()) {
+        timer = window.setTimeout(attempt, 500);
+        return;
+      }
       if (readFirstRunRequired() !== null && !firstRunForm) return;
       if (firstRunForm && startedOnce.current) return;
-      // The navigation on its own (an account that already saw Today's guide): the next time it lands on Today, in
-      // the same session, but never straight after another guide on this visit. Care starts on its first open.
-      if (guide === 'menu_bar' && st.guideShownThisVisit) return;
-      // Only `today: done` earns the short navigation guide: someone who SKIPPED tips sees no more until they turn tips back on.
-      if (guide === 'menu_bar' && st.seen.today === 'skipped') return;
       setActiveRuntime({ allowedCovers: allowedDialogs, ctx: ctxRef.current });
       // Re-checked right before starting (not only before the settle wait).
       if (somethingOnTop()) return;
@@ -191,11 +260,11 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
       const steps = allowed.filter((tip) => findTipTarget(tip.target) !== null);
       if (steps.length === 0) return;
       if (firstRunForm) startedOnce.current = true;
-      beginGuide(guide, steps, { deferNav: unresolved.length > 0 });
+      beginGuide(guide, steps);
     };
     timer = window.setTimeout(attempt, SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [ready, enabled, seen, active, guide, allowedDialogs, firstRunForm]);
+  }, [ready, autoStart, enabled, seen, active, guide, allowedDialogs, firstRunForm, isForm]);
 
   // Leaving the screen closes its guide without marking it. (Declared first: on unmount this cleanup runs before
   // the guide one, to report why it ended. The scroll is never restored on an interruption.)
@@ -231,7 +300,50 @@ export function tipContext(p: {
   };
 }
 
-/** The activation check the Tips row and the Settings switch share. */
-export function useTipsSupported(): boolean {
-  return useTipsStore((s) => s.supported);
+// ── replay ───────────────────────────────────────────────────────────────────
+
+let replayInflight = false;
+
+/**
+ * "Replay tips": start THIS page's guide from tip 1 now, whatever was seen (also a guide the person skipped). Local: no server write and no endpoint. It
+ * honours the blockers of a normal start (a dialog, menu or paywall on top, the required first run), waits the same
+ * bounded time for a control that is still resolving, never runs twice at once, and works again and again in the same
+ * visit (a guide that stalled earlier in this page session does not block it).
+ */
+export async function replayGuide(guide: GuideId): Promise<boolean> {
+  if (replayInflight || useTipsStore.getState().active) return false;
+  const host = getGuideHost(guide);
+  if (!host) return false;
+  const st = useTipsStore.getState();
+  if (!st.supported || !st.enabled || st.mode !== 'on' || tipsForcedOff()) return false;
+  replayInflight = true;
+  try {
+    const ctx = host.ctx();
+    const allowed = tipsForRole(guide, ctx);
+    let waitedSince = 0;
+    for (;;) {
+      if (getGuideHost(guide) !== host || useTipsStore.getState().active) return false;
+      if (readFirstRunRequired() !== null && !host.firstRunForm) return false;
+      setActiveRuntime({ allowedCovers: host.allowedDialogs, ctx });
+      if (somethingOnTop()) return false;
+      const unresolved = allowed.filter((tip) => tipTargetUnresolved(tip.target));
+      if (unresolved.length === 0 || (waitedSince !== 0 && Date.now() - waitedSince >= PLAN_WAIT_MS)) {
+        const steps = allowed.filter((tip) => findTipTarget(tip.target) !== null);
+        if (steps.length === 0) return false;
+        beginGuide(guide, steps, { replay: true });
+        return true;
+      }
+      if (waitedSince === 0) waitedSince = Date.now();
+      await new Promise((r) => window.setTimeout(r, 250));
+    }
+  } finally {
+    replayInflight = false;
+  }
+}
+
+/** Does this page offer a guide with at least one tip for this viewer? (A replay button needs one to start.) */
+export function useGuideHostTips(guide: GuideId): number {
+  useSyncExternalStore(subscribeGuideHosts, guideHostsVersion, guideHostsVersion);
+  const host = getGuideHost(guide);
+  return host ? tipsForRole(guide, host.ctx()).length : 0;
 }

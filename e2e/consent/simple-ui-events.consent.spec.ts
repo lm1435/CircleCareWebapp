@@ -296,11 +296,13 @@ test('first-dose hint: coaching_hint_shown then dismissed ("Got it") and acted (
   await expect(card).toBeVisible({ timeout: 30_000 });
   // 1.4.4: the card walks first med -> "more meds" -> invite. Answer whichever steps sit above the hint
   // ("That's all of them" for the more-meds step, "Not now" for the others) until the card is gone.
+  // "That's all of them" moves the card straight on to the next step, whose buttons ignore clicks for 600 ms
+  // (NextStepCard's double-click guard): wait past it before the next answer.
   for (let i = 0; i < 4 && (await card.isVisible()); i += 1) {
     const allOfThem = card.getByRole('button', { name: /that.s all of them/i });
     if (await allOfThem.count()) await allOfThem.click();
     else await card.getByRole('button', { name: 'Not now' }).click();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(900);
   }
   await expect(page.getByTestId('dose-hint')).toBeVisible();
   expect(props(await posthog.waitForEvent('coaching_hint_shown', { timeoutMs: 20_000 }))).toEqual({

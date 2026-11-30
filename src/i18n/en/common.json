@@ -314,45 +314,39 @@
     "loading": "Loading tip",
     "switch": {
       "label": "Tips",
-      "hint": "Short pointers as you go"
+      "hint": "Short pointers on each page for 14 days."
     },
-    "moved": {
-      "title": "Tips are in Settings now.",
+    "note": {
+      "title": "Tips are off. Turn them back on in Settings.",
       "open": "Open Settings",
       "gotIt": "Got it"
     },
+    "replay": "Replay tips",
     "offer": {
       "title": "Want tips as you go?",
       "show": "Show me",
       "no": "No thanks"
     },
     "medName": {
-      "title": "Medication name",
       "body": "Type the name here."
     },
     "medTime": {
-      "title": "Time",
       "body": "Choose when it is taken."
     },
     "reminders": {
-      "title": "Reminders",
       "body": "Shows who is reminded and when.",
       "bodyNoTime": "Pick a time to turn on reminders."
     },
     "apptTitle": {
-      "title": "Appointment",
       "body": "Type what it is, or pick one below."
     },
     "apptWhen": {
-      "title": "When",
       "body": "Choose the day and time."
     },
     "taskTitle": {
-      "title": "Task",
       "body": "Type what needs doing."
     },
     "taskWhen": {
-      "title": "When",
       "body": "Choose the day it is due."
     },
     "taken": {
@@ -404,7 +398,8 @@
     },
     "careAdd": {
       "title": "Add",
-      "body": "Add something to the calendar."
+      "body": "Add something to the calendar.",
+      "bodyShifts": "Add a shift to the calendar."
     },
     "careCircles": {
       "title": "Circles",

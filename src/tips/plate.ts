@@ -118,19 +118,9 @@ export function cornerRadii(p: Plate): string {
   return `${c(f?.left ?? false, f?.top ?? false)}px ${c(f?.right ?? false, f?.top ?? false)}px ${c(f?.right ?? false, f?.bottom ?? false)}px ${c(f?.left ?? false, f?.bottom ?? false)}px`;
 }
 
-/** The plate pulled inward by `d` on every side (the outline's stroke is centred on this, so it is never cut by the screen edge). */
-export function insetPlate(p: Plate, d: number): Plate {
-  return { ...p, x: p.x + d, y: p.y + d, width: Math.max(0, p.width - 2 * d), height: Math.max(0, p.height - 2 * d), radius: Math.max(0, p.radius - d) };
-}
-
 /** The veil: the whole viewport with the plate cut out (use with `evenodd`). */
 export function veilPath(viewport: { width: number; height: number }, plate: Plate): string {
   return `M0 0H${viewport.width}V${viewport.height}H0Z${roundedRectPath(plate)}`;
-}
-
-/** The plate ring: the plate minus the control (use with `evenodd`). */
-export function ringPath(plate: Plate, control: Plate): string {
-  return `${roundedRectPath(plate)}${roundedRectPath(control)}`;
 }
 
 /** The hairline's x: centred on the CONTROL, kept on the flat part of the plate's edge (never on a corner curve). */

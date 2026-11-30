@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api';
+import { reencodeImageToJpeg } from '@/lib/reencodeImage';
 import type { MedicationDetailsSource } from '@/utils/medicationDetailsForm';
 
 // PORT of mobile/src/api/upload.ts (medication photo half). Endpoint truth (backend/src/routes/upload.ts):
@@ -42,46 +43,22 @@ function photoMime(file: File): PhotoMime | null {
 
 export type MedicationPhotoProblem = 'type' | 'size';
 
-/** Why the bucket would refuse this file, or null when it would take it. */
-export function medicationPhotoProblem(file: File): MedicationPhotoProblem | null {
-  if (!photoMime(file)) return 'type';
-  if (file.size > MEDICATION_PHOTO_MAX_BYTES) return 'size';
-  return null;
-}
-
 /**
- * Shrink the picked image the way mobile's picker does (fit in 800 x 800, JPEG 0.8) so a 5 MB camera photo
- * fits the 2 MB bucket. Best effort: where the browser cannot decode the file (or has no canvas), the
- * ORIGINAL comes back and `medicationPhotoProblem` decides.
+ * ALWAYS re-encode the picked image the way mobile's picker does (fit in 800 x 800, JPEG 0.8): it strips EXIF / GPS
+ * metadata and a 5 MB camera photo fits the 2 MB bucket. One shared helper with the circle photo. A wrong type
+ * is refused ('type'); an image the browser cannot decode is refused as 'type' too (never uploaded untouched);
+ * one that still exceeds the bucket is refused as 'size'.
  */
-export async function prepareMedicationPhoto(file: File): Promise<File> {
-  if (!file.type.startsWith('image/')) return file;
-  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && !medicationPhotoProblem(file)) {
-      bitmap.close?.();
-      return file;
-    }
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext('2d');
-    if (!context) return file;
-    // JPEG has no alpha: a transparent PNG would turn black without a background.
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close?.();
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY)
-    );
-    if (!blob) return file;
-    return new File([blob], 'medication.jpg', { type: 'image/jpeg' });
-  } catch {
-    return file;
-  }
+export async function prepareMedicationPhoto(
+  file: File
+): Promise<{ file: File } | { problem: MedicationPhotoProblem }> {
+  if (!photoMime(file)) return { problem: 'type' };
+  return reencodeImageToJpeg(file, {
+    edges: [MAX_EDGE],
+    qualities: [JPEG_QUALITY],
+    maxBytes: () => MEDICATION_PHOTO_MAX_BYTES,
+    name: 'medication.jpg',
+  });
 }
 
 interface SignedUploadEnvelope {

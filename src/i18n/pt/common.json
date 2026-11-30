@@ -315,45 +315,39 @@
     "loading": "Carregando dica",
     "switch": {
       "label": "Dicas",
-      "hint": "Orientações rápidas pelo caminho"
+      "hint": "Orientações rápidas em cada página por 14 dias."
     },
-    "moved": {
-      "title": "As dicas agora estão em Ajustes.",
+    "note": {
+      "title": "As dicas estão desativadas. Ative-as de novo em Ajustes.",
       "open": "Abrir Ajustes",
       "gotIt": "Entendi"
     },
+    "replay": "Ver as dicas de novo",
     "offer": {
       "title": "Quer dicas pelo caminho?",
       "show": "Mostrar",
       "no": "Não, obrigado"
     },
     "medName": {
-      "title": "Nome do medicamento",
       "body": "Digite o nome aqui."
     },
     "medTime": {
-      "title": "Horário",
       "body": "Escolha quando é tomado."
     },
     "reminders": {
-      "title": "Lembretes",
       "body": "Mostra quem é lembrado e quando.",
       "bodyNoTime": "Escolha um horário para ativar os lembretes."
     },
     "apptTitle": {
-      "title": "Consulta",
       "body": "Digite do que se trata, ou escolha uma abaixo."
     },
     "apptWhen": {
-      "title": "Quando",
       "body": "Escolha o dia e a hora."
     },
     "taskTitle": {
-      "title": "Tarefa",
       "body": "Digite o que precisa ser feito."
     },
     "taskWhen": {
-      "title": "Quando",
       "body": "Escolha o dia do prazo."
     },
     "taken": {
@@ -405,7 +399,8 @@
     },
     "careAdd": {
       "title": "Adicionar",
-      "body": "Adicione algo ao calendário."
+      "body": "Adicione algo ao calendário.",
+      "bodyShifts": "Adicione um plantão ao calendário."
     },
     "careCircles": {
       "title": "Círculos",

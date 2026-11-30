@@ -122,14 +122,15 @@ function appFirstPlatform(v: unknown): AppFirstPlatform {
   return (typeof v === 'string' && APP_FIRST_PLATFORMS.includes(v) ? v : 'unknown') as AppFirstPlatform;
 }
 
-const TIP_GUIDES: readonly string[] = ['form_medication', 'form_appointment', 'form_task', 'today', 'menu_bar', 'care_nav'];
+const TIP_GUIDES: readonly string[] = ['form_medication', 'form_appointment', 'form_task', 'today', 'care_nav'];
 /** Closed set: a stray value can never carry free text into an event. */
 function tipGuide(v: unknown): string {
   return typeof v === 'string' && TIP_GUIDES.includes(v) ? v : 'unknown';
 }
-function tipsMode(v: unknown): { tips_mode: 'ask' | 'on' | 'off' } | Record<string, never> {
-  return v === 'ask' || v === 'on' || v === 'off' ? { tips_mode: v } : {};
-}
+/** The palette keys (Avatar.tsx), plus 'hue' (a custom hue) and 'none' (cleared): the only `circle_color_changed.color` values. */
+const CIRCLE_COLOR_VALUES: readonly string[] = [
+  'moss', 'coral', 'dusk', 'clay', 'forest', 'amber', 'sea', 'indigo', 'plum', 'berry', 'rust', 'ochre', 'olive', 'slate', 'hue', 'none',
+];
 function tipCount(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10, Math.trunc(v))) : 0;
 }
@@ -1117,8 +1118,27 @@ export const Analytics = {
   careTeamOpened: (source: 'header' | 'today_row' | 'helper_card') =>
     capture('care_team_opened', { source: pickEnum(source, ['header', 'today_row', 'helper_card'] as const, 'today_row') }),
   /** Circle settings (Edit circle) opened from the owner's gear on Today (mobile parity, 2026-11-25). */
-  circleSettingsOpened: (source: 'today_header', viewer: 'owner' | 'care_recipient' = 'owner') =>
-    capture('circle_settings_opened', { source, viewer }),
+  circleSettingsOpened: (
+    source: 'today_header',
+    viewer: 'owner' | 'manager' | 'care_recipient' = 'owner'
+  ) => capture('circle_settings_opened', { source, viewer }),
+  /**
+   * The shared care-recipient colour was saved (owner or manager). `color` is the palette key, 'hue'
+   * for a custom hue, or 'none' when cleared back to automatic; never the raw hue or free text.
+   */
+  circleColorChanged: (p: { color: string; role: 'owner' | 'manager'; cleared: boolean }) =>
+    capture('circle_color_changed', {
+      // Closed set (mobile's list): the 14 palette keys, 'hue' (custom) or 'none' (cleared). Anything else is 'hue'.
+      color: CIRCLE_COLOR_VALUES.includes(p.color) ? p.color : 'hue',
+      role: p.role === 'manager' ? 'manager' : 'owner',
+      cleared: p.cleared === true,
+    }),
+  /** The shared care-recipient photo was saved (owner or manager). Enums only; never a path, url or id. Same as mobile. */
+  circlePhotoChanged: (p: { role: 'owner' | 'manager'; action: 'added' | 'changed' | 'removed' }) =>
+    capture('circle_photo_changed', {
+      role: p.role === 'manager' ? 'manager' : 'owner',
+      action: p.action === 'added' || p.action === 'removed' ? p.action : 'changed',
+    }),
   /** Edit circle SAVED (same name and enums as mobile). Enums and booleans only: no ids, no values. */
   circleDetailsSaved: (p: {
     viewer: 'owner' | 'care_recipient';
@@ -1170,79 +1190,77 @@ export const Analytics = {
   appFirstDismissed: (props: { surface: AppFirstSurface }) =>
     capture('app_first_dismissed', { surface: appFirstSurface(props.surface) }),
 
-  // --- Tips (first-time pointers; docs/plans/tips.md). Same names and props as mobile. Enums, counts and
+  // --- Tips (first-time pointers; docs/plans/tips-whole-picture.md). Same names and props as mobile. Enums, counts and
   // booleans only: never free text, never an id. ---
   tipGuideStarted: (props: {
     guide: string;
-    tipsMode?: 'ask' | 'on' | 'off' | null;
-    /** Today's combined guide only: does it carry the navigation tips? */
-    includesMenuBar?: boolean;
     /** Today's guide only: what the first tip points at. */
     nextUpKind?: 'dose' | 'task' | 'appointment' | 'none';
+    /** Started by "Replay tips" rather than by the screen settling. */
+    replay?: boolean;
   }) =>
     capture('tip_guide_started', {
       guide: tipGuide(props.guide),
-      ...tipsMode(props.tipsMode),
-      ...(typeof props.includesMenuBar === 'boolean' ? { includes_menu_bar: props.includesMenuBar } : {}),
+      replay: props.replay === true,
       ...(props.nextUpKind && ['dose', 'task', 'appointment', 'none'].includes(props.nextUpKind)
         ? { next_up_kind: props.nextUpKind }
         : {}),
     }),
   /** The "Want tips as you go?" question was shown (once per mount). Enums only. */
-  tipsOfferShown: (props: { surface: 'first_run' | 'today'; tipsMode?: 'ask' | 'on' | 'off' | null }) =>
-    capture('tips_offer_shown', {
-      surface: props.surface === 'first_run' ? 'first_run' : 'today',
-      ...tipsMode(props.tipsMode),
-    }),
-  tipsOfferAnswered: (props: {
-    surface: 'first_run' | 'today';
-    answer: 'show' | 'no_thanks';
-    tipsMode?: 'ask' | 'on' | 'off' | null;
-  }) =>
+  tipsOfferShown: (props: { surface: 'first_run' | 'today' }) =>
+    capture('tips_offer_shown', { surface: props.surface === 'first_run' ? 'first_run' : 'today' }),
+  tipsOfferAnswered: (props: { surface: 'first_run' | 'today'; answer: 'show' | 'no_thanks' }) =>
     capture('tips_offer_answered', {
       surface: props.surface === 'first_run' ? 'first_run' : 'today',
       answer: props.answer === 'show' ? 'show' : 'no_thanks',
-      ...tipsMode(props.tipsMode),
     }),
   /** `index` is 1-based. */
-  tipShown: (props: { guide: string; index: number; remindersState?: 'on' | 'can_ask' | 'refused' | 'n_a' | 'no_time' }) =>
-    capture('tip_shown', {
-      guide: tipGuide(props.guide),
-      index: tipCount(props.index),
-      // The Reminders tip only. On web always 'n_a': the browser is never asked for permission.
-      ...(props.remindersState
-        ? { reminders_state: (['on', 'can_ask', 'refused', 'n_a', 'no_time'] as const).includes(props.remindersState) ? props.remindersState : 'n_a' }
-        : {}),
-    }),
+  tipShown: (props: { guide: string; index: number }) =>
+    capture('tip_shown', { guide: tipGuide(props.guide), index: tipCount(props.index) }),
   tipGuideFinished: (props: {
     guide: string;
-    outcome: 'done' | 'skipped' | 'acted';
+    outcome: 'done' | 'skipped';
     lastIndex: number;
     /** How many tips this guide actually had for this viewer (after dropping missing targets / role rules). */
     tipCount: number;
   }) =>
     capture('tip_guide_finished', {
       guide: tipGuide(props.guide),
-      outcome: props.outcome === 'skipped' || props.outcome === 'acted' ? props.outcome : 'done',
+      outcome: props.outcome === 'skipped' ? 'skipped' : 'done',
       last_index: tipCount(props.lastIndex),
       tip_count: tipCount(props.tipCount),
     }),
-  /** A guide ended without being finished: `reason` is navigation | blocker | target_lost | timeout. */
-  tipGuideInterrupted: (props: { guide: string; atIndex: number; reason: 'navigation' | 'blocker' | 'target_lost' | 'timeout' }) =>
+  /** A guide closed WITHOUT being marked. `started`: its first tip had been drawn (false: planned, never seen). Same props as mobile. */
+  tipGuideInterrupted: (props: {
+    guide: string;
+    atIndex: number;
+    reason: 'navigation' | 'blocker' | 'target_lost' | 'timeout';
+    started: boolean;
+  }) =>
     capture('tip_guide_interrupted', {
+      started: props.started === true,
       guide: tipGuide(props.guide),
       at_index: tipCount(props.atIndex),
-      reason: (['navigation', 'blocker', 'target_lost', 'timeout'] as const).includes(props.reason) ? props.reason : 'blocker',
+      reason: (['navigation', 'blocker', 'target_lost', 'timeout'] as const).includes(props.reason) ? props.reason : 'navigation',
+    }),
+  /** "Replay tips" was tapped on a page (Today, Care, an add / edit form). */
+  tipsReplayTapped: (props: { surface: 'today' | 'care' | 'form'; guide: string }) =>
+    capture('tips_replay_tapped', {
+      surface: props.surface === 'care' || props.surface === 'form' ? props.surface : 'today',
+      guide: tipGuide(props.guide),
     }),
   /** Back on the tip card; `from_index` is the 1-based tip the person left. A revisited tip does not re-fire tip_shown. */
   tipBack: (props: { guide: string; fromIndex: number }) =>
     capture('tip_back', { guide: tipGuide(props.guide), from_index: tipCount(props.fromIndex) }),
-  /** The "Tips are in Settings now" note was shown. */
-  tipsMovedNoteShown: () => capture('tips_moved_note_shown', {}),
-  tipsMovedNoteAction: (props: { action: 'open_settings' | 'dismiss' }) =>
-    capture('tips_moved_note_action', { action: props.action === 'open_settings' ? 'open_settings' : 'dismiss' }),
-  tipsToggled: (props: { enabled: boolean; surface: 'today' | 'settings' }) =>
-    capture('tips_toggled', { enabled: props.enabled, surface: props.surface }),
+  /** The note "Tips are off. Turn them back on in Settings." was shown (the period ended by itself). */
+  tipsPeriodEndedNoteShown: () => capture('tips_period_ended_note_shown', {}),
+  tipsNoteAction: (props: { action: 'open_settings' | 'dismiss' }) =>
+    capture('tips_note_action', { action: props.action === 'open_settings' ? 'open_settings' : 'dismiss' }),
+  tipsToggled: (props: { enabled: boolean; surface: 'today' | 'settings' | 'first_run' }) =>
+    capture('tips_toggled', {
+      enabled: props.enabled === true,
+      surface: props.surface === 'today' || props.surface === 'first_run' ? props.surface : 'settings',
+    }),
 
   // --- Today (simple UI 1.3.1; docs/plans/simple-ui-1-3-1.md "Analytics contract") ---
   // Same names and props as mobile. Enums, counts and booleans only; NO circle_id.

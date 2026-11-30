@@ -10,7 +10,8 @@ export type TipsSeenMap = Record<string, TipsSeenValue>;
 export interface TipsPatch {
   enabled?: boolean;
   seen?: TipsSeenMap;
-  reset_skipped?: boolean;
+  /** The question "Want tips as you go?" was drawn: the server stamps the offer's first-shown time once. */
+  offer_shown?: boolean;
 }
 
 export interface TipsState {
@@ -20,8 +21,10 @@ export interface TipsState {
   /** Optional (newer backends): how tips behave for this account. */
   tips_mode?: TipsMode;
   tips_supported?: boolean;
-  /** The "Tips are in Settings now" note shows from `tips_row_until` until this instant (ISO), else null. */
+  /** The "Tips are off" note shows until this instant (ISO) after the period ended by itself, else null. */
   tips_note_until?: string | null;
+  /** NEW server (build 14): the question may still be shown (mode `ask`, offer not expired). Absent = an older server. */
+  tips_offer_open?: boolean;
 }
 
 interface TipsEnvelope {

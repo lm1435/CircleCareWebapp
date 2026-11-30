@@ -30,6 +30,12 @@ export interface AvatarColorPickerProps {
    * focus to <body> (WCAG 2.4.3). Use `disabled` only when unavailable.
    */
   busy?: boolean;
+  /** Caption under the preview name; default is the member wording ("How your circles see you"). */
+  previewLabel?: string;
+  /** Accessible name of the swatch group; default is the member wording. */
+  groupLabel?: string;
+  /** id of a sentence that describes the swatch group (read with it by screen readers). */
+  groupDescribedBy?: string;
 }
 
 // One stop per 30 degrees plus the wrap, painted with the same function the avatar uses.
@@ -80,6 +86,9 @@ export function AvatarColorPicker({
   onChange,
   disabled = false,
   busy = false,
+  previewLabel,
+  groupLabel,
+  groupDescribedBy,
 }: AvatarColorPickerProps): ReactElement {
   const { t } = useTranslation('profile');
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -167,13 +176,14 @@ export function AvatarColorPicker({
         <Avatar size="lg" name={name} colorKey={previewValue} />
         <div className="min-w-0">
           <p className="m-0 truncate text-base font-semibold text-ink">{name}</p>
-          <p className="m-0 text-sm text-ink-3">{t('avatarColor.preview')}</p>
+          <p className="m-0 text-sm text-ink-3">{previewLabel ?? t('avatarColor.preview')}</p>
         </div>
       </div>
 
       <div
         role="radiogroup"
-        aria-label={t('avatarColor.pickerTitle')}
+        aria-label={groupLabel ?? t('avatarColor.pickerTitle')}
+        aria-describedby={groupDescribedBy}
         className="flex flex-wrap gap-2"
         data-testid="avatar-color-quick-picks"
       >

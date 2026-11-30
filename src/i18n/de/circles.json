@@ -98,7 +98,22 @@
     "deleteConfirmWarning": "Diese Aktion kann nicht rückgängig gemacht werden.",
     "deleteConfirmPrompt": "Geben Sie zur Bestätigung {{keyword}} ein",
     "deleteConfirmKeyword": "LÖSCHEN",
-    "deletedToast": "Kreis gelöscht."
+    "deletedToast": "Kreis gelöscht.",
+    "colorTitle": "Farbe des Kreises",
+    "colorHelper": "Alle im Kreis sehen sie.",
+    "colorAutomatic": "Automatische Farbe verwenden",
+    "colorPreview": "So sieht {{name}} für alle aus",
+    "colorPickerLabel": "Farbe des Kreises wählen",
+    "photoAndColorTitle": "Foto und Farbe",
+    "colorShownWithoutPhoto": "Die Farbe wird angezeigt, wenn es kein Foto gibt.",
+    "photoChange": "Foto ändern",
+    "photoRemove": "Foto entfernen",
+    "photoTypeError": "Wählen Sie ein JPEG-, PNG- oder WebP-Bild.",
+    "photoSizeError": "Das Foto ist zu groß. Es muss kleiner als {{size}} sein. Bitte wähle ein kleineres Bild.",
+    "photoUpdated": "Foto erfolgreich aktualisiert",
+    "photoRemoved": "Foto entfernt",
+    "photoSavedColorFailed": "Foto gespeichert. Die Farbe wurde nicht gespeichert.",
+    "photoSavedDetailsFailed": "Foto gespeichert. Die übrigen Änderungen wurden nicht gespeichert."
   },
   "validation": {
     "invalid": "Bitte prüfen Sie diesen Wert.",

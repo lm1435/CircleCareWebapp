@@ -1,4 +1,5 @@
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
+import { focusIsLost } from '@/lib/focusHandoff';
 import { useTranslation } from 'react-i18next';
 import { Button, Eyebrow, Sheet, Text } from '@/components/ui';
 import { Analytics } from '@/lib/analytics';
@@ -8,6 +9,17 @@ import type { NextStepKey } from '@/lib/todayCoaching';
 // replaces the getting-started checklist and the "Watch how it works" card:
 // ONE step at a time, one button, "Not now" (hides the step for 3 days).
 // Copy never assumes relatives.
+//
+// "That's all of them" COMPLETES the more-meds step (owner 2026-11-30): this same card then shows the next
+// applicable step at once. Across that swap the buttons ignore clicks briefly (NEXT_STEP_SWAP_TAP_GUARD_MS) and focus
+// moves to the new step's title, so neither a double-click nor a repeated Enter acts on a step not yet read.
+
+/**
+ * After the step changes under the card its buttons ignore clicks this long: the new step's "Not now" sits where
+ * "That's all of them" was (the same DOM button, with focus still on it), so the second click of a double-click must
+ * not snooze or start a step the person has not read. Mirror of mobile.
+ */
+export const NEXT_STEP_SWAP_TAP_GUARD_MS = 600;
 
 export interface NextStepCardProps {
   step: NextStepKey;
@@ -21,7 +33,8 @@ export interface NextStepCardProps {
   /**
    * `more_meds` with exactly one medication: the quiet second button is "That's all of them" (the step is done for
    * good) instead of "Not now". With no medication yet (the first item was an appointment or a task) the card asks
-   * for the FIRST one, with the first-medication words and "Not now". Mirror of mobile.
+   * for the FIRST one, with the first-medication words and "Not now". Mirror of mobile. The step being done, the
+   * card moves straight on to the next applicable step (owner 2026-11-30).
    */
   medCount?: number;
   onAllMeds?: () => void;
@@ -51,6 +64,24 @@ export function NextStepCard({
   useEffect(() => {
     Analytics.nextStepShown(step);
   }, [step]);
+
+  // The step changed while the card stayed on screen: hold clicks for a moment, and move focus that was on the card
+  // (or fell to nothing) to the new title, so a screen reader reads the new step and a repeated Enter does nothing.
+  const lastStep = useRef(step);
+  const ignoreClicksUntil = useRef(0);
+  useLayoutEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    ignoreClicksUntil.current = Date.now() + NEXT_STEP_SWAP_TAP_GUARD_MS;
+    const title = document.getElementById('next-step-title');
+    const card = title?.closest('[data-testid="next-step-card"]');
+    if (!title || !card) return;
+    if (focusIsLost() || card.contains(document.activeElement)) {
+      title.setAttribute('tabindex', '-1');
+      title.focus({ preventScroll: true });
+    }
+  }, [step]);
+  const settled = (): boolean => Date.now() >= ignoreClicksUntil.current;
 
   const self = isSelfCare || !recipientName;
   const params = { name: recipientName };
@@ -102,6 +133,7 @@ export function NextStepCard({
           variant={primaryAllowed ? 'primary' : 'outline'}
           data-testid="next-step-action"
           onClick={() => {
+            if (!settled()) return;
             Analytics.nextStepTapped(step);
             onAction();
           }}
@@ -112,6 +144,7 @@ export function NextStepCard({
           <button
             type="button"
             onClick={() => {
+              if (!settled()) return;
               Analytics.nextStepAllMedsConfirmed((medCount ?? 0) > 0);
               onAllMeds?.();
             }}
@@ -124,6 +157,7 @@ export function NextStepCard({
           <button
             type="button"
             onClick={() => {
+              if (!settled()) return;
               Analytics.nextStepDismissed(step);
               onNotNow();
             }}

@@ -1,115 +1,102 @@
 import { useEffect, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Text, Toggle } from '@/components/ui';
+import { Button, Card, Text } from '@/components/ui';
 import { Analytics } from '@/lib/analytics';
 import { settingsPath } from '@/lib/settingsSections';
 import { readFirstRunRequired } from '@/lib/firstRunRequired';
-import { dismissTipsNote, markTipsRowShown, setTipsEnabled, tipsForcedOff, tipsNoteVisible, useTipsStore } from './tipsStore';
+import { claimNoteShown, dismissTipsNote, tipsForcedOff, tipsNoteVisible, tipsOfferVisible, useTipsStore } from './tipsStore';
 import { TipsOffer } from './TipsOffer';
+import { TipsReplayButton, useReplayVisible } from './TipsReplayButton';
 
-/** Is the Today "Tips" row still due? Pure, so the day-30 rule is testable with a fixed clock. */
-export function tipsRowVisible(p: { supported: boolean; rowUntil: string | null; now: number }): boolean {
-  if (!p.supported || !p.rowUntil) return false;
-  const until = Date.parse(p.rowUntil);
-  return Number.isFinite(until) && p.now < until;
-}
 
 /**
- * The compact "Tips" row with a switch under Today's title, for the account's first 30 days
- * (`tips_row_until` from the backend). After that the switch lives only in Settings. Hidden when the backend does
- * not support tips (the fields are absent).
+ * THE TODAY SLOT (owner 2026-11-29, "FINAL DECISIONS"). The Tips on/off switch lives ONLY in Settings. By mode:
+ * `ask` and the offer open (`tips_offer_open`) = the one-time question; `on` = a quiet "Replay tips" button (inside the
+ * period); `off` with `tips_note_until` in the future = the note "Tips are off. Turn them back on in Settings."; else
+ * nothing. Hidden when the backend does not support tips.
  */
-export function TipsRow({ now = Date.now() }: { now?: number }): ReactElement | null {
-  const { t } = useTranslation('common');
+export function TipsRow(): ReactElement | null {
   const supported = useTipsStore((s) => s.supported);
-  const enabled = useTipsStore((s) => s.enabled);
-  const rowUntil = useTipsStore((s) => s.rowUntil);
   const noteUntil = useTipsStore((s) => s.noteUntil);
-  const rowShown = useTipsStore((s) => s.rowShown);
-  const noteDismissed = useTipsStore((s) => s.noteDismissed);
-  const asking = useTipsStore((s) => s.mode === 'ask' && !s.answered);
+  const noteDismissedFor = useTipsStore((s) => s.noteDismissedFor);
+  const mode = useTipsStore((s) => s.mode);
+  const asking = useTipsStore((s) => tipsOfferVisible(s, 'today'));
   const forced = tipsForcedOff();
-  const rowDue = !forced && tipsRowVisible({ supported, rowUntil, now });
   // While the REQUIRED first run is open, its item form owns the question (Today is only behind it): never twice.
-  const hiddenByFirstRun = rowDue && asking && readFirstRunRequired() !== null;
-  const view: 'none' | 'offer' | 'switch' | 'note' = forced
+  const hiddenByFirstRun = asking && readFirstRunRequired() !== null;
+  const view: 'none' | 'offer' | 'replay' | 'note' = forced
     ? 'none'
-    : rowDue
+    : asking
       ? hiddenByFirstRun
         ? 'none'
-        : asking
-          ? 'offer'
-          : 'switch'
-      : tipsNoteVisible({ supported, rowUntil, noteUntil, rowShown, noteDismissed, now })
-        ? 'note'
-        : 'none';
+        : 'offer'
+      : mode === 'on'
+        ? 'replay'
+        : tipsNoteVisible({ supported, mode, noteUntil, noteDismissedFor })
+          ? 'note'
+          : 'none';
 
-  // The row (switch or question) was shown in this browser: only then may the note follow it later.
-  useEffect(() => {
-    if (view === 'offer' || view === 'switch') markTipsRowShown();
-  }, [view]);
 
   if (view === 'none') return null;
-  // `ask` mode, not answered yet: the question takes the switch's place (same row, same alignment).
+  // `ask` mode, not answered yet: the question is the slot's content (same place, same alignment).
   if (view === 'offer') return <TipsOffer surface="today" className="mx-5 mb-5" />;
-  if (view === 'note') return <TipsMovedNote />;
+  if (view === 'note') return <TipsPeriodEndedNote />;
+  return <TodayReplaySlot />;
+}
+
+/** The `on` slot: the quiet Replay button, in a row only while the button itself is showing (no empty gap otherwise). */
+function TodayReplaySlot(): ReactElement | null {
+  const visible = useReplayVisible('today');
+  if (!visible) return null;
   return (
-    <Card variant="filled" padding="none" data-testid="tips-row" className="mx-5 mb-5 flex min-h-[64px] items-center px-4 py-1.5">
-      <div className="w-full">
-        <Toggle
-          id="today-tips-switch"
-          checked={enabled}
-          onChange={(next) => setTipsEnabled(next, 'today')}
-          label={t('tips.switch.label')}
-          hint={t('tips.switch.hint')}
-          compact
-        />
-      </div>
-    </Card>
+    <div data-testid="tips-row" className="mx-5 mb-5 flex min-h-[44px] items-center">
+      <TipsReplayButton surface="today" guide="today" className="-ml-4" />
+    </div>
   );
 }
 
-/** "Tips are in Settings now." in the row's place for a few days after the row ends, then gone. */
-function TipsMovedNote(): ReactElement {
+/** "Tips are off. Turn them back on in Settings." in the slot for a few days after the period ended by itself, then gone. */
+function TipsPeriodEndedNote(): ReactElement {
   const { t } = useTranslation('common');
   const navigate = useNavigate();
+  // Once per period in this browser (a re-render, a later visit or a reload does not count it again).
   useEffect(() => {
-    Analytics.tipsMovedNoteShown();
+    if (claimNoteShown()) Analytics.tipsPeriodEndedNoteShown();
   }, []);
   return (
     <Card
       variant="filled"
       padding="none"
-      data-testid="tips-moved-note"
+      data-testid="tips-note"
       className="mx-5 mb-5 flex min-h-[64px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5"
     >
       <Text variant="label" as="p" className="m-0">
-        {t('tips.moved.title')}
+        {t('tips.note.title')}
       </Text>
       <div className="flex items-center gap-1">
         <Button
           size="sm"
           variant="ghost"
           tone="neutral"
-          data-testid="tips-moved-open"
+          data-testid="tips-note-open"
           onClick={() => {
-            Analytics.tipsMovedNoteAction({ action: 'open_settings' });
+            Analytics.tipsNoteAction({ action: 'open_settings' });
             navigate(settingsPath('tips'), { state: { focusTipsSwitch: true } });
           }}
         >
-          {t('tips.moved.open')}
+          {t('tips.note.open')}
         </Button>
         <Button
           size="sm"
           variant="primary"
-          data-testid="tips-moved-dismiss"
+          data-testid="tips-note-dismiss"
           onClick={() => {
-            Analytics.tipsMovedNoteAction({ action: 'dismiss' });
+            Analytics.tipsNoteAction({ action: 'dismiss' });
             dismissTipsNote();
           }}
         >
-          {t('tips.moved.gotIt')}
+          {t('tips.note.gotIt')}
         </Button>
       </div>
     </Card>

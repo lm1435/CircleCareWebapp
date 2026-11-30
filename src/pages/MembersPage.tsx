@@ -54,11 +54,11 @@ function MemberRowSkeleton(): ReactElement {
  * independently — UI gating is cosmetic.
  */
 export default function MembersPage(): ReactElement {
-  const { t } = useTranslation(['members', 'overview']);
+  const { t } = useTranslation(['members', 'overview', 'circles']);
   const navigate = useNavigate();
   const { circleId = '' } = useParams<{ circleId: string }>();
 
-  const { circle, members, isLoading, isError, refetch, canEdit } = useCircle(circleId);
+  const { circle, members, isLoading, isError, refetch, canEdit, viewerRole, viewOnly } = useCircle(circleId);
   // Every action and confirm lives in `useCareTeamManager`, shared with the care team on Today.
   const team = useCareTeamManager(circleId);
   const base = `/circles/${circleId}`;
@@ -257,6 +257,21 @@ export default function MembersPage(): ReactElement {
               <span className="min-w-0 flex-1 text-md font-medium text-ink">
                 {t('overview:today.manage.deleteCircle')}
               </span>
+              <Icon name="chevron-forward" size="inline" className="text-ink-3" />
+            </SheetRowPressable>
+          </Sheet>
+        </section>
+      ) : null}
+
+      {/* Circle colour (managers): the one circle setting a manager has (mobile twin: care-team-circle-color-row). Hidden for
+          everyone else, on a read-only circle, and while the backend does not serve the colour (field absent). */}
+      {circle != null && !isOwner && viewerRole === 'manager' && canEdit && !viewOnly && circle.recipient_avatar_color !== undefined ? (
+        <section aria-labelledby="care-team-color-heading" data-testid="care-team-color-section" className="mt-10">
+          <SectionHeader id="care-team-color-heading" title={t('overview:today.manage.title')} className="mx-5" />
+          <Sheet padding="none" className="mx-5 overflow-hidden">
+            <SheetRowPressable to={`${base}/settings`} className="min-h-[52px] gap-3 px-[18px]" data-testid="care-team-circle-color-row">
+              <IconTile size={36} tone="moss" name="create-outline" />
+              <span className="min-w-0 flex-1 text-md font-medium text-ink">{t('circles:edit.photoAndColorTitle')}</span>
               <Icon name="chevron-forward" size="inline" className="text-ink-3" />
             </SheetRowPressable>
           </Sheet>

@@ -98,7 +98,22 @@
     "deleteConfirmWarning": "Esta acción no se puede deshacer.",
     "deleteConfirmPrompt": "Escribe {{keyword}} para confirmar",
     "deleteConfirmKeyword": "ELIMINAR",
-    "deletedToast": "Círculo eliminado."
+    "deletedToast": "Círculo eliminado.",
+    "colorTitle": "Color del círculo",
+    "colorHelper": "Todas las personas del círculo lo ven.",
+    "colorAutomatic": "Usar color automático",
+    "colorPreview": "Así se ve {{name}} para todas las personas",
+    "colorPickerLabel": "Elige el color del círculo",
+    "photoAndColorTitle": "Foto y color",
+    "colorShownWithoutPhoto": "El color se muestra cuando no hay foto.",
+    "photoChange": "Cambiar foto",
+    "photoRemove": "Eliminar foto",
+    "photoTypeError": "Elige una imagen JPEG, PNG o WebP.",
+    "photoSizeError": "La foto es demasiado grande. Debe pesar menos de {{size}}. Elige una imagen más pequeña.",
+    "photoUpdated": "Foto actualizada exitosamente",
+    "photoRemoved": "Foto eliminada",
+    "photoSavedColorFailed": "Foto guardada. El color no se guardó.",
+    "photoSavedDetailsFailed": "Foto guardada. Los demás cambios no se guardaron."
   },
   "validation": {
     "invalid": "Revisa este valor.",

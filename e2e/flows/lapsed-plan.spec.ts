@@ -117,7 +117,7 @@ test('POSITIVE with tips on, the combined Today guide runs to Done under the ban
       const outline = (await page.getByTestId('tip-outline').boundingBox())!;
       expect(box.x >= outline.x - 1 && box.y >= outline.y - 1 && box.x + box.width <= outline.x + outline.width + 1 && box.y + box.height <= outline.y + outline.height + 1, 'the bell sits inside its window').toBe(true);
       // The control under the window is really the bell (nothing covers it) and is drawn (not empty).
-      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-tip-target]')?.getAttribute('data-tip-target'), [box.x + box.width / 2, box.y + box.height / 2] as const);
+      const hit = await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).map((n) => n.closest('[data-tip-target]')?.getAttribute('data-tip-target')).find(Boolean), [box.x + box.width / 2, box.y + box.height / 2] as const);
       expect(hit).toBe('inbox_bell');
       expect(await bell.locator('svg, img').count(), 'the bell icon is rendered').toBeGreaterThan(0);
     }

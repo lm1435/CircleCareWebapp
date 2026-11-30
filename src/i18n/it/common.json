@@ -314,45 +314,39 @@
     "loading": "Caricamento del suggerimento",
     "switch": {
       "label": "Suggerimenti",
-      "hint": "Brevi indicazioni lungo il percorso"
+      "hint": "Brevi indicazioni su ogni pagina per 14 giorni."
     },
-    "moved": {
-      "title": "I suggerimenti ora sono nelle Impostazioni.",
+    "note": {
+      "title": "I suggerimenti sono disattivati. Riattivali nelle Impostazioni.",
       "open": "Apri Impostazioni",
       "gotIt": "Ho capito"
     },
+    "replay": "Rivedi i suggerimenti",
     "offer": {
       "title": "Vuoi dei suggerimenti mentre procedi?",
       "show": "Mostrami",
       "no": "No, grazie"
     },
     "medName": {
-      "title": "Nome del farmaco",
       "body": "Scrivi qui il nome."
     },
     "medTime": {
-      "title": "Orario",
       "body": "Scegli quando si prende."
     },
     "reminders": {
-      "title": "Promemoria",
       "body": "Mostra chi viene avvisato e quando.",
       "bodyNoTime": "Scegli un orario per attivare i promemoria."
     },
     "apptTitle": {
-      "title": "Appuntamento",
       "body": "Scrivi di cosa si tratta, o scegline uno qui sotto."
     },
     "apptWhen": {
-      "title": "Quando",
       "body": "Scegli il giorno e l’ora."
     },
     "taskTitle": {
-      "title": "Attività",
       "body": "Scrivi cosa c’è da fare."
     },
     "taskWhen": {
-      "title": "Quando",
       "body": "Scegli il giorno di scadenza."
     },
     "taken": {
@@ -404,7 +398,8 @@
     },
     "careAdd": {
       "title": "Aggiungi",
-      "body": "Aggiungi qualcosa al calendario."
+      "body": "Aggiungi qualcosa al calendario.",
+      "bodyShifts": "Aggiungi un turno al calendario."
     },
     "careCircles": {
       "title": "Cerchi",

@@ -30,6 +30,12 @@ export interface Circle {
   name: string;
   recipient_name: string;
   recipient_photo_url: string | null;
+  /**
+   * The shared colour of the care recipient's avatar (palette key or `hue:0-359`), set by the owner or a
+   * manager. Optional: a backend that predates the feature omits it, and consumers treat undefined as
+   * null (the name hash). A photo still wins over it.
+   */
+  recipient_avatar_color?: string | null;
   // NOTE: GET /circles (list) does NOT return a timezone. The care recipient's
   // timezone lives only on GET /circles/:circleId → care_recipient_timezone.
   // Use useCareRecipientTimezone(circleId) for any date/time math.
@@ -121,17 +127,27 @@ export const updateCircleSchema = z
     // automatic (recipient device → owner device → America/New_York). The
     // backend validates against Intl.supportedValuesOf('timeZone').
     timezone: z.string().min(1).nullable().optional(),
+    // Shared colour of the recipient's avatar: a palette key or `hue:0-359`; `null` goes back to the
+    // automatic (name-hash) colour. A manager may send ONLY this field.
+    recipient_avatar_color: z.string().min(1).max(32).nullable().optional(),
   })
   .strict();
 
 export type UpdateCircleRequest = z.infer<typeof updateCircleSchema>;
 
-/** PATCH /circles/:circleId — owner edits recipient name / DOB / conditions. */
+/**
+ * PATCH /circles/:circleId — owner edits recipient name / DOB / conditions / colour; a manager may send
+ * only `recipient_avatar_color`. Resolves with the saved circle when the server returns one (the colour
+ * save checks it echoes the field), else undefined.
+ */
 export async function updateCircle(
   circleId: string,
   data: UpdateCircleRequest
-): Promise<void> {
-  await apiClient.patch(`/circles/${circleId}`, data);
+): Promise<Partial<Circle> | undefined> {
+  const response = (await apiClient.patch(`/circles/${circleId}`, data)) as unknown as
+    | { data?: { circle?: Partial<Circle> } }
+    | undefined;
+  return response?.data?.circle;
 }
 
 /** DELETE /circles/:circleId — owner deletes (soft-archives) the circle. */

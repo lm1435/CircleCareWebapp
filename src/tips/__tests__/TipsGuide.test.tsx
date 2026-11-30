@@ -34,7 +34,7 @@ import { queryClient } from '@/lib/queryClient';
 import { TipsProvider, tipContext, useTipGuide } from '../TipsProvider';
 import { tipTargetProps } from '../targets';
 import type { GuideId, TipTargetId } from '../guides';
-import { __resetTipsStoreForTests, FORCE_KEY, useTipsStore } from '../tipsStore';
+import { __resetTipsStoreForTests, useTipsStore } from '../tipsStore';
 
 const getUser = vi.mocked(getCurrentUser);
 const patch = vi.mocked(patchTips);
@@ -117,13 +117,14 @@ describe('a guide on a settled screen', () => {
     renderGuide(<Host guide="form_medication" targets={MED} />);
     const c = await card();
     expect(c).toHaveAttribute('aria-label', 'Tip, 1 of 3');
-    expect(c).toHaveAttribute('role', 'region');
+    expect(c).toHaveAttribute('role', 'dialog');
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 3');
     expect(screen.getByTestId('tip-title')).toHaveTextContent('Medication name');
     expect(screen.getByTestId('tip-body')).toHaveTextContent('Type the name here.');
     expect(c).toHaveFocus();
     await user.click(screen.getByTestId('tip-next'));
-    expect(screen.getByTestId('tip-title')).toHaveTextContent('Time');
+    // The title is the field's own label (same translation key as the form: "What time?").
+    expect(screen.getByTestId('tip-title')).toHaveTextContent('What time?');
     await user.click(screen.getByTestId('tip-next'));
     expect(screen.getByTestId('tip-title')).toHaveTextContent('Reminders');
     expect(screen.getByTestId('tip-body')).toHaveTextContent('Shows who is reminded and when.');
@@ -150,10 +151,10 @@ describe('a guide on a settled screen', () => {
     expect(screen.getByTestId('tip-veil').getAttribute('data-veil-path')).toMatch(/^M0 0H\d+V\d+H0Z/);
     expect(screen.getByTestId('tip-veil').getAttribute('style')).toMatch(/pointer-events:\s*none/i);
     expect(screen.getByTestId('tip-veil').getAttribute('style')).toMatch(/clip-path/i);
-    // ONE invisible blocker whose hit area is the viewport minus the rounded window (clip-path clips hit-testing),
+    // ONE invisible blocker over the WHOLE viewport (no hole: the highlighted control is inert too).
     // FADE ONLY: no blur panels, no backdrop-filter anywhere; one tint, the hairline and the card border are 1.5px ink.
     expect(screen.getAllByTestId('tip-blocker')).toHaveLength(1);
-    expect(screen.getByTestId('tip-blocker').getAttribute('style')).toMatch(/clip-path:\s*path\(evenodd/i);
+    expect(screen.getByTestId('tip-blocker').getAttribute('style')).not.toMatch(/clip-path/i);
     expect(screen.queryAllByTestId('tip-blur')).toHaveLength(0);
     expect(document.querySelector('[data-tip-overlay]')!.innerHTML).not.toMatch(/backdrop/i);
     expect(screen.getByTestId('tip-card').className).toMatch(/border-\[1\.5px\]/);
@@ -161,6 +162,59 @@ describe('a guide on a settled screen', () => {
     expect(screen.getByTestId('tip-hairline').className).toMatch(/w-\[1\.5px\]/);
     // No fill, no backing: the window is clear (the outline holds one stroked path only).
     expect(screen.getByTestId('tip-outline').children).toHaveLength(0);
+  });
+
+  it('POSITIVE: solid frame at the outline rect in the card colour; the veil hole is exactly the control (mobile "A, solid plate")', async () => {
+    renderGuide(<Host guide="form_medication" targets={MED} />);
+    await card();
+    const frame = screen.getByTestId('tip-frame');
+    expect(frame.className).toMatch(/\bbg-tip-card\b/);
+    expect(frame.className).not.toMatch(/#|rgb|bg-white|bg-\[#/);
+    expect(frame).toHaveStyle({ left: '14px', top: '94px', width: '232px', height: '56px' }); // = the outline rect
+    expect(frame.getAttribute('style')).toMatch(/clip-path/i);
+    // Hole = the stubbed control box (x20 y100 220x44), radius 12 (the field fallback), not the plate.
+    expect(screen.getByTestId('tip-veil').getAttribute('data-hole')).toBe('20,100,220,44,r12');
+    expect(screen.getByTestId('tip-veil').getAttribute('data-veil-path')).toContain('M32 100H228');
+    // The frame's clip leaves the control open (evenodd: outer plate + control, control coordinates relative to the frame).
+    expect(frame.getAttribute('style')).toContain('M18 6H214');
+    // The outline did not move.
+    expect(screen.getByTestId('tip-outline').getAttribute('data-plate')).toBe('14,94,232,56,r18');
+    // The frame sits inside the overlay root and nowhere else.
+    expect(frame.closest('[data-tip-overlay]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-testid="tip-frame"]')).toHaveLength(1);
+  });
+
+  it('POSITIVE: pill and circular targets get a hole radius that matches the control (clamped to half the shorter side)', async () => {
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+      const cs = real(el, pseudo);
+      return new Proxy(cs, {
+        get: (t, k) => (k === 'borderTopLeftRadius' ? '9999px' : Reflect.get(t, k) === undefined ? undefined : typeof Reflect.get(t, k) === 'function' ? (Reflect.get(t, k) as () => unknown).bind(t) : Reflect.get(t, k)),
+      });
+    });
+    renderGuide(<Host guide="form_medication" targets={MED} />);
+    await card();
+    // Pill 220x44 -> 22. Plate radius = 22 + 6 = 28 (concentric), so band and hole stay parallel.
+    expect(screen.getByTestId('tip-veil').getAttribute('data-hole')).toBe('20,100,220,44,r22');
+    expect(screen.getByTestId('tip-outline').getAttribute('data-plate')).toBe('14,94,232,56,r28');
+  });
+
+  it('NEGATIVE: no frame while nothing is drawn (ready false, no target); the frame never takes focus or has a role', async () => {
+    renderGuide(<Host guide="form_medication" targets={MED} ready={false} />);
+    await act(async () => {});
+    expect(screen.queryByTestId('tip-frame')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-tip-overlay]')).toBeNull();
+  });
+
+  it('NEGATIVE: the frame is inert and invisible to assistive tech', async () => {
+    renderGuide(<Host guide="form_medication" targets={MED} />);
+    await card();
+    const frame = screen.getByTestId('tip-frame');
+    expect(frame).toHaveAttribute('aria-hidden', 'true');
+    expect(frame).not.toHaveAttribute('role');
+    expect(frame).not.toHaveAttribute('tabindex');
+    expect(frame.className).toMatch(/pointer-events-none/);
+    expect(frame.children).toHaveLength(0);
   });
 
   it('POSITIVE: Skip tips ends it for good (skipped)', async () => {
@@ -187,28 +241,76 @@ describe('a guide on a settled screen', () => {
     document.removeEventListener('keydown', outer);
   });
 
-  it('POSITIVE: Tab stays inside the lifted control and the card', async () => {
+  it('POSITIVE: Tab (and Shift+Tab) cycle the card buttons only', async () => {
     renderGuide(<Host guide="form_medication" targets={MED} />);
     await card();
-    const seen = new Set<string>();
     for (let i = 0; i < 8; i++) {
-      await userEvent.tab();
+      await userEvent.tab({ shift: i % 2 === 1 });
       const a = document.activeElement as HTMLElement;
-      seen.add(a.getAttribute('data-testid') ?? a.getAttribute('data-tip-target') ?? a.textContent ?? '');
-      expect(a.getAttribute('data-tip-target') === 'med_name' || !!a.closest('[data-tip-card]')).toBe(true);
+      expect(!!a.closest('[data-tip-card]'), `tab ${i}`).toBe(true);
     }
-    expect(seen.has('before')).toBe(false);
   });
 
-  it('POSITIVE: acting on the lifted control performs it, ends the guide as acted and leaves focus on it', async () => {
+  it('NEGATIVE: the highlighted control is never focusable or typeable while a guide shows (focus is pulled back to the card)', async () => {
+    renderGuide(<Host guide="form_medication" targets={MED} />);
+    const c = await card();
+    act(() => screen.getByRole('button', { name: 'med_name' }).focus());
+    expect(c).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByTestId('tip-card')).toBeInTheDocument();
+  });
+
+  // FINAL DECISIONS 1: a guide is not interactive. NEGATIVE tests (falsified: see the report).
+  it('NEGATIVE: a click on the highlighted control does nothing: no action, no advance, no end', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    function Page(): ReactElement {
+      useTipGuide({ guide: 'care_nav', ready: true, ctx: tipContext({ canEdit: true, isSelfCare: false, name: 'R' }) });
+      return (
+        <button type="button" onClick={onClick} {...tipTargetProps('care_tabs')}>
+          care_tabs
+        </button>
+      );
+    }
+    renderGuide(<Page />);
+    await card();
+    await user.click(screen.getByRole('button', { name: 'care_tabs' }));
+    expect(onClick).not.toHaveBeenCalled();
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 1');
+    expect(screen.getByTestId('tip-card')).toBeInTheDocument();
+    expect(Analytics.tipGuideFinished).not.toHaveBeenCalled();
+    expect(useTipsStore.getState().seen.care_nav).toBeUndefined();
+  });
+
+  it('NEGATIVE: typing in the highlighted field does nothing while the guide shows', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Field(): ReactElement {
+      useTipGuide({ guide: 'form_task', ready: true, ctx: tipContext({ canEdit: true, isSelfCare: false, name: 'R' }) });
+      return (
+        <div {...tipTargetProps('task_title', { field: true })}>
+          <input aria-label="t" onChange={onChange} />
+        </div>
+      );
+    }
+    renderGuide(<Field />);
+    await card();
+    await user.type(screen.getByLabelText('t'), 'abc');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('t')).toHaveValue('');
+    expect(screen.getByTestId('tip-card')).toBeInTheDocument();
+  });
+
+  it('POSITIVE: Escape = previous tip, and Skip on the first tip (unchanged)', async () => {
     const user = userEvent.setup();
     renderGuide(<Host guide="form_medication" targets={MED} />);
     await card();
-    await user.click(screen.getByRole('button', { name: 'med_name' }));
-    expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
-    expect(Analytics.tipGuideFinished).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'acted' }));
-    expect(useTipsStore.getState().seen.form_medication).toBe('done');
-    expect(screen.getByRole('button', { name: 'med_name' })).toHaveFocus();
+    await user.click(screen.getByTestId('tip-next'));
+    await user.keyboard('{Escape}');
+    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 3');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument());
+    expect(Analytics.tipGuideFinished).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'skipped' }));
   });
 
   it('NEGATIVE: clicking elsewhere on the page does nothing (the veil is not the control)', async () => {
@@ -271,42 +373,6 @@ describe('Today and the menu bar', () => {
     expect(screen.getByTestId('tip-body')).toHaveTextContent('Tap when you have had this dose.');
   });
 
-  it('NEGATIVE: the standalone navigation guide never starts straight after another guide on the SAME Today visit', async () => {
-    getUser.mockResolvedValue(account({ tips_seen: { today: 'done' } }));
-    const nav: TipTargetId[] = ['tab_care', 'tab_new', 'tab_health', 'tab_ask'];
-    const view = renderGuide(<Host guide="menu_bar" targets={nav} ready={false} />);
-    await waitFor(() => expect(useTipsStore.getState().seen.today).toBe('done'));
-    act(() => useTipsStore.setState({ guideShownThisVisit: true }));
-    view.rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <TipsProvider />
-          <Host guide="menu_bar" targets={nav} ready />
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
-    await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
-  });
-
-  it('NEGATIVE: an account that SKIPPED the Today guide (`today: skipped`) never gets the short navigation guide', async () => {
-    getUser.mockResolvedValue(account({ tips_seen: { today: 'skipped' } }));
-    renderGuide(<Host guide="menu_bar" targets={['tab_care', 'tab_new', 'tab_health', 'tab_ask']} />);
-    await waitFor(() => expect(useTipsStore.getState().seen.today).toBe('skipped'));
-    await new Promise((r) => setTimeout(r, 60));
-    expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
-  });
-
-  it('POSITIVE: an account that already has `today` recorded gets the navigation as its own four-tip guide on the next landing, even in the same session', async () => {
-    getUser.mockResolvedValue(account({ tips_seen: { today: 'done' } }));
-    const nav: TipTargetId[] = ['tab_care', 'tab_new', 'tab_health', 'tab_ask'];
-    renderGuide(<Host guide="menu_bar" targets={nav} />);
-    useTipsStore.setState({ guideEndedThisSession: true, todayVisits: 1 });
-    await card();
-    expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 4');
-    expect(screen.getByTestId('tip-title')).toHaveTextContent('Care');
-  });
-
   it('POSITIVE: Today is ONE guide: next-up action, All of today, Inbox, then the navigation, one counter; Done records BOTH ids once', async () => {
     const user = userEvent.setup();
     const all: TipTargetId[] = ['taken_button', 'all_of_today', 'inbox_bell', 'tab_care', 'tab_new', 'tab_health', 'tab_ask'];
@@ -314,7 +380,7 @@ describe('Today and the menu bar', () => {
     await card();
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 7');
     expect(Analytics.tipGuideStarted).toHaveBeenCalledWith(
-      expect.objectContaining({ guide: 'today', includesMenuBar: true, nextUpKind: 'dose' })
+      expect.objectContaining({ guide: 'today', nextUpKind: 'dose' })
     );
     for (let i = 0; i < 6; i += 1) await user.click(screen.getByTestId('tip-next'));
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('7 of 7');
@@ -400,7 +466,7 @@ describe('reachability and the lifted backing', () => {
     renderGuide(<Host guide="form_medication" targets={MED} />);
     // The dropped tip's successor is measured and settled on its own (about 0.3 s under load).
     await screen.findByTestId('tip-card', undefined, { timeout: 4000 });
-    expect(screen.getByTestId('tip-title')).toHaveTextContent('Time');
+    expect(screen.getByTestId('tip-title')).toHaveTextContent('What time?');
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 2');
     document.elementFromPoint = real;
   });
@@ -450,8 +516,8 @@ describe('reachability and the lifted backing', () => {
     }
     renderGuide(<Field />);
     await card();
-    await userEvent.click(screen.getByTestId('the-input'));
-    expect(Analytics.tipGuideFinished).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'acted' }));
+    expect(screen.getByTestId('tip-title')).toHaveTextContent('Title');
+    expect(screen.getByTestId('tip-card')).toBeInTheDocument();
   });
 
   it('G: the card container shows no focus ring on programmatic focus (its buttons keep theirs)', async () => {
@@ -491,7 +557,6 @@ describe('the Care calendar guide (care_nav)', () => {
   it('POSITIVE: Care starts on its first open even when another guide ended earlier in the same session', async () => {
     const view = renderGuide(<Host guide="care_nav" targets={ALL} ready={false} />);
     await waitFor(() => expect(useTipsStore.getState().supported).toBe(true));
-    act(() => useTipsStore.setState({ guideEndedThisSession: true }));
     view.rerender(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
@@ -543,11 +608,11 @@ describe('when nothing may show', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByTestId('tip-card')).not.toBeInTheDocument();
     const { setTipsEnabled } = await import('../tipsStore');
-    act(() => setTipsEnabled(true, 'settings'));
+    act(() => setTipsEnabled(true));
     await card();
   });
 
-  it('NEGATIVE: never during the required first run (or while its resume is pending)', async () => {
+  it('NEGATIVE: never during the required first run', async () => {
     markFirstRunRequired('circle-1');
     renderGuide(<Host guide="form_medication" targets={MED} />);
     await waitFor(() => expect(useTipsStore.getState().supported).toBe(true));
@@ -590,7 +655,7 @@ describe('when nothing may show', () => {
   });
 
   it('NEGATIVE: the e2e override (cc:tips:force=off) keeps every guide away', async () => {
-    window.localStorage.setItem(FORCE_KEY, 'off');
+    window.localStorage.setItem('cc:tips:force', 'off');
     renderGuide(<Host guide="form_medication" targets={MED} />);
     await waitFor(() => expect(useTipsStore.getState().supported).toBe(true));
     await new Promise((r) => setTimeout(r, 30));

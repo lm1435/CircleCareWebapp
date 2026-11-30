@@ -51,13 +51,7 @@ describe('Today guide: conditions', () => {
   });
 });
 
-describe('navigation (standalone) and Care: conditions', () => {
-  it.each([
-    ['owner / editor', ctx(), ['tab_care', 'tab_new', 'tab_health', 'tab_ask']],
-    ['view-only: no New', ctx({ canEdit: false, canConfirmDose: false }), ['tab_care', 'tab_health', 'tab_ask']],
-  ])('menu_bar, %s', (_n, c, want) => {
-    expect(stepsFor('menu_bar', NAV, c).map((s) => s.target)).toEqual(want);
-  });
+describe('Care: conditions', () => {
   it.each([
     ['all controls', ['care_tabs', 'care_scope', 'care_range', 'care_add', 'care_back'] as TipTargetId[], ctx(), 5],
     ['no Shifts switch', ['care_tabs', 'care_range', 'care_add', 'care_back'] as TipTargetId[], ctx(), 4],
@@ -80,31 +74,46 @@ describe('forms: Reminders row states', () => {
   });
 });
 
-describe('the moved-to-Settings note: boundaries', () => {
+describe('the period-ended note (mode off + a tips_note_until; the server decides how long)', () => {
   const base = {
     supported: true,
-    rowUntil: '2026-12-01T00:00:00Z',
-    noteUntil: '2026-12-06T00:00:00Z',
-    rowShown: true,
-    noteDismissed: false,
+    mode: 'off' as const,
+    noteUntil: '2026-12-06T00:00:00Z' as string | null,
+    noteDismissedFor: null as string | null,
   };
-  const at = (iso: string) => Date.parse(iso);
-  it.each([
-    ['just before the row ends: the row, not the note', '2026-11-30T23:59:59Z', false],
-    ['exactly when the row ends: the note', '2026-12-01T00:00:00Z', true],
-    ['inside the window', '2026-12-03T12:00:00Z', true],
-    ['exactly when the note ends: nothing', '2026-12-06T00:00:00Z', false],
-    ['after: nothing', '2026-12-20T00:00:00Z', false],
-  ])('%s', (_n, now, want) => {
-    expect(tipsNoteVisible({ ...base, now: at(now) })).toBe(want);
+  // A fixed clock inside the note window (the period ended, the note runs to 2026-12-06).
+  const NOW = Date.parse('2026-12-02T00:00:00Z');
+  it('POSITIVE: shown', () => {
+    expect(tipsNoteVisible(base, NOW)).toBe(true);
+  });
+  it('POSITIVE: shown up to the last millisecond of the note window', () => {
+    expect(tipsNoteVisible(base, Date.parse('2026-12-06T00:00:00Z') - 1)).toBe(true);
+  });
+  it('NEGATIVE: the note window is over (the server keeps sending the PAST tips_note_until): gone, like mobile', () => {
+    expect(tipsNoteVisible(base, Date.parse('2026-12-06T00:00:00Z'))).toBe(false);
+    expect(tipsNoteVisible(base, Date.parse('2026-12-20T00:00:00Z'))).toBe(false);
+  });
+  it('NEGATIVE: an unreadable tips_note_until shows nothing', () => {
+    expect(tipsNoteVisible({ ...base, noteUntil: 'nope' }, NOW)).toBe(false);
   });
   it.each([
-    ['no tips_note_until (old backend)', { noteUntil: null }],
+    ['no tips_note_until (the person turned tips off, or ask, or on)', { noteUntil: null }],
     ['tips unsupported (kill switch)', { supported: false }],
-    ['never saw the row in this browser', { rowShown: false }],
-    ['dismissed with Got it', { noteDismissed: true }],
-    ['no row window at all', { rowUntil: null }],
+    ['dismissed with Got it (that note)', { noteDismissedFor: '2026-12-06T00:00:00Z' }],
+    ['mode on (tips are not off)', { mode: 'on' as const }],
+    ['mode ask', { mode: 'ask' as const }],
   ])('NEGATIVE: %s', (_n, over) => {
-    expect(tipsNoteVisible({ ...base, ...over, now: at('2026-12-03T00:00:00Z') })).toBe(false);
+    expect(tipsNoteVisible({ ...base, ...over }, NOW)).toBe(false);
+  });
+  it('POSITIVE: a Got it on an EARLIER period\'s note does not hide the next period\'s note', () => {
+    expect(tipsNoteVisible({ ...base, noteDismissedFor: '2026-10-06T00:00:00Z' }, NOW)).toBe(true);
+  });
+});
+
+describe('rollback server (omits the newer fields): one safe rule', () => {
+  it('NEGATIVE: no tips_note_until = no note, whatever the mode', () => {
+    for (const mode of ['off', 'on', 'ask', null] as const) {
+      expect(tipsNoteVisible({ supported: true, mode, noteUntil: null, noteDismissedFor: null })).toBe(false);
+    }
   });
 });

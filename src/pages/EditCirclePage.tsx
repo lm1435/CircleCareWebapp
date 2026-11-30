@@ -1,13 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { updateCircleSchema } from '@/api/circles';
 import { useCircle } from '@/hooks/useCircle';
 import { useUpdateCircle, useDeleteCircle } from '@/hooks/useCircleAdmin';
+import { useCirclePhoto } from '@/hooks/useCirclePhoto';
+import { CirclePhotoField } from '@/components/circles/CirclePhotoField';
+import { isPermissionDeniedError } from '@/lib/apiErrors';
 import { useAuthStore } from '@/store/authStore';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
+import { parseHue } from '@/lib/avatarHue';
 import { editPatch } from '@/utils/editPatch';
 import { Analytics } from '@/lib/analytics';
+import { AvatarColorPicker } from '@/components/profile/AvatarColorPicker';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { CircleTimezoneCard } from '@/components/circles/CircleTimezoneCard';
 import {
@@ -41,12 +46,17 @@ import {
 // for EditMedicalInfoModal, which shares the comma-separated text ↔ string[]
 // round-trip.
 //
-// Recipient PHOTO upload is intentionally OUT OF SCOPE (signed-URL flow).
+// The recipient PHOTO (owner and manager): add / change / remove through `CirclePhotoField`; the photo rides the
+// photo routes, never the circle PATCH (see api/circlePhoto.ts).
 //
 // Owner gating: every write is gated on circle.owner_id === current user id
 // (the canonical owner check). Non-owners see a read-only notice; the form and
 // danger zone are not rendered for them. The backend enforces owner-only
 // regardless of UI state.
+
+/** Analytics enum for a colour: the palette key, 'hue' for a custom hue, 'none' when cleared. */
+const colorEvent = (value: string | null): string =>
+  value === null ? 'none' : parseHue(value) !== null ? 'hue' : value;
 
 /** Split a comma-separated text field into a trimmed, non-empty string array. */
 export function splitCommaList(text: string): string[] {
@@ -64,9 +74,10 @@ export default function EditCirclePage(): ReactElement {
   const { showToast } = useToast();
   const currentUserId = useAuthStore((s) => s.user?.id);
 
-  const { circle, isLoading, isError, refetch, canEditOwnRecipientDetails, canEdit, viewOnly } =
+  const { circle, isLoading, isError, refetch, canEditOwnRecipientDetails, canEdit, viewOnly, viewerRole } =
     useCircle(circleId);
   const update = useUpdateCircle(circleId);
+  const photo = useCirclePhoto(circleId);
   const remove = useDeleteCircle(circleId);
   const form = useZodForm(updateCircleSchema, ['recipient_name', 'recipient_dob']);
   // See `handleSubmit`: `useZodForm.submit` is synchronous and knows nothing
@@ -77,6 +88,13 @@ export default function EditCirclePage(): ReactElement {
   // Local form state, seeded from the loaded circle on first render with data.
   const [recipientName, setRecipientName] = useState<string | null>(null);
   const [recipientDob, setRecipientDob] = useState<string | null>(null);
+  // Shared recipient colour draft: undefined = untouched, null = back to automatic, else key / `hue:N`.
+  const [colorDraft, setColorDraft] = useState<string | null | undefined>(undefined);
+  // Photo draft: a picked file (previewed through an object URL) or a removal. Saved with the Save button.
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoObjectUrl, setPhotoObjectUrl] = useState<string | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
+  const objectUrlRef = useRef<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmText, setConfirmText] = useState('');
 
@@ -84,7 +102,20 @@ export default function EditCirclePage(): ReactElement {
   // CARE RECIPIENT MODE (1.4.4): the recipient who joined by invite edits ONLY their own name and date of
   // birth. No time zone card, no danger zone. Server flag, fails closed; never on a read-only circle.
   const isRecipientMode = !isOwner && canEditOwnRecipientDetails && canEdit && !viewOnly;
+  // CIRCLE COLOUR: the owner and managers pick the recipient's shared avatar colour. The backend serves
+  // `viewer_role: 'manager'` only while the manager switch is on; never on a read-only circle.
+  // Production may not serve the field yet: `undefined` (absent, not null) = unsupported, so nothing about the colour shows
+  // and the field is never sent.
+  const colorSupported = circle?.recipient_avatar_color !== undefined;
+  const isManager = !isOwner && viewerRole === 'manager' && canEdit && !viewOnly && colorSupported;
   const backTo = `/circles/${circleId}`;
+
+  useEffect(
+    () => () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    },
+    []
+  );
 
   /**
    * Deep link from Home's settings row (`/circles/:id/settings#danger`).
@@ -152,7 +183,7 @@ export default function EditCirclePage(): ReactElement {
   }
 
   // Non-owners cannot edit/delete a circle — show a clear read-only notice.
-  if (!isOwner && !isRecipientMode) {
+  if (!isOwner && !isRecipientMode && !isManager) {
     return (
       <section className="mx-auto max-w-2xl pb-8">
         <PageMasthead
@@ -179,7 +210,134 @@ export default function EditCirclePage(): ReactElement {
   // 2026-11-08; before, the clear could not be sent and the page refused it).
   const seededDob = circle.recipient_dob?.slice(0, 10) ?? '';
   const dobPatch = editPatch(seededDob, dobValue, { isEditing: true });
-  const isDirty = nameValue.trim() !== circle.recipient_name.trim() || dobPatch !== undefined;
+  const savedColor = circle.recipient_avatar_color ?? null;
+  const colorDirty = colorSupported && colorDraft !== undefined && colorDraft !== savedColor;
+  const shownColor = colorDraft !== undefined ? colorDraft : savedColor;
+  const storedPhoto = circle.recipient_photo_url ?? null;
+  const previewUrl = photoObjectUrl ?? (photoRemoved ? null : storedPhoto);
+  // A new photo picked, or the stored one removed (removing when none is stored changes nothing).
+  const photoDirty = photoFile !== null || (photoRemoved && storedPhoto !== null);
+  const busy = update.isPending || photo.isPending;
+  const photoAction: 'added' | 'changed' | 'removed' = photoFile ? (storedPhoto ? 'changed' : 'added') : 'removed';
+  const photoSavedMessage = (): string => t(photoAction === 'removed' ? 'edit.photoRemoved' : 'edit.photoUpdated');
+  const clearPhotoDraft = (): void => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setPhotoFile(null);
+    setPhotoObjectUrl(null);
+    setPhotoRemoved(false);
+  };
+  const pickPhoto = (file: File): void => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    const url = URL.createObjectURL(file);
+    objectUrlRef.current = url;
+    setPhotoFile(file);
+    setPhotoObjectUrl(url);
+    setPhotoRemoved(false);
+  };
+  const removePhoto = (): void => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setPhotoFile(null);
+    setPhotoObjectUrl(null);
+    setPhotoRemoved(true);
+  };
+  /** A refused photo (older backend, lost role): drop the draft so the old photo shows again. */
+  const onPhotoFailed = (error: unknown): void => {
+    if (isPermissionDeniedError(error)) clearPhotoDraft();
+  };
+  // The colour rides the form's Save only for the OWNER; a recipient-manager's colour has its own card and its own Save, so a
+  // colour-only change never enables the name / date-of-birth Save.
+  const isDirty =
+    nameValue.trim() !== circle.recipient_name.trim() ||
+    dobPatch !== undefined ||
+    (isOwner && colorDirty) ||
+    (isOwner && photoDirty);
+  // The owner's colour rides the form's Save; a manager (who sees no other field) saves it on its own.
+  const showForm = isOwner || isRecipientMode;
+  const colorSection = (
+    <div className="flex flex-col gap-3" data-testid="circle-color-section">
+      <div>
+        <h2 className="m-0 text-base font-semibold text-ink">{t('edit.colorTitle')}</h2>
+        <p id="circle-color-helper" className="m-0 text-sm text-ink-3">
+          {t('edit.colorHelper')}
+        </p>
+      </div>
+      {previewUrl ? (
+        <p id="circle-color-photo-note" data-testid="circle-color-photo-note" className="m-0 text-sm text-ink-3">
+          {t('edit.colorShownWithoutPhoto')}
+        </p>
+      ) : null}
+      <AvatarColorPicker
+        value={shownColor}
+        name={circle.recipient_name}
+        previewLabel={t('edit.colorPreview', { name: circle.recipient_name })}
+        groupLabel={t('edit.colorPickerLabel')}
+        groupDescribedBy={previewUrl ? 'circle-color-photo-note' : undefined}
+        busy={busy}
+        onChange={(value) => {
+          if (busy) return;
+          setColorDraft(value === savedColor ? undefined : value);
+        }}
+      />
+      <div>
+        <Button
+          type="button"
+          variant="ghost"
+          data-testid="circle-color-automatic"
+          aria-describedby="circle-color-helper"
+          aria-disabled={busy || shownColor === null ? true : undefined}
+          onClick={() => {
+            if (busy || shownColor === null) return;
+            setColorDraft(savedColor === null ? undefined : null);
+          }}
+        >
+          {t('edit.colorAutomatic')}
+        </Button>
+      </div>
+    </div>
+  );
+
+  /**
+   * The manager's Save: photo and color, nothing else. They travel on different routes (photo upload / delete vs a
+   * one-field PATCH), so they are two requests, AWAITED IN ORDER here (not chained in per-call callbacks: those die
+   * with the page, so leaving mid-upload would drop the color). PARTIAL-FAILURE RULE: the photo goes first. If it
+   * fails the color is NOT sent (nothing changed, both drafts stay for a retry, one error toast). If the photo saved
+   * but the color fails, the photo stays saved (its draft is cleared) and ONE toast says the photo was saved and the
+   * color was not (toasts replace each other, so never two): never a success for both.
+   */
+  const handleManagerSave = async (): Promise<void> => {
+    if (!(colorDirty || photoDirty) || busy || !submitGuard.claim()) return;
+    const next = colorDraft ?? null;
+    const action = photoAction;
+    try {
+      if (photoDirty) {
+        try {
+          await photo.mutateAsync({ file: photoFile });
+        } catch (error) {
+          onPhotoFailed(error);
+          return;
+        }
+        Analytics.circlePhotoChanged({ role: 'manager', action });
+        clearPhotoDraft();
+      }
+      if (!colorDirty) {
+        showToast(photoSavedMessage(), 'success');
+        return;
+      }
+      try {
+        await update.mutateAsync({ recipient_avatar_color: next });
+      } catch {
+        if (photoDirty) showToast(t('edit.photoSavedColorFailed'), 'error');
+        return;
+      }
+      Analytics.circleColorChanged({ color: colorEvent(next), role: 'manager', cleared: next === null });
+      setColorDraft(undefined);
+      showToast(t('edit.savedToast'), 'success');
+    } finally {
+      submitGuard.release();
+    }
+  };
 
   const handleSubmit = (event: FormEvent): void => {
     event.preventDefault();
@@ -189,33 +347,62 @@ export default function EditCirclePage(): ReactElement {
         // utils/editPatch: a new date is sent, a cleared one is `null`, an
         // unchanged one is left out (an empty string would fail the format check).
         ...(dobPatch !== undefined ? { recipient_dob: dobPatch } : {}),
+        // Only an owner's form carries the colour (a care recipient who is no owner cannot set it).
+        ...(isOwner && colorSupported && colorDirty ? { recipient_avatar_color: colorDraft ?? null } : {}),
       },
-      (data) => {
-        // THE SYNCHRONOUS DOUBLE-SUBMIT GUARD. This form had none: `useZodForm`
-        // calls `onValid` synchronously every time it is handed valid values,
-        // and `update.mutate(...)` returns immediately, so two submits in the
-        // SAME tick both fire. The payload is recomputed from the same state,
-        // so today's second PATCH is idempotent; what it costs is a wasted
-        // write and a second "Saved" toast for one edit. "Idempotent" is a
-        // property of this payload, not of the form. Released in `onSettled` —
-        // `mutate` returns immediately, so there is no promise to hold it open.
-        if (update.isPending || !submitGuard.claim()) return;
-        update.mutate(data, {
-          onSuccess: () => {
-            // A DOB saved here (added or changed, never a clear): `dob_added {surface}`, enum only.
-            if (typeof data.recipient_dob === 'string' && data.recipient_dob) {
-              Analytics.dobAdded('edit_circle');
+      async (data) => {
+        // THE SYNCHRONOUS DOUBLE-SUBMIT GUARD. `useZodForm` calls `onValid` synchronously every time it is handed
+        // valid values, so two submits in the SAME tick both reach this line; the second would cost a wasted write
+        // and a second "Saved" toast. Released in `finally` below.
+        if (busy || !submitGuard.claim()) return;
+        // The whole sequence (photo, then the PATCH) is AWAITED here, not chained in per-call callbacks: those die
+        // with the page, so leaving mid-upload would drop the name / date-of-birth / color save.
+        const action = photoAction;
+        try {
+          // The photo first (own routes); if it fails nothing else is sent and every draft stays for a retry.
+          const withPhoto = isOwner && photoDirty;
+          if (withPhoto) {
+            try {
+              await photo.mutateAsync({ file: photoFile });
+            } catch (error) {
+              onPhotoFailed(error);
+              return;
             }
-            // `circle_details_saved`: who saved and which details changed. Enums and booleans only.
-            Analytics.circleDetailsSaved({
-              viewer: isOwner ? 'owner' : 'care_recipient',
-              name_changed: nameValue.trim() !== circle.recipient_name.trim(),
-              dob_changed: dobPatch !== undefined,
+            Analytics.circlePhotoChanged({ role: 'owner', action });
+            clearPhotoDraft();
+          }
+          try {
+            await update.mutateAsync(data);
+          } catch {
+            // The photo is saved but the rest was not: ONE toast says exactly that (it replaces the generic failure one).
+            if (withPhoto) {
+              const colorOnly = colorDirty && nameValue.trim() === circle.recipient_name.trim() && dobPatch === undefined;
+              showToast(t(colorOnly ? 'edit.photoSavedColorFailed' : 'edit.photoSavedDetailsFailed'), 'error');
+            }
+            return;
+          }
+          // A DOB saved here (added or changed, never a clear): `dob_added {surface}`, enum only.
+          if (typeof data.recipient_dob === 'string' && data.recipient_dob) {
+            Analytics.dobAdded('edit_circle');
+          }
+          // `circle_details_saved`: who saved and which details changed. Enums and booleans only.
+          if (isOwner && colorSupported && colorDirty) {
+            Analytics.circleColorChanged({
+              color: colorEvent(colorDraft ?? null),
+              role: 'owner',
+              cleared: colorDraft === null,
             });
-            showToast(t('edit.savedToast'), 'success');
-          },
-          onSettled: submitGuard.release,
-        });
+            setColorDraft(undefined);
+          }
+          Analytics.circleDetailsSaved({
+            viewer: isOwner ? 'owner' : 'care_recipient',
+            name_changed: nameValue.trim() !== circle.recipient_name.trim(),
+            dob_changed: dobPatch !== undefined,
+          });
+          showToast(t('edit.savedToast'), 'success');
+        } finally {
+          submitGuard.release();
+        }
       }
     );
   };
@@ -262,14 +449,30 @@ export default function EditCirclePage(): ReactElement {
         title={t('edit.titleNamed', { name: circle.recipient_name })}
         leading={
           <span className="inline-flex rounded-full ring-4 ring-cream" data-testid="edit-circle-photo">
-            <Avatar size="lg" name={circle.recipient_name} photoUrl={circle.recipient_photo_url} />
+            <Avatar
+              size="lg"
+              name={circle.recipient_name}
+              photoUrl={circle.recipient_photo_url}
+              colorKey={circle.recipient_avatar_color ?? null}
+            />
           </span>
         }
         backTo={backTo}
       />
 
+      {showForm && (
       <Card padding="lg" className="mx-5">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {isOwner && (
+            <CirclePhotoField
+              previewUrl={previewUrl}
+              name={circle.recipient_name}
+              colorKey={shownColor}
+              onPick={pickPhoto}
+              onRemove={removePhoto}
+              disabled={busy}
+            />
+          )}
           <TextField
             id="recipient_name"
             label={t('edit.recipientName')}
@@ -294,21 +497,60 @@ export default function EditCirclePage(): ReactElement {
               form.clearError('recipient_dob');
             }}
           />
-          <div className="mt-2 flex justify-end gap-3">
+          {isOwner && colorSupported && colorSection}
+          {/* STICKY submit row (the Notes composer's convention, NoteComposer.tsx): with the photo row and the
+              colour picker the form is taller than the screen, and a Save you scroll to drags the name / date
+              fields up under the top-band error toast (toast-page-overlap.spec.ts). Pinned, Save is on screen at
+              scroll 0, so the page never scrolls to reach it. 12px above the nav pill (xl: above the floor),
+              4px bottom padding = 16px clear of the root scroll-padding band. */}
+          <div
+            data-testid="edit-circle-footer"
+            className="sticky bottom-[calc(var(--nav-h,64px)+var(--nav-inset,0px)+12px)] z-10 -mx-1 mt-2 flex justify-end gap-3 border-t border-line-2 bg-cream px-1 pt-3 pb-1 xl:bottom-3"
+          >
             <Button type="button" variant="ghost" onClick={handleCancel}>
               {t('edit.cancel')}
             </Button>
             <Button
               type="submit"
               offlineKind="save"
-              loading={update.isPending}
-              disabled={update.isPending || !isDirty}
+              loading={busy}
+              disabled={busy || !isDirty}
             >
-              {update.isPending ? t('edit.saving') : t('edit.save')}
+              {busy ? t('edit.saving') : t('edit.save')}
             </Button>
           </div>
         </form>
       </Card>
+      )}
+
+      {/* A manager sees ONLY the photo and the colour (own Card + own Save); no other field, no zone, no danger zone. */}
+      {!isOwner && isManager && colorSupported && (
+        <Card padding="lg" className={`mx-5${showForm ? ' mt-4' : ''}`}>
+          <div className="mb-4">
+            <CirclePhotoField
+              previewUrl={previewUrl}
+              name={circle.recipient_name}
+              colorKey={shownColor}
+              onPick={pickPhoto}
+              onRemove={removePhoto}
+              disabled={busy}
+            />
+          </div>
+          {colorSection}
+          <div className="sticky bottom-[calc(var(--nav-h,64px)+var(--nav-inset,0px)+12px)] z-10 -mx-1 mt-4 flex justify-end border-t border-line-2 bg-cream px-1 pt-3 pb-1 xl:bottom-3">
+            <Button
+              type="button"
+              data-testid="circle-color-save"
+              offlineKind="save"
+              loading={busy}
+              disabled={busy || !(colorDirty || photoDirty)}
+              onClick={() => void handleManagerSave()}
+            >
+              {busy ? t('edit.saving') : t('edit.save')}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* ── Time zone (circle-timezone spec). Its own Card, saved on pick —
           not part of the name/DOB form, so it never rides that Save. ── */}

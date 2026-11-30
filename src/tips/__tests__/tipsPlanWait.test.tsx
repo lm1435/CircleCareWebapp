@@ -94,25 +94,23 @@ describe('the plan waits for a navigation control whose availability is still re
     await screen.findByTestId('tip-card', undefined, { timeout: 3000 });
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 3');
     expect(useTipsStore.getState().active?.steps.map((s) => s.id)).toContain('tab_ask');
-    expect(useTipsStore.getState().active?.deferNav).toBeUndefined();
   });
 
-  it('NEGATIVE: still unresolved after the bounded wait: the guide plans without Ask and does NOT record menu_bar (the short navigation guide offers it later)', async () => {
+  it('NEGATIVE: still unresolved after the bounded wait: the guide plans without Ask (Today is one guide: Done still writes both ids)', async () => {
     renderApp(<App initial="pending" />);
     await screen.findByTestId('tip-card', undefined, { timeout: PLAN_WAIT_MS + 3000 });
     const steps = useTipsStore.getState().active!.steps.map((s) => s.id);
     expect(steps).not.toContain('tab_ask');
-    expect(useTipsStore.getState().active?.deferNav).toBe(true);
     expect(screen.getByTestId('tip-progress')).toHaveTextContent('1 of 2');
-    // Finish the guide: only `today` is recorded.
+    // Finish the guide: Today writes both ids.
     fireEvent.click(screen.getByTestId('tip-next'));
     fireEvent.click(screen.getByTestId('tip-next'));
     await waitFor(() => expect(useTipsStore.getState().seen.today).toBe('done'));
-    expect(useTipsStore.getState().seen.menu_bar).toBeUndefined();
-    await waitFor(() => expect(patch).toHaveBeenCalledWith({ seen: { today: 'done' } }));
+    expect(useTipsStore.getState().seen.menu_bar).toBe('done');
+    await waitFor(() => expect(patch).toHaveBeenCalledWith({ seen: { today: 'done', menu_bar: 'done' } }));
   });
 
-  it('NEGATIVE: Ask resolved to hidden (no access) is dropped for good, without waiting and without deferring menu_bar', async () => {
+  it('NEGATIVE: Ask resolved to hidden (no access) is dropped for good, without waiting', async () => {
     function Hidden(): ReactElement {
       useTipGuide({ guide: 'today', ready: true, ctx: tipContext({ canEdit: true, isSelfCare: false, name: 'Rosa' }) });
       return (
@@ -124,7 +122,6 @@ describe('the plan waits for a navigation control whose availability is still re
     }
     renderApp(<Hidden />);
     await screen.findByTestId('tip-card');
-    expect(useTipsStore.getState().active?.deferNav).toBeUndefined();
     expect(useTipsStore.getState().active?.steps.map((s) => s.id)).toEqual(['all_of_today']);
   });
 });
@@ -186,7 +183,7 @@ describe('a tip that never gets drawn is skipped after 2.5 s (fake timers)', () 
     act(() => hide());
     await waitFor(() => expect(useTipsStore.getState().active).toBeNull(), { timeout: 6000 });
     expect(useTipsStore.getState().seen.form_medication).toBeUndefined();
-    expect(Analytics.tipGuideInterrupted).toHaveBeenCalledWith({ guide: 'form_medication', atIndex: 1, reason: 'target_lost' });
+    expect(Analytics.tipGuideInterrupted).toHaveBeenCalledWith({ guide: 'form_medication', atIndex: 1, reason: 'target_lost', started: true });
     // No restart loop: long enough for the settle wait and a re-offer, the guide does not come back.
     await new Promise((r) => setTimeout(r, 1500));
     expect(useTipsStore.getState().active).toBeNull();

@@ -98,6 +98,8 @@ import { TimeChips } from './TimeChips';
 import { tipTargetProps } from '@/tips/targets';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
 import { TipsOffer } from '@/tips/TipsOffer';
+import { TipsReplayButton } from '@/tips/TipsReplayButton';
+import type { GuideId } from '@/tips/guides';
 import { PickerTile } from '@/components/ui/PickerTile';
 import { VALUE_TILE_LABEL } from '@/components/ui/ChoiceTileButton';
 import { DisclosureRow } from './DisclosureRow';
@@ -1415,13 +1417,17 @@ function AddEventForm({
   // and both already handle a nameless zone (see `withZone` below).
   const recipientZone = timezone ? getTimezoneLabel(timezone) : '';
   const recipientName = circle?.recipient_name;
-  // TIPS (docs/plans/tips.md): the first time a person adds a medication / appointment / task. Never an edit, never
+  // TIPS (docs/plans/tips-whole-picture.md): the first time a person adds a medication / appointment / task. Never an edit, never
   // the shift task form; on the required first run only as the mode allows (see firstRunForm). The form is the one dialog on screen.
+  const tipGuideId: GuideId =
+    simpleKind === 'medication' ? 'form_medication' : simpleKind === 'appointment' ? 'form_appointment' : 'form_task';
   useTipGuide({
-    guide: simpleKind === 'medication' ? 'form_medication' : simpleKind === 'appointment' ? 'form_appointment' : 'form_task',
+    guide: tipGuideId,
     // The REQUIRED first-run form takes part too (firstRunForm): no marker block there, but only when the mode starts
     // guides by itself (`on`, or `ask` once answered "Show me"); the other first-run steps never run one.
-    ready: !isEditing && !shiftMode && canEdit && (!firstRunMode || firstRunRequired),
+    // An EDIT form never starts a guide by itself (autoStart) but stays registered so "Replay tips" can start it.
+    ready: !shiftMode && canEdit && (!firstRunMode || firstRunRequired),
+    autoStart: !isEditing,
     firstRunForm: firstRunMode && firstRunRequired,
     allowedDialogs: 1,
     ctx: tipContext({ canEdit, isSelfCare: circle?.is_self_care === true, name: recipientName ?? '' }),
@@ -4900,6 +4906,8 @@ function AddEventForm({
         )}
         {/* "Want tips as you go?": only on the REQUIRED first-run form, only in `ask` mode until answered. */}
         {firstRunMode && firstRunRequired ? <TipsOffer surface="first_run" /> : null}
+        {/* "Replay tips" (mode `on`, inside the server window): this form's guide again, from tip 1. Not on the first run. */}
+        {!firstRun && !shiftMode ? <TipsReplayButton surface="form" guide={tipGuideId} className="-ml-4 self-start" /> : null}
         {firstRun && (
           <header className="flex flex-col gap-1.5" data-testid="first-run-form-heading">
             <Eyebrow>

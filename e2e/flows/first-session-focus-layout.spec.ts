@@ -135,13 +135,17 @@ for (const viewport of [
       await expectNotTruncated(title);
       // 64px: a little larger than Home's.
       expect((await box(photo)).width).toBeGreaterThanOrEqual(62);
-      // The form starts right under the row — no big centred avatar in the card.
+      // The form starts right under the row — no big centred avatar in the card. Since 1.4.4 the owner can change the
+      // photo on web too: one compact photo row (small avatar + "Change photo") sits between the title row and the
+      // name field, so the name field is within 120px of that row and within 200px of the title.
       const field = page.locator('#recipient_name');
+      const change = page.getByRole('button', { name: 'Change photo', exact: true });
+      await expect(change).toBeVisible();
       const formTop = (await box(field)).y;
       const titleBottom = (await box(title)).y + (await box(title)).height;
-      expect(formTop - titleBottom).toBeLessThanOrEqual(120);
-      // Web cannot change the recipient photo (platform exception).
-      await expect(page.getByText('Change photo', { exact: true })).toHaveCount(0);
+      const changeBottom = (await box(change)).y + (await box(change)).height;
+      expect(formTop - changeBottom).toBeLessThanOrEqual(120);
+      expect(formTop - titleBottom).toBeLessThanOrEqual(200);
     });
   });
 }

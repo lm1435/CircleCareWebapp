@@ -98,7 +98,22 @@
     "deleteConfirmWarning": "Cette action est irréversible.",
     "deleteConfirmPrompt": "Saisissez {{keyword}} pour confirmer",
     "deleteConfirmKeyword": "SUPPRIMER",
-    "deletedToast": "Cercle supprimé."
+    "deletedToast": "Cercle supprimé.",
+    "colorTitle": "Couleur du cercle",
+    "colorHelper": "Toutes les personnes du cercle la voient.",
+    "colorAutomatic": "Utiliser la couleur automatique",
+    "colorPreview": "Comment {{name}} apparaît pour tout le monde",
+    "colorPickerLabel": "Choisir la couleur du cercle",
+    "photoAndColorTitle": "Photo et couleur",
+    "colorShownWithoutPhoto": "La couleur s’affiche lorsqu’il n’y a pas de photo.",
+    "photoChange": "Changer la photo",
+    "photoRemove": "Supprimer la photo",
+    "photoTypeError": "Choisissez une image JPEG, PNG ou WebP.",
+    "photoSizeError": "La photo est trop volumineuse. Elle doit faire moins de {{size}}. Choisissez une image plus petite.",
+    "photoUpdated": "Photo mise à jour",
+    "photoRemoved": "Photo supprimée",
+    "photoSavedColorFailed": "Photo enregistrée. La couleur n’a pas été enregistrée.",
+    "photoSavedDetailsFailed": "Photo enregistrée. Les autres modifications n’ont pas été enregistrées."
   },
   "validation": {
     "invalid": "Vérifiez cette valeur.",

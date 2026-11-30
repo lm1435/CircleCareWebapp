@@ -10,8 +10,13 @@
  * fails for this viewer, is dropped and the "n of m" count adjusts; no tips left = the guide does not start
  * and is not marked.
  */
-export const GUIDE_IDS = ['form_medication', 'form_appointment', 'form_task', 'today', 'menu_bar', 'care_nav'] as const;
+export const GUIDE_IDS = ['form_medication', 'form_appointment', 'form_task', 'today', 'care_nav'] as const;
 export type GuideId = (typeof GUIDE_IDS)[number];
+/**
+ * The keys of the account's `tips_seen` map. `menu_bar` is no guide any more (the navigation tips are part of Today's guide), but
+ * finishing or skipping Today still writes it next to `today`, so the server data stays uniform for older builds.
+ */
+export const SEEN_KEYS = [...GUIDE_IDS, 'menu_bar'] as const;
 
 /** Every control a tip can point at. A screen registers the ones it owns (useTipTarget). */
 export type TipTargetId =
@@ -27,7 +32,6 @@ export type TipTargetId =
   | 'next_up_appointment'
   | 'all_of_today'
   | 'inbox_bell'
-  | 'tab_today'
   | 'tab_care'
   | 'tab_new'
   | 'tab_health'
@@ -64,13 +68,15 @@ export interface TipDef {
   titleKey: string;
   bodyKey: string;
   bodySelfKey?: string;
+  /** Copy for the same control while the calendar is in Shifts mode (`data-tip-state="shifts"` on the target). */
+  bodyShiftsKey?: string;
 }
 
 const remindersTip: TipDef = {
   id: 'reminders',
   target: 'reminders_row',
   reminders: true,
-  titleKey: 'tips.reminders.title',
+  titleKey: 'calendar:addEvent.reminders.section',
   bodyKey: 'tips.reminders.body',
 };
 
@@ -97,24 +103,24 @@ export const GUIDES: Record<GuideId, GuideDef> = {
   form_medication: {
     id: 'form_medication',
     tips: [
-      { id: 'med_name', target: 'med_name', titleKey: 'tips.medName.title', bodyKey: 'tips.medName.body' },
-      { id: 'med_time', target: 'med_time', titleKey: 'tips.medTime.title', bodyKey: 'tips.medTime.body' },
+      { id: 'med_name', target: 'med_name', titleKey: 'calendar:addEvent.fields.medicationName', bodyKey: 'tips.medName.body' },
+      { id: 'med_time', target: 'med_time', titleKey: 'calendar:addEvent.simple.whatTime', bodyKey: 'tips.medTime.body' },
       remindersTip,
     ],
   },
   form_appointment: {
     id: 'form_appointment',
     tips: [
-      { id: 'appt_title', target: 'appt_title', titleKey: 'tips.apptTitle.title', bodyKey: 'tips.apptTitle.body' },
-      { id: 'appt_when', target: 'appt_when', titleKey: 'tips.apptWhen.title', bodyKey: 'tips.apptWhen.body' },
+      { id: 'appt_title', target: 'appt_title', titleKey: 'calendar:addEvent.fields.title', bodyKey: 'tips.apptTitle.body' },
+      { id: 'appt_when', target: 'appt_when', titleKey: 'calendar:addEvent.simple.when', bodyKey: 'tips.apptWhen.body' },
       remindersTip,
     ],
   },
   form_task: {
     id: 'form_task',
     tips: [
-      { id: 'task_title', target: 'task_title', titleKey: 'tips.taskTitle.title', bodyKey: 'tips.taskTitle.body' },
-      { id: 'task_when', target: 'task_when', titleKey: 'tips.taskWhen.title', bodyKey: 'tips.taskWhen.body' },
+      { id: 'task_title', target: 'task_title', titleKey: 'calendar:addEvent.fields.title', bodyKey: 'tips.taskTitle.body' },
+      { id: 'task_when', target: 'task_when', titleKey: 'calendar:addEvent.simple.when', bodyKey: 'tips.taskWhen.body' },
       remindersTip,
     ],
   },
@@ -148,12 +154,6 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       ...NAV_TIPS,
     ],
   },
-  // The navigation on its own: for an account that already has `today` recorded but not `menu_bar` (it saw the old
-  // Today guide). Starts the next time it lands on Today, never straight after another guide on the same visit.
-  menu_bar: {
-    id: 'menu_bar',
-    tips: NAV_TIPS,
-  },
   // Care > Calendar (owner 2026-11-28: the navigation is not being simplified; show people how to use it).
   care_nav: {
     id: 'care_nav',
@@ -161,15 +161,17 @@ export const GUIDES: Record<GuideId, GuideDef> = {
       { id: 'care_tabs', target: 'care_tabs', titleKey: 'tips.careTabs.title', bodyKey: 'tips.careTabs.body' },
       { id: 'care_scope', target: 'care_scope', titleKey: 'tips.careScope.title', bodyKey: 'tips.careScope.body' },
       { id: 'care_range', target: 'care_range', titleKey: 'tips.careRange.title', bodyKey: 'tips.careRange.body' },
-      { id: 'care_add', target: 'care_add', requires: ['canEdit'], titleKey: 'tips.careAdd.title', bodyKey: 'tips.careAdd.body' },
+      // The same control in both calendar modes: in Shifts it adds a shift (`data-tip-state="shifts"` picks the body).
+      { id: 'care_add', target: 'care_add', requires: ['canEdit'], titleKey: 'tips.careAdd.title', bodyKey: 'tips.careAdd.body', bodyShiftsKey: 'tips.careAdd.bodyShifts' },
       // WEB DIFFERENCE: the header control is a circle switcher (it lists the circles and "All circles"), not a back arrow to Today.
       { id: 'care_back', target: 'care_back', titleKey: 'tips.careCircles.title', bodyKey: 'tips.careCircles.body' },
     ],
   },
 };
 
-export function isGuideId(v: unknown): v is GuideId {
-  return typeof v === 'string' && (GUIDE_IDS as readonly string[]).includes(v);
+/** A key of the `tips_seen` map (a guide id, or `menu_bar`). */
+export function isSeenKey(v: unknown): v is (typeof SEEN_KEYS)[number] {
+  return typeof v === 'string' && (SEEN_KEYS as readonly string[]).includes(v);
 }
 
 /** The tips of a guide this viewer may see (role rules only; target presence is checked by the provider). */
@@ -178,50 +180,32 @@ export function tipsForRole(guide: GuideId, ctx: Pick<TipContext, TipRule>): Tip
 }
 
 /** The copy keys + interpolation for one tip (self-care circles read "you"). */
-export function tipCopyKeys(tip: TipDef, ctx: Pick<TipContext, 'isSelfCare' | 'name'>, state?: 'no_time' | null): {
+export function tipCopyKeys(tip: TipDef, ctx: Pick<TipContext, 'isSelfCare' | 'name'>, state?: 'no_time' | 'shifts' | null): {
   titleKey: string;
   bodyKey: string;
   params: { name: string };
 } {
   // The Reminders row in its "off, pick a time" state: say what to do about it.
   if (tip.reminders && state === 'no_time') return { titleKey: tip.titleKey, bodyKey: 'tips.reminders.bodyNoTime', params: { name: ctx.name } };
+  if (state === 'shifts' && tip.bodyShiftsKey) return { titleKey: tip.titleKey, bodyKey: tip.bodyShiftsKey, params: { name: ctx.name } };
   const self = ctx.isSelfCare === true && !!tip.bodySelfKey;
   return { titleKey: tip.titleKey, bodyKey: self ? (tip.bodySelfKey as string) : tip.bodyKey, params: { name: ctx.name } };
 }
 
-/** Does a tip belong to the navigation part of the Today guide? */
 /**
  * Do the card's two buttons fit one row? A rough width estimate (labels at the small button size) against the card's
  * inner width; when they do not (long labels, a 320px card, 200% zoom) the card stacks them: primary on top, Back below.
  */
-export function cardButtonsStacked(cardWidth: number, primaryLabel: string, backLabel: string | null): boolean {
+export function cardButtonsStacked(cardWidth: number, primaryLabel: string, backLabel: string | null, fontScale = 1): boolean {
   if (cardWidth < 260) return true;
   if (!backLabel) return false;
-  const needed = (primaryLabel.length + backLabel.length) * 9 + 2 * 40 + 16;
+  // Labels and the two buttons' padding all grow with the browser's default font size.
+  const needed = ((primaryLabel.length + backLabel.length) * 9 + 2 * 40 + 16) * Math.max(1, fontScale);
   return needed > cardWidth - 32;
-}
-
-export function isNavTip(tip: Pick<TipDef, 'id'>): boolean {
-  return tip.id.startsWith('tab_');
 }
 
 /** Which first next-up action a Today guide opened with (analytics `next_up_kind`). */
 export function nextUpKindOf(steps: readonly Pick<TipDef, 'target'>[]): 'dose' | 'task' | 'appointment' | 'none' {
   const first = steps[0]?.target;
   return first === 'taken_button' ? 'dose' : first === 'next_up_task' ? 'task' : first === 'next_up_appointment' ? 'appointment' : 'none';
-}
-
-/**
- * Today's guide is "pending" on the person's FIRST Today visit (and while any Today-hosted guide is showing): the
- * coaching cards wait for it (utils/coaching `tipGuide`). From the second visit on the cards are never held back.
- */
-export function tipsPendingOnToday(p: {
-  supported: boolean;
-  enabled: boolean;
-  seen: Record<string, string>;
-  todayVisits: number;
-  activeGuide: GuideId | null;
-}): boolean {
-  if (p.activeGuide === 'today' || p.activeGuide === 'menu_bar') return true;
-  return p.supported && p.enabled && !p.seen.today && p.todayVisits <= 1;
 }

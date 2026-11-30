@@ -50,7 +50,7 @@ export interface HeroProps {
    */
   canEditCircleSettings?: boolean;
   /** Who is pressing the gear (analytics enum `viewer`). Default owner. */
-  circleSettingsViewer?: 'owner' | 'care_recipient';
+  circleSettingsViewer?: 'owner' | 'manager' | 'care_recipient';
 }
 
 export function Hero({

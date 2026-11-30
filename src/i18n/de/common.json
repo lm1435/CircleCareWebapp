@@ -314,45 +314,39 @@
     "loading": "Tipp wird geladen",
     "switch": {
       "label": "Tipps",
-      "hint": "Kurze Hinweise unterwegs"
+      "hint": "Kurze Hinweise auf jeder Seite, 14 Tage lang."
     },
-    "moved": {
-      "title": "Die Tipps finden Sie jetzt in den Einstellungen.",
+    "note": {
+      "title": "Die Tipps sind aus. Schalten Sie sie in den Einstellungen wieder ein.",
       "open": "Einstellungen öffnen",
       "gotIt": "Verstanden"
     },
+    "replay": "Tipps erneut ansehen",
     "offer": {
       "title": "Möchten Sie Tipps unterwegs?",
       "show": "Zeigen Sie mir",
       "no": "Nein, danke"
     },
     "medName": {
-      "title": "Name des Medikaments",
       "body": "Geben Sie hier den Namen ein."
     },
     "medTime": {
-      "title": "Uhrzeit",
       "body": "Wählen Sie, wann es eingenommen wird."
     },
     "reminders": {
-      "title": "Erinnerungen",
       "body": "Zeigt, wer wann erinnert wird.",
       "bodyNoTime": "Wählen Sie eine Uhrzeit, um Erinnerungen einzuschalten."
     },
     "apptTitle": {
-      "title": "Termin",
       "body": "Geben Sie ein, worum es geht, oder wählen Sie unten eine Vorlage."
     },
     "apptWhen": {
-      "title": "Wann",
       "body": "Wählen Sie Tag und Uhrzeit."
     },
     "taskTitle": {
-      "title": "Aufgabe",
       "body": "Geben Sie ein, was zu tun ist."
     },
     "taskWhen": {
-      "title": "Wann",
       "body": "Wählen Sie den Tag, an dem sie fällig ist."
     },
     "taken": {
@@ -404,7 +398,8 @@
     },
     "careAdd": {
       "title": "Hinzufügen",
-      "body": "Fügen Sie dem Kalender etwas hinzu."
+      "body": "Fügen Sie dem Kalender etwas hinzu.",
+      "bodyShifts": "Fügen Sie dem Kalender eine Schicht hinzu."
     },
     "careCircles": {
       "title": "Kreise",

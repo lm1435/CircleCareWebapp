@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE_IDS, GUIDES, tipCopyKeys, tipsForRole, type TipTargetId } from '../guides';
 import { SUPPORTED_LOCALES } from '@/i18n/locales';
 
-// THE REGISTRY PARITY. The list below is the one in docs/plans/tips.md ("The tips" table) and mobile's
+// THE REGISTRY PARITY. The list below is the one in docs/plans/tips-whole-picture.md ("The tips" table) and mobile's
 // mobile/src/tips/guides.ts. If the web registry drifts (an id, the order, a target, a role rule) this fails.
 const PLAN: Record<string, { target: TipTargetId; requires?: string[] }[]> = {
   form_medication: [{ target: 'med_name' }, { target: 'med_time' }, { target: 'reminders_row' }],
@@ -23,12 +23,6 @@ const PLAN: Record<string, { target: TipTargetId; requires?: string[] }[]> = {
     { target: 'tab_health' },
     { target: 'tab_ask' },
   ],
-  menu_bar: [
-    { target: 'tab_care' },
-    { target: 'tab_new', requires: ['canEdit'] },
-    { target: 'tab_health' },
-    { target: 'tab_ask' },
-  ],
   care_nav: [
     { target: 'care_tabs' },
     { target: 'care_scope' },
@@ -40,7 +34,7 @@ const PLAN: Record<string, { target: TipTargetId; requires?: string[] }[]> = {
 
 describe('tips registry parity with the plan', () => {
   it('POSITIVE: same guide ids in the same order', () => {
-    expect([...GUIDE_IDS]).toEqual(['form_medication', 'form_appointment', 'form_task', 'today', 'menu_bar', 'care_nav']);
+    expect([...GUIDE_IDS]).toEqual(['form_medication', 'form_appointment', 'form_task', 'today', 'care_nav']);
     expect(Object.keys(GUIDES)).toEqual(Object.keys(PLAN));
   });
 
@@ -81,7 +75,7 @@ describe('tips registry parity with the plan', () => {
           }
         }
       }
-      for (const key of ['tips.next', 'tips.done', 'tips.skip', 'tips.progress', 'tips.a11y.card', 'tips.switch.label', 'tips.switch.hint']) {
+      for (const key of ['tips.next', 'tips.done', 'tips.skip', 'tips.progress', 'tips.a11y.card', 'tips.switch.label', 'tips.switch.hint', 'tips.replay']) {
         expect(typeof get(dirs[loc], key), `${loc}:${key}`).toBe('string');
       }
     }
@@ -108,7 +102,7 @@ describe('tips registry parity with the plan', () => {
           all.includes(`tipTargetProps('${id}',`) ||
           all.includes(`tip: '${id}'`) ||
           all.includes(`tip="${id}"`) ||
-          all.includes(`tipTarget: shiftsMode ? undefined : '${id}'`),
+          all.includes(`tipTarget: '${id}'`),
         `target ${id} is not wired`
       ).toBe(true);
     }
@@ -130,7 +124,6 @@ describe('tips registry parity with the plan', () => {
       'tab_health',
       'tab_ask',
     ]);
-    expect(tipsForRole('menu_bar', { canEdit: false, canConfirmDose: false }).map((t) => t.target)).not.toContain('tab_new');
   });
 
   it('POSITIVE: self-care circles read in the second person; others name the person', () => {
@@ -147,7 +140,7 @@ describe('the Reminders tip in the "off, pick a time" state', () => {
   const remindersTip = GUIDES.form_appointment.tips.at(-1)!;
   it('POSITIVE: the no-time state says to pick a time (title unchanged)', () => {
     const k = tipCopyKeys(remindersTip, { isSelfCare: false, name: 'Rosa' }, 'no_time');
-    expect(k.titleKey).toBe('tips.reminders.title');
+    expect(k.titleKey).toBe('calendar:addEvent.reminders.section');
     expect(k.bodyKey).toBe('tips.reminders.bodyNoTime');
   });
   it('NEGATIVE: any other state, and any other tip, keeps its normal body', () => {
@@ -159,6 +152,33 @@ describe('the Reminders tip in the "off, pick a time" state', () => {
     for (const l of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
       const json = JSON.parse(readFileSync(resolve(__dirname, `../../i18n/${l}/common.json`), 'utf8'));
       expect(json.tips.reminders.bodyNoTime, l).toMatch(/\.$/);
+    }
+  });
+});
+
+describe('copy of the final model (owner 2026-11-29, decision 7)', () => {
+  const addTip = GUIDES.care_nav.tips.find((t) => t.id === 'care_add')!;
+  it('POSITIVE: the Care Add tip says it adds a shift when the calendar is in Shifts mode, in every locale', () => {
+    expect(tipCopyKeys(addTip, { isSelfCare: false, name: 'R' }, 'shifts').bodyKey).toBe('tips.careAdd.bodyShifts');
+    for (const l of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      const json = JSON.parse(readFileSync(resolve(__dirname, `../../i18n/${l}/common.json`), 'utf8'));
+      expect(json.tips.careAdd.bodyShifts, l).toBeTruthy();
+      expect(json.tips.careAdd.bodyShifts, l).not.toBe(json.tips.careAdd.body);
+    }
+  });
+  it('NEGATIVE: Schedule mode (and every other tip) keeps its normal body', () => {
+    expect(tipCopyKeys(addTip, { isSelfCare: false, name: 'R' }, null).bodyKey).toBe('tips.careAdd.body');
+    const other = GUIDES.care_nav.tips[0];
+    expect(tipCopyKeys(other, { isSelfCare: false, name: 'R' }, 'shifts').bodyKey).toBe(other.bodyKey);
+  });
+  it('POSITIVE: form tip titles are the field labels (the same translation keys the form uses)', () => {
+    const form = readFileSync(resolve(__dirname, '../../components/calendar/AddEventModal.tsx'), 'utf8');
+    const titles = new Map(
+      [GUIDES.form_medication, GUIDES.form_appointment, GUIDES.form_task].flatMap((g) => g.tips.map((t) => [t.id, t.titleKey] as const))
+    );
+    for (const id of ['med_name', 'med_time', 'appt_title', 'appt_when', 'task_title', 'task_when']) {
+      const key = String(titles.get(id)).replace('calendar:', '');
+      expect(form.includes(`t('${key}')`), `${id} -> ${key}`).toBe(true);
     }
   });
 });

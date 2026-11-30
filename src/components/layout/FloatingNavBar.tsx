@@ -157,7 +157,6 @@ export function FloatingNavBar({
         icon="today-outline"
         iconActive="today"
         label={t('nav.home')}
-        tip="tab_today"
         onTap={() => trackMainTap('today', pathname)}
       />
       <TabCell

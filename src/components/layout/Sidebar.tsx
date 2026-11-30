@@ -45,7 +45,6 @@ const GROUPS: readonly NavGroup[] = [
         segment: '',
         labelKey: 'nav.home',
         icon: 'today-outline',
-        tip: 'tab_today',
       },
     ],
   },

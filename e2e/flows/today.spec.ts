@@ -375,11 +375,15 @@ test.describe('Today: coaching (never more than one element)', () => {
     expect(await coachingCount(page)).toBe(1);
 
     await card.getByRole('button', { name: "That's all of them" }).click();
-    // Never answered by a second card in the same breath; the invite step shows when Today is opened again,
-    // and "Not now" hides it (the dose hint then shows once).
-    await expect(card).toHaveCount(0);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(card).toHaveAttribute('data-step', 'invite', { timeout: 30_000 });
+    // "That's all of them" COMPLETES the step (owner 2026-11-30): the card moves straight on to the invite step,
+    // no reload; focus moves to its title. "Not now" then hides it (the dose hint then shows once).
+    await expect(card).toHaveAttribute('data-step', 'invite');
+    await expect(card).toContainText(/Next step · 4 of 4/);
+    await expect(page.locator('#next-step-title')).toBeFocused();
+    await expect(page.getByTestId('dose-hint')).toHaveCount(0);
+    // The card ignores clicks for 600 ms after the swap (double-click guard, unit-tested in NextStepCard.moreMeds);
+    // past it a deliberate "Not now" works.
+    await page.waitForTimeout(800);
     await card.getByRole('button', { name: 'Not now' }).click();
     await expect(card).toHaveCount(0);
     const hint = page.getByTestId('dose-hint');

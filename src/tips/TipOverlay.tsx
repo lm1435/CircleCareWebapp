@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui';
 import { cardButtonsStacked, tipCopyKeys } from './guides';
 import { computeTipPlacement } from './placement';
-import { computePlate, cornerRadii, hairlineX, veilPath } from './plate';
+import { computePlate, cornerRadii, hairlineX, roundedRectPath, veilPath, type Plate } from './plate';
 import { useTipsStore, announceTip, dropCurrentTip, dropUnfindableFrom, finishGuide, nextTip, prevTip } from './tipsStore';
+import { TIP_CHROME_TEXT, rootFontScale, useLargeText } from './textScale';
 import { getActiveCtx } from './tipsRuntime';
 import { useTipTarget } from './useTipTarget';
 
@@ -13,17 +14,22 @@ import { useTipTarget } from './useTipTarget';
  * LOOK B, "paper card" (docs/mocks-144/first-item-required/06-tips-paper-card.png), drawn in a portal.
  *
  * HOW THE LIFT WORKS: the page is faded (no blur) by ONE tint layer with a rounded cut-out (the plate: the control's box
- * plus an even 6px margin, radius = the control's own radius + margin). The control itself is never moved, re-parented or re-styled, so it keeps
- * its place, its stacking, its focus and its real click handler; a click on it simply passes through the hole.
+ * plus an even 6px margin, radius = the control's own radius + margin). The control itself is never moved, re-parented or
+ * re-styled. It is only SHOWN: a guide is not interactive (owner 2026-11-29), so a full-viewport blocker covers the hole too
+ * and the capture-phase guard below swallows pointer, key and input events that do not belong to the card.
  * Around the hole: a 1.5px ink outline, a 1.5px ink hairline down to the card, and the card with the same 1.5px ink border.
  *
  * THEMING: tint = the page colour at 90%, outline, hairline AND card border = the one ink colour at 1.5px, card =
  * the `tip-card` token (white in light; in dark one step lighter than the card surface). Forced colours: the veil goes opaque Canvas, the outline and
  * card use system colours, so the card and the target outline still show.
  *
- * KEYBOARD: while a tip is up, Tab cycles the lifted control (and its inner controls) and the card's buttons
- * (Next, Back, Skip) only; Escape is the previous tip, or Skip on the first; focus lands on the card (announced "Tip, 1 of 3") and returns afterwards.
- * Clicking (or typing in) the lifted control performs it and ends the guide as `acted`.
+ * KEYBOARD: while a tip is up the page (#root) is `aria-hidden` and the card is a modal dialog (`inert` was tried and refused: it
+ * breaks the hit test that proves a control is drawn); Tab cycles the card's buttons (Back, Next/Done, Skip) only. The guard
+ * keeps the page out of reach: focus that lands outside goes to the card (to the
+ * focus holder while no card is drawn; never `blur()`, which sent it to <body> and made a Modal under the veil fight back),
+ * and keys and input aimed outside the card are swallowed, except Cmd/Ctrl/Alt combinations and F-keys (browser and
+ * assistive shortcuts). Escape is the PREVIOUS tip, or Skip on the first tip (unchanged from before).
+ * Focus lands on the card (announced "Tip, 1 of 3") and returns afterwards. Outcomes: done, skipped, or interrupted (unmarked).
  */
 
 const FOCUSABLE =
@@ -35,6 +41,10 @@ const TINT = 'fixed bg-bg/90 motion-safe:animate-fade-in forced-colors:bg-[Canva
 
 /** How long a tip's control may take to be found, scrolled into view and settled before it is skipped. */
 const TARGET_WAIT_MS = 2500;
+/** The counter / Skip tips row above the text (one 44px touch target tall). */
+const TOP_ROW_PX = 44;
+/** Hole radius for a control that reports none (never a sharp corner that lets the page peek through the band). */
+const FRAME_FALLBACK_RADIUS = 4;
 
 export function TipOverlay(): ReactElement | null {
   const { t } = useTranslation('common');
@@ -47,23 +57,61 @@ export function TipOverlay(): ReactElement | null {
   const cardBodyRef = useRef<HTMLDivElement>(null);
   const cardButtonsRef = useRef<HTMLDivElement>(null);
   const [cardHeight, setCardHeight] = useState(160);
+  const largeText = useLargeText();
+  // Measured fallback: the estimate said the buttons share a row, but they do not fit (long label, odd font). Per tip.
+  const [forceStack, setForceStack] = useState('');
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const endedActedRef = useRef(false);
-  const modeRef = useRef<'below' | 'above' | 'edge-top' | 'edge-bottom'>('below');
+  // The one always-mounted focus holder inside the overlay: focus rests here while no card is drawn (between tips, while a
+  // target is being scrolled to), so it never falls to <body> where the dialog under the veil would pull it back.
+  const holderRef = useRef<HTMLDivElement>(null);
+  const drawnRef = useRef(false);
+  // The guide the person replayed (a ref: it must survive the render in which `active` becomes null).
+  const replayOfRef = useRef<string | null>(null);
+  replayOfRef.current = active?.replay ? active.guide : (active ? null : replayOfRef.current);
 
-  // Remember where focus was when the guide opened; give it back when it ends (not after `acted`: focus is
-  // on the control the person just used).
+  // Remember where focus was when the guide opened; give it back when it ends.
   useEffect(() => {
     returnFocusRef.current =
       document.activeElement instanceof HTMLElement && document.activeElement !== document.body
         ? document.activeElement
         : null;
-    endedActedRef.current = false;
     return () => {
       const back = returnFocusRef.current;
-      if (!endedActedRef.current && back && back.isConnected) back.focus({ preventScroll: true });
+      if (back && back.isConnected) {
+        back.focus({ preventScroll: true });
+        return;
+      }
+      // A guide started by "Replay tips": that button was removed while the guide ran and is rendered anew once it ends.
+      const replayed = replayOfRef.current;
+      if (replayed) {
+        window.setTimeout(() => {
+          const ae = document.activeElement;
+          if (ae && ae !== document.body) return;
+          document.querySelector<HTMLElement>(`[data-replay-guide="${replayed}"]`)?.focus({ preventScroll: true });
+        }, 0);
+      }
     };
   }, []);
+
+  // While a tip shows the page is hidden from assistive technology (`aria-hidden` on #root) and the card is `aria-modal`: the
+  // card is the only thing a screen reader reaches. NOT `inert`: it makes `elementFromPoint` skip the page, so the reachability
+  // check that decides whether a control is drawn over would fail for every tip. Pointer and keyboard stay with the guard below.
+  useEffect(() => {
+    const page = document.getElementById('root');
+    if (!page) return undefined;
+    const had = page.getAttribute('aria-hidden');
+    page.setAttribute('aria-hidden', 'true');
+    return () => {
+      if (had === null) page.removeAttribute('aria-hidden');
+      else page.setAttribute('aria-hidden', had);
+    };
+  }, []);
+
+  // No card drawn (between tips): focus waits on the holder, never on <body>.
+  useEffect(() => {
+    if (drawnRef.current) return;
+    if (!document.activeElement?.closest?.('[data-tip-overlay]')) holderRef.current?.focus({ preventScroll: true });
+  });
 
   // Focus the card on every tip so a screen reader announces its label.
   useEffect(() => {
@@ -84,6 +132,7 @@ export function TipOverlay(): ReactElement | null {
   // Nothing waits silently: a target that is still not drawn after this long (absent, never laid out, never settling)
   // is skipped and the count adjusts. A tip that needs a scroll draws within about a second; one that does not, at once.
   const drawn = !!(rect && settled && reachable);
+  drawnRef.current = drawn;
   useEffect(() => {
     if (!stepKey || drawn) return;
     // Never drawn for this step: a timeout; drawn before and gone now (the item was completed elsewhere): target lost.
@@ -103,14 +152,35 @@ export function TipOverlay(): ReactElement | null {
     // The card's NATURAL height (its text uncut + its buttons + the 2px border), not the height it was squeezed to.
     const body = cardBodyRef.current;
     const buttons = cardButtonsRef.current;
-    const h = body && buttons ? body.scrollHeight + buttons.offsetHeight + 2 : cardRef.current?.offsetHeight;
+    const h = body && buttons ? TOP_ROW_PX + body.scrollHeight + buttons.offsetHeight + 2 : cardRef.current?.offsetHeight;
     if (h && Math.abs(h - cardHeight) > 1) setCardHeight(h);
+    // Side by side but wider than the card: stack them for this tip (full width, primary on top).
+    if (buttons && !buttons.className.includes('flex-col') && buttons.scrollWidth > buttons.clientWidth + 1 && forceStack !== stepKey) {
+      setForceStack(stepKey);
+    }
   });
 
-  // Keyboard: Escape = Skip; Tab trapped in the lifted control + card; typing/clicking in the control = acted.
+  // The guard. Escape = previous tip (Skip on the first); Tab cycles the card only; anything aimed outside the card
+  // (the highlighted control and the page behind) is swallowed, so a click or key on it does nothing: no action, no advance,
+  // no end. The listeners are in the capture phase on `document`, so they run before the app's own handlers.
   useEffect(() => {
     if (!active) return;
+    const inOverlay = (target: EventTarget | null): boolean => {
+      const node = target instanceof Node ? (target instanceof Element ? target : target.parentElement) : null;
+      return !!node?.closest('[data-tip-overlay]');
+    };
+    // Browser and assistive shortcuts are never ours to swallow: Cmd/Ctrl/Alt combinations (reload, zoom, find, screen
+    // reader commands) and the function keys go through untouched.
+    const isShortcut = (e: Event): boolean =>
+      e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.altKey || /^F\d{1,2}$/.test(e.key));
+    const swallow = (e: Event): void => {
+      if (inOverlay(e.target) || isShortcut(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (isShortcut(e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -119,42 +189,38 @@ export function TipOverlay(): ReactElement | null {
         else finishGuide('skipped');
         return;
       }
-      if (e.key !== 'Tab') return;
-      const card = cardRef.current;
-      if (!card) return;
-      const inCard = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE));
-      const inTarget = el
-        ? (el.matches(FOCUSABLE) ? [el] : []).concat(Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)))
-        : [];
-      const cardFirst = modeRef.current === 'above' || modeRef.current === 'edge-top';
-      const order = cardFirst ? [...inCard, ...inTarget] : [...inTarget, ...inCard];
-      if (order.length === 0) return;
+      if (e.key !== 'Tab') {
+        swallow(e);
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
+      const card = cardRef.current;
+      if (!card) return; // between tips: nothing to focus, and nothing behind the veil may take focus
+      const order = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (order.length === 0) return;
       const idx = order.indexOf(document.activeElement as HTMLElement);
       const next = e.shiftKey
         ? order[idx <= 0 ? order.length - 1 : idx - 1]
         : order[idx < 0 || idx >= order.length - 1 ? 0 : idx + 1];
       next.focus();
     };
-    const onActed = (e: Event): void => {
-      const target = e.target as Node | null;
-      if (el && target && el.contains(target)) {
-        endedActedRef.current = true;
-        finishGuide('acted');
-      }
+    // Focus that lands outside the overlay (a script, the app) is pulled back to the card, or to the holder while no card is
+    // drawn. Never `blur()`: that sends focus to <body>, where a dialog under the veil pulls it back, and the two would loop.
+    const onFocusIn = (e: FocusEvent): void => {
+      if (inOverlay(e.target)) return;
+      (cardRef.current ?? holderRef.current)?.focus({ preventScroll: true });
     };
+    const blocked = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'touchstart', 'touchend', 'keyup', 'keypress', 'beforeinput', 'input'];
     document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('click', onActed, true);
-    document.addEventListener('input', onActed, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    blocked.forEach((type) => document.addEventListener(type, swallow, true));
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
-      document.removeEventListener('click', onActed, true);
-      document.removeEventListener('input', onActed, true);
+      document.removeEventListener('focusin', onFocusIn, true);
+      blocked.forEach((type) => document.removeEventListener(type, swallow, true));
     };
-    // The placement mode is read through modeRef so the listener is attached once per guide.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active !== null, el]);
+  }, [active !== null]);
 
   // THE PLATE (tips/plate.ts): one rounded shape around the control; the card is placed against it.
   const geo = rect ? computePlate({ rect, radius, viewport, extraBottom }) : null;
@@ -167,7 +233,6 @@ export function TipOverlay(): ReactElement | null {
           cardHeight,
         })
       : null;
-  modeRef.current = placement?.mode ?? 'below';
 
   if (!active || !step) return null;
   // Between tips (the next control is being scrolled into view, measured or checked) the overlay NEVER drops: the same
@@ -175,6 +240,7 @@ export function TipOverlay(): ReactElement | null {
   if (!rect || !geo || !placement || !settled || !reachable) {
     return createPortal(
       <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide} data-tip-waiting="">
+        <div ref={holderRef} tabIndex={-1} data-tip-focus-holder="" className="outline-none" />
         {/* Between tips assistive technology hears something short instead of silence. */}
         <p role="status" aria-live="polite" className="sr-only">
           {t('tips.loading')}
@@ -187,28 +253,37 @@ export function TipOverlay(): ReactElement | null {
   }
 
   const ctx = getActiveCtx();
-  const keys = tipCopyKeys(step, ctx, el?.getAttribute('data-tip-state') === 'no_time' ? 'no_time' : null);
+  const tipState = el?.getAttribute('data-tip-state');
+  const keys = tipCopyKeys(step, ctx, tipState === 'no_time' || tipState === 'shifts' ? tipState : null);
   const total = active.steps.length;
   const index = active.index + 1;
   const last = active.index >= total - 1;
 
-  const { plate } = geo;
+  const { plate, control } = geo;
+  // MATCHES MOBILE ("A, solid plate"): the veil's hole is exactly the control (its own radius; a small one when it has none, so
+  // no page corner peeks through). The band between the control and the outline is drawn as a card-coloured frame.
+  const hole: Plate = { ...control, radius: control.radius > 0 ? control.radius : FRAME_FALLBACK_RADIUS };
+  const bandPath = `path(evenodd, '${roundedRectPath({ ...plate, x: 0, y: 0 })}${roundedRectPath({ ...hole, x: hole.x - plate.x, y: hole.y - plate.y })}')`;
   const cardWidth = Math.min(360, viewport.width - 32);
+  const stacked =
+    forceStack === stepKey ||
+    largeText ||
+    cardButtonsStacked(cardWidth, last ? t('tips.done') : t('tips.next'), active.index > 0 ? t('tips.back') : null, rootFontScale());
   const center = rect.x + rect.width / 2;
   const cardLeft = Math.round(Math.min(Math.max(center - cardWidth / 2, 16), viewport.width - 16 - cardWidth));
   // The hairline starts at the plate's edge, centred on the control (never on a corner curve).
   const hairX = hairlineX(plate, center);
-  // The click blocker: one invisible full-viewport layer whose hit area is the viewport MINUS the rounded window
-  // (clip-path also clips hit-testing), so a click inside the window reaches the control and a click anywhere else,
-  // the four corner slivers included, is swallowed.
-  const blockerClip = `path(evenodd, '${veilPath(viewport, plate)}')`;
+  // The veil keeps its rounded window, but the click blocker is the WHOLE viewport: the highlighted control is inert too.
+  const blockerClip = `path(evenodd, '${veilPath(viewport, hole)}')`;
 
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[60]" data-tip-overlay data-tip-guide={active.guide} data-tip-target-id={step.target}>
+      <div ref={holderRef} tabIndex={-1} data-tip-focus-holder="" className="outline-none" />
       <div
         className={TINT}
         data-testid="tip-veil"
-        data-veil-path={veilPath(viewport, plate)}
+        data-veil-path={veilPath(viewport, hole)}
+        data-hole={`${hole.x},${hole.y},${hole.width},${hole.height},r${hole.radius}`}
         style={{
           left: 0,
           top: 0,
@@ -223,9 +298,16 @@ export function TipOverlay(): ReactElement | null {
         aria-hidden="true"
         data-testid="tip-blocker"
         className="pointer-events-auto fixed left-0 top-0"
-        style={{ width: viewport.width, height: viewport.height, clipPath: blockerClip, WebkitClipPath: blockerClip }}
+        style={{ width: viewport.width, height: viewport.height }}
       />
-      {/* The window's ink outline, exactly on the rounded rectangle. No fill: the page shows through unchanged. */}
+      {/* The solid band: card colour from the outline in to the control's own edge; the control area stays open (clip-path). */}
+      <div
+        aria-hidden="true"
+        data-testid="tip-frame"
+        className="pointer-events-none fixed bg-tip-card forced-colors:bg-[Canvas]"
+        style={{ left: plate.x, top: plate.y, width: plate.width, height: plate.height, clipPath: bandPath, WebkitClipPath: bandPath }}
+      />
+      {/* The window's ink outline, exactly on the rounded rectangle. No fill of its own: the band behind it is the frame. */}
       <div
         aria-hidden="true"
         data-testid="tip-outline"
@@ -243,21 +325,28 @@ export function TipOverlay(): ReactElement | null {
       )}
       <div
         ref={cardRef}
-        role="region"
+        role="dialog"
+        aria-modal="true"
         tabIndex={-1}
         data-tip-card
         data-testid="tip-card"
         aria-label={t('tips.a11y.card', { index, total })}
-        className="pointer-events-auto fixed flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-ink bg-tip-card shadow-md outline-none! focus-visible:outline-none! forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] motion-safe:animate-fade-in"
+        className="pointer-events-auto fixed grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-2xl border-[1.5px] border-ink bg-tip-card shadow-md outline-none! focus-visible:outline-none! forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] motion-safe:animate-fade-in"
         style={{ left: cardLeft, top: placement.top, width: cardWidth, maxHeight: placement.maxHeight }}
       >
+        {/* Counter top-left, Skip tips top-right: ONE row (a grid, so a long "Skip tips" never lands on the counter or the
+            title), the same size class as Back and the primary button; Skip is the quieter colour. DOM order stays
+            counter, text, primary, Back, Skip (keyboard order). */}
+        <p
+          className={`col-start-1 row-start-1 m-0 flex min-h-[44px] items-center pl-4 pr-2 pt-1 text-ink-3 ${TIP_CHROME_TEXT}`}
+          data-testid="tip-progress"
+        >
+          {t('tips.progress', { index, total })}
+        </p>
         {/* The text scrolls inside the card when the screen is too short (200% zoom, large text); the buttons below it
             never scroll away. */}
-        <div ref={cardBodyRef} className="min-h-0 overflow-y-auto px-4 pb-1 pt-4" data-testid="tip-card-body">
-          <p className="m-0 pr-24 text-sm text-ink-3" data-testid="tip-progress">
-            {t('tips.progress', { index, total })}
-          </p>
-          <p className="m-0 mt-1 text-lg font-semibold text-ink" data-testid="tip-title">
+        <div ref={cardBodyRef} className="col-span-2 row-start-2 min-h-0 overflow-y-auto px-4 pb-1" data-testid="tip-card-body">
+          <p className="m-0 text-lg font-semibold text-ink" data-testid="tip-title">
             {t(keys.titleKey)}
           </p>
           <p className="m-0 mt-1 text-md text-ink-2" data-testid="tip-body">
@@ -266,14 +355,14 @@ export function TipOverlay(): ReactElement | null {
         </div>
         {/* Bottom row: Back far left (none on the first tip), the primary far right and never moving. DOM order is the
             keyboard order: primary, Back, then Skip (last in the DOM, drawn top right). Too narrow to share a row
-            (200% zoom): stacked, primary on top at full width, Back below; Skip stays top right. */}
+            (200% zoom, large text): stacked full width, primary on top, Back below; Skip stays top right. */}
         <div
           ref={cardButtonsRef}
-          className={`flex shrink-0 gap-4 px-4 pb-4 pt-3 ${
-            cardButtonsStacked(cardWidth, last ? t('tips.done') : t('tips.next'), active.index > 0 ? t('tips.back') : null) ? 'flex-col items-stretch' : 'flex-row-reverse items-center justify-between'
+          className={`col-span-2 row-start-3 flex shrink-0 gap-4 px-4 pb-4 pt-3 ${
+            stacked ? 'flex-col items-stretch' : 'flex-row-reverse items-center justify-between'
           }`}
         >
-          <Button size="sm" variant="primary" onClick={() => nextTip()} data-testid="tip-next" className="min-h-[44px]">
+          <Button size="sm" variant="primary" onClick={() => nextTip()} data-testid="tip-next" className={`min-h-[44px] ${TIP_CHROME_TEXT} ${stacked ? 'w-full' : ''}`}>
             {last ? t('tips.done') : t('tips.next')}
           </Button>
           {active.index > 0 ? (
@@ -283,7 +372,7 @@ export function TipOverlay(): ReactElement | null {
               tone="neutral"
               onClick={() => prevTip()}
               data-testid="tip-back"
-              className="min-h-[44px] text-ink-2"
+              className={`min-h-[44px] text-ink-2 ${TIP_CHROME_TEXT} ${stacked ? 'w-full' : ''}`}
             >
               {t('tips.back')}
             </Button>
@@ -296,7 +385,7 @@ export function TipOverlay(): ReactElement | null {
             tone="neutral"
             onClick={() => finishGuide('skipped')}
             data-testid="tip-skip"
-            className="absolute right-2 top-1 min-h-[44px] text-ink-2"
+            className={`col-start-2 row-start-1 min-h-[44px] self-center font-normal text-ink-3 ${TIP_CHROME_TEXT}`}
           >
             {t('tips.skip')}
           </Button>

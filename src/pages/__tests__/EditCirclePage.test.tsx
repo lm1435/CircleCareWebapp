@@ -27,10 +27,17 @@ vi.mock('@/hooks/useCircle', () => ({
 vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
 
 const updateMutate = vi.fn();
+// `mutateAsync` over the same `mutate` mock: onSuccess resolves, onError rejects, onSettled resolves a mock that only settles.
+const asAsync = (mutate: (v: unknown, o: { onSuccess?: () => void; onError?: (e: unknown) => void; onSettled?: () => void }) => void) =>
+  (v: unknown) => new Promise<void>((res, rej) => mutate(v, { onSuccess: () => res(), onError: (e) => rej(e), onSettled: () => res() }));
 const deleteMutate = vi.fn();
 vi.mock('@/hooks/useCircleAdmin', () => ({
-  useUpdateCircle: () => ({ mutate: updateMutate, isPending: false }),
+  useUpdateCircle: () => ({ mutate: updateMutate, mutateAsync: asAsync(updateMutate), isPending: false }),
   useDeleteCircle: () => ({ mutate: deleteMutate, isPending: false }),
+}));
+
+vi.mock('@/hooks/useCirclePhoto', () => ({
+  useCirclePhoto: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const showToast = vi.fn();
@@ -136,8 +143,8 @@ describe('EditCirclePage', () => {
     expect(
       screen.getByLabelText(/Care recipient name/).closest('form')?.parentElement
     ).not.toContainElement(photo);
-    // Web cannot change the recipient photo, so it offers no "Change photo".
-    expect(screen.queryByText('Change photo')).not.toBeInTheDocument();
+    // The owner can change the recipient photo here (mobile parity): "Change photo" lives in the form.
+    expect(screen.getByTestId('circle-photo-change')).toHaveTextContent('Change photo');
   });
 
   it('renders the form for the owner and saves name + DOB', async () => {
@@ -441,7 +448,9 @@ describe('EditCirclePage: care recipient mode (1.4.4)', () => {
     // The mutation has not answered yet: no event until it succeeds.
     expect(saved).not.toHaveBeenCalled();
     (updateMutate.mock.calls[0][1] as { onSuccess: () => void }).onSuccess();
-    expect(saved.mock.calls).toEqual([[{ viewer: 'care_recipient', name_changed: false, dob_changed: true }]]);
+    await waitFor(() =>
+      expect(saved.mock.calls).toEqual([[{ viewer: 'care_recipient', name_changed: false, dob_changed: true }]])
+    );
     saved.mockRestore();
   });
 
@@ -454,7 +463,9 @@ describe('EditCirclePage: care recipient mode (1.4.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(updateMutate).toHaveBeenCalledTimes(1));
     (updateMutate.mock.calls[0][1] as { onSuccess: () => void }).onSuccess();
-    expect(saved.mock.calls).toEqual([[{ viewer: 'owner', name_changed: true, dob_changed: false }]]);
+    await waitFor(() =>
+      expect(saved.mock.calls).toEqual([[{ viewer: 'owner', name_changed: true, dob_changed: false }]])
+    );
     saved.mockRestore();
   });
 

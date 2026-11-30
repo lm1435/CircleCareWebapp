@@ -222,8 +222,9 @@ export function Avatar({
   bordered = false,
   className,
 }: AvatarProps): ReactElement {
-  const [imageFailed, setImageFailed] = useState(false);
-  const showImage = Boolean(photoUrl) && !imageFailed;
+  // The URL that failed, not a flag: a new photo URL (re-picked, re-signed) is tried again.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = Boolean(photoUrl) && failedUrl !== photoUrl;
 
   const ring = bordered ? ' ring-2 ring-cream' : '';
   const base = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full${ring}`;
@@ -238,7 +239,7 @@ export function Avatar({
           src={photoUrl ?? undefined}
           alt={name ?? ''}
           loading="lazy"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedUrl(photoUrl ?? null)}
           className="h-full w-full object-cover"
         />
       </span>

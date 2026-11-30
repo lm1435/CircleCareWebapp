@@ -2,7 +2,7 @@
  * RETURN TO WHERE THEY WERE. A guide scrolls the page or the dialog panel to bring each control into view. When it
  * ends (Done, Skip tips, Escape, an interruption) and the person stays on the same screen, the scroll positions
  * recorded when it STARTED are put back (smoothly unless `prefers-reduced-motion`; the add form returns to the
- * top). NOT when the person used the lifted control (`acted`), and not after navigation (the page is another one).
+ * top). Not after an interruption or navigation (the page is another one): only Done and Skip tips put it back.
  *
  * Lives in the tips layer so every host gets it. Positions are kept in module state only while a guide runs.
  */

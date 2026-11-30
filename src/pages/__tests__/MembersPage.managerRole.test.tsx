@@ -71,6 +71,9 @@ const useCircleResult: {
   isLoading: boolean;
   isError: boolean;
   refetch: () => void;
+  canEdit?: boolean;
+  viewOnly?: boolean;
+  viewerRole?: 'owner' | 'manager' | 'member';
 } = {
   circle: undefined,
   members: [],
@@ -158,6 +161,9 @@ beforeEach(() => {
   currentUserId = 'u-owner';
   useCircleResult.circle = undefined;
   useCircleResult.members = [];
+  useCircleResult.canEdit = undefined;
+  useCircleResult.viewOnly = undefined;
+  useCircleResult.viewerRole = undefined;
 });
 
 
@@ -451,5 +457,46 @@ describe('MembersPage — invite manager hint (on "Invitation sent")', () => {
     await openInvite();
     await send();
     expect(screen.queryByText(HINT)).toBeNull();
+  });
+});
+
+describe('MembersPage: manager-only "Photo and color" row (mobile twin care-team-circle-color-row)', () => {
+  const asViewer = (role: 'owner' | 'manager' | 'member', over: Partial<CircleDetail> = {}, extra: { viewOnly?: boolean; canEdit?: boolean } = {}) => {
+    currentUserId = role === 'owner' ? 'u-owner' : role === 'manager' ? 'u-mgr' : 'u1';
+    setCircle(roster(), { ...(role === 'manager' ? MANAGER : role === 'member' ? MEMBER : OWNER_ON), recipient_avatar_color: null, ...over });
+    useCircleResult.viewerRole = role;
+    useCircleResult.canEdit = extra.canEdit ?? true;
+    useCircleResult.viewOnly = extra.viewOnly ?? false;
+  };
+
+  it('POSITIVE a manager on a backend that serves the colour (null counts) sees the row; it opens the circle settings', async () => {
+    asViewer('manager');
+    renderPage();
+    const row = screen.getByTestId('care-team-circle-color-row');
+    expect(row).toHaveTextContent('Photo and color');
+    expect(row.getAttribute('href')).toBe('/circles/c1/settings');
+  });
+
+  it('NEGATIVE the owner, a plain member, a view-only manager and a read-only circle do not see it', () => {
+    for (const [role, extra] of [['owner', {}], ['member', {}], ['manager', { viewOnly: true }], ['manager', { canEdit: false }]] as const) {
+      asViewer(role, {}, extra);
+      const v = render(
+        <MemoryRouter initialEntries={['/circles/c1/members']}>
+          <Routes>
+            <Route path="/circles/:circleId/members" element={<MembersPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+      expect(screen.queryByTestId('care-team-circle-color-row'), `${role} ${JSON.stringify(extra)}`).not.toBeInTheDocument();
+      v.unmount();
+    }
+  });
+
+  it('NEGATIVE a backend without the field (undefined, not null): no row even for a manager', () => {
+    asViewer('manager');
+    const detail = useCircleResult.circle as unknown as Record<string, unknown>;
+    delete detail.recipient_avatar_color;
+    renderPage();
+    expect(screen.queryByTestId('care-team-circle-color-row')).not.toBeInTheDocument();
   });
 });

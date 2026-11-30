@@ -5,7 +5,7 @@ import { clampRadius, FIELD_RADIUS, GROUP_MAX_RADIUS, parseRadiusPx } from './pl
 
 export interface TipTargetState {
   el: HTMLElement | null;
-  /** Viewport coordinates; null = the control is not on screen right now (the guide pauses). */
+  /** Viewport coordinates; null = the control is not on screen right now (the overlay waits, then drops the tip). */
   rect: Rect | null;
   /** The control's own computed border radius in px (pill buttons report a large one; clamped to half the shorter side). */
   radius: number;

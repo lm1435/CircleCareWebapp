@@ -6,7 +6,7 @@
  * long single-column page, unchanged in behaviour. Same ids and order as the mobile
  * twin, mobile/src/screens/profile/settingsSections.ts.
  *
- * Tips (docs/plans/tips.md) is a web+mobile Preferences row; the web shows it only when the backend supports tips.
+ * Tips (docs/plans/tips-whole-picture.md) is a web+mobile Preferences row; the web shows it only when the backend supports tips.
  *
  * Web differences: "My circles" and "Help & support" link to the existing `/circles`
  * and `/help` pages instead of a settings page of their own, and Language gets a page

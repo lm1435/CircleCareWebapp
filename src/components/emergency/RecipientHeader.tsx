@@ -29,6 +29,8 @@ function formatDob(dob: string, locale: string): string | null {
 export interface RecipientHeaderProps {
   name: string;
   photoUrl?: string | null;
+  /** The circle's shared recipient colour (key or `hue:N`); null/undefined = the name hash. */
+  colorKey?: string | null;
   /** Date-only `YYYY-MM-DD` string, or null when not on file. */
   dob?: string | null;
   /**
@@ -61,6 +63,7 @@ function formatConditions(conditions: string[] | string | null | undefined): str
 export function RecipientHeader({
   name,
   photoUrl,
+  colorKey,
   dob,
   conditions,
   onAddDob,
@@ -72,7 +75,7 @@ export function RecipientHeader({
   return (
     <Card padding="lg" className="print-card flex flex-col gap-4">
       <div className="flex items-center gap-4">
-        <Avatar name={name} photoUrl={photoUrl} size="lg" />
+        <Avatar name={name} photoUrl={photoUrl} colorKey={colorKey ?? null} size="lg" />
         <div className="min-w-0">
           <Text variant="h2" as="h2">
             {name}

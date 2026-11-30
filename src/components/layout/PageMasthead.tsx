@@ -46,6 +46,8 @@ export interface MastheadAction {
   offlineKind?: OfflineWriteKind;
   /** Tips: the guide control this action is (both renderings carry it; the laid-out one is found). */
   tipTarget?: TipTargetId;
+  /** Tips: a state the tip's copy reads (`data-tip-state`), e.g. the Care Add control while the calendar is in Shifts mode. */
+  tipState?: 'shifts';
 }
 
 /** `onClick` + offline props for one action (see `MastheadAction.offlineKind`). */
@@ -230,6 +232,7 @@ export function PageMasthead({
               aria-busy={rightAction.busy || undefined}
               title={rightAction.title}
               {...(rightAction.tipTarget ? tipTargetProps(rightAction.tipTarget) : {})}
+              {...(rightAction.tipState ? { 'data-tip-state': rightAction.tipState } : {})}
               className="xl:hidden"
             />
           )}
@@ -302,6 +305,7 @@ export function PageMasthead({
                 size="sm"
                 {...guard(rightAction)}
                 {...(rightAction.tipTarget ? tipTargetProps(rightAction.tipTarget) : {})}
+              {...(rightAction.tipState ? { 'data-tip-state': rightAction.tipState } : {})}
                 leftIcon={<Icon name={rightAction.name} size="row" />}
                 disabled={rightAction.disabled}
                 loading={rightAction.busy}

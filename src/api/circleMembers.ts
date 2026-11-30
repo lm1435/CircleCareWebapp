@@ -152,6 +152,8 @@ export interface CircleDetail {
   name: string;
   recipient_name: string;
   recipient_photo_url: string | null;
+  /** Shared recipient avatar colour (key or `hue:N`). Optional: an older backend omits it (= null). */
+  recipient_avatar_color?: string | null;
   recipient_dob: string | null;
   // Backend stores this as an array of condition strings (circles route:
   // recipient_conditions = z.array(z.string())), NOT a free-text string.

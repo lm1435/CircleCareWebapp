@@ -98,7 +98,22 @@
     "deleteConfirmWarning": "Questa azione non può essere annullata.",
     "deleteConfirmPrompt": "Digita {{keyword}} per confermare",
     "deleteConfirmKeyword": "ELIMINA",
-    "deletedToast": "Cerchia eliminata."
+    "deletedToast": "Cerchia eliminata.",
+    "colorTitle": "Colore della cerchia",
+    "colorHelper": "Tutte le persone della cerchia lo vedono.",
+    "colorAutomatic": "Usa il colore automatico",
+    "colorPreview": "Come appare {{name}} a tutti",
+    "colorPickerLabel": "Scegli il colore della cerchia",
+    "photoAndColorTitle": "Foto e colore",
+    "colorShownWithoutPhoto": "Il colore viene mostrato quando non c'è una foto.",
+    "photoChange": "Cambia foto",
+    "photoRemove": "Rimuovi foto",
+    "photoTypeError": "Scegli un'immagine JPEG, PNG o WebP.",
+    "photoSizeError": "La foto è troppo grande. Deve essere inferiore a {{size}}. Scegli un’immagine più piccola.",
+    "photoUpdated": "Foto aggiornata",
+    "photoRemoved": "Foto rimossa",
+    "photoSavedColorFailed": "Foto salvata. Il colore non è stato salvato.",
+    "photoSavedDetailsFailed": "Foto salvata. Le altre modifiche non sono state salvate."
   },
   "validation": {
     "invalid": "Controlla questo valore.",

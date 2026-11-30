@@ -13,8 +13,6 @@ import type { APIRequestContext } from '@playwright/test';
  * account's progress in the database and then switches tips on through the real route.
  */
 
-export const GUIDE_ORDER = ['form_medication', 'form_appointment', 'form_task', 'today', 'menu_bar', 'care_nav'] as const;
-
 /** Clear this account's tip progress and set the switch to `enabled` (default on), then confirm through the API. */
 export async function resetTips(
   request: APIRequestContext,
@@ -69,7 +67,7 @@ export async function waitForGuide(page: Page, guide: string, timeout = 20_000):
  * control inside it was empty / invisible (the dark-theme Notifications bug on mobile). Checks the control is laid out, drawn
  * (visible, not transparent), inside the outline, and that the element under its centre is the control or part of it.
  */
-export async function expectControlVisibleInWindow(page: Page): Promise<void> {
+async function expectControlVisibleInWindow(page: Page): Promise<void> {
   const overlay = page.locator('[data-tip-overlay][data-tip-target-id]');
   const id = await overlay.getAttribute('data-tip-target-id');
   expect(id, 'the overlay names its target').toBeTruthy();

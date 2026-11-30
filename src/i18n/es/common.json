@@ -314,45 +314,39 @@
     "loading": "Cargando consejo",
     "switch": {
       "label": "Consejos",
-      "hint": "Breves indicaciones sobre la marcha"
+      "hint": "Breves indicaciones en cada página durante 14 días."
     },
-    "moved": {
-      "title": "Los consejos ahora están en Ajustes.",
+    "note": {
+      "title": "Los consejos están desactivados. Vuelve a activarlos en Ajustes.",
       "open": "Abrir Ajustes",
       "gotIt": "Entendido"
     },
+    "replay": "Ver los consejos otra vez",
     "offer": {
       "title": "¿Quieres consejos sobre la marcha?",
       "show": "Muéstrame",
       "no": "No, gracias"
     },
     "medName": {
-      "title": "Nombre del medicamento",
       "body": "Escribe el nombre aquí."
     },
     "medTime": {
-      "title": "Hora",
       "body": "Elige a qué hora se toma."
     },
     "reminders": {
-      "title": "Recordatorios",
       "body": "Muestra a quién se le recuerda y cuándo.",
       "bodyNoTime": "Elige una hora para activar los recordatorios."
     },
     "apptTitle": {
-      "title": "Cita",
       "body": "Escribe de qué se trata, o elige una abajo."
     },
     "apptWhen": {
-      "title": "Cuándo",
       "body": "Elige el día y la hora."
     },
     "taskTitle": {
-      "title": "Tarea",
       "body": "Escribe lo que hay que hacer."
     },
     "taskWhen": {
-      "title": "Cuándo",
       "body": "Elige el día en que vence."
     },
     "taken": {
@@ -404,7 +398,8 @@
     },
     "careAdd": {
       "title": "Agregar",
-      "body": "Agrega algo al calendario."
+      "body": "Agrega algo al calendario.",
+      "bodyShifts": "Agrega un turno al calendario."
     },
     "careCircles": {
       "title": "Círculos",

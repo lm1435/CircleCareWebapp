@@ -66,7 +66,6 @@ import { isDoseConfirmable } from '@/utils/timezone';
 import { TipsRow } from '@/tips/TipsRow';
 import { AppFirstPanel } from '@/components/appFirst/AppFirstPanel';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
-import { countTodayVisit, useTipsStore } from '@/tips/tipsStore';
 
 interface FirstRunLocationState {
   firstRun?: boolean;
@@ -146,6 +145,7 @@ export default function OverviewPage(): ReactElement {
     isOwner,
     canManageMembers,
     canEditOwnRecipientDetails,
+    viewerRole,
   } = useCircle(circleId);
   const isRecipient = members.some((m) => m.is_care_recipient && m.id === currentUserId);
   const recipientName = circle?.recipient_name ?? '';
@@ -376,14 +376,13 @@ export default function OverviewPage(): ReactElement {
       : null;
   const doseHintAvailable = firstDose !== null && !doseHintGone && !hasSeenDoseHint();
 
-  // TIPS (docs/plans/tips.md). Today's guide runs on the first eligible visit, the menu-bar guide on a later one
-  // (never the same visit). A guide outranks the coaching elements below on its first visit only; while one is up
+  // TIPS (docs/plans/tips-whole-picture.md). Today's ONE guide (it includes the menu-bar tips) auto-plays on the first eligible visit only
+  // (afterwards only "Replay tips"). A guide outranks the coaching elements below on its first visit only; while one is up
   // they wait (`holding`). Targets: Taken / All of today (NextUp), the bell (Header), the navigation (AppLayout).
   const ready = nextUp.settled && nextStep.status !== 'unknown' && doseAlerts.settled && !!circle;
   const canWrite = canEdit && viewOnly !== true;
-  const tipsTodaySeen = useTipsStore((st) => st.seen.today !== undefined);
   const tipsHold = useTipGuide({
-    guide: tipsTodaySeen ? 'menu_bar' : 'today',
+    guide: 'today',
     ready: ready && firstRun === null && !showAddMed && !shiftsTeaserOpen,
     ctx: tipContext({
       canEdit: canWrite,
@@ -392,14 +391,6 @@ export default function OverviewPage(): ReactElement {
       name: recipientName,
     }),
   });
-  // One counted Today visit per mount, once Today has settled (the menu-bar guide waits for a later visit).
-  const visitCounted = useRef(false);
-  useEffect(() => {
-    if (!ready || visitCounted.current) return;
-    visitCounted.current = true;
-    countTodayVisit();
-  }, [ready]);
-
   // ONE coaching element at a time. Priority: next-step > shifts > dose hint. Nothing while the
   // next step is still unknown: a lower card drawn first was swapped for the next-step card
   // under the pointer once it loaded (e2e today-shifts-nudge, ~3 in 10 runs).
@@ -473,8 +464,17 @@ export default function OverviewPage(): ReactElement {
           isSelfCare={viewerIsRecipient}
           recipientTimezone={timezone}
           circleId={circleId}
-          canEditCircleSettings={(isOwner || canEditOwnRecipientDetails) && canEdit && !viewOnly}
-          circleSettingsViewer={isOwner ? 'owner' : 'care_recipient'}
+          canEditCircleSettings={
+            // A manager's only circle setting is the shared colour: no gear while the backend lacks the field.
+            (isOwner ||
+              (viewerRole === 'manager' && circle?.recipient_avatar_color !== undefined) ||
+              canEditOwnRecipientDetails) &&
+            canEdit &&
+            !viewOnly
+          }
+          circleSettingsViewer={
+            isOwner ? 'owner' : viewerRole === 'manager' ? 'manager' : 'care_recipient'
+          }
         />
       )}
 

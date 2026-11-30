@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
-// Tips events (docs/plans/tips.md "Analytics") and the `tips_enabled` boolean the coordinator asked for on the
+// Tips events (docs/plans/tips-whole-picture.md "Analytics") and the `tips_enabled` boolean the coordinator asked for on the
 // funnel events that measure the effect of tips. Same names and props as mobile. Enums, counts and booleans ONLY.
 
 const capture = vi.fn();
@@ -50,18 +50,16 @@ afterEach(() => {
 const lastProps = (event: string) => capture.mock.calls.filter((c) => c[0] === event).at(-1)?.[1];
 
 describe('tips events', () => {
-  it('POSITIVE: the four events fire with exactly their documented properties', async () => {
+  it('POSITIVE: the tips events fire with exactly their documented properties', async () => {
     const { A } = await load();
     A.tipGuideStarted({ guide: 'today' });
     A.tipShown({ guide: 'today', index: 2 });
-    A.tipShown({ guide: 'form_task', index: 3, remindersState: 'n_a' });
-    A.tipGuideFinished({ guide: 'menu_bar', outcome: 'acted', lastIndex: 2, tipCount: 5 });
+    A.tipGuideFinished({ guide: 'today', outcome: 'skipped', lastIndex: 2, tipCount: 5 });
     A.tipsToggled({ enabled: false, surface: 'settings' });
     expect(capture.mock.calls).toEqual([
-      ['tip_guide_started', { guide: 'today' }],
+      ['tip_guide_started', { guide: 'today', replay: false }],
       ['tip_shown', { guide: 'today', index: 2 }],
-      ['tip_shown', { guide: 'form_task', index: 3, reminders_state: 'n_a' }],
-      ['tip_guide_finished', { guide: 'menu_bar', outcome: 'acted', last_index: 2, tip_count: 5 }],
+      ['tip_guide_finished', { guide: 'today', outcome: 'skipped', last_index: 2, tip_count: 5 }],
       ['tips_toggled', { enabled: false, surface: 'settings' }],
     ]);
   });
@@ -69,17 +67,34 @@ describe('tips events', () => {
   it('NEGATIVE: a stray value (free text, an id) can never ride along: closed sets only', async () => {
     const { A } = await load();
     A.tipGuideStarted({ guide: 'Rosa 550e8400-e29b-41d4-a716-446655440001' });
-    A.tipShown({ guide: 'today', index: 1, remindersState: 'granted' as never });
+    A.tipShown({ guide: 'today', index: 1, remindersState: 'granted' } as never);
     A.tipGuideFinished({ guide: 'today', outcome: 'bogus' as never, lastIndex: 9999, tipCount: Number.NaN });
     expect(JSON.stringify(capture.mock.calls)).not.toMatch(/Rosa|550e8400/);
-    expect(lastProps('tip_shown')).toEqual({ guide: 'today', index: 1, reminders_state: 'n_a' });
+    expect(lastProps('tip_shown')).toEqual({ guide: 'today', index: 1 });
     expect(lastProps('tip_guide_finished')).toEqual({ guide: 'today', outcome: 'done', last_index: 10, tip_count: 0 });
   });
+});
 
-  it('NEGATIVE: reminders_state is absent on every tip but the Reminders tip', async () => {
+describe('replay, form guides and interrupted events', () => {
+  it('POSITIVE: tips_replay_tapped, tip_guide_interrupted (with started) and tip_guide_started.replay carry exactly their properties', async () => {
     const { A } = await load();
-    A.tipShown({ guide: 'form_medication', index: 1 });
-    expect(lastProps('tip_shown')).not.toHaveProperty('reminders_state');
+    A.tipsReplayTapped({ surface: 'form', guide: 'form_task' });
+    A.tipGuideInterrupted({ guide: 'today', atIndex: 1, reason: 'timeout', started: false });
+    A.tipGuideStarted({ guide: 'care_nav', replay: true });
+    expect(lastProps('tips_replay_tapped')).toEqual({ surface: 'form', guide: 'form_task' });
+    expect(lastProps('tip_guide_interrupted')).toEqual({ started: false, guide: 'today', at_index: 1, reason: 'timeout' });
+    expect(lastProps('tip_guide_started')).toEqual({ guide: 'care_nav', replay: true });
+  });
+
+  it('NEGATIVE: free text and unknown values are clamped; replay is false unless exactly true', async () => {
+    const { A } = await load();
+    A.tipsReplayTapped({ surface: 'Rosa' as never, guide: 'Rosa 550e8400' });
+    A.tipGuideInterrupted({ guide: 'x', atIndex: 1, reason: 'Rosa' as never, started: 'yes' as never });
+    A.tipGuideStarted({ guide: 'today', replay: 'yes' as never });
+    expect(JSON.stringify(capture.mock.calls)).not.toMatch(/Rosa|550e8400/);
+    expect(lastProps('tips_replay_tapped')).toEqual({ surface: 'today', guide: 'unknown' });
+    expect(lastProps('tip_guide_interrupted')).toEqual({ started: false, guide: 'unknown', at_index: 1, reason: 'navigation' });
+    expect(lastProps('tip_guide_started')).toEqual({ guide: 'today', replay: false });
   });
 });
 
@@ -169,5 +184,80 @@ describe('app first events', () => {
       ['app_first_dismissed', { surface: 'post_join' }],
     ]);
     expect(JSON.stringify(capture.mock.calls)).not.toContain('ABC12345');
+  });
+});
+
+describe('final model events (period, note, toggle)', () => {
+  it('POSITIVE: tips_period_ended_note_shown, tips_note_action and tips_toggled carry exactly their properties', async () => {
+    const { A } = await load();
+    A.tipsPeriodEndedNoteShown();
+    A.tipsNoteAction({ action: 'open_settings' });
+    A.tipsToggled({ enabled: true, surface: 'settings' });
+    expect(capture.mock.calls).toEqual([
+      ['tips_period_ended_note_shown', {}],
+      ['tips_note_action', { action: 'open_settings' }],
+      ['tips_toggled', { enabled: true, surface: 'settings' }],
+    ]);
+  });
+  it('NEGATIVE: the removed events do not exist (tip_acted, tips_moved_note_shown) and an unknown note action is clamped', async () => {
+    const { A } = await load();
+    expect((A as Record<string, unknown>).tipActed).toBeUndefined();
+    expect((A as Record<string, unknown>).tipsMovedNoteShown).toBeUndefined();
+    A.tipsNoteAction({ action: 'Rosa' as never });
+    expect(lastProps('tips_note_action')).toEqual({ action: 'dismiss' });
+  });
+});
+
+describe('parity with mobile', () => {
+  it('POSITIVE: tips_toggled carries today / first_run / settings', async () => {
+    const { A } = await load();
+    A.tipsToggled({ enabled: true, surface: 'today' });
+    A.tipsToggled({ enabled: false, surface: 'first_run' });
+    A.tipsToggled({ enabled: true, surface: 'settings' });
+    expect(capture.mock.calls.map((c) => c[1])).toEqual([
+      { enabled: true, surface: 'today' },
+      { enabled: false, surface: 'first_run' },
+      { enabled: true, surface: 'settings' },
+    ]);
+  });
+  it('NEGATIVE: tips_toggled clamps a stray surface to settings', async () => {
+    const { A } = await load();
+    A.tipsToggled({ enabled: true, surface: 'Rosa' as never });
+    expect(lastProps('tips_toggled')).toEqual({ enabled: true, surface: 'settings' });
+  });
+  it('NEGATIVE: the removed properties and events are gone (includes_menu_bar, tips_mode, reminders_state, tip_guide_not_started)', async () => {
+    const { A } = await load();
+    A.tipGuideStarted({ guide: 'today', nextUpKind: 'dose', includesMenuBar: true, tipsMode: 'on' } as never);
+    A.tipsOfferShown({ surface: 'today', tipsMode: 'ask' } as never);
+    A.tipGuideFinished({ guide: 'today', outcome: 'done', lastIndex: 2, tipCount: 4, includesMenuBar: true } as never);
+    expect(capture.mock.calls).toEqual([
+      ['tip_guide_started', { guide: 'today', replay: false, next_up_kind: 'dose' }],
+      ['tips_offer_shown', { surface: 'today' }],
+      ['tip_guide_finished', { guide: 'today', outcome: 'done', last_index: 2, tip_count: 4 }],
+    ]);
+    expect((A as Record<string, unknown>).tipGuideNotStarted).toBeUndefined();
+  });
+  it('POSITIVE: circle_color_changed accepts the 14 palette keys, hue and none', async () => {
+    const { A } = await load();
+    for (const color of ['moss', 'coral', 'dusk', 'clay', 'forest', 'amber', 'sea', 'indigo', 'plum', 'berry', 'rust', 'ochre', 'olive', 'slate', 'hue', 'none']) {
+      A.circleColorChanged({ color, role: 'owner', cleared: color === 'none' });
+      expect(lastProps('circle_color_changed')?.color).toBe(color);
+    }
+  });
+  it('NEGATIVE: circle_color_changed maps anything else (a hue string, free text, an id) to hue', async () => {
+    const { A } = await load();
+    for (const color of ['hue:210', 'Rosa', 'abc', '550e8400', 'purple', '']) {
+      A.circleColorChanged({ color, role: 'manager', cleared: false });
+      expect(lastProps('circle_color_changed')).toEqual({ color: 'hue', role: 'manager', cleared: false });
+    }
+    expect(JSON.stringify(capture.mock.calls)).not.toMatch(/Rosa|550e8400/);
+  });
+  it('the palette list equals the Avatar palette (mobile list + 2 specials)', async () => {
+    const { A } = await load();
+    const { AVATAR_COLOR_KEYS, AVATAR_EXTRA_COLORS } = await import('@/components/ui/Avatar');
+    for (const color of [...AVATAR_COLOR_KEYS, ...Object.keys(AVATAR_EXTRA_COLORS)]) {
+      A.circleColorChanged({ color, role: 'owner', cleared: false });
+      expect(lastProps('circle_color_changed')?.color, color).toBe(color);
+    }
   });
 });

@@ -311,6 +311,9 @@ export function Modal({
         // Something (including this dialog's own Tab handler) already claimed
         // focus, or the whole document lost it — leave both alone.
         if (active !== null && active !== document.body) return;
+        // The tips overlay is portalled to <body> and keeps focus on its own holder or card; a body-focus reading while it
+        // is up is transient, and pulling focus into the dialog would start a tug of war with the overlay's focus guard.
+        if (document.querySelector('[data-tip-overlay]')) return;
         dialog.focus();
       });
     }

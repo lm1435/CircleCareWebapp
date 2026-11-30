@@ -632,6 +632,7 @@ export default function EmergencyInfoPage(): ReactElement {
             <RecipientHeader
               name={recipientName}
               photoUrl={circleDetail.recipient_photo_url}
+              colorKey={circleDetail.recipient_avatar_color ?? null}
               dob={circleDetail.recipient_dob}
               onAddDob={offerDob ? () => setDobDialog('emergency_prompt') : undefined}
             />

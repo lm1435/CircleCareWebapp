@@ -391,21 +391,74 @@ describe('useNextStep', () => {
       expect((await mount()).result.current).toMatchObject({ step: 'invite' });
     });
 
-    it('P: "That\'s all of them" is stored per user and circle, hides the card now, and the next mount moves on', async () => {
+    // Owner 2026-11-30: "That's all of them" COMPLETES the step, so the next applicable step shows at once.
+    it('P: "That\'s all of them" is stored per user and circle and moves straight on to the next step (3 of 4, reminders)', async () => {
       world.hasMed = true;
       world.medCount = 1;
       world.medRemindersOff = true;
       apply();
       const first = await mount();
       if (first.result.current.status !== 'step') throw new Error('expected a step');
+      expect(first.result.current).toMatchObject({ step: 'more_meds', position: 2, total: 4 });
       act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
-      // not answered by a second card in the same breath
-      expect(first.result.current.status).toBe('none');
+      expect(first.result.current).toMatchObject({ status: 'step', step: 'reminders', position: 3, total: 4 });
+      // still the value older builds understand
+      const stored = Object.keys(localStorage)
+        .map((k) => localStorage.getItem(k) ?? '')
+        .filter((v) => v.includes('more_meds'));
+      expect(stored.map((v) => JSON.parse(v).more_meds)).toEqual([-1]);
       first.unmount();
       expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'reminders' });
     });
 
-    it('P: "No medications" on the zero-medication variant is done for good: hides now, next mount moves on, a later medication leaves it done', async () => {
+    it('P: confirm when more_meds was the last open step -> no card (all done)', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.members = 2;
+      apply();
+      const first = await mount();
+      expect(first.result.current).toMatchObject({ status: 'step', step: 'more_meds' });
+      act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
+      expect(first.result.current.status).toBe('none');
+    });
+
+    it('N: confirm does not un-snooze a step snoozed with "Not now": the snoozed next step stays hidden, invite is not skipped to', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.medRemindersOff = true;
+      apply();
+      snoozeNextStep('c1', 'reminders');
+      const first = await mount();
+      expect(first.result.current).toMatchObject({ status: 'step', step: 'more_meds' });
+      act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
+      expect(first.result.current.status).toBe('none');
+    });
+
+    it('N: "Not now" on the step shown after confirm is a decline: nothing else (no invite) until Today is opened again', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.medRemindersOff = true;
+      apply();
+      const first = await mount();
+      act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
+      expect(first.result.current).toMatchObject({ status: 'step', step: 'reminders' });
+      act(() => first.result.current.status === 'step' && first.result.current.snooze());
+      expect(first.result.current.status).toBe('none');
+    });
+
+    it('N: a manager (cannot add medications) never gets more_meds; a helper gets no step at all', async () => {
+      world.hasMed = true;
+      world.medCount = 1;
+      world.medRemindersOff = true;
+      world.isOwner = false;
+      apply();
+      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'reminders', position: 1, total: 2 });
+      world.canManage = false;
+      apply();
+      expect((await mount()).result.current.status).toBe('none');
+    });
+
+    it('P: "No medications" on the zero-medication variant is done for good: moves on at once, a later medication leaves it done', async () => {
       world.hasAppt = true;
       world.medRemindersOff = true;
       apply();
@@ -413,7 +466,7 @@ describe('useNextStep', () => {
       if (first.result.current.status !== 'step') throw new Error('expected a step');
       expect(first.result.current).toMatchObject({ step: 'more_meds', medCount: 0 });
       act(() => first.result.current.status === 'step' && first.result.current.confirmAllMeds?.());
-      expect(first.result.current.status).toBe('none');
+      expect(first.result.current).toMatchObject({ status: 'step', step: 'reminders' });
       first.unmount();
       expect((await mount()).result.current).toMatchObject({ step: 'reminders' });
       world.hasMed = true;

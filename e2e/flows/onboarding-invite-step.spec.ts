@@ -88,8 +88,9 @@ test.describe('first run v2: the invite on All set is OPTIONAL; Today next-step 
     await expect(wizard(page)).toHaveCount(0);
     expect(invites(circleId)).toEqual([]);
 
-    // 1.4.4: with one medication Today first asks "takes more than one?"; "That's all of them" confirms it, and the
-    // answer is never followed by a SECOND card in the same breath (the card is gone until Today is opened again).
+    // 1.4.4: with one medication Today first asks "takes more than one?"; "That's all of them" confirms it and the
+    // card moves straight on to the next applicable step (owner 2026-11-30). Reminders are on and the invite step is
+    // quiet after the "later" below, so no card shows: confirming never un-quiets a step.
     const card = page.getByTestId('next-step-card');
     await expect(card).toHaveAttribute('data-step', 'more_meds', { timeout: 30_000 });
     await card.getByRole('button', { name: "That's all of them" }).click();

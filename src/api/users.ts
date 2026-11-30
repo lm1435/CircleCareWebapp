@@ -62,7 +62,7 @@ export interface User {
    * is the one place that interprets them; go through `deriveServerConsent`.
    */
   /**
-   * TIPS (docs/plans/tips.md). Returned by `GET /users/me` ONLY; another profile response must never wipe them
+   * TIPS (docs/plans/tips-whole-picture.md). Returned by `GET /users/me` ONLY; another profile response must never wipe them
    * (the tips store holds its own copy). Absent = a backend that predates tips: tips off, no switches.
    */
   tips_enabled?: boolean;
@@ -71,6 +71,7 @@ export interface User {
   tips_mode?: 'ask' | 'on' | 'off';
   tips_supported?: boolean;
   tips_note_until?: string | null;
+  tips_offer_open?: boolean;
   analytics_consent_withdrawn_at?: string | null;
   analytics_consent_granted_at?: string | null;
   /**

@@ -32,6 +32,16 @@ describe('Avatar', () => {
     expect(img).toHaveAttribute('loading', 'lazy');
   });
 
+  it('L4: a NEW photo url is tried again after the previous one failed; the same broken url stays on initials', () => {
+    const { rerender } = render(<Avatar name="Rose Meza" photoUrl="https://x.supabase.co/broken.jpg" />);
+    fireEvent.error(screen.getByRole('img', { name: 'Rose Meza' }));
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    rerender(<Avatar name="Rose Meza" photoUrl="https://x.supabase.co/broken.jpg" />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    rerender(<Avatar name="Rose Meza" photoUrl="https://x.supabase.co/new.jpg" />);
+    expect(screen.getByRole('img', { name: 'Rose Meza' })).toHaveAttribute('src', 'https://x.supabase.co/new.jpg');
+  });
+
   it('falls back to initials when the image fails to load', () => {
     render(<Avatar name="Rose Meza" photoUrl="https://x.supabase.co/broken.jpg" />);
     const img = screen.getByRole('img', { name: 'Rose Meza' });

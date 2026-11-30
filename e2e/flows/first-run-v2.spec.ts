@@ -214,8 +214,9 @@ test.describe('first run v2 (web)', () => {
       await expect(nextStep).toContainText(/Next step · 2 of 4/);
       await expect(nextStep.getByRole('button', { name: 'No medications' })).toBeVisible();
       await nextStep.getByRole('button', { name: 'No medications' }).click();
-      // Never answered by a second card in the same breath; the invite step shows when Today is opened again
-      // (a "later" on All set keeps it quiet for 48 hours: Go to Today was pressed without sharing, so it is quiet).
+      // "No medications" COMPLETES the step, so the card moves straight on to the next applicable step (owner
+      // 2026-11-30). Reminders are on, and the invite step is quiet for 48 hours after a "later" on All set (Go to
+      // Today was pressed without sharing): confirming must not un-quiet it, so no card shows, now or on reopen.
       await expect(nextStep).toHaveCount(0);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(1_500);

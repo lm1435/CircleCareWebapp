@@ -98,7 +98,22 @@
     "deleteConfirmWarning": "This action can't be undone.",
     "deleteConfirmPrompt": "Type {{keyword}} to confirm",
     "deleteConfirmKeyword": "DELETE",
-    "deletedToast": "Circle deleted."
+    "deletedToast": "Circle deleted.",
+    "colorTitle": "Circle color",
+    "colorHelper": "Everyone in this circle sees it.",
+    "colorAutomatic": "Use automatic color",
+    "colorPreview": "How {{name}} looks to everyone",
+    "colorPickerLabel": "Choose the circle color",
+    "photoAndColorTitle": "Photo and color",
+    "colorShownWithoutPhoto": "The color shows when there is no photo.",
+    "photoChange": "Change photo",
+    "photoRemove": "Remove photo",
+    "photoTypeError": "Choose a JPEG, PNG or WebP image.",
+    "photoSizeError": "The photo is too large. It must be under {{size}}. Please choose a smaller picture.",
+    "photoUpdated": "Photo updated successfully",
+    "photoRemoved": "Photo removed",
+    "photoSavedColorFailed": "Photo saved. The color was not saved.",
+    "photoSavedDetailsFailed": "Photo saved. The other changes were not saved."
   },
   "validation": {
     "invalid": "Please check this value.",

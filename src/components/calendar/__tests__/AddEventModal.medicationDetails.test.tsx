@@ -35,6 +35,10 @@ vi.mock('@/api/medicationPhoto', async (importOriginal) => ({
   getMedicationFormDetails: (...args: unknown[]) => getDetails(...args),
   uploadMedicationPhoto: (...args: unknown[]) => uploadPhoto(...args),
   deleteMedicationPhoto: (...args: unknown[]) => deletePhoto(...args),
+  // jsdom has no canvas/createImageBitmap: the real re-encode is covered in api/__tests__/medicationPhoto.test.ts. Here the
+  // stand-in keeps the same contract (the field uploads what the prepare returns; wrong type / too large are refused inline).
+  prepareMedicationPhoto: async (f: File) =>
+    f.type === 'image/gif' ? { problem: 'type' } : f.size > 2 * 1024 * 1024 ? { problem: 'size' } : { file: f },
 }));
 vi.mock('@/api/calendarEvents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/calendarEvents')>()),

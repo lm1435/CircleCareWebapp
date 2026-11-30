@@ -70,10 +70,3 @@ export function computeTipPlacement(p: PlacementInput): Placement {
     ? { mode: 'edge-bottom', top: bottomLimit - height, maxHeight, hairline: null }
     : { mode: 'edge-top', top: topLimit, maxHeight, hairline: null };
 }
-
-/** Is the control (mostly) on screen? Off screen = the guide pauses until it returns. */
-export function isRectVisible(rect: Rect, window: { width: number; height: number }, insets: { top: number; bottom: number }): boolean {
-  const visibleH = Math.min(rect.y + rect.height, window.height - insets.bottom) - Math.max(rect.y, insets.top);
-  const visibleW = Math.min(rect.x + rect.width, window.width) - Math.max(rect.x, 0);
-  return visibleH >= rect.height * 0.6 && visibleW >= rect.width * 0.6;
-}

@@ -283,6 +283,7 @@ export function CircleCard({
                     bordered
                     name={circle.recipient_name}
                     photoUrl={circle.recipient_photo_url}
+                    colorKey={circle.recipient_avatar_color ?? null}
                   />
                   {/* Role status dot — neutral `bg-bg-3` when restricted (the
                       role itself stops being the salient fact once access is

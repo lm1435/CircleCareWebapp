@@ -13,6 +13,7 @@ import {
   type CreateCircleRequest,
   type UpdateCircleRequest,
 } from '@/api/circles';
+import type { CircleDetail } from '@/api/circleMembers';
 import { queryKeys } from '@/lib/queryKeys';
 import { invalidateCircleAccessFlags } from '@/lib/circleAccessFlags';
 import {
@@ -65,7 +66,7 @@ function invalidateCircleZoneQueries(
 }
 
 /** Shared onError for circle-admin mutations (owner-gated → mostly 403). */
-function useCircleAdminOnError(
+export function useCircleAdminOnError(
   circleId: string,
   action: FailureAction
 ): (error: unknown) => void {
@@ -75,7 +76,7 @@ function useCircleAdminOnError(
   // limit that an upgrade actually lifts. Circle-level (owner's tier):
   // owner-aware. `useCreateCircle` below is the viewer's OWN plan and is not.
   const { promptUpgrade } = usePremiumGate('capacity', { circleId });
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'members']);
 
   return (error: unknown) => {
     // `error_occurred` for the admin digest: enums only, no circle_id.
@@ -84,6 +85,10 @@ function useCircleAdminOnError(
     if (isSubscriptionRequiredError(error)) {
       promptUpgrade();
       invalidateCircleAccessFlags(queryClient, circleId);
+    } else if ((error as { error?: { code?: string } } | null)?.error?.code === 'CIRCLE_ARCHIVED') {
+      // The circle was archived since the page loaded: the same "inactive" message the member actions show.
+      showToast(t('errors.circleInactive'), 'error');
+      invalidateCircleQueries(queryClient, circleId);
     } else if (isPermissionDeniedError(error)) {
       showToast(t('errors.permissionDenied'), 'error');
       invalidateCircleAccessFlags(queryClient, circleId);
@@ -170,16 +175,39 @@ export function useUpdateCircle(
   const onError = useCircleAdminOnError(circleId, 'update');
 
   return useMutation({
-    mutationFn: (data: UpdateCircleRequest) => updateCircle(circleId, data),
+    mutationFn: async (data: UpdateCircleRequest) => {
+      const saved = await updateCircle(circleId, data);
+      // A backend that predates the circle colour accepts the PATCH and drops the field. Do not call
+      // that a save: the echoed circle must carry the value we sent (the failure path below still refetches).
+      // Compare VALUES, not presence: a migrated backend still running old code echoes `null` for what we sent.
+      if ('recipient_avatar_color' in data && saved?.recipient_avatar_color !== (data.recipient_avatar_color ?? null)) {
+        throw { error: { code: 'COLOR_NOT_SAVED' } };
+      }
+    },
     onSuccess: (_result, data) => {
       Analytics.circleUpdated(circleId);
+      // The shared recipient colour: write it into both caches now so every avatar changes without
+      // waiting for the refetch (the invalidation below confirms it).
+      if ('recipient_avatar_color' in data) {
+        const color = data.recipient_avatar_color ?? null;
+        queryClient.setQueryData<CircleDetail | undefined>(queryKeys.circleDetail(circleId), (old) =>
+          old ? { ...old, recipient_avatar_color: color } : old
+        );
+        queryClient.setQueryData<Circle[] | undefined>(queryKeys.circles, (old) =>
+          old?.map((c) => (c.id === circleId ? { ...c, recipient_avatar_color: color } : c))
+        );
+      }
       invalidateCircleQueries(queryClient, circleId);
       // A circle time-zone change moves "today", past-due and dose windows for
       // every schedule surface (times are stored naive-local in the circle
       // zone), so the calendar + medication caches are stale too.
       if (data && 'timezone' in data) invalidateCircleZoneQueries(queryClient, circleId);
     },
-    onError,
+    onError: (error: unknown, data) => {
+      onError(error);
+      // The other fields of a mixed save may have landed: refresh either way.
+      if (data && 'recipient_avatar_color' in data) invalidateCircleQueries(queryClient, circleId);
+    },
   });
 }
 

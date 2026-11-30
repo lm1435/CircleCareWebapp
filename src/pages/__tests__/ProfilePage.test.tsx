@@ -655,10 +655,11 @@ describe('ProfilePage', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the WEB build version footer from package.json', async () => {
+  it('shows the WEB build version footer from the build-time constant (= package.json version)', async () => {
     renderPage();
     const pkg = (await import('../../../package.json')).default;
-    expect(await screen.findByText(`WEB · v${pkg.version}`)).toBeInTheDocument();
+    expect(__APP_VERSION__).toBe(pkg.version);
+    expect(await screen.findByText(`WEB · v${__APP_VERSION__}`)).toBeInTheDocument();
   });
 });
 

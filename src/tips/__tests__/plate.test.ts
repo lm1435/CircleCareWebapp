@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeTipPlacement } from '../placement';
-import { clampRadius, computePlate, hairlineX, parseRadiusPx, PLATE_MARGIN, ringPath, roundedRectPath, veilPath } from '../plate';
+import { clampRadius, computePlate, hairlineX, parseRadiusPx, PLATE_MARGIN, roundedRectPath, veilPath } from '../plate';
 
 const VP = { width: 390, height: 800 };
 
@@ -67,12 +67,11 @@ describe('the plate geometry', () => {
     expect((p.hairline?.top ?? 0) + (p.hairline?.height ?? 0)).toBe(plate.y);
   });
 
-  it('paths: one rounded cut-out in the veil, the ring is plate minus control, a square plate degrades to a rectangle', () => {
-    const { plate, control } = computePlate({ rect: { x: 100, y: 200, width: 80, height: 40 }, radius: 8, viewport: VP });
+  it('paths: one rounded cut-out in the veil, a square plate degrades to a rectangle', () => {
+    const { plate } = computePlate({ rect: { x: 100, y: 200, width: 80, height: 40 }, radius: 8, viewport: VP });
     const veil = veilPath(VP, plate);
     expect(veil.startsWith('M0 0H390V800H0Z')).toBe(true);
     expect(veil).toContain('A14 14 0 0 1'); // the rounded corners of the cut-out
-    expect(ringPath(plate, control)).toBe(roundedRectPath(plate) + roundedRectPath(control));
     expect(roundedRectPath({ x: 0, y: 0, width: 10, height: 10, radius: 0 })).toBe('M0 0H10V10H0Z');
   });
 

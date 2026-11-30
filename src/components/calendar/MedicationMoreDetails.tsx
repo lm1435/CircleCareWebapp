@@ -4,7 +4,6 @@ import { Button, Checkbox, TextField } from '@/components/ui';
 import { INPUT_ERROR } from '@/components/ui/inputStyles';
 import {
   MEDICATION_PHOTO_ACCEPT,
-  medicationPhotoProblem,
   prepareMedicationPhoto,
 } from '@/api/medicationPhoto';
 import type { MedicationDetailsState } from '@/utils/medicationDetailsForm';
@@ -48,15 +47,14 @@ export function MedicationPhotoField({
     event.target.value = '';
     if (!picked) return;
     setPreparing(true);
-    const file = await prepareMedicationPhoto(picked);
+    const prepared = await prepareMedicationPhoto(picked);
     setPreparing(false);
-    const problem = medicationPhotoProblem(file);
-    if (problem) {
-      setError(problem === 'type' ? t('addEvent.photoTypeError') : t('addEvent.photoSizeError'));
+    if ('problem' in prepared) {
+      setError(prepared.problem === 'type' ? t('addEvent.photoTypeError') : t('addEvent.photoSizeError'));
       return;
     }
     setError(null);
-    onPick(file);
+    onPick(prepared.file);
   }
 
   const busy = disabled || preparing;

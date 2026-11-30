@@ -2,7 +2,7 @@ import { apiClient } from '@/lib/api';
 import {
   deleteMedicationPhoto,
   getMedicationFormDetails,
-  medicationPhotoProblem,
+  prepareMedicationPhoto,
   uploadMedicationPhoto,
   MEDICATION_PHOTO_MAX_BYTES,
 } from '@/api/medicationPhoto';
@@ -90,16 +90,6 @@ describe('uploadMedicationPhoto in-call retry (1.4.3 item 4)', () => {
   });
 });
 
-describe('medicationPhotoProblem', () => {
-  it('matches the bucket: jpeg/png/webp up to 2 MB', () => {
-    expect(medicationPhotoProblem(file('a.png', 'image/png'))).toBeNull();
-    expect(medicationPhotoProblem(file('a.gif', 'image/gif'))).toBe('type');
-    expect(medicationPhotoProblem(file('a.heic', 'image/heic'))).toBe('type');
-    expect(medicationPhotoProblem(file('a.png', 'image/png', MEDICATION_PHOTO_MAX_BYTES))).toBeNull();
-    expect(medicationPhotoProblem(file('a.png', 'image/png', MEDICATION_PHOTO_MAX_BYTES + 1))).toBe('size');
-  });
-});
-
 describe('deleteMedicationPhoto / getMedicationFormDetails', () => {
   it('DELETEs the photo route', async () => {
     mockDelete.mockResolvedValue({ success: true } as never);
@@ -128,5 +118,62 @@ describe('deleteMedicationPhoto / getMedicationFormDetails', () => {
     expect(details).not.toHaveProperty('title');
     // The details never carry the signed URL itself.
     expect(details.medication_photo_url).toBe('stored');
+  });
+});
+
+describe('prepareMedicationPhoto: ALWAYS re-encoded (EXIF / GPS stripped), one shared helper with the circle photo', () => {
+  const draws: Array<{ w: number; h: number; q: number | undefined }> = [];
+  let blobSize = 1000;
+  beforeEach(() => {
+    draws.length = 0;
+    blobSize = 1000;
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect: vi.fn(), drawImage: vi.fn(), set fillStyle(_v: string) {} } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, cb: BlobCallback, _t?: string, q?: number) {
+      draws.push({ w: this.width, h: this.height, q });
+      cb(new Blob([new Uint8Array(blobSize)], { type: 'image/jpeg' }));
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('POSITIVE: a small JPEG is re-encoded: the result is the canvas output, not the original File', async () => {
+    const original = file('tiny.jpg', 'image/jpeg', 500);
+    const out = await prepareMedicationPhoto(original);
+    expect('file' in out).toBe(true);
+    if ('file' in out) {
+      expect(out.file).not.toBe(original);
+      expect(out.file.type).toBe('image/jpeg');
+      expect(out.file.name).toBe('medication.jpg');
+      expect(out.file.size).toBe(1000);
+    }
+    expect(draws).toEqual([{ w: 800, h: 600, q: 0.8 }]);
+  });
+
+  it('POSITIVE: a large PNG is resized to 800 on the long edge and converted to JPEG', async () => {
+    const out = await prepareMedicationPhoto(file('big.png', 'image/png', 10));
+    expect('file' in out && out.file.type).toBe('image/jpeg');
+    expect(draws[0]).toEqual({ w: 800, h: 600, q: 0.8 });
+  });
+
+  it('NEGATIVE: the original File is never uploaded: the PUT carries the canvas bytes', async () => {
+    mockPost.mockResolvedValue({ success: true, data: { uploadUrl: 'https://u', token: 't', path: 'p' } } as never);
+    const original = file('exif.jpg', 'image/jpeg', 500);
+    const out = await prepareMedicationPhoto(original);
+    if (!('file' in out)) throw new Error('expected a file');
+    await uploadMedicationPhoto('c', 'e', out.file);
+    expect(out.file).not.toBe(original);
+    expect(fetchMock.mock.calls[0][1].body.byteLength).toBe(1000);
+  });
+
+  it('NEGATIVE: an image the browser cannot decode is refused as "type" (existing error), nothing to upload', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => { throw new Error('bad'); }));
+    expect(await prepareMedicationPhoto(file('x.jpg', 'image/jpeg', 10))).toEqual({ problem: 'type' });
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('NEGATIVE: a gif is refused as "type"; an output still over 2 MB as "size"', async () => {
+    expect(await prepareMedicationPhoto(file('a.gif', 'image/gif', 10))).toEqual({ problem: 'type' });
+    blobSize = MEDICATION_PHOTO_MAX_BYTES + 1;
+    expect(await prepareMedicationPhoto(file('a.png', 'image/png', 10))).toEqual({ problem: 'size' });
   });
 });
