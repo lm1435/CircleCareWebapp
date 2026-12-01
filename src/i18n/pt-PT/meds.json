@@ -63,13 +63,11 @@
     "summary": "{{period}}, {{pct}}% tomado"
   },
   "export": {
-    "generating": "A gerar PDF...",
     "skipped": "Saltado",
     "dailyBreakdown": "Detalhe diário",
     "timeBreakdown": "Detalhe por hora do dia",
     "daysBelowFull": "Dias com dose saltada ou não marcada",
-    "notMarkedLegend": "Não marcado: ninguém confirmou esta dose na app. Pode ou não ter sido tomada.",
-    "link": "Exportar"
+    "notMarkedLegend": "Não marcado: ninguém confirmou esta dose na app. Pode ou não ter sido tomada."
   },
   "asNeeded": {
     "section": {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@/i18n';
 import { Analytics } from '@/lib/analytics';
 import { NEXT_STEP_SWAP_TAP_GUARD_MS, NextStepCard } from '../NextStepCard';
@@ -121,6 +121,25 @@ describe('NextStepCard more_meds', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
       expect(onNotNow).toHaveBeenCalledTimes(1);
       expect(dismissed).toHaveBeenCalledWith('reminders');
+    });
+
+    it('P: data-ready is "false" while the swap guard holds clicks and flips to "true" when it ends', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1_000_000);
+      swap();
+      const card = screen.getByTestId('next-step-card');
+      expect(card).toHaveAttribute('data-ready', 'false');
+      act(() => {
+        vi.advanceTimersByTime(NEXT_STEP_SWAP_TAP_GUARD_MS + 25);
+      });
+      expect(card).toHaveAttribute('data-ready', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      expect(dismissed).toHaveBeenCalledWith('reminders');
+    });
+
+    it('N: a card that never swapped is ready from the first paint', () => {
+      render(<NextStepCard step="more_meds" position={2} medCount={1} recipientName="Rosa" isSelfCare={false} onAction={vi.fn()} onNotNow={vi.fn()} onAllMeds={vi.fn()} total={4} />);
+      expect(screen.getByTestId('next-step-card')).toHaveAttribute('data-ready', 'true');
     });
 
     it('P: focus moves from the old button to the new step\'s title (a repeated Enter acts on nothing), shown fires once for it', () => {

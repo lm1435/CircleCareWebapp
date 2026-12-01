@@ -345,6 +345,7 @@ export default function OverviewPage(): ReactElement {
       timezone={timezone}
       showShiftsLink={shiftsEntry !== 'hidden'}
       stacked={largeText}
+      isPremiumCircle={isPremiumCircle}
     />
   );
   const shiftsMember =

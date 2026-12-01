@@ -27,6 +27,7 @@ import freemium from './freemium.json';
 import upgrade from './upgrade.json';
 import dailyUpdate from './dailyUpdate.json';
 import shifts from './shifts.json';
+import report from './report.json';
 
 const esResources = {
   common,
@@ -50,6 +51,7 @@ const esResources = {
   upgrade,
   dailyUpdate,
   shifts,
+  report,
 };
 
 export default esResources;

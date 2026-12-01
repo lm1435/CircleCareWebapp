@@ -99,7 +99,6 @@
     "zoneAhead_one": "Die Zeiten gelten für {{name}} · {{hours}} Stunde später als bei Ihnen",
     "zoneAhead_other": "Die Zeiten gelten für {{name}} · {{hours}} Stunden später als bei Ihnen",
     "weekSummary": "Diese Woche {{pct}} % eingenommen",
-    "weekReport": "Bericht",
     "anytime": "Jederzeit",
     "zoneBehindHm": "Die Zeiten gelten für {{name}} · {{hours}} Std. {{minutes}} Min. hinter Ihnen",
     "zoneAheadHm": "Die Zeiten gelten für {{name}} · {{hours}} Std. {{minutes}} Min. vor Ihnen",
@@ -111,7 +110,9 @@
       "mixed_other": "{{scheduled}} geplant · {{asNeeded}} bei Bedarf",
       "asNeededOnly": "{{asNeeded}} bei Bedarf"
     },
-    "historySubtitle": "Verfolgen Sie die Einnahmetreue und sehen Sie, was wann eingenommen wurde."
+    "historySubtitle": "Verfolgen Sie die Einnahmetreue und sehen Sie, was wann eingenommen wurde.",
+    "weekReportLabel": "Diese Woche {{pct}} % eingenommen. Bericht für den Arzt öffnen",
+    "weekReportLink": "Bericht ›"
   },
   "needsAttention": "Braucht Aufmerksamkeit",
   "needsAttentionHint": "Dosen von gestern, auf die niemand geantwortet hat",
@@ -152,15 +153,13 @@
     "vsLastMonth": "{{sign}}{{pct}} % gegenüber dem Vormonat",
     "sameAsLastMonth": "Wie im Vormonat",
     "taken": "eingenommen",
-    "summary": "{{period}}, {{pct}} % eingenommen"
+    "summary": "{{period}}, {{pct}} % eingenommen",
+    "emptyHint": "Die Zusammenfassung der letzten 30 Tage erscheint hier, sobald Dosen eingetragen sind."
   },
   "allDone": "Alle Medikamente für heute beantwortet",
   "export": {
     "button": "Bericht exportieren",
     "title": "Bericht zur Einnahmetreue",
-    "selectPeriod": "Berichtszeitraum wählen",
-    "generating": "PDF wird erstellt …",
-    "error": "Der Bericht konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
     "generatedBy": "Erstellt mit CircleCare",
     "confidential": "Vertraulich: geschützte Gesundheitsdaten",
     "period7": "Letzte 7 Tage",
@@ -191,8 +190,6 @@
     "timeBreakdown": "Übersicht nach Tageszeit",
     "time": "Uhrzeit",
     "dateRange": "{{start}} bis {{end}}",
-    "cancel": "Abbrechen",
-    "fetchError": "Die Berichtsdaten konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "healthVitals": "Vitalwerte",
     "vitalType": "Art",
     "vitalLatest": "Aktuell",
@@ -231,8 +228,7 @@
     "asNeededGiven_one": "{{name}}: {{count}} Dosis gegeben",
     "asNeededGiven_other": "{{name}}: {{count}} Dosen gegeben",
     "asNeededGivenBy": "Gegeben von",
-    "asNeededNote": "Notiz",
-    "link": "Exportieren"
+    "asNeededNote": "Notiz"
   },
   "asNeeded": {
     "section": {

@@ -42,7 +42,7 @@ export interface PremiumGateOptions {
  *                         action, no navigation;
  *   - unknown          -> non-owner.
  * Ownership is read from the circle-detail cache AT CALL TIME (the singleton
- * client, same as `useAdherenceExport`): every circle surface has already
+ * client, same as the doctor report export): every circle surface has already
  * loaded that detail through `useCircle`, and reading it lazily adds no query
  * observer or request to the many mutation hooks that call this. No analytics
  * are fired from here in either branch.

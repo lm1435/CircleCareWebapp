@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { focusIsLost } from '@/lib/focusHandoff';
 import { useTranslation } from 'react-i18next';
 import { Button, Eyebrow, Sheet, Text } from '@/components/ui';
@@ -69,10 +69,17 @@ export function NextStepCard({
   // (or fell to nothing) to the new title, so a screen reader reads the new step and a repeated Enter does nothing.
   const lastStep = useRef(step);
   const ignoreClicksUntil = useRef(0);
+  // Non-visual signal for tests and tooling: `data-ready` is "false" while the swap guard holds clicks.
+  const [ready, setReady] = useState(true);
+  const readyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(readyTimer.current), []);
   useLayoutEffect(() => {
     if (lastStep.current === step) return;
     lastStep.current = step;
     ignoreClicksUntil.current = Date.now() + NEXT_STEP_SWAP_TAP_GUARD_MS;
+    setReady(false);
+    clearTimeout(readyTimer.current);
+    readyTimer.current = setTimeout(() => setReady(true), NEXT_STEP_SWAP_TAP_GUARD_MS + 20);
     const title = document.getElementById('next-step-title');
     const card = title?.closest('[data-testid="next-step-card"]');
     if (!title || !card) return;
@@ -118,6 +125,7 @@ export function NextStepCard({
       className="rounded-2xl"
       data-testid="next-step-card"
       data-step={step}
+      data-ready={ready ? 'true' : 'false'}
     >
       <Eyebrow dot className="block mb-2">
         {t('today.nextStep.eyebrow', { current: position, total })}

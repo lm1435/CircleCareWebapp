@@ -14,6 +14,8 @@
     "discardDraftA11y": "Descartar el borrador recuperado",
     "label": "Agregar una nota",
     "placeholder": "¿Cómo estuvo el día?",
+    "charCount": "{{count}} de {{max}}",
+    "charLimitReached": "La nota llegó al límite de {{max}} caracteres",
     "moodLabel": "Estado de ánimo",
     "categoriesLabel": "Categorías",
     "post": "Publicar",

@@ -59,7 +59,8 @@
     "providerVisits": "Besuche und Notizen",
     "howItWorks": "So funktioniert es",
     "welcome": "Willkommen",
-    "routineCheckIn": "Folgehinweise"
+    "routineCheckIn": "Folgehinweise",
+    "report": "Bericht für den Arzt"
   },
   "errorBoundary": {
     "title": "Etwas ist schiefgelaufen",
@@ -377,7 +378,7 @@
     },
     "tabHealth": {
       "title": "Gesundheit",
-      "body": "Vitalwerte, medizinische Angaben und Dokumente."
+      "body": "Notfallinfos und Dokumente."
     },
     "tabAsk": {
       "title": "Fragen",

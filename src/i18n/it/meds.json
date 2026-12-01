@@ -99,7 +99,6 @@
     "zoneAhead_one": "Gli orari sono quelli di {{name}} · {{hours}} ora avanti rispetto a te",
     "zoneAhead_other": "Gli orari sono quelli di {{name}} · {{hours}} ore avanti rispetto a te",
     "weekSummary": "Questa settimana {{pct}}% assunto",
-    "weekReport": "Report",
     "anytime": "Qualsiasi ora",
     "zoneBehindHm": "Gli orari sono quelli di {{name}} · {{hours}} h {{minutes}} min indietro rispetto a te",
     "zoneAheadHm": "Gli orari sono quelli di {{name}} · {{hours}} h {{minutes}} min avanti rispetto a te",
@@ -111,7 +110,9 @@
       "mixed_other": "{{scheduled}} programmati · {{asNeeded}} al bisogno",
       "asNeededOnly": "{{asNeeded}} al bisogno"
     },
-    "historySubtitle": "Monitora l'aderenza e rivedi cosa è stato preso e quando."
+    "historySubtitle": "Monitora l'aderenza e rivedi cosa è stato preso e quando.",
+    "weekReportLabel": "Questa settimana {{pct}}% assunto. Apri il report per il medico",
+    "weekReportLink": "Report ›"
   },
   "needsAttention": "Richiede attenzione",
   "needsAttentionHint": "Dosi di ieri non ancora segnate",
@@ -152,15 +153,13 @@
     "vsLastMonth": "{{sign}}{{pct}}% rispetto al mese scorso",
     "sameAsLastMonth": "Come il mese scorso",
     "taken": "assunto",
-    "summary": "{{period}}, {{pct}}% assunto"
+    "summary": "{{period}}, {{pct}}% assunto",
+    "emptyHint": "Il riepilogo degli ultimi 30 giorni compare qui quando le dosi vengono segnate."
   },
   "allDone": "Tutti i farmaci di oggi sono stati segnati",
   "export": {
     "button": "Esporta report",
     "title": "Report sull'aderenza",
-    "selectPeriod": "Seleziona il periodo del report",
-    "generating": "Creazione del PDF...",
-    "error": "Impossibile creare il report. Riprova.",
     "generatedBy": "Creato da CircleCare",
     "confidential": "Riservato: dati sanitari protetti",
     "period7": "Ultimi 7 giorni",
@@ -191,8 +190,6 @@
     "timeBreakdown": "Dettaglio per fascia oraria",
     "time": "Ora",
     "dateRange": "Dal {{start}} al {{end}}",
-    "cancel": "Annulla",
-    "fetchError": "Impossibile caricare i dati del report. Riprova.",
     "healthVitals": "Parametri vitali",
     "vitalType": "Tipo",
     "vitalLatest": "Ultimo",
@@ -231,8 +228,7 @@
     "asNeededGiven_one": "{{name}}: {{count}} dose somministrata",
     "asNeededGiven_other": "{{name}}: {{count}} dosi somministrate",
     "asNeededGivenBy": "Somministrata da",
-    "asNeededNote": "Nota",
-    "link": "Esporta"
+    "asNeededNote": "Nota"
   },
   "asNeeded": {
     "section": {

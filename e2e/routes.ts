@@ -31,6 +31,7 @@ export function circleRoutes(circleId: string): string[] {
     `/circles/${circleId}/notes`,
     `/circles/${circleId}/activity`,
     `/circles/${circleId}/emergency`,
+    `/circles/${circleId}/report?from=today`,
     `/circles/${circleId}/documents`,
     `/circles/${circleId}/vitals`,
     `/circles/${circleId}/members`,

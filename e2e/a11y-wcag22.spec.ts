@@ -146,7 +146,7 @@ const OPENERS: Opener[] = [
   { route: 'C/tasks', name: /^Add task$/, kind: 'dialog' },
   { route: 'C/tasks', name: /^Status: /, kind: 'menu' },
   { route: 'C/tasks', name: /^Sort: /, kind: 'menu' },
-  { route: 'C/emergency', name: /^Share$/, kind: 'dialog' },
+  // C/emergency's Share is no longer a dialog: it navigates to the Report for the doctor page (build 15, see the test below).
   { route: 'C/emergency', name: /^Edit medical information$/, kind: 'dialog' },
   { route: 'C/emergency', name: /^Add doctor$/, kind: 'dialog' },
   { route: 'C/emergency', name: /^Add contact$/, kind: 'dialog' },
@@ -218,6 +218,22 @@ test.describe('dialogs and menus (keyboard)', () => {
       await expect(trigger, 'focus did not return to the trigger').toBeFocused();
     });
   }
+});
+
+// Emergency "Share" (formerly the care-summary dialog) now opens the unified report page, from the keyboard.
+test.describe('emergency Share opens the report page (keyboard)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test('C/emergency :: Share navigates to /report?from=emergency_icon, no dialog, axe clean', async ({ page, circleId }, testInfo) => {
+    await open(page, resolve('C/emergency', circleId));
+    const trigger = page.getByRole('button', { name: /^Share$/ }).first();
+    await expect(trigger).toBeVisible();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/report\\?from=emergency_icon$`), { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Create report' })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await checkA11y(page, `/circles/${circleId}/report [from Emergency Share]`, testInfo, WCAG22);
+  });
 });
 
 // ---------------------------------------------------------------------------

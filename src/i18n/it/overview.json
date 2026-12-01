@@ -8,7 +8,7 @@
     "tasksNote_one": "{{count}} aperto",
     "tasksNote_other": "{{count}} aperti",
     "vitals": "Parametri",
-    "vitalsNote": "Pressione, peso",
+    "vitalsNote": "Misurazioni e andamenti",
     "emergencyNote": "Medici e contatti",
     "notesWrote": "{{who}} ha scritto {{ago}}",
     "someone": "Qualcuno",
@@ -22,7 +22,8 @@
     "medsEmpty": "Ancora niente",
     "shifts": "Turni",
     "healthInfo": "Info di emergenza",
-    "activity": "Attività"
+    "activity": "Attività",
+    "medicationReport": "Report per il medico"
   },
   "appointments": {
     "today": "Oggi",

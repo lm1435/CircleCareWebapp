@@ -1879,8 +1879,7 @@ describe('MedicationsPage — simple UI', () => {
   });
 
   describe('weekly adherence summary (moved from the Overview)', () => {
-    it('reads "This week 86% taken · Report ›" and Report opens the History tab', async () => {
-      const user = userEvent.setup();
+    it('P: reads "This week 86% taken · Report ›" and is ONE link to the report page with the meds_history preset', async () => {
       mockUseCircle.mockReturnValue(rosa);
       mockUseWeeklyAdherence.mockReturnValue({
         data: { scheduled: 14, adherence_rate: 85.7, daily_breakdown: [] },
@@ -1889,8 +1888,23 @@ describe('MedicationsPage — simple UI', () => {
       renderPage();
       const line = screen.getByTestId('week-adherence');
       expect(line).toHaveTextContent('This week 86% taken');
-      await user.click(within(line).getByRole('button', { name: /Report/ }));
-      expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+      expect(line).toHaveTextContent('Report ›');
+      expect(line.tagName).toBe('A');
+      expect(line.getAttribute('href')).toMatch(/\/circles\/[^/]+\/report\?from=meds_history$/);
+      // The screen-reader name says where it goes: the report for the doctor, not "adherence report".
+      expect(screen.getByRole('link', { name: 'This week 86% taken. Open the report for the doctor' })).toBe(line);
+    });
+
+    it('N: it does not switch to the History tab and has no adherence-report wording', async () => {
+      mockUseCircle.mockReturnValue(rosa);
+      mockUseWeeklyAdherence.mockReturnValue({
+        data: { scheduled: 14, adherence_rate: 85.7, daily_breakdown: [] },
+        isError: false,
+      });
+      renderPage();
+      expect(screen.getByRole('tab', { name: 'Medications' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('week-adherence').getAttribute('aria-label')).not.toMatch(/adherence report/i);
+      expect(screen.queryByRole('button', { name: /Report/ })).toBeNull();
     });
 
     it('is hidden with nothing scheduled, on error, and while loading', () => {

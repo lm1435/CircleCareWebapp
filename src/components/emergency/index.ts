@@ -19,7 +19,3 @@ export { EditInsuranceModal, type EditInsuranceModalProps } from './EditInsuranc
 // (its only would-be consumer) carries its own local copy rather than
 // importing this one, so re-exporting it from the barrel was dead weight.
 export { EditMedicalInfoModal, type EditMedicalInfoModalProps } from './EditMedicalInfoModal';
-export {
-  CareSummaryShareDialog,
-  type CareSummaryShareDialogProps,
-} from './CareSummaryShareDialog';

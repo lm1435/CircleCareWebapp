@@ -48,6 +48,7 @@ const CIRCLE_SUBTITLES: Record<string, string> = {
   notes: 'pageTitles.notes',
   activity: 'pageTitles.activity',
   emergency: 'pageTitles.emergency',
+  report: 'pageTitles.report',
   documents: 'pageTitles.documents',
   vitals: 'pageTitles.vitals',
   members: 'pageTitles.members',

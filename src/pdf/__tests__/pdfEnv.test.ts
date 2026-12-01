@@ -46,6 +46,11 @@ describe('mapPdfKey', () => {
     expect(mapPdfKey('notes.moods.great')).toBe('notes:moods.great');
   });
 
+  it('maps report.* onto the report namespace (the Health summary strings)', () => {
+    expect(mapPdfKey('report.pdf.title')).toBe('report:pdf.title');
+    expect(mapPdfKey('report.pattern.halves')).toBe('report:pattern.halves');
+  });
+
   it('passes every other key through untouched', () => {
     expect(mapPdfKey('calendar:recurrence.daily')).toBe('calendar:recurrence.daily');
     expect(mapPdfKey('common.ok')).toBe('common.ok');

@@ -48,7 +48,7 @@ export interface CareSummaryTemplateOptions {
 /** One row of the medications table/list: every scheduled event sharing a
  *  name + dosage, merged so "Metformin 500mg" prints once instead of once
  *  per scheduled time. */
-interface MedicationGroup {
+export interface MedicationGroup {
   name: string;
   /** Raw dosage — placeholder handling happens at render time via `displayValue`. */
   dosage: string | null;
@@ -106,7 +106,7 @@ function isStoppedMedication(m: PdfCalendarEvent, recipientToday: string): boole
  * dose after it was STOPPED — a re-added medication must not fold into the
  * stopped row (or vice versa) and lose its status.
  */
-function groupMedications(
+export function groupMedications(
   medications: PdfCalendarEvent[],
   recipientToday: string
 ): MedicationGroup[] {
@@ -164,7 +164,7 @@ function careNoteMoodLabel(mood: 'great' | 'good' | 'okay' | 'tough' | null, env
 }
 
 /** The group's Time column: every scheduled time, recipient zone, joined. */
-function formatGroupTimes(
+export function formatGroupTimes(
   group: MedicationGroup,
   careRecipientTimezone: string,
   env: PdfEnv,
@@ -180,7 +180,7 @@ function formatGroupTimes(
  * FORMATTED text, not the raw rule, since `daily` and `FREQ=DAILY` are two
  * different raw strings for the same one label.
  */
-function formatGroupFrequency(group: MedicationGroup, env: PdfEnv): string {
+export function formatGroupFrequency(group: MedicationGroup, env: PdfEnv): string {
   if (group.asNeeded) {
     // The optional plain-text reason ("pain"). No limits, counts or intervals:
     // the record states what the medication is, never how much is allowed.
@@ -236,7 +236,7 @@ function formatStoppedLabel(
 
 /** The bare stop date (no "Stopped" prefix) for a column already titled
  *  "Stopped". Same recipient-zone day resolution as {@link formatStoppedLabel}. */
-function formatStoppedDate(m: PdfCalendarEvent, careRecipientTimezone: string, env: PdfEnv): string {
+export function formatStoppedDate(m: PdfCalendarEvent, careRecipientTimezone: string, env: PdfEnv): string {
   // An ended course prints its `recurrence_end_date` exactly: it is already a naive
   // recipient-frame date, so no zone resolution (which would shift it in far zones).
   if (!m.discontinued_at) return m.recurrence_end_date ? formatDateForPdf(m.recurrence_end_date, env.locale) : '';
@@ -288,14 +288,14 @@ function formatTimestamp(timezone: string, env: PdfEnv): string {
 
 /** "<code> <phone>" when a calling code is stored ("+49 030 12345678"), else the phone as stored.
  *  Same rule as the emergency screens (mobile `phoneDisplay`, web PhoneLink). */
-function phoneWithCode(phone?: string | null, countryCode?: string | null): string {
+export function phoneWithCode(phone?: string | null, countryCode?: string | null): string {
   if (!phone) return '';
   return countryCode ? `${countryCode} ${phone}` : phone;
 }
 
 /** "<code> <phone> ext. <digits>" (i18n pattern, so languages can differ); the bare phone when
  *  there is no extension. An extension without a phone is never printed. */
-function phoneWithExt(
+export function phoneWithExt(
   t: PdfEnv['t'],
   phone?: string | null,
   ext?: string | null,

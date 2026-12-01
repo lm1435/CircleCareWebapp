@@ -51,7 +51,7 @@ function TodayReplaySlot(): ReactElement | null {
   if (!visible) return null;
   return (
     <div data-testid="tips-row" className="mx-5 mb-5 flex min-h-[44px] items-center">
-      <TipsReplayButton surface="today" guide="today" className="-ml-4" />
+      <TipsReplayButton surface="today" guide="today" />
     </div>
   );
 }

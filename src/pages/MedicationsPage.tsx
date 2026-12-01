@@ -1,6 +1,6 @@
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { DoseAlertsNotice } from '@/components/doseAlerts/DoseAlertsNotice';
@@ -30,6 +30,7 @@ import {
   type MoreMenuEntry,
 } from '@/components/ui';
 import { RemovedState } from '@/components/RemovedState';
+import { doctorReportPath } from '@/lib/doctorReport';
 import { useEmailLinkLanding } from '@/lib/emailLinkLanding';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { CareTabs } from '@/components/layout/CareTabs';
@@ -1052,9 +1053,10 @@ export default function MedicationsPage(): ReactElement {
   // The weekly adherence summary (moved here from the Overview): hidden when there
   // is nothing scheduled or the read failed, like the card it replaces.
   const weekly_ = weekly.data;
+  const weeklyPct = weekly_ ? Math.round(weekly_.adherence_rate) : 0;
   const weekSummary =
     weekly_ && weekly_.scheduled > 0 && !weekly.isError
-      ? t('meds:page.weekSummary', { pct: Math.round(weekly_.adherence_rate) })
+      ? t('meds:page.weekSummary', { pct: weeklyPct })
       : null;
 
   const isLoading = rosterQuery.isLoading;
@@ -1318,21 +1320,20 @@ export default function MedicationsPage(): ReactElement {
       {tab === 'medications' ? (
         <div className="px-5 pt-6">
           {weekSummary && (
-            <p
+            // ONE link to the report page with the Meds History preset (same words and target as mobile's row).
+            // The sentence is the link's accessible name, so a screen reader hears it once, with where it goes.
+            <Link
+              to={doctorReportPath(circleId, 'meds_history')}
               data-testid="week-adherence"
-              className="m-0 mb-5 flex flex-wrap items-center gap-x-2 text-base text-ink"
+              aria-label={t('meds:page.weekReportLabel', { pct: weeklyPct })}
+              className="mb-5 flex min-h-[44px] flex-wrap items-center gap-x-2 text-base text-ink no-underline"
             >
               <span>{weekSummary}</span>
               <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => selectTab('history')}
-                className="min-h-[44px] cursor-pointer border-0 bg-transparent p-0 font-semibold text-moss-deep underline-offset-2 hover:underline"
-              >
-                {t('meds:page.weekReport')}
-                <span aria-hidden="true"> ›</span>
-              </button>
-            </p>
+              <span className="font-semibold text-moss-deep underline-offset-2 hover:underline">
+                {t('meds:page.weekReportLink')}
+              </span>
+            </Link>
           )}
           {roster}
         </div>

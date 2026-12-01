@@ -8,7 +8,7 @@
     "tasksNote_one": "{{count}} pendiente",
     "tasksNote_other": "{{count}} pendientes",
     "vitals": "Signos vitales",
-    "vitalsNote": "Presión arterial, peso",
+    "vitalsNote": "Registros y tendencias",
     "emergencyNote": "Médicos y contactos",
     "notesWrote": "{{who}} escribió {{ago}}",
     "someone": "Alguien",
@@ -22,7 +22,8 @@
     "medsEmpty": "Aún nada",
     "shifts": "Turnos",
     "healthInfo": "Info de emergencia",
-    "activity": "Actividad"
+    "activity": "Actividad",
+    "medicationReport": "Reporte para el médico"
   },
   "appointments": {
     "today": "Hoy",

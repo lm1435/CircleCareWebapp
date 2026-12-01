@@ -13,43 +13,6 @@ import EmergencyInfoPage from '@/pages/EmergencyInfoPage';
 import { Analytics } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 
-// The export hook is exercised in its own suite (useCareSummaryExport.test.tsx);
-// here it is a controllable stub so the page's confirm flow can be asserted
-// without an iframe print. `mockExportPdf` is reset per test. `exportPdf` now
-// takes the share sheet's options object (task 30) — `careSummaryNotesWindow`
-// is re-exported via `importOriginal` since `CareSummaryShareDialog` imports
-// it from this same module for its own count queries' window.
-const mockExportPdf =
-  vi.fn<(options?: { includeVisitNotes: boolean; includeCareNotes: boolean }) => Promise<void>>();
-let mockIsExporting = false;
-vi.mock('@/hooks/useCareSummaryExport', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useCareSummaryExport')>();
-  return {
-    ...actual,
-    useCareSummaryExport: () => ({
-      exportPdf: mockExportPdf,
-      isExporting: mockIsExporting,
-      error: null,
-      clearError: vi.fn(),
-    }),
-  };
-});
-
-// CareSummaryShareDialog's own two count queries (task 30) — this file's
-// focus is page wiring, not the counting logic itself (that is
-// CareSummaryShareDialog's own suite). A quiet, resolved-empty default keeps
-// every pre-existing share-flow test's dialog free of "Counting notes…".
-const mockUseEventNotesRange = vi.fn();
-const mockUseCareNotes = vi.fn();
-vi.mock('@/hooks/useEventNotes', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useEventNotes')>();
-  return { ...actual, useEventNotesRange: (...args: unknown[]) => mockUseEventNotesRange(...args) };
-});
-vi.mock('@/hooks/useCareNotes', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useCareNotes')>();
-  return { ...actual, useCareNotes: (...args: unknown[]) => mockUseCareNotes(...args) };
-});
-
 // @/lib/api is mocked globally in src/test/setup.ts. The real apiClient's
 // response interceptor unwraps to the `{ success, data }` envelope, so the
 // mock resolves with the envelope directly.
@@ -164,6 +127,7 @@ function renderPage() {
         <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/emergency`]}>
           <Routes>
             <Route path="/circles/:circleId/emergency" element={<EmergencyInfoPage />} />
+            <Route path="/circles/:circleId/report" element={<p data-testid="report-probe">report page</p>} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
@@ -226,16 +190,7 @@ let dobAdded: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   mockedGet.mockReset();
   mockedPatch.mockReset();
-  mockExportPdf.mockReset();
-  mockExportPdf.mockResolvedValue(undefined);
-  mockIsExporting = false;
   mockEvents = [];
-  mockUseEventNotesRange.mockReturnValue({ data: [], isLoading: false, isError: false });
-  mockUseCareNotes.mockReturnValue({
-    data: { notes: [], today: '2026-06-01', timezone: 'America/New_York' },
-    isLoading: false,
-    isError: false,
-  });
   detailDob = null;
   ownerId = 'owner-1';
   recipientFlag = undefined;
@@ -371,7 +326,7 @@ describe('Emergency info: never on a lapsed circle, never offline (mobile parity
     expect(screen.queryByTestId('recipient-add-dob')).not.toBeInTheDocument();
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
     fireEvent.click(share);
-    expect(await screen.findByRole('dialog', { name: 'Share care summary' })).toBeInTheDocument();
+    expect(await screen.findByTestId('report-probe')).toBeInTheDocument();
     expect(promptViewed).not.toHaveBeenCalled();
   });
 
@@ -441,7 +396,7 @@ describe('Care summary: the DOB note body (emergency:dobPrompt.missingBody)', ()
 });
 
 describe('Care summary: the DOB note before exporting', () => {
-  it('POSITIVE: DOB missing + editor -> ONE note; Export anyway goes straight to the share sheet and exports', async () => {
+  it('POSITIVE: DOB missing + editor -> ONE note; Export anyway goes straight to the report page', async () => {
     mockDobApi(true);
     renderPage();
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
@@ -453,13 +408,11 @@ describe('Care summary: the DOB note before exporting', () => {
       within(note).getByText('It helps first responders and doctors confirm who Rose is.')
     ).toBeInTheDocument();
     fireEvent.click(within(note).getByRole('button', { name: 'Export anyway' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Share care summary' });
-    fireEvent.click(within(sheet.querySelector('[data-modal-footer]') as HTMLElement).getByRole('button', { name: 'Share' }));
-    await waitFor(() => expect(mockExportPdf).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId('report-probe')).toBeInTheDocument();
     expect(mockedPatch).not.toHaveBeenCalled();
   });
 
-  it('POSITIVE: Add -> the picker -> saved -> continues to the share sheet; dob_added {export_prompt}', async () => {
+  it('POSITIVE: Add -> the picker -> saved -> continues to the report page; dob_added {export_prompt}', async () => {
     mockDobApi(true);
     renderPage();
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
@@ -473,13 +426,13 @@ describe('Care summary: the DOB note before exporting', () => {
     });
     fireEvent.change(within(dialog).getByLabelText('Date of birth'), { target: { value: '1950-06-15' } });
     fireEvent.click(within(dialog).getByTestId('recipient-dob-save'));
-    expect(await screen.findByRole('dialog', { name: 'Share care summary' })).toBeInTheDocument();
+    expect(await screen.findByTestId('report-probe')).toBeInTheDocument();
     expect(mockedPatch).toHaveBeenCalledWith(`/circles/${CIRCLE_ID}`, { recipient_dob: '1950-06-15' });
     expect(dobAdded).toHaveBeenCalledWith('export_prompt');
     expect(dobAdded).toHaveBeenCalledTimes(1);
   });
 
-  it('NEGATIVE: the x is named "Close", not "Export anyway"; pressing it exports nothing and opens no share sheet', async () => {
+  it('NEGATIVE: the x is named "Close", not "Export anyway"; pressing it opens no report page', async () => {
     mockDobApi(true);
     renderPage();
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
@@ -488,34 +441,29 @@ describe('Care summary: the DOB note before exporting', () => {
     expect(within(note).getAllByRole('button', { name: 'Export anyway' })).toHaveLength(1);
     fireEvent.click(within(note).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: "Date of birth isn't set." })).not.toBeInTheDocument());
-    expect(screen.queryByRole('dialog', { name: 'Share care summary' })).not.toBeInTheDocument();
-    expect(mockExportPdf).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('report-probe')).not.toBeInTheDocument();
     expect(mockedPatch).not.toHaveBeenCalled();
   });
 
-  it('NEGATIVE: the note is shown once per visit as an event even when Share is pressed twice', async () => {
+  it('NEGATIVE: the DOB note event fires once for one Share press that continues to the report', async () => {
     mockDobApi(true);
     renderPage();
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
     fireEvent.click(share);
     const note = await screen.findByRole('dialog', { name: "Date of birth isn't set." });
     fireEvent.click(within(note).getByRole('button', { name: 'Export anyway' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Share care summary' });
-    fireEvent.click(within(sheet.querySelector('[data-modal-footer]') as HTMLElement).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    fireEvent.click(share);
-    await screen.findByRole('dialog', { name: "Date of birth isn't set." });
+    await screen.findByTestId('report-probe');
     expect(promptViewed.mock.calls.filter((call: unknown[]) => call[0] === 'export')).toHaveLength(1);
   });
 
-  it('NEGATIVE: a DOB on file -> no note, straight to the share sheet', async () => {
+  it('NEGATIVE: a DOB on file -> no note, straight to the report page', async () => {
     detailDob = '1948-03-12';
     mockDobApi(true);
     renderPage();
     await screen.findByText('March 12, 1948');
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
     fireEvent.click(share);
-    expect(await screen.findByRole('dialog', { name: 'Share care summary' })).toBeInTheDocument();
+    expect(await screen.findByTestId('report-probe')).toBeInTheDocument();
     expect(screen.queryByText("Date of birth isn't set.")).not.toBeInTheDocument();
     expect(promptViewed).not.toHaveBeenCalledWith('export');
   });
@@ -526,7 +474,7 @@ describe('Care summary: the DOB note before exporting', () => {
     await screen.findByText('Peanuts');
     const [share] = await screen.findAllByRole('button', { name: 'Share' });
     fireEvent.click(share);
-    expect(await screen.findByRole('dialog', { name: 'Share care summary' })).toBeInTheDocument();
+    expect(await screen.findByTestId('report-probe')).toBeInTheDocument();
     expect(promptViewed).not.toHaveBeenCalled();
   });
 });

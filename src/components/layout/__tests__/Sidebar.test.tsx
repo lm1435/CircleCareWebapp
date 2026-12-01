@@ -115,6 +115,14 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Calendar' }).className).toContain('text-ink-2');
   });
 
+  // "Report for the doctor" is a health document: Medical info stays lit while it is open (and nothing else does).
+  it('keeps Emergency info lit on the Report for the doctor page', () => {
+    renderSidebar('/circles/c1/report');
+    expect(screen.getByRole('link', { name: 'Emergency info' }).className).toContain('bg-bg-2 text-ink');
+    expect(screen.getByRole('link', { name: 'Medications' }).className).toContain('text-ink-2');
+    expect(screen.getByRole('link', { name: 'Today' }).className).toContain('text-ink-2');
+  });
+
   it('Today is only active on the index route, not on a section', () => {
     renderSidebar('/circles/c1/calendar');
     expect(screen.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');

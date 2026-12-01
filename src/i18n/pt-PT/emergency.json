@@ -103,7 +103,6 @@
       "phoneWithExtension": "{{phone}} ext. {{extension}}"
     },
     "share": "Partilhar",
-    "shareTitle": "Partilhar resumo de cuidado",
     "shareAsPdf": "Partilhar como PDF",
     "shareAsText": "Partilhar como texto",
     "generating": "A gerar...",
@@ -125,10 +124,6 @@
       "message": "Este resumo contém informações de saúde sensíveis, incluindo medicamentos, alergias e dados do seguro. Partilhe apenas com pessoas de confiança.\n\nAo partilhar, confirma que tem permissão para partilhar as informações de saúde desta pessoa.",
       "confirm": "Partilhar"
     }
-  },
-  "shareSummary": {
-    "title": "Partilhar resumo de cuidado",
-    "countError": "Não foi possível carregar as notas. O resumo será partilhado sem elas."
   },
   "phone": {
     "extension": "Extensão",

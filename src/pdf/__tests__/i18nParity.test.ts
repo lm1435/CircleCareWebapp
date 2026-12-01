@@ -59,6 +59,11 @@ function leafPaths(obj: Json, prefix = ''): string[] {
 const CASES: ReadonlyArray<{ webFile: string; webPath: string; mobilePath: string }> = [
   { webFile: 'emergency.json', webPath: 'careSummary', mobilePath: 'careSummary' },
   { webFile: 'meds.json', webPath: 'export', mobilePath: 'medicationHistory.export' },
+  // The unified Health summary: `report.pdf.*` and `report.pattern.*` (the template's own strings). Only
+  // these two subtrees are held to parity here, so the screen strings the same namespace will gain later
+  // are free to differ per app.
+  { webFile: 'report.json', webPath: 'pdf', mobilePath: 'report.pdf' },
+  { webFile: 'report.json', webPath: 'pattern', mobilePath: 'report.pattern' },
 ];
 
 describeIfMobile('web PDF strings mirror mobile', () => {

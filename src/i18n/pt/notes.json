@@ -14,6 +14,8 @@
     "discardDraftA11y": "Descartar rascunho restaurado",
     "label": "Adicionar uma nota",
     "placeholder": "Como foi o dia?",
+    "charCount": "{{count}} de {{max}}",
+    "charLimitReached": "A nota atingiu o limite de {{max}} caracteres",
     "moodLabel": "Humor",
     "categoriesLabel": "Categorias",
     "post": "Publicar",

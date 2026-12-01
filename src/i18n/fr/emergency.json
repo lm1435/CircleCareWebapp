@@ -254,11 +254,9 @@
     "title": "Résumé des soins",
     "subtitle": "Informations de santé pour {{name}}",
     "share": "Partager",
-    "shareTitle": "Partager le résumé des soins",
     "shareAsPdf": "Partager en PDF",
     "shareAsText": "Partager en texte",
     "generating": "Génération…",
-    "error": "Impossible de générer le résumé. Réessayez.",
     "sections": {
       "careRecipient": "Personne aidée",
       "emergencyContacts": "Contacts d’urgence",
@@ -335,20 +333,6 @@
       "preparedBy": "Préparé par {{name}}",
       "dobAge": "Naissance : {{dob}} · Âge : {{age}}"
     }
-  },
-  "shareSummary": {
-    "title": "Partager le résumé des soins",
-    "includeVisitNotes": "Inclure les notes de visite",
-    "includeCareNotes": "Inclure les notes de soins du jour",
-    "countLine": "Comprend {{visit}} et {{care}}",
-    "visitNotesCount_zero": "0 note de visite",
-    "careNotesCount_zero": "0 note de soins du jour",
-    "visitNotesCount_one": "{{count}} note de visite",
-    "visitNotesCount_other": "{{count}} notes de visite",
-    "careNotesCount_one": "{{count}} note de soins du jour",
-    "careNotesCount_other": "{{count}} notes de soins du jour",
-    "counting": "Comptage des notes…",
-    "countError": "Impossible de charger les notes. Le résumé sera partagé sans elles."
   },
   "phone": {
     "countryLabel": "Indicatif du pays",

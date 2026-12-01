@@ -722,6 +722,19 @@ const DESIGN_PASS_144_DEAD_KEYS = [
     // check. Whoever deletes this key must delete it from both files in the
     // same change.
     'emergency:careSummary.privacy.title',
+    // Unified "Report for the doctor" (docs/plans/unified-doctor-report.md): the web UI that read these
+    // is gone (CareSummaryShareDialog, AdherenceExportDialog, the two export hooks). They sit inside the
+    // two subtrees `pdf/__tests__/i18nParity.test.ts` holds to MOBILE's locale files verbatim
+    // (`careSummary.*`, `medicationHistory.export.*`), and mobile's old sheet and period modal strings are
+    // removed in mobile's own stage. Whoever deletes them must delete them from BOTH apps' files in the
+    // same change; then drop these entries.
+    'emergency:careSummary.generating',
+    'emergency:careSummary.privacy.cancel',
+    'emergency:careSummary.privacy.confirm',
+    // The report page now says `report:privacy` ("This report contains ..."); the old "This summary ..."
+    // line stays only because the careSummary subtree mirrors mobile's locale files verbatim (see above).
+    'emergency:careSummary.privacy.message',
+    'meds:export.button',
     'meds:export.trend',
     // Vitals web-parity task: VitalsPage's hero trend sentence now reports a
     // signed average DELTA in display units (`detail.trendVs.*`/

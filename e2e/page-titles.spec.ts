@@ -18,6 +18,7 @@ const ROUTES: Array<{ name: string; path: (c: string) => string }> = [
   { name: 'Notes', path: (c) => `/circles/${c}/notes` },
   { name: 'Activity', path: (c) => `/circles/${c}/activity` },
   { name: 'Emergency', path: (c) => `/circles/${c}/emergency` },
+  { name: 'Report for the doctor', path: (c) => `/circles/${c}/report?from=today` },
   { name: 'Documents', path: (c) => `/circles/${c}/documents` },
   { name: 'Vitals', path: (c) => `/circles/${c}/vitals` },
   { name: 'Members', path: (c) => `/circles/${c}/members` },

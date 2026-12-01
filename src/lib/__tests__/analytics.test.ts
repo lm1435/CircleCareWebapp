@@ -709,73 +709,150 @@ describe('analytics wrapper — active path (key set)', () => {
  * unknown amount. Comparing against a constant imported from the source would
  * make a rename invisible here, which is precisely the failure to prevent.
  */
-describe('PDF export events mirror mobile exactly (plan pdf-export-parity, decision 10)', () => {
-  it('adherence_report_exported carries circle_id + period enum', async () => {
+describe('doctor_report_* events (docs/plans/unified-doctor-report.md section 8; same names and keys as mobile)', () => {
+  const CREATED = {
+    period: '30d',
+    about: true,
+    medications: true,
+    doses: true,
+    vitals: false,
+    visitNotes: false,
+    careNotes: true,
+    hasMoodSummary: true,
+    from: 'today' as const,
+  };
+
+  it('doctor_report_opened carries from, role, premium and view_only and nothing else', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
-    Analytics.adherenceReportExported('circle-123', '30d');
-    expect(capture).toHaveBeenCalledWith('adherence_report_exported', {
-      circle_id: 'circle-123',
-      period: '30d',
+    Analytics.doctorReportOpened({ from: 'meds_history', role: 'manager', premium: true, viewOnly: false });
+    expect(capture).toHaveBeenCalledWith('doctor_report_opened', {
+      from: 'meds_history',
+      role: 'manager',
+      premium: true,
+      view_only: false,
+    });
+    expect(Object.keys(capture.mock.calls[0][1] as object).sort()).toEqual(['from', 'premium', 'role', 'view_only']);
+  });
+
+  it('N: an unknown from / role is coerced to the enum fallback, never passed through', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.doctorReportOpened({ from: 'Margaret Alvarez' as never, role: 'helper' as never, premium: false, viewOnly: true });
+    expect(capture).toHaveBeenCalledWith('doctor_report_opened', {
+      from: 'emergency_icon',
+      role: 'member',
+      premium: false,
+      view_only: true,
     });
   });
 
-  it('adherence_report_exported adds has_mood_summary (boolean only) when given', async () => {
+  it('doctor_report_locked_tapped carries section and role only', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
-    Analytics.adherenceReportExported('circle-123', '30d', { hasMoodSummary: true });
-    expect(capture).toHaveBeenLastCalledWith('adherence_report_exported', {
+    Analytics.doctorReportLockedTapped('vitals', 'owner');
+    expect(capture).toHaveBeenCalledWith('doctor_report_locked_tapped', { section: 'vitals', role: 'owner' });
+    Analytics.doctorReportLockedTapped('note text' as never, 'member');
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_locked_tapped', { section: 'doses', role: 'member' });
+    // The "See Premium" link is its own value; 'emergency_link' is not an `from` value any more.
+    Analytics.doctorReportLockedTapped('link', 'owner');
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_locked_tapped', { section: 'link', role: 'owner' });
+    Analytics.doctorReportOpened({ from: 'emergency_link' as never, role: 'owner', premium: true, viewOnly: false });
+    expect(capture).toHaveBeenLastCalledWith(
+      'doctor_report_opened',
+      expect.objectContaining({ from: 'emergency_icon' })
+    );
+  });
+
+  it('doctor_report_created: exact keys, section_count counts the ticked sections, enums and booleans only', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.doctorReportCreated('circle-123', CREATED);
+    expect(capture).toHaveBeenCalledWith('doctor_report_created', {
       circle_id: 'circle-123',
       period: '30d',
+      about: true,
+      medications: true,
+      doses: true,
+      vitals: false,
+      visit_notes: false,
+      care_notes: true,
+      section_count: 4,
       has_mood_summary: true,
+      from: 'today',
     });
-    Analytics.adherenceReportExported('circle-123', '30d', { hasMoodSummary: false });
-    expect(capture).toHaveBeenLastCalledWith('adherence_report_exported', {
-      circle_id: 'circle-123',
-      period: '30d',
-      has_mood_summary: false,
-    });
+    const props = capture.mock.calls[0][1] as Record<string, unknown>;
+    expect(Object.keys(props).sort()).toEqual([
+      'about',
+      'care_notes',
+      'circle_id',
+      'doses',
+      'from',
+      'has_mood_summary',
+      'medications',
+      'period',
+      'section_count',
+      'visit_notes',
+      'vitals',
+    ]);
   });
 
-  // N6: the property set is exactly this - never a note count, a mood or text.
-  it('adherence_report_exported property set is exactly circle_id, period, has_mood_summary', async () => {
+  it('N: a period that is not one of the six is sent as 30d (a date or a name can never ride in it)', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
-    Analytics.adherenceReportExported('circle-123', 'all', { hasMoodSummary: true });
-    const props = capture.mock.calls[capture.mock.calls.length - 1][1] as Record<string, unknown>;
-    expect(Object.keys(props).sort()).toEqual(['circle_id', 'has_mood_summary', 'period']);
-    expect(typeof props.has_mood_summary).toBe('boolean');
+    Analytics.doctorReportCreated('circle-123', { ...CREATED, period: '2026-11-01' });
+    expect((capture.mock.calls[0][1] as { period: string }).period).toBe('30d');
   });
 
-  it('care_summary_shared carries circle_id + format', async () => {
-    const { Analytics } = await loadWithKey('phc_test_key');
-    Analytics.careSummaryShared('circle-123', 'pdf');
-    expect(capture).toHaveBeenCalledWith('care_summary_shared', {
-      circle_id: 'circle-123',
-      format: 'pdf',
-    });
+  it('N: with analytics declined, the anonymous pipeline drops circle_id from doctor_report_created and keeps the rest (no substitute id)', async () => {
+    const { Analytics, stripIdentifiersForAnonymous } = await loadWithKey('phc_test_key');
+    Analytics.doctorReportCreated('circle-123', CREATED);
+    const sent = capture.mock.calls[0][1] as Record<string, unknown>;
+    const stripped = stripIdentifiersForAnonymous(sent) as Record<string, unknown>;
+    expect(stripped).not.toHaveProperty('circle_id');
+    expect(Object.keys(stripped).some((k) => k.endsWith('_id'))).toBe(false);
+    expect(stripped.section_count).toBe(4);
+    expect(stripped.period).toBe('30d');
   });
 
-  it('care_summary_export_failed / adherence_report_export_failed carry stage + code ONLY (no circle_id, no message)', async () => {
+  it('doctor_report_section_skipped and doctor_report_failed carry enums and a coarse code ONLY (no circle_id, no message)', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
-    Analytics.careSummaryExportFailed({ stage: 'print', code: 'PRINT_FAILED' });
-    expect(capture).toHaveBeenCalledWith('care_summary_export_failed', {
-      stage: 'print',
-      code: 'PRINT_FAILED',
-    });
-    Analytics.adherenceReportExportFailed({ stage: 'timeout', code: 'PRINT_TIMEOUT' });
-    expect(capture).toHaveBeenCalledWith('adherence_report_export_failed', {
-      stage: 'timeout',
-      code: 'PRINT_TIMEOUT',
-    });
+    Analytics.doctorReportSectionSkipped('vitals', 'FETCH_FAILED');
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_section_skipped', { section: 'vitals', code: 'FETCH_FAILED' });
+    Analytics.doctorReportFailed({ stage: 'timeout', code: 'PRINT_TIMEOUT' });
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_failed', { stage: 'timeout', code: 'PRINT_TIMEOUT' });
+    // N: a free-text message is never forwarded as the code.
+    Analytics.doctorReportSectionSkipped('as_needed_prior', 'FETCH_FAILED');
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_section_skipped', { section: 'as_needed_prior', code: 'FETCH_FAILED' });
+    Analytics.doctorReportSectionSkipped('Margaret' as never, 'FETCH_FAILED');
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_section_skipped', { section: 'vitals', code: 'FETCH_FAILED' });
+    Analytics.doctorReportFailed({ stage: 'fetch', code: 'FETCH_FAILED' });
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_failed', { stage: 'fetch', code: 'FETCH_FAILED' });
+    Analytics.doctorReportFailed({ stage: 'Margaret' as never, code: 'X' });
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_failed', { stage: 'print', code: 'X' });
+    Analytics.doctorReportFailed({ stage: 'print', code: "Failed to fetch /circles/abc for Margaret" });
+    expect(capture).toHaveBeenLastCalledWith('doctor_report_failed', { stage: 'print', code: 'UNKNOWN' });
     for (const call of capture.mock.calls) {
-      expect(Object.keys(call[1] as Record<string, unknown>).sort()).toEqual(['code', 'stage']);
+      expect(Object.keys(call[1] as object)).not.toContain('circle_id');
     }
   });
 
-  it('sends no export event at all when PostHog is unconfigured', async () => {
+  it('N: the six retired events no longer exist on the Analytics object', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    const a = Analytics as unknown as Record<string, unknown>;
+    for (const retired of [
+      'careSummarySheetOpened',
+      'careSummaryShared',
+      'careSummaryExportFailed',
+      'adherenceReportExported',
+      'adherenceReportExportFailed',
+    ]) {
+      expect(a[retired]).toBeUndefined();
+    }
+  });
+
+  it('sends no report event at all when PostHog is unconfigured', async () => {
     const { Analytics } = await loadWithKey(undefined);
-    Analytics.adherenceReportExported('circle-123', '7d');
-    Analytics.careSummaryShared('circle-123', 'pdf');
-    Analytics.careSummaryExportFailed({ stage: 'print', code: 'PRINT_FAILED' });
-    Analytics.adherenceReportExportFailed({ stage: 'print', code: 'PRINT_FAILED' });
+    Analytics.doctorReportOpened({ from: 'today', role: 'owner', premium: true, viewOnly: false });
+    Analytics.doctorReportLockedTapped('doses', 'owner');
+    Analytics.doctorReportCreated('circle-123', CREATED);
+    Analytics.doctorReportSectionSkipped('vitals', 'FETCH_FAILED');
+    Analytics.doctorReportFailed({ stage: 'print', code: 'PRINT_FAILED' });
     expect(capture).not.toHaveBeenCalled();
   });
 });
@@ -2026,5 +2103,18 @@ describe('auth credentials never reach PostHog', () => {
   it('leaves ordinary strings untouched', async () => {
     const mod = await import('@/lib/analytics');
     expect(mod.redactAuthTokens('/circles/123/calendar')).toBe('/circles/123/calendar');
+  });
+});
+
+
+describe('open_link_resolved (email deep links; a different event from email_link_opened)', () => {
+  it('P: sends { target, src } under its own name; N: junk target is unknown, junk src is none', async () => {
+    capture.mockClear();
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.openLinkResolved({ target: 'new-circle', src: 'weekly_digest' });
+    expect(capture).toHaveBeenLastCalledWith('open_link_resolved', { target: 'new-circle', src: 'weekly_digest' });
+    Analytics.openLinkResolved({ target: 'Margaret', src: '<b>x</b>' });
+    expect(capture).toHaveBeenLastCalledWith('open_link_resolved', { target: 'unknown', src: 'none' });
+    expect(capture).not.toHaveBeenCalledWith('email_link_opened', expect.anything());
   });
 });

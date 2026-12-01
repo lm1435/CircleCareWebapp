@@ -19,13 +19,14 @@ import {
 } from '../unhappy/auth-invites/_helpers';
 import type { ApiSession } from '../unhappy';
 
-// K15 (docs/plans/web-test-gaps-2026-09-29-reviewed.md): the adherence report a
-// caregiver hands to a clinician. The printed numbers must equal what the API
+// K15 (docs/plans/web-test-gaps-2026-09-29-reviewed.md): the doses-taken section of the report a
+// caregiver hands to a clinician, now created from the unified "Report for the doctor" page
+// (docs/plans/unified-doctor-report.md) with Doses ticked. The printed numbers must equal what the API
 // says for the same period - compared to the API, never to a hard-coded
 // denominator (memory project_adherence_denominator_fix.md: the window and the
 // denominator have been wrong before).
 //
-// CAPTURE (same technique as flows/care-summary-share-dialog.spec.ts):
+// CAPTURE (same technique as flows/doctor-report.spec.ts):
 // `window.print` is replaced in every frame, so the hidden srcdoc iframe
 // printHtml.ts builds is never removed by `afterprint` and can be read.
 //
@@ -47,9 +48,9 @@ const printIframes = (page: Page) => page.locator('iframe[aria-hidden="true"]');
 interface PrintedReport {
   html: string;
   text: string;
-  /** label -> value from the six `.summary-box` tiles. */
+  /** label -> value from the five `.stats` cells of the Doses taken section. */
   boxes: Record<string, string>;
-  /** name -> the four numeric cells of the "By medication" row. */
+  /** name -> [scheduled, taken, not marked, skipped, taken %] of the "By medication" row. */
   medRows: Record<string, string[]>;
 }
 
@@ -60,13 +61,16 @@ async function readPrinted(page: Page): Promise<PrintedReport> {
     const doc = el?.contentDocument;
     if (!doc) throw new Error('print iframe not readable');
     const boxes: Record<string, string> = {};
-    doc.querySelectorAll('.summary-box').forEach((b) => {
-      const label = b.querySelector('.label')?.textContent?.trim() ?? '';
-      const value = b.querySelector('.value')?.textContent?.trim() ?? '';
+    doc.querySelectorAll('.stats > div').forEach((b) => {
+      const label = b.querySelector('.k')?.textContent?.trim() ?? '';
+      const value = b.querySelector('.v')?.textContent?.trim() ?? '';
       boxes[label] = value;
     });
     const medRows: Record<string, string[]> = {};
-    doc.querySelectorAll('table[aria-label="By medication"] tbody tr').forEach((tr) => {
+    const byMedSection = Array.from(doc.querySelectorAll('section')).find(
+      (sec) => sec.querySelector('h3')?.textContent?.trim() === 'By medication'
+    );
+    byMedSection?.querySelectorAll('tbody tr').forEach((tr) => {
       const cells = Array.from(tr.querySelectorAll('td')).map((td) => td.textContent?.trim() ?? '');
       medRows[cells[0]] = cells.slice(2);
     });
@@ -88,7 +92,7 @@ interface ApiReport {
     skipped: number;
     adherence_rate: number;
   };
-  by_medication: { name: string; taken: number; not_marked: number; skipped: number; adherence_rate: number }[];
+  by_medication: { name: string; total: number; taken: number; not_marked: number; skipped: number; adherence_rate: number }[];
   start_date: string;
   end_date: string;
 }
@@ -115,18 +119,22 @@ async function confirmDay(
 }
 
 async function openExport(page: Page, circleId: string): Promise<void> {
+  // The History card's link is the entry point; it opens the report page with Doses ticked (Premium owner).
   await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
-  // The adherence hero (and its Export report button) lives on the History tab.
   await page.getByRole('tab', { name: 'History' }).or(page.getByRole('button', { name: 'History', exact: true })).first().click();
-  await expect(page.getByRole('button', { name: 'Export report' })).toBeVisible({ timeout: 30_000 });
+  const link = page.getByRole('link', { name: 'Report for the doctor' });
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  await link.click();
+  await expect(page).toHaveURL(/\/report\?from=meds_history$/, { timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Create report' })).toBeVisible({ timeout: 25_000 });
 }
 
 async function exportLast7(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Export report' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Adherence report' });
-  await expect(dialog).toBeVisible({ timeout: 10_000 });
-  await dialog.getByRole('radio', { name: 'Last 7 days' }).check();
-  await dialog.getByRole('button', { name: 'Export report' }).click();
+  await page.getByTestId('report-period').selectOption('7d');
+  const doses = page.getByRole('switch', { name: /^Doses taken/ });
+  // Pre-ticked from Meds History on a Premium circle with doses.
+  await expect(doses).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Create report' }).click();
 }
 
 test.describe('adherence report export', () => {
@@ -175,28 +183,26 @@ test.describe('adherence report export', () => {
     // Identity: recipient, medication, preparer.
     expect(printed.text).toContain(`E2E ${label}`);
     expect(printed.text).toContain(medName);
-    expect(printed.text).toMatch(/Prepared by \S/);
+    expect(printed.text).toMatch(/Prepared .* by \S/);
 
-    // The tiles are the API's numbers.
+    // The stat row is the API's numbers.
     const s = before.summary;
-    expect(printed.boxes['Adherence rate']).toBe(`${s.adherence_rate}%`);
-    expect(printed.boxes['Taken on time']).toBe(String(s.taken - s.taken_late));
+    expect(printed.boxes['Scheduled']).toBe(String(s.total_scheduled));
+    expect(printed.boxes['Taken']).toBe(String(s.taken));
     expect(printed.boxes['Taken late']).toBe(String(s.taken_late));
     expect(printed.boxes['Not marked']).toBe(String(s.not_marked));
     expect(printed.boxes['Skipped']).toBe(String(s.skipped));
-    expect(printed.boxes['Total']).toBe(String(s.total_scheduled));
     // The sentence repeats them.
-    expect(printed.text).toContain(
-      `took ${s.taken} of ${s.total_scheduled} scheduled doses (${s.adherence_rate}%)`
-    );
+    expect(printed.text).toContain(`took ${s.taken} of ${s.total_scheduled} scheduled doses (${s.adherence_rate}%)`);
     // The by-medication row carries the same per-med counts.
     const med = before.by_medication.find((m) => m.name === medName);
     expect(med, 'the API lists the medication').toBeTruthy();
     expect(printed.medRows[medName]).toEqual([
+      String(med!.total),
       String(med!.taken),
       String(med!.not_marked),
       String(med!.skipped),
-      `${med!.adherence_rate}%`,
+      `${Math.round((med!.taken / med!.total) * 100)}%`,
     ]);
     // The period the report covers is the API's range, not the viewer's clock.
     expect(printed.html).toContain(before.start_date.slice(0, 4));
@@ -209,87 +215,98 @@ test.describe('adherence report export', () => {
     ).toBe(true);
   });
 
-  test('a circle with no medications offers no export (no blank document)', async ({ page, request }) => {
+  test('a circle with nothing scheduled: the link is still reachable, Doses says so and cannot be ticked, nothing is printed unasked', async ({ page }) => {
     const emptyCircle = await createCircle(api, uniq('adhempty'));
-    void request;
     await armPrintCapture(page);
     await page.goto(`/circles/${emptyCircle}/meds`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /'s meds$/, level: 1 }).first()).toBeVisible({ timeout: 25_000 });
     await page.getByRole('tab', { name: 'History' }).or(page.getByRole('button', { name: 'History', exact: true })).first().click();
-    await expect(page.getByText(/No medication history|history/i).first()).toBeVisible({ timeout: 15_000 });
-    // PINNED: AdherenceHero renders nothing when there is nothing scheduled, so
-    // there is no button to press and no document to print.
-    await expect(page.getByRole('button', { name: 'Export report' })).toHaveCount(0);
+    // The link is reachable even with no doses to show (mock 4: its own row under a divider).
+    const link = page.getByRole('link', { name: 'Report for the doctor' });
+    await expect(link).toBeVisible({ timeout: 25_000 });
     await expect(printIframes(page)).toHaveCount(0);
+    await link.click();
+    await expect(page.getByRole('button', { name: 'Create report' })).toBeVisible({ timeout: 25_000 });
+    const doses = page.getByRole('switch', { name: /^Doses taken/ });
+    await expect(doses).toBeDisabled({ timeout: 20_000 });
+    await expect(doses).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByText('No doses scheduled in this period')).toBeVisible();
+    // About + Current medications still produce a document (no blank, no doses section).
+    await page.getByRole('button', { name: 'Create report' }).click();
+    const printed = await readPrinted(page);
+    expect(printed.text).not.toMatch(/scheduled doses/);
+    expect(printed.boxes).toEqual({});
   });
 
-  // WCAG 2.4.3: pressing Export used to natively disable Export, Cancel and the
-  // radios, so keyboard focus fell to <body> for the whole wait. They are now
-  // BUSY (aria-disabled, presses ignored) and focus stays on Export.
-  test('while generating, keyboard focus stays on Export and nothing can change the export', async ({ page }) => {
+  // WCAG 2.4.3: pressing Create must not natively disable it, or keyboard focus falls to <body> for the whole
+  // wait. It is BUSY (aria-disabled, presses ignored) and focus stays on it.
+  test('while generating, keyboard focus stays on Create and nothing can change the export', async ({ page }) => {
     await armPrintCapture(page);
     await openExport(page, circleId);
-    const hold = await holdRequest(page, 'GET', '/api/circles/:id/medications/adherence-report');
-    const reports = countRequests(page, 'GET', '/api/circles/:id/medications/adherence-report');
+    await page.getByTestId('report-period').selectOption('7d');
+    await expect(page.getByRole('switch', { name: /^Doses taken/ })).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
+    // 7d is not cached: the report is fetched at Create time (the screen's own count read has it by now).
+    const hold = await holdRequest(page, 'GET', '/api/circles/:id/emergency-info');
+    const reads = countRequests(page, 'GET', '/api/circles/:id/emergency-info');
     try {
-      await page.getByRole('button', { name: 'Export report' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Adherence report' });
-      await expect(dialog).toBeVisible({ timeout: 10_000 });
-      await dialog.getByRole('radio', { name: 'Last 7 days' }).check();
-      const confirm = dialog.getByRole('button', { name: 'Export report' });
+      const confirm = page.getByRole('button', { name: 'Create report' });
       await confirm.focus();
       await page.keyboard.press('Enter');
       await hold.waitForHeld(1, { timeoutMs: 15_000 });
 
-      await expect(dialog.getByRole('status')).toHaveText('Generating PDF...');
+      await expect(page.getByTestId('report-status')).toHaveText('Generating PDF...');
       await expect(confirm).toBeFocused();
       await expect(confirm).toHaveAttribute('aria-busy', 'true');
       await expect(confirm).toHaveAttribute('aria-disabled', 'true');
-      const cancel = dialog.getByRole('button', { name: 'Cancel' });
-      await expect(cancel).toHaveAttribute('aria-disabled', 'true');
-      for (const radio of await dialog.getByRole('radio').all()) {
-        await expect(radio).toHaveAttribute('aria-disabled', 'true');
-      }
-      // Still focused a beat later (a late native disable would blur it).
+      await expect(page.getByTestId('report-period')).toHaveAttribute('aria-disabled', 'true');
       await page.waitForTimeout(300);
       await expect(confirm).toBeFocused();
       expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 
-      // Busy means inert: Enter again, Cancel, a radio and Escape change nothing.
+      // Busy means inert: Enter again and a Period change change nothing (the controlled select snaps back).
       await page.keyboard.press('Enter');
-      // force: Playwright waits for aria-disabled controls to become enabled.
-      await cancel.click({ force: true });
-      await dialog.getByRole('radio', { name: 'All time' }).click({ force: true });
-      await page.keyboard.press('Escape');
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole('radio', { name: 'All time' })).not.toBeChecked();
-      await expect(dialog.getByRole('radio', { name: 'Last 7 days' })).toBeChecked();
+      // Every other choice is a disabled <option>: it cannot be picked, with a pointer or the keyboard.
+      // (Read the DOM property: Playwright's toBeDisabled/toBeEnabled also count the select's own aria-disabled.)
+      const optionDisabled = (value: string): Promise<boolean> =>
+        page.locator(`[data-testid="report-period"] option[value="${value}"]`).evaluate((o) => (o as HTMLOptionElement).disabled);
+      expect(await optionDisabled('all')).toBe(true);
+      expect(await optionDisabled('14d')).toBe(true);
+      expect(await optionDisabled('7d')).toBe(false);
+      // Playwright cannot pick a disabled option (it waits for it to become selectable, so the call times out).
+      await expect(
+        page.getByTestId('report-period').selectOption('all', { force: true, timeout: 1_500 })
+      ).rejects.toThrow(/Timeout/);
+      await expect(page.getByTestId('report-period')).toHaveValue('7d');
+      await page.getByTestId('report-period').focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('report-period')).toHaveValue('7d');
+      await confirm.focus();
 
       await hold.release();
       await readPrinted(page);
-      await expect(dialog).toHaveCount(0, { timeout: 15_000 });
-      // One report fetch: the second Enter while busy started no second export.
-      expect(reports.count).toBe(1);
+      // One document and one read: the second Enter while busy started no second export.
+      await expect(printIframes(page)).toHaveCount(1);
+      expect(reads.count).toBe(1);
     } finally {
       await hold.dispose();
     }
   });
 
-  test('report fetch failure: error toast, dialog stays open, nothing printed', async ({ page }) => {
+  test('report fetch failure: error toast, nothing printed, the page stays usable and one click retries', async ({ page }) => {
     await armPrintCapture(page);
     await openExport(page, circleId);
-    const fault = await failRequest(page, 'GET', '/api/circles/:id/medications/adherence-report', { status: 500, times: 2 });
-    const reports = countRequests(page, 'GET', '/api/circles/:id/medications/adherence-report');
-    await exportLast7(page);
-    // queryClient's default `retry: 1` means ONE failed GET is retried and the
-    // export then succeeds; a user-visible failure needs both attempts to fail.
+    await page.getByTestId('report-period').selectOption('14d');
+    await expect(page.getByRole('switch', { name: /^Doses taken/ })).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
+    const fault = await failRequest(page, 'GET', '/api/circles/:id/emergency-info', { status: 500, times: 2 });
+    await page.getByRole('button', { name: 'Create report' }).click();
+    // queryClient's default `retry: 1`: a user-visible failure needs both attempts to fail.
     await fault.expectHits(2, { timeoutMs: 20_000 });
-    await expect(errorToast(page, 'Could not load report data. Please try again.')).toHaveCount(1, { timeout: 10_000 });
-    await expect(page.getByRole('dialog', { name: 'Adherence report' })).toBeVisible();
+    await expect(errorToast(page, 'Failed to generate report. Please try again.')).toHaveCount(1, { timeout: 10_000 });
     await expect(printIframes(page)).toHaveCount(0);
-    await reports.expectCount(2);
+    await expect(page.getByTestId('report-period')).toHaveValue('14d');
+    await expect(page.getByRole('button', { name: 'Create report' })).toBeEnabled();
     // One click retries and prints.
-    await page.getByRole('dialog', { name: 'Adherence report' }).getByRole('button', { name: 'Export report' }).click();
+    await page.getByRole('button', { name: 'Create report' }).click();
     await readPrinted(page);
   });
 
@@ -309,7 +326,10 @@ test.describe('adherence report export', () => {
     page.evaluate(() => {
       const el = document.querySelector('iframe[aria-hidden="true"]') as HTMLIFrameElement | null;
       const doc = el?.contentDocument;
-      const table = doc?.querySelector('table[aria-label="Day ratings"]');
+      const section = Array.from(doc?.querySelectorAll('section') ?? []).find(
+        (sec) => sec.querySelector('h3')?.textContent?.trim() === 'Day ratings'
+      );
+      const table = section?.querySelector('table');
       if (!table) return null;
       const cells = Array.from(table.querySelectorAll('tbody tr:last-child td')).map((td) => td.textContent?.trim() ?? '');
       return cells;
@@ -328,9 +348,10 @@ test.describe('adherence report export', () => {
     await exportLast7(page);
     const printed = await readPrinted(page);
 
-    expect(printed.text).toContain('Day ratings');
-    // Columns: great, good, okay, tough.
-    expect(await dayRatingsTotals(page)).toEqual(['1', '1', '0', '1']);
+    // (headings are upper-cased by CSS in innerText: read the markup)
+    expect(printed.html).toContain('Day ratings');
+    // Total row: label, then great, good, okay, tough.
+    expect(await dayRatingsTotals(page)).toEqual(['Total', '1', '1', '0', '1']);
     // The note body never reaches the document.
     expect(printed.html).not.toContain('ZZ_E2E_BODY_');
   });
@@ -346,7 +367,7 @@ test.describe('adherence report export', () => {
     await exportLast7(page);
     const printed = await readPrinted(page);
 
-    expect(printed.text).not.toContain('Day ratings');
+    expect(printed.html).not.toContain('Day ratings');
     expect(await dayRatingsTotals(page)).toBeNull();
     // The rest of the report is intact.
     expect(printed.text).toContain(medName);

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { AdditionalDoctor, EmergencyContact, EmergencyInfo, InsurancePlan } from '@/api/emergencyInfo';
 import {
-  CareSummaryShareDialog,
   ContactCard,
   DoctorCard,
   type DoctorCardProps,
@@ -44,7 +43,7 @@ import { useCircle } from '@/hooks/useCircle';
 import { useAuthStore } from '@/store/authStore';
 import { useIsOffline } from '@/hooks/useIsOffline';
 import { RecipientDobDialog } from '@/components/emergency/RecipientDobDialog';
-import { useCareSummaryExport } from '@/hooks/useCareSummaryExport';
+import { doctorReportPath } from '@/lib/doctorReport';
 import { useCircleMembers } from '@/hooks/useCircleMembers';
 import { useCircles } from '@/hooks/useCircles';
 import { useEmergencyInfo } from '@/hooks/useEmergencyInfo';
@@ -189,9 +188,9 @@ function EmergencyMasthead({
 }
 
 /**
- * Emergency Info page (plan Stage 4): sectioned layout with in-page nav, an
- * Share action (the shared care-summary document, behind mobile's privacy
- * confirm — docs/plans/pdf-export-parity.md B3), per-section empty states. When the requester can edit, per-section
+ * Emergency Info page (plan Stage 4): sectioned layout with in-page nav (desktop only), a
+ * Share action that opens the "Report for the doctor" page (docs/plans/unified-doctor-report.md),
+ * per-section empty states. When the requester can edit, per-section
  * Add buttons + per-item MoreMenu (Edit/Delete) affordances drive the section
  * edit modals (all backed by the single partial-merge PUT). When the
  * requester cannot edit, the read-only view + download-app CTA is preserved.
@@ -246,13 +245,12 @@ export default function EmergencyInfoPage(): ReactElement {
   // the active list also carries each doctor's visit count for the card rows.
   const archive = useArchiveProvider(circleId);
   const { providers } = useProviders(circleId);
-  // Gathers circle, emergency info and the medication window itself at
-  // export time (fresh cache reused), so nothing PHI-shaped is threaded here.
-  const { exportPdf, isExporting } = useCareSummaryExport({ circleId });
+  const navigate = useNavigate();
+  // The Share control opens the unified "Report for the doctor" page (About + Current medications pre-ticked).
+  const openReport = (): void => navigate(doctorReportPath(circleId, 'emergency_icon'));
 
   const [openModal, setOpenModal] = useState<OpenModal | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const recipientName =
     circles?.find((circle) => circle.id === circleId)?.recipient_name ??
@@ -281,22 +279,19 @@ export default function EmergencyInfoPage(): ReactElement {
     offlineKind: 'change',
   };
 
-  // Replaces the old `window.print()` fridge sheet as a BUTTON (the
-  // `print.css` path stays wired for Ctrl+P — plan decision 8). The click only
-  // opens the privacy confirm; the export itself runs from the dialog's
-  // confirm so its double-submit guard holds the whole promise.
+  // The Share control: opens the report page. (`print.css` still serves Ctrl+P, the fridge sheet, plan
+  // decision 8.) No DOB on file and the viewer can add one: ONE non-blocking note first ("Add" /
+  // "Export anyway"), the same rule and event as before the report page existed.
   const exportAction: MastheadAction = {
     // "Share", not "Export PDF": it is mobile's label for this exact action (Shell
-    // rightIcon="share") and the privacy dialog's own confirm word. It also has to
-    // stay SHORT — at 1024px the page toast sits top-left of <main> (Toast.tsx)
-    // and was tuned around this slot; "Export PDF" was 34px wider and slid under it
+    // rightIcon="share"). It also has to stay SHORT: at 1024px the page toast sits
+    // top-left of <main> (Toast.tsx) and was tuned around this slot
     // (e2e/unhappy/writes/toast-page-gate-overlap.spec.ts, Emergency, tablet).
     name: 'share-outline',
     label: t('careSummary.share'),
-    // No DOB on file and the viewer can add one: ONE non-blocking note first ("Add" / "Export anyway").
     onClick: () => {
       if (!offerDob) {
-        setPrivacyOpen(true);
+        openReport();
         return;
       }
       if (!dobViewedRef.current.export) {
@@ -305,22 +300,6 @@ export default function EmergencyInfoPage(): ReactElement {
       }
       setDobNoteOpen(true);
     },
-    disabled: isExporting,
-    busy: isExporting,
-  };
-
-  // Resolves when the print dialog has been requested; the hook never
-  // rejects (failures toast + set its `error`). The dialog closes either way.
-  // `options` carries the share sheet's two switches (task 30).
-  const confirmExport = async (options: {
-    includeVisitNotes: boolean;
-    includeCareNotes: boolean;
-  }): Promise<void> => {
-    try {
-      await exportPdf(options);
-    } finally {
-      setPrivacyOpen(false);
-    }
   };
 
   // Freeze what the user is looking at the moment they pick Delete (`info` is the
@@ -577,8 +556,9 @@ export default function EmergencyInfoPage(): ReactElement {
       <div className="px-5">
         {/* Section jump links as pills — the same hairline chip the filter rows
             use, not secondary buttons, so the row reads as navigation rather
-            than five commands. */}
-        <nav aria-label={t('onThisPage')} className="no-print mt-4">
+            than five commands. DESKTOP ONLY (xl, where the sidebar is): on a phone the row of pills
+            read as action buttons beside the Share control (owner 2026-11-30). */}
+        <nav aria-label={t('onThisPage')} className="no-print mt-4 hidden xl:block" data-testid="emergency-jump-nav">
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {SECTIONS.map((section) => (
               <li key={section.id}>
@@ -736,24 +716,7 @@ export default function EmergencyInfoPage(): ReactElement {
         />
       )}
 
-      {/* ── Share sheet before the care summary is generated (notes-first-class
-          plan, task 30 — replaces the old plain privacy confirm): the SAME
-          privacy sentence, plus "Include visit notes" (default ON) /
-          "Include daily care notes" (default OFF) and a live count line.
-          `isSharing` keeps the dialog's focus trap in place while the
-          document is built; focus returns to the Share control when it
-          closes (Modal restores the opener). ── */}
-      {privacyOpen && (
-        <CareSummaryShareDialog
-          circleId={circleId}
-          careRecipientTimezone={careRecipientTimezone}
-          isSharing={isExporting}
-          onShare={confirmExport}
-          onCancel={() => setPrivacyOpen(false)}
-        />
-      )}
-
-      {/* ── Care summary without a DOB (owner 2026-11-22): one note, never a block. ── */}
+      {/* ── Report without a DOB (owner 2026-11-22): one note, never a block. ── */}
       {dobNoteOpen && (
         <ConfirmDialog
           title={t('dobPrompt.missing')}
@@ -770,7 +733,7 @@ export default function EmergencyInfoPage(): ReactElement {
           }}
           onCancel={() => {
             setDobNoteOpen(false);
-            setPrivacyOpen(true);
+            openReport();
           }}
           // Closed with x / Escape: nothing exported, nothing written.
           onDismiss={() => setDobNoteOpen(false)}
@@ -786,13 +749,13 @@ export default function EmergencyInfoPage(): ReactElement {
             const fromExport = dobDialog === 'export_prompt';
             setDobDialog(null);
             // "Add" from the export note continues to the export once the DOB is saved.
-            if (fromExport) setPrivacyOpen(true);
+            if (fromExport) openReport();
           }}
           onCancel={() => {
             const fromExport = dobDialog === 'export_prompt';
             setDobDialog(null);
             // Never a block: backing out of the picker still continues to the export.
-            if (fromExport) setPrivacyOpen(true);
+            if (fromExport) openReport();
           }}
         />
       )}

@@ -9,6 +9,7 @@ import { authApi, type AuthSession, type AuthUser } from '@/api/auth';
 import { getCurrentUser } from '@/api/users';
 import { resetAnalytics } from '@/lib/posthog';
 import { flushAnalyticsConsentSync } from '@/lib/analyticsConsentSync';
+import { clearEmailPreferences, flushEmailPreferences } from '@/lib/emailPreferencesSync';
 import { reconcileAnalyticsConsentOwner } from '@/lib/analyticsConsent';
 import { identifyAfterServerReconcile } from '@/lib/analyticsConsentServerReconcile';
 import { clearFirstRun } from '@/lib/firstRunDraft';
@@ -162,6 +163,8 @@ function clearLocalSession(): void {
   queryClient.clear();
   // 1.4.3: a save queued for a quiet retry belongs to the ending session; never send it under the next.
   clearWriteRetryQueue();
+  // 1.4.4: a queued sign-up marketing-consent answer belongs to the account that created it; never sent for the next.
+  clearEmailPreferences();
   // 1.4.3: the once-per-session entitlement re-sync flags belong to the ending session.
   resetEffectivePremiumSession();
   // Before anything else that could throw: a surviving hint cookie is what
@@ -289,6 +292,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     void identifyAfterServerReconcile(user.id, undefined, isCurrentSession);
     // Deliver a consent decision that failed to reach the server last time.
     void flushAnalyticsConsentSync(user.id);
+    // Deliver THIS account's queued sign-up marketing-consent answer (only a just-created account has one).
+    void flushEmailPreferences(user.id);
     set({ user, isAuthenticated: true, isBootstrapping: false });
     reportSessionEstablished();
   },
@@ -340,6 +345,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         await identifyAfterServerReconcile(user.id, user, isCurrentSession);
         // Deliver a consent decision that failed to reach the server last time.
         void flushAnalyticsConsentSync(user.id);
+        void flushEmailPreferences(user.id);
         set({
           user: {
             id: user.id,

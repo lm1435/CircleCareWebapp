@@ -11,6 +11,7 @@ import { consumePendingReturnPath } from '@/lib/returnPath';
 import { consumePendingAuthMethod } from '@/lib/pendingAuthMethod';
 import { clearPendingTermsConsent, consumePendingTermsConsent } from '@/lib/pendingTermsConsent';
 import { consumePendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
+import { consumeEmailPreferencesIntent, queueEmailPreferencesForSignup } from '@/lib/emailPreferencesSync';
 import { recordAnalyticsConsentDecision } from '@/lib/analyticsConsentDecision';
 import { queueAnalyticsConsentForSignup } from '@/lib/analyticsConsentSync';
 import { Analytics } from '@/lib/analytics';
@@ -159,6 +160,9 @@ export default function AuthCallbackPage(): ReactElement {
       // success: no account, no decision. `null` means nothing was parked (an
       // OAuth LOGIN, not a signup).
       const analyticsAnswer = consumePendingAnalyticsConsent();
+      // The sign-up marketing-consent answer: consumed here on every outcome, queued below ONLY for an account
+      // this sign-in created (a returning user who tapped "Sign up with Google" must never have it applied).
+      const emailPrefsAnswer = consumeEmailPreferencesIntent();
       // Trade the one-time code (+ this tab's verifier) for the provider
       // session. auth-js removes the verifier itself on every outcome; the
       // explicit clear is belt-and-braces so it can never pair with a later
@@ -227,6 +231,9 @@ export default function AuthCallbackPage(): ReactElement {
           // browser that is somebody else's account. Delivery happens one line
           // below under the arriving user's own token.
           queueAnalyticsConsentForSignup(analyticsAnswer, response.data.user.id);
+        }
+        if (emailPrefsAnswer && response.data.is_new_user === true) {
+          queueEmailPreferencesForSignup(response.data.user.id, emailPrefsAnswer);
         }
         signIn(response.data.session, response.data.user);
         // Fire the OAuth completion event exactly once, only on success. The

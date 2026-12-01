@@ -14,6 +14,7 @@ import {
 import { apiSession } from '../unhappy';
 import { setProfileLanguage } from '../notesFirstClassShared';
 import * as HD from '../exports/hard-export-dataset.mjs';
+import { checkDosesSectionText, checkHealthSummaryText } from '../exports/doctor-report-doses-check';
 import type { ExpectedAdherence, HardFixture, RowCapFixture } from '../exports/hard-export-dataset.mjs';
 
 // ===========================================================================
@@ -33,7 +34,7 @@ import type { ExpectedAdherence, HardFixture, RowCapFixture } from '../exports/h
 //
 // CAPTURE: `window.print` is replaced in every frame (addInitScript), so the
 // hidden srcdoc iframe printHtml.ts builds stays in the DOM and its document
-// can be read (flows/care-summary-share-dialog.spec.ts has the full why).
+// can be read (flows/doctor-report.spec.ts has the full why).
 //
 // VIEWER TIMEZONE: PW_E2E_TZ puts the browser in another zone (the plan runs
 // this spec under America/Denver, Pacific/Kiritimati and Pacific/Midway —
@@ -57,8 +58,8 @@ const MOBILE_COPY = path.join(HERE, '../../../mobile/.maestro/parity/exports/har
 
 type Lang = 'en' | 'es';
 const UI = {
-  en: { history: 'History', exportBtn: 'Export report', dialog: 'Adherence report', share: 'Share', shareDialog: 'Share care summary', dobNote: "Date of birth isn't set.", exportAnyway: 'Export anyway', edit: 'Edit medical information', period: (d: number) => `Last ${d} days` },
-  es: { history: 'Historial', exportBtn: 'Exportar reporte', dialog: 'Reporte de adherencia', share: 'Compartir', shareDialog: 'Compartir resumen de cuidado', dobNote: 'No se ha indicado la fecha de nacimiento.', exportAnyway: 'Exportar de todos modos', edit: 'Editar información médica', period: (d: number) => `Últimos ${d} días` },
+  en: { history: 'History', reportLink: 'Report for the doctor', create: 'Create report', share: 'Share', dobNote: "Date of birth isn't set.", exportAnyway: 'Export anyway', edit: 'Edit medical information', period: (d: number) => `Last ${d} days`, doses: /^Doses taken/ },
+  es: { history: 'Historial', reportLink: 'Reporte para el médico', create: 'Crear reporte', share: 'Compartir', dobNote: 'No se ha indicado la fecha de nacimiento.', exportAnyway: 'Exportar de todos modos', edit: 'Editar información médica', period: (d: number) => `Últimos ${d} días`, doses: /^Dosis tomadas/ },
 } as const;
 
 function adapters(ctx: APIRequestContext): HD.Adapters {
@@ -194,22 +195,24 @@ async function openHistory(page: Page, circleId: string, lang: Lang): Promise<vo
     .or(page.getByRole('button', { name: UI[lang].history, exact: true }))
     .first()
     .click();
-  await expect(page.getByRole('button', { name: UI[lang].exportBtn })).toBeVisible({ timeout: 30_000 });
+  // The History card's own full-width row: a link to the unified report page.
+  await expect(page.getByRole('link', { name: UI[lang].reportLink })).toBeVisible({ timeout: 30_000 });
 }
 
+/** History link -> the report page (Doses pre-ticked from Meds History) -> the chosen period -> Create report. */
 async function exportPeriod(page: Page, days: number, lang: Lang): Promise<void> {
-  await page.getByRole('button', { name: UI[lang].exportBtn }).click();
-  const dialog = page.getByRole('dialog', { name: UI[lang].dialog });
-  await expect(dialog).toBeVisible({ timeout: 10_000 });
-  await dialog.getByRole('radio', { name: UI[lang].period(days) }).check();
-  await dialog.getByRole('button', { name: UI[lang].exportBtn }).click();
+  await page.getByRole('link', { name: UI[lang].reportLink }).click();
+  await expect(page.getByRole('button', { name: UI[lang].create })).toBeVisible({ timeout: 25_000 });
+  await page.getByTestId('report-period').selectOption(`${days}d`);
+  await expect(page.getByRole('switch', { name: UI[lang].doses })).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 });
+  await page.getByRole('button', { name: UI[lang].create }).click();
 }
 
-/** The export hands off and comes back: print() requested, the dialog gone, the control idle (no hang). */
+/** The export hands off and comes back: print() requested, the control idle again (no hang). */
 async function expectHandedOff(page: Page, printed: Printed, lang: Lang, control: string): Promise<void> {
   expect(printed.printed, 'window.print() was requested on the document frame').toBe(true);
-  await expect(page.getByRole('dialog', { name: lang === 'en' ? /Adherence report|Share care summary/ : /Reporte de adherencia|Compartir resumen/ })).toHaveCount(0, { timeout: 10_000 });
   await expect(page.getByRole('button', { name: control, exact: true }).first()).toBeEnabled({ timeout: 10_000 });
+  void lang;
 }
 
 /**
@@ -255,32 +258,31 @@ async function expectDobFooterOrder(page: Page, dobNote: ReturnType<Page['getByR
   if (original) await page.setViewportSize(original);
 }
 
+/** Emergency info > Share (DOB note first) > the report page with About + Current medications > Create report. */
 async function shareCareSummary(page: Page, circleId: string, lang: Lang): Promise<Printed> {
   await page.goto(`/circles/${circleId}/emergency`, { waitUntil: 'domcontentloaded' });
-  // Wait for the owner masthead to settle (care-summary-share-dialog.spec.ts: Share moves slots).
+  // Wait for the owner masthead to settle (flows/doctor-report.spec.ts: Share moves slots).
   await expect(page.getByRole('button', { name: UI[lang].edit }).first()).toBeVisible({ timeout: 25_000 });
   const share = page.getByRole('button', { name: UI[lang].share, exact: true });
   await expect(share).toBeEnabled({ timeout: 20_000 });
-  const dialog = page.getByRole('dialog', { name: UI[lang].shareDialog });
   // The fixture recipient has no date of birth, and the owner can add one: since web 1.4.3 Share first
-  // shows the "Date of birth isn't set." note (Add / Export anyway). "Export anyway" goes on to the
-  // share dialog. Either that note or the share dialog must open; a click is repeated only while
-  // NEITHER is up (Share moves slots as the masthead settles), never on top of an open dialog.
+  // shows the "Date of birth isn't set." note (Add / Export anyway). "Export anyway" goes on to the report page.
   const dobNote = page.getByRole('dialog', { name: UI[lang].dobNote });
+  const reportPage = page.getByRole('button', { name: UI[lang].create });
   for (let attempt = 0; attempt < 3; attempt++) {
     await share.click();
     try {
-      await expect(dialog.or(dobNote)).toBeVisible({ timeout: 5_000 });
+      await expect(reportPage.or(dobNote)).toBeVisible({ timeout: 5_000 });
       break;
     } catch {
-      if (attempt === 2) throw new Error('neither the date-of-birth note nor the share dialog opened');
+      if (attempt === 2) throw new Error('neither the date-of-birth note nor the report page opened');
     }
   }
-  expect(await dobNote.isVisible(), 'no date of birth on file: the note comes before the share dialog').toBe(true);
+  expect(await dobNote.isVisible(), 'no date of birth on file: the note comes before the report page').toBe(true);
   await expectDobFooterOrder(page, dobNote, lang);
   await dobNote.getByRole('button', { name: UI[lang].exportAnyway, exact: true }).click();
-  await expect(dialog).toBeVisible({ timeout: 10_000 });
-  await dialog.getByRole('button', { name: UI[lang].share, exact: true }).click();
+  await expect(reportPage).toBeVisible({ timeout: 25_000 });
+  await reportPage.click();
   return readPrinted(page);
 }
 
@@ -368,8 +370,8 @@ test.describe('export content: hard dataset (recipient Pacific/Kiritimati)', () 
       await exportPeriod(page, days, 'en');
       const doc = await readPrinted(page);
       const docTruth = HD.expectedAdherence(fixture, todayR, days, DOC_FALSIFY);
-      expect(HD.checkAdherenceText(doc.text, docTruth, { lang: 'en', recipientName: recipient })).toEqual([]);
-      await expectHandedOff(page, doc, 'en', UI.en.exportBtn);
+      expect(checkDosesSectionText(doc.text, docTruth, { lang: 'en', recipientName: recipient })).toEqual([]);
+      await expectHandedOff(page, doc, 'en', UI.en.create);
     });
   }
 
@@ -379,9 +381,9 @@ test.describe('export content: hard dataset (recipient Pacific/Kiritimati)', () 
     // `stopday`: expect the stop DAY in the viewer's (Denver) frame instead of the recipient's.
     if (process.env.PW_EXPORT_FALSIFY === 'stopday') truth.stopped = truth.stopped.map((x) => ({ ...x, stoppedDay: HD.addDays(x.stoppedDay, -1) }));
     const doc = await shareCareSummary(page, circleId, 'en');
-    expect(HD.checkCareSummaryText(doc.text, truth, { lang: 'en', recipientName: recipient })).toEqual([]);
+    expect(checkHealthSummaryText(doc.text, truth, { lang: 'en', recipientName: recipient })).toEqual([]);
     expect(doc.printed).toBe(true);
-    await expect(page.getByRole('dialog', { name: UI.en.shareDialog })).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole('button', { name: UI.en.create })).toBeEnabled({ timeout: 10_000 });
     // The stored DNR is untouched by exporting (hidden, not deleted).
     const [info] = sqlRows<{ has_dnr: boolean; advance_directives: string }>(
       `select has_dnr, advance_directives from public.emergency_info where circle_id = ${sqlStr(circleId)}`
@@ -433,8 +435,8 @@ test.describe('export content: hard dataset (recipient Pacific/Kiritimati)', () 
     sameFigures(api, truth);
     await exportPeriod(page, 90, 'en');
     const doc = await readPrinted(page);
-    expect(HD.checkAdherenceText(doc.text, truth, { lang: 'en', recipientName: rowCapRecipient })).toEqual([]);
-    await expectHandedOff(page, doc, 'en', UI.en.exportBtn);
+    expect(checkDosesSectionText(doc.text, truth, { lang: 'en', recipientName: rowCapRecipient })).toEqual([]);
+    await expectHandedOff(page, doc, 'en', UI.en.create);
   });
 
   // PK25 (was KNOWN BUG D1): the trend compares the two halves of the window; a half with NO
@@ -467,11 +469,11 @@ test.describe('export content: hard dataset (recipient Pacific/Kiritimati)', () 
     const truth = HD.expectedAdherence(fixture, HD.todayIn(HD.HARD_TZ), 7, FALSIFY);
     await exportPeriod(page, 7, 'es');
     const report = await readPrinted(page);
-    expect(HD.checkAdherenceText(report.text, truth, { lang: 'es', recipientName: recipient })).toEqual([]);
-    await expectHandedOff(page, report, 'es', UI.es.exportBtn);
+    expect(checkDosesSectionText(report.text, truth, { lang: 'es', recipientName: recipient })).toEqual([]);
+    await expectHandedOff(page, report, 'es', UI.es.create);
 
     await page.goto('about:blank');
     const summary = await shareCareSummary(page, circleId, 'es');
-    expect(HD.checkCareSummaryText(summary.text, HD.expectedCareSummary(fixture), { lang: 'es', recipientName: recipient })).toEqual([]);
+    expect(checkHealthSummaryText(summary.text, HD.expectedCareSummary(fixture), { lang: 'es', recipientName: recipient })).toEqual([]);
   });
 });

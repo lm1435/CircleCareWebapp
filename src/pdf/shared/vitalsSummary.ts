@@ -95,6 +95,9 @@ export function computeVitalsSummary(
 
     result.push({
       type: VITAL_TYPE_LABEL_KEYS[type] ? t(VITAL_TYPE_LABEL_KEYS[type]) : type,
+      key: type,
+      latestAt: latest.recorded_at,
+      count: entries.length,
       latest: {
         value1: round1(latest.value1),
         value2: latest.value2 != null ? round1(latest.value2) : undefined,

@@ -59,7 +59,8 @@
     "providerVisits": "Visites et notes",
     "howItWorks": "Découvrir comment ça marche",
     "welcome": "Bienvenue",
-    "routineCheckIn": "Alertes de suivi"
+    "routineCheckIn": "Alertes de suivi",
+    "report": "Rapport pour le médecin"
   },
   "errorBoundary": {
     "title": "Un problème est survenu",
@@ -377,7 +378,7 @@
     },
     "tabHealth": {
       "title": "Santé",
-      "body": "Signes vitaux, infos médicales et documents."
+      "body": "Infos d’urgence et documents."
     },
     "tabAsk": {
       "title": "Demander",

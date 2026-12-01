@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/ui';
 import type { AiNavState } from '@/lib/aiAccess';
 import { useIsOffline } from '@/hooks/useIsOffline';
+import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { blockOfflineWrite, offlineDisabledProps } from '@/lib/offlineWrite';
 import { tipTargetProps } from '@/tips/targets';
 import { trackActionTap, trackMainTap } from '@/lib/navTracking';
@@ -25,7 +26,7 @@ const TABLET_QUERY = '(min-width: 600px)';
 const CARE_SECTIONS = ['calendar', 'meds', 'tasks', 'notes'];
 /** Sections that light the HEALTH cell (Emergency · Documents). */
 // `providers` = a doctor's Visits & notes page, reached from Medical Info.
-const HEALTH_SECTIONS = ['emergency', 'documents', 'providers'];
+const HEALTH_SECTIONS = ['emergency', 'documents', 'providers', 'report'];
 
 /** `/circles/:id/:section` → `section`, or '' for the overview index route. */
 function sectionOf(pathname: string): string {
@@ -39,7 +40,13 @@ const PILL =
   // wider than the pill, and the last cell painted past the viewport. Below 360px the pill takes
   // narrower side margins and inner padding; LABEL drops most of its tracking.
   'max-[359px]:inset-x-3 max-[359px]:px-1 ' +
-  'shadow-xl backdrop-blur-[12px] min-[600px]:h-[72px] xl:hidden';
+  'shadow-xl backdrop-blur-[12px] min-[600px]:h-[72px] xl:hidden ' +
+  // Fixed, so showing and hiding never moves anything else. Hidden = slid down and faded, then `invisible`
+  // (out of the Tab order and the accessibility tree) once the slide ends; no motion under reduced motion.
+  'transition-[transform,opacity,visibility] duration-fast ease-out motion-reduce:transition-none';
+
+/** On-screen keyboard up (touch only): the pill steps out of the way of the form. */
+const PILL_HIDDEN = 'pointer-events-none invisible translate-y-4 opacity-0';
 
 /** Mobile `styles.tabItem`: flex 1, centred column, 44 min, 2px gap. */
 const CELL =
@@ -131,6 +138,8 @@ export function FloatingNavBar({
   const offline = useIsOffline();
   // Anything but 'allowed' is the same dimmed, non-interactive cell.
   const inert = assistantAccess !== 'allowed';
+  // The phone keyboard is up: hide the pill so it cannot float over the field being typed in.
+  const keyboardUp = useKeyboardOpen();
 
   // Publish the bar's height so <main> can reserve it. jsdom ships no
   // `matchMedia`, so the phone height is the fallback rather than a crash.
@@ -150,7 +159,15 @@ export function FloatingNavBar({
   }, []);
 
   return (
-    <nav aria-label={t('nav.label')} data-testid="floating-nav" className={PILL}>
+    <nav
+      aria-label={t('nav.label')}
+      data-testid="floating-nav"
+      className={keyboardUp ? `${PILL} ${PILL_HIDDEN}` : PILL}
+      data-keyboard-hidden={keyboardUp ? 'true' : undefined}
+      aria-hidden={keyboardUp ? true : undefined}
+      // `inert` takes the subtree out of focus order and the a11y tree; React 18 has no typed prop for it.
+      {...(keyboardUp ? ({ inert: '' } as Record<string, string>) : {})}
+    >
       <TabCell
         to={base}
         active={section === ''}

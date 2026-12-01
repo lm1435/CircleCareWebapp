@@ -1,5 +1,5 @@
-import { lazy, type ReactElement } from 'react';
-import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { lazy } from 'react';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AuthGuard } from '@/components/AuthGuard';
 import { PageviewTracker } from '@/components/PageviewTracker';
 import { RouteFocus } from '@/components/RouteFocus';
@@ -37,6 +37,7 @@ const TasksPage = lazy(() => import('@/pages/TasksPage'));
 const NotesPage = lazy(() => import('@/pages/NotesPage'));
 const ActivityFeedPage = lazy(() => import('@/pages/ActivityFeedPage'));
 const EmergencyInfoPage = lazy(() => import('@/pages/EmergencyInfoPage'));
+const DoctorReportPage = lazy(() => import('@/pages/DoctorReportPage'));
 const ProviderVisitsPage = lazy(() => import('@/pages/ProviderVisitsPage'));
 const DocumentsPage = lazy(() => import('@/pages/DocumentsPage'));
 const MembersPage = lazy(() => import('@/pages/MembersPage'));
@@ -51,18 +52,7 @@ const HelpCategoryPage = lazy(() => import('@/pages/HelpCategoryPage'));
 const UpgradePage = lazy(() => import('@/pages/UpgradePage'));
 const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
 const CircleNotificationsPage = lazy(() => import('@/pages/CircleNotificationsPage'));
-
-/**
- * `/open` target for email CTAs — see "CTA URLs and click measurement" in
- * docs/plans/email-lifecycle-overhaul.md. Every CTA appends `?src=...` so
- * `App.tsx` can attribute the visit at boot (`Analytics.emailLinkOpened`);
- * `<Navigate to="/" replace />` alone drops the query string on redirect, so
- * this preserves `location.search` across the hop to '/'.
- */
-function OpenRedirect(): ReactElement {
-  const location = useLocation();
-  return <Navigate to={{ pathname: '/', search: location.search }} replace />;
-}
+const OpenLinkPage = lazy(() => import('@/pages/OpenLinkPage'));
 
 export const router = createBrowserRouter([
   // Root layout: keeps the per-route document <title> (RouteTitle) in sync,
@@ -93,11 +83,6 @@ export const router = createBrowserRouter([
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
   { path: '/invite/:code', element: <InviteLandingPage /> },
-  // Deep-link target for the "Open CircleCare" email CTAs. On devices with the app installed,
-  // the OS intercepts https://my.circlecare.app/open via Universal/App Links and opens the app;
-  // on the web it falls back to home (AuthGuard sends signed-out users to login).
-  { path: '/open', element: <OpenRedirect /> },
-
   // Help is reachable signed in AND signed out (the Login / Sign up pages link
   // here), so it sits outside AuthGuard; HelpRouteLayout picks the chrome.
   {
@@ -121,6 +106,12 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: '/', element: <Navigate to="/circles" replace /> },
+      // Email deep links `/open/<target>?c=<circleId>&src=<tag>` (lib/openLink.ts). Inside AuthGuard on purpose: a
+      // signed-out visitor signs in through the existing flow and is returned to this exact URL. With the app
+      // installed the OS claims these URLs and opens the app instead (apple-app-site-association / assetlinks).
+      { path: '/open', element: <OpenLinkPage /> },
+      { path: '/open/:target', element: <OpenLinkPage /> },
+      { path: '/open/:target/*', element: <OpenLinkPage /> },
       // These standalone pages render without AppLayout, so they need their own
       // <main> landmark (provided by StandalonePageLayout) for a11y.
       {
@@ -152,6 +143,8 @@ export const router = createBrowserRouter([
           { path: 'notes', element: <NotesPage /> },
           { path: 'activity', element: <ActivityFeedPage /> },
           { path: 'emergency', element: <EmergencyInfoPage /> },
+          // "Report for the doctor": one page, one PDF (docs/plans/unified-doctor-report.md). `?from=` = the entry point.
+          { path: 'report', element: <DoctorReportPage /> },
           // One doctor's Visits & notes (docs/plans/notes-by-doctor.md).
           { path: 'providers/:providerId', element: <ProviderVisitsPage /> },
           { path: 'documents', element: <DocumentsPage /> },

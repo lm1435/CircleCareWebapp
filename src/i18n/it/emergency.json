@@ -254,11 +254,9 @@
     "title": "Riepilogo di cura",
     "subtitle": "Informazioni sulla salute di {{name}}",
     "share": "Condividi",
-    "shareTitle": "Condividi il riepilogo di cura",
     "shareAsPdf": "Condividi come PDF",
     "shareAsText": "Condividi come testo",
     "generating": "Creazione in corso...",
-    "error": "Impossibile creare il riepilogo. Riprova.",
     "sections": {
       "careRecipient": "Persona assistita",
       "emergencyContacts": "Contatti di emergenza",
@@ -335,20 +333,6 @@
       "preparedBy": "Preparato da {{name}}",
       "dobAge": "Nascita {{dob}} · Età {{age}}"
     }
-  },
-  "shareSummary": {
-    "title": "Condividi il riepilogo di cura",
-    "includeVisitNotes": "Includi le note delle visite",
-    "includeCareNotes": "Includi le note di cura quotidiane",
-    "countLine": "Include {{visit}} e {{care}}",
-    "visitNotesCount_zero": "0 note delle visite",
-    "careNotesCount_zero": "0 note di cura quotidiane",
-    "visitNotesCount_one": "{{count}} nota della visita",
-    "visitNotesCount_other": "{{count}} note delle visite",
-    "careNotesCount_one": "{{count}} nota di cura quotidiana",
-    "careNotesCount_other": "{{count}} note di cura quotidiane",
-    "counting": "Conteggio delle note…",
-    "countError": "Impossibile caricare le note. Il riepilogo verrà condiviso senza di esse."
   },
   "phone": {
     "countryLabel": "Prefisso internazionale",

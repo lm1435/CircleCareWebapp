@@ -8,7 +8,7 @@
     "tasksNote_one": "{{count}} en cours",
     "tasksNote_other": "{{count}} en cours",
     "vitals": "Constantes",
-    "vitalsNote": "Tension, poids",
+    "vitalsNote": "Mesures et tendances",
     "emergencyNote": "Médecins et contacts",
     "notesWrote": "{{who}} a écrit {{ago}}",
     "someone": "Quelqu’un",
@@ -22,7 +22,8 @@
     "medsEmpty": "Rien pour l’instant",
     "shifts": "Gardes",
     "healthInfo": "Infos d’urgence",
-    "activity": "Activité"
+    "activity": "Activité",
+    "medicationReport": "Rapport pour le médecin"
   },
   "appointments": {
     "today": "Aujourd’hui",

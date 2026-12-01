@@ -213,6 +213,8 @@ test.describe('first run v2 (web)', () => {
       await expect(nextStep).toHaveAttribute('data-step', 'more_meds', { timeout: 30_000 });
       await expect(nextStep).toContainText(/Next step · 2 of 4/);
       await expect(nextStep.getByRole('button', { name: 'No medications' })).toBeVisible();
+      // The card ignores taps for a moment after a step swap (NEXT_STEP_SWAP_TAP_GUARD_MS): wait for its own signal.
+      await expect(nextStep).toHaveAttribute('data-ready', 'true');
       await nextStep.getByRole('button', { name: 'No medications' }).click();
       // "No medications" COMPLETES the step, so the card moves straight on to the next applicable step (owner
       // 2026-11-30). Reminders are on, and the invite step is quiet for 48 hours after a "later" on All set (Go to

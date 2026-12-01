@@ -16,7 +16,15 @@ import {
 import { recordAnalyticsConsentDecision } from '@/lib/analyticsConsentDecision';
 import { setAnalyticsConsentOwner } from '@/lib/analyticsConsent';
 import { queueAnalyticsConsentForSignup } from '@/lib/analyticsConsentSync';
-import { Analytics } from '@/lib/analytics';
+import { Analytics, type MarketingConsentPath } from '@/lib/analytics';
+import { isEuropeanBrowser } from '@/lib/marketingRegion';
+import {
+  clearEmailPreferencesIntent,
+  queueEmailPreferencesForSignup,
+  setEmailPreferencesIntent,
+  type EmailPreferencesAnswer,
+} from '@/lib/emailPreferencesSync';
+import { MarketingConsentBox } from '@/components/auth/MarketingConsentBox';
 import {
   authFailureCode,
   isAuthRateLimitedError,
@@ -177,6 +185,14 @@ export default function SignUpPage(): ReactElement {
   // stored decision either — a pre-ticked box is not consent, and signup means
   // a NEW person may be at a browser where somebody else already said yes.
   const [analyticsAccepted, setAnalyticsAccepted] = useState(false);
+  // OPTIONAL marketing-email consent, asked of people in Europe only (1.4.4). Never pre-ticked, gates nothing.
+  // Outside Europe nothing renders and the account is recorded as region "other", consent false.
+  const [europe] = useState(() => isEuropeanBrowser());
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const marketingAnswer = (path: MarketingConsentPath): EmailPreferencesAnswer =>
+    europe
+      ? { region: 'europe', consent: marketingConsent, path }
+      : { region: 'other', consent: false, path };
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -307,6 +323,9 @@ export default function SignUpPage(): ReactElement {
         // by this line even though its session does not.
         setAnalyticsConsentOwner(newUserId);
         queueAnalyticsConsentForSignup(analyticsAccepted, newUserId);
+        // The marketing-consent answer, queued under the new account's id and delivered by `signIn` once
+        // /verify-email authenticates it (never on a sign-in to an existing account: only a created one queues).
+        queueEmailPreferencesForSignup(newUserId, marketingAnswer(invited ? 'invited' : 'email'));
       }
       Analytics.signupCompleted('email');
       firstRunFunnel.completed('account');
@@ -388,6 +407,8 @@ export default function SignUpPage(): ReactElement {
     // Nothing is recorded locally yet: AuthCallbackPage does that, and only on
     // a completed sign-in, since this handshake can still fail or be cancelled.
     setPendingAnalyticsConsent(analyticsAccepted);
+    // The marketing-consent answer rides the same redirect; /auth/callback queues it only for a NEW account.
+    setEmailPreferencesIntent(marketingAnswer(invited ? 'invited' : provider));
     Analytics.signupStarted(provider);
     // First run funnel: Apple / Google from here on (never emits `code`).
     if (!invited) setFirstRunPath(provider);
@@ -420,6 +441,7 @@ export default function SignUpPage(): ReactElement {
     const unparkHandshake = (): void => {
       clearPendingAnalyticsConsent();
       clearPendingTermsConsent();
+      clearEmailPreferencesIntent();
     };
     try {
       // Supabase is an OAuth handshake broker ONLY — the browser redirects to
@@ -598,6 +620,16 @@ export default function SignUpPage(): ReactElement {
           {t('preview.seeHowItWorks')}
         </Link>
       </p>
+
+      {europe ? (
+        <div className="mb-4">
+          <MarketingConsentBox
+            checked={marketingConsent}
+            onChange={setMarketingConsent}
+            path={invited ? 'invited' : 'email'}
+          />
+        </div>
+      ) : null}
 
       <OAuthButtons
         disabled={isSubmitting || !termsAccepted}

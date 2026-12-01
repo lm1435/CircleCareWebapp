@@ -1,12 +1,10 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card, Eyebrow, Icon, Skeleton } from '@/components/ui';
 import { useAdherenceReport } from '@/hooks/useMedConfirmation';
-import { useAdherenceExport } from '@/hooks/useAdherenceExport';
-import { useCircle } from '@/hooks/useCircle';
-import { usePremiumGate } from '@/hooks/usePremiumGate';
+import { doctorReportPath } from '@/lib/doctorReport';
 import { AdherenceRing } from './AdherenceRing';
-import { AdherenceExportDialog } from './AdherenceExportDialog';
 
 /**
  * The History tab's hero (spec §6.4; mobile `renderAdherenceHero`): the 30-day
@@ -15,22 +13,12 @@ import { AdherenceExportDialog } from './AdherenceExportDialog';
  * 2026-11-08 (owner: "feels heavy"): "Last 30 days" neutral label, "57% taken",
  * moss ring, Export as a text link in the label row.
  *
- * "EXPORT" (plan docs/plans/pdf-export-parity.md, decision 9): mobile's text
- * link in the card's label row (accessible name "Export report"). It opens
- * `AdherenceExportDialog` (period chooser) and the export itself runs through
- * `useAdherenceExport`, which fetches the CHOSEN period at call time — the
- * 30-day report this hero shows is only one of six. The export is read-only,
- * so view-only members see the button too (mobile parity; there is no
- * `canEdit` gate here on purpose).
- *
- * THE EXPORT IS PREMIUM (mobile parity: `MedicationHistoryScreen`'s export
- * button checks `is_premium_circle` and routes through `useCirclePremiumGate`).
- * On a circle where premium does not apply to the viewer, pressing the button
- * never opens the chooser: the circle-level `usePremiumGate` offers the OWNER
- * the Upgrade action and tells everyone else only the owner can upgrade (a
- * view-only seat gets the seat explanation). No export analytics fire on that
- * path -- nothing was exported. The button itself stays visible, like mobile's,
- * so the feature is discoverable.
+ * "REPORT FOR THE DOCTOR" (docs/plans/unified-doctor-report.md; mock 4): its own FULL-WIDTH row under a
+ * divider at the foot of the card, a plain link to `/circles/:id/report?from=meds_history` (the unified
+ * report page, which holds the period, the sections and the Premium rules). It is reachable in every state
+ * after loading, with or without doses, so a free circle and a brand-new one can still open the report
+ * (About and Current medications are free for everyone). The hero itself has no Premium gate any more: the
+ * page decides per row, and says why a row is locked.
  *
  * HIDDEN WHEN NOTHING WAS SCHEDULED. A "0% adherence" hero over a circle whose
  * medications were only added yesterday is a false accusation, not a statistic;
@@ -42,22 +30,11 @@ export interface AdherenceHeroProps {
 }
 
 export function AdherenceHero({ circleId }: AdherenceHeroProps): ReactElement | null {
-  const { t } = useTranslation('meds');
+  const { t } = useTranslation(['meds', 'report']);
   const query = useAdherenceReport(circleId, '30d');
-  // Hooks before the early returns: the export must exist for every render
-  // path, and its busy state must survive the report refetching underneath.
-  const [exportOpen, setExportOpen] = useState(false);
-  const { exportPdf, isExporting } = useAdherenceExport({ circleId });
-  const { isPremiumCircle } = useCircle(circleId);
-  // A premium-only surface -- FEATURE, what mobile sends from this button.
-  const { promptUpgrade } = usePremiumGate('feature', { circleId });
-  const handleExportPress = (): void => {
-    if (!isPremiumCircle) {
-      promptUpgrade();
-      return;
-    }
-    setExportOpen(true);
-  };
+  const reportRow = (
+    <ReportLinkRow to={doctorReportPath(circleId, 'meds_history')} label={t('report:entryLink')} />
+  );
 
   if (query.isPending) {
     return (
@@ -75,8 +52,21 @@ export function AdherenceHero({ circleId }: AdherenceHeroProps): ReactElement | 
   const summary = query.data?.summary;
   // No report (error, or a circle with no medications at all) and a report with
   // an empty denominator are the same thing to a reader: there is nothing to
-  // report on yet.
-  if (!summary || summary.total_scheduled === 0) return null;
+  // report on yet. When the read ANSWERED (not a failure), say where the report
+  // will be (owner 2026-11-30; mobile parity): a reader who came from Today's
+  // "Report for the doctor" link is not left with a blank tab.
+  if (!summary || summary.total_scheduled === 0) {
+    return (
+      <Card padding="none" className="overflow-hidden" data-testid="history-adherence-card">
+        {query.isSuccess ? (
+          <p className="m-0 px-5 py-4 text-sm text-ink-3" data-testid="history-report-empty">
+            {t('adherence.emptyHint')}
+          </p>
+        ) : null}
+        {reportRow}
+      </Card>
+    );
+  }
 
   const rate = Math.round(summary.adherence_rate);
   const change = summary.trend_change ?? 0;
@@ -104,12 +94,12 @@ export function AdherenceHero({ circleId }: AdherenceHeroProps): ReactElement | 
   return (
     <>
       {/* Trimmed 2026-11-08 (owner: "feels heavy"; mobile renderAdherenceHero):
-          neutral "Last 30 days" label with Export as a text link in the same
-          row, a small decorative moss ring, the number one size down with
-          "taken" beside it. Screen readers get ONE sentence, then the trend,
-          then Export. */}
-      <Card className="flex items-start justify-between gap-3" data-testid="history-adherence-card">
-        <div className="flex min-w-0 flex-1 flex-col gap-2" data-testid="history-adherence-summary">
+          neutral "Last 30 days" label, a small decorative moss ring, the number one size down
+          with "taken" beside it. Screen readers get ONE sentence, then the trend, then the
+          report link row. */}
+      <Card padding="none" className="overflow-hidden" data-testid="history-adherence-card">
+        <div className="p-5">
+          <div className="flex min-w-0 flex-col gap-2" data-testid="history-adherence-summary">
           <p className="sr-only">
             {t('adherence.summary', { period: t('export.period30'), pct: rate })}
           </p>
@@ -143,31 +133,24 @@ export function AdherenceHero({ circleId }: AdherenceHeroProps): ReactElement | 
               )}
             </div>
           </div>
+          </div>
         </div>
-
-        {/* A text link in the label row. 44px target; the negative top margin
-            centres the box on the 12px label line so it does not make the card
-            taller. The accessible name stays "Export report" (it contains the
-            visible "Export", WCAG 2.5.3). */}
-        <button
-          type="button"
-          onClick={handleExportPress}
-          disabled={isExporting}
-          aria-label={t('export.button')}
-          data-testid="history-export-button"
-          className="-mt-3.5 -mr-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-end border-0 bg-transparent px-2 text-sm font-semibold text-moss-deep underline-offset-2 hover:underline disabled:cursor-default disabled:opacity-50"
-        >
-          {t('export.link')}
-          <span aria-hidden="true"> ›</span>
-        </button>
+        {reportRow}
       </Card>
-
-      <AdherenceExportDialog
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        exportPdf={exportPdf}
-        isExporting={isExporting}
-      />
     </>
+  );
+}
+
+/** The card's foot: its own full-width row under a hairline divider, label left, chevron right. */
+function ReportLinkRow({ to, label }: { to: string; label: string }): ReactElement {
+  return (
+    <Link
+      to={to}
+      data-testid="history-report-link"
+      className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-line-2 px-5 py-3 text-md font-semibold text-moss-deep no-underline hover:bg-bg-2"
+    >
+      <span className="min-w-0">{label}</span>
+      <Icon name="chevron-forward" size="inline" />
+    </Link>
   );
 }

@@ -99,7 +99,6 @@
     "zoneAhead_one": "Os horários são os de {{name}} · {{hours}} h a mais que você",
     "zoneAhead_other": "Os horários são os de {{name}} · {{hours}} h a mais que você",
     "weekSummary": "Esta semana {{pct}}% tomado",
-    "weekReport": "Relatório",
     "anytime": "Qualquer hora",
     "zoneBehindHm": "Os horários são os de {{name}} · {{hours}} h {{minutes}} min a menos que você",
     "zoneAheadHm": "Os horários são os de {{name}} · {{hours}} h {{minutes}} min a mais que você",
@@ -111,7 +110,9 @@
       "mixed_other": "{{scheduled}} programados · {{asNeeded}} se necessário",
       "asNeededOnly": "{{asNeeded}} se necessário"
     },
-    "historySubtitle": "Acompanhe a adesão e veja o que foi tomado e quando."
+    "historySubtitle": "Acompanhe a adesão e veja o que foi tomado e quando.",
+    "weekReportLabel": "Esta semana {{pct}}% tomado. Abrir o relatório para o médico",
+    "weekReportLink": "Relatório ›"
   },
   "needsAttention": "Requer atenção",
   "needsAttentionHint": "Doses de ontem que ninguém respondeu",
@@ -152,15 +153,13 @@
     "vsLastMonth": "{{sign}}{{pct}}% vs. mês passado",
     "sameAsLastMonth": "Igual ao mês passado",
     "taken": "tomado",
-    "summary": "{{period}}, {{pct}}% tomado"
+    "summary": "{{period}}, {{pct}}% tomado",
+    "emptyHint": "O resumo dos últimos 30 dias aparecerá aqui quando as doses forem marcadas."
   },
   "allDone": "Todos os medicamentos de hoje foram respondidos",
   "export": {
     "button": "Exportar relatório",
     "title": "Relatório de adesão",
-    "selectPeriod": "Selecione o período do relatório",
-    "generating": "Gerando PDF...",
-    "error": "Não foi possível gerar o relatório. Tente novamente.",
     "generatedBy": "Gerado pelo CircleCare",
     "confidential": "Confidencial: informações de saúde protegidas",
     "period7": "Últimos 7 dias",
@@ -191,8 +190,6 @@
     "timeBreakdown": "Detalhamento por horário do dia",
     "time": "Horário",
     "dateRange": "{{start}} a {{end}}",
-    "cancel": "Cancelar",
-    "fetchError": "Não foi possível carregar os dados do relatório. Tente novamente.",
     "healthVitals": "Sinais vitais",
     "vitalType": "Tipo",
     "vitalLatest": "Mais recente",
@@ -231,8 +228,7 @@
     "asNeededGiven_one": "Doses administradas ({{name}}): {{count}}",
     "asNeededGiven_other": "{{name}}: {{count}} doses administradas",
     "asNeededGivenBy": "Administrado por",
-    "asNeededNote": "Nota",
-    "link": "Exportar"
+    "asNeededNote": "Nota"
   },
   "asNeeded": {
     "section": {

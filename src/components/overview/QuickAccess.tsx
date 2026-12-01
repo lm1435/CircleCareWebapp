@@ -8,6 +8,7 @@ import { useCalendarEvents, useEventsPresence } from '@/hooks/useCalendarEvents'
 import { TODAY_WINDOW_DAYS } from '@/hooks/useNextUp';
 import { addDays } from '@/components/calendar/dateMath';
 import { Analytics } from '@/lib/analytics';
+import { cachedViewerRole } from '@/lib/circleViewerRole';
 import { getDateInTimezone, isEventPastDue } from '@/utils/timezone';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import type { CareNote } from '@/api/careNotes';
@@ -48,7 +49,7 @@ export const QUICK_ACCESS_TILES: readonly Tile[] = [
 ] as const;
 
 interface QuietLink {
-  id: 'shifts' | 'activityFeed';
+  id: 'shifts' | 'activityFeed' | 'medicationReport';
   segment: string;
   /** Query string for the target, if any. */
   search?: string;
@@ -57,7 +58,20 @@ interface QuietLink {
 const QUIET_LINKS: readonly QuietLink[] = [
   { id: 'shifts', segment: 'calendar', search: '?mode=shifts' },
   { id: 'activityFeed', segment: 'activity' },
+  // "Report for the doctor" (owner 2026-11-30; mobile parity): the unified report page
+  // (docs/plans/unified-doctor-report.md), pre-ticked for Today (`?from=today`).
+  { id: 'medicationReport', segment: 'report', search: '?from=today' },
 ];
+
+/**
+ * Today's "Report for the doctor" link rides on the Meds door (mobile utils/todayQuickAccess.ts,
+ * same rule): shown exactly where Today offers the Meds tile. History has no role gate (owner,
+ * manager, helper and view-only all read it) and the link is shown for free and Premium alike (the
+ * report page decides which rows are Premium, never this link). No Meds door, no link.
+ */
+export function showMedicationReportLink(tileIds: readonly string[]): boolean {
+  return tileIds.includes('medications');
+}
 
 /** Distinct refill-tracked bottles at or under REFILL_SOON_DAYS of supply. */
 export function countRefillSoon(events: readonly CalendarEvent[]): number {
@@ -116,6 +130,8 @@ export interface QuickAccessProps {
   showShiftsLink: boolean;
   /** Large-text layout: one column. */
   stacked: boolean;
+  /** Premium circle: analytics only (the report link itself is the same for free and Premium). */
+  isPremiumCircle?: boolean;
 }
 
 export function QuickAccess({
@@ -123,6 +139,7 @@ export function QuickAccess({
   timezone,
   showShiftsLink,
   stacked,
+  isPremiumCircle = false,
 }: QuickAccessProps): ReactElement {
   const { t, i18n } = useTranslation('overview');
   const base = `/circles/${circleId}`;
@@ -214,8 +231,23 @@ export function QuickAccess({
   const linkLabel: Record<QuietLink['id'], string> = {
     shifts: t('quickAccess.shifts'),
     activityFeed: t('quickAccess.activity'),
+    medicationReport: t('quickAccess.medicationReport'),
   };
-  const links = QUIET_LINKS.filter((l) => l.id !== 'shifts' || showShiftsLink);
+  const showReport = showMedicationReportLink(QUICK_ACCESS_TILES.map((tile) => tile.id));
+  const links = QUIET_LINKS.filter(
+    (l) => (l.id !== 'shifts' || showShiftsLink) && (l.id !== 'medicationReport' || showReport)
+  );
+  const onLinkClick = (id: QuietLink['id']): void => {
+    if (id !== 'medicationReport') {
+      Analytics.quickAccessTapped(id);
+      return;
+    }
+    Analytics.quickAccessTapped(id, {
+      role: cachedViewerRole(circleId),
+      hasDoses: presence.data?.medication === true,
+      premium: isPremiumCircle,
+    });
+  };
   const cols = stacked ? 1 : 2;
 
   return (
@@ -259,7 +291,7 @@ export function QuickAccess({
 
       <ul className="m-0 mt-2 flex list-none flex-wrap items-center gap-x-1 p-0">
         {links.map((link, i) => (
-          <li key={link.id} className="flex items-center">
+          <li key={link.id} className="flex max-w-full items-center">
             {i > 0 ? (
               <span aria-hidden="true" className="text-moss">
                 ·
@@ -267,7 +299,8 @@ export function QuickAccess({
             ) : null}
             <Link
               to={`${base}/${link.segment}${link.search ?? ''}`}
-              onClick={() => Analytics.quickAccessTapped(link.id)}
+              onClick={() => onLinkClick(link.id)}
+              data-testid={`quick-link-${link.id}`}
               className="inline-flex min-h-11 items-center px-1.5 text-md font-semibold text-moss-deep"
             >
               {linkLabel[link.id]}

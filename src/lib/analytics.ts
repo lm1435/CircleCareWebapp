@@ -53,6 +53,14 @@ export type FirstRunFailReason = (typeof FIRST_RUN_FAIL_REASONS)[number];
 export const DOB_PROMPT_SURFACES = ['emergency', 'export'] as const;
 export type DobPromptSurface = (typeof DOB_PROMPT_SURFACES)[number];
 export const DOB_ADDED_SURFACES = ['emergency_prompt', 'export_prompt', 'edit_circle', 'create_circle'] as const;
+
+/** The viewer's role in a circle (lib/premiumOwnership viewerCircleRole; mobile: same enum). */
+const CIRCLE_VIEWER_ROLES = ['owner', 'manager', 'member'] as const;
+export interface QuickAccessReportProps {
+  role: 'owner' | 'manager' | 'member';
+  hasDoses: boolean;
+  premium: boolean;
+}
 export type DobAddedSurface = (typeof DOB_ADDED_SURFACES)[number];
 export type FirstRunDurationBucket = 'under_10s' | '10_to_30s' | '30_to_60s' | '1_to_3m' | 'over_3m';
 export type FirstRunItemType = 'medication' | 'appointment' | 'task';
@@ -502,6 +510,8 @@ export function anonymizeCrashEvent<E extends { event?: string; properties?: unk
 // blocked the sessionStorage handoff), we report the honest 'oauth' rather than
 // falsely attributing the sign-in to a guessed provider.
 type AuthMethod = 'email' | 'google' | 'apple' | 'oauth';
+/** Which sign-up path the consent box was on / answered through. */
+export type MarketingConsentPath = 'email' | 'apple' | 'google' | 'invited';
 type MedicationStatus = 'taken' | 'taken_late' | 'skipped';
 
 /** Verbatim subset of mobile's MedicationConfirmSource — keep the two in step. */
@@ -555,11 +565,37 @@ export type PlanKey = 'monthly' | 'annual';
 
 /**
  * Where a PDF export failed. The WEB subset of mobile's
- * `ExportFailureStage` ('print' | 'move' | 'share' | 'timeout'): the web has no
- * file move or share sheet — 'print' is the iframe render / print request,
- * 'timeout' the document never loading. Never a message or a path.
+ * `ExportFailureStage` ('print' | 'move' | 'share' | 'timeout' | 'fetch'): the web has no
+ * file move or share sheet — 'fetch' is a failed load-bearing data read (the report is not
+ * built), 'print' the iframe render / print request, 'timeout' the document never loading.
+ * Never a message or a path.
  */
-export type ExportFailureStage = 'print' | 'timeout';
+export type ExportFailureStage = 'fetch' | 'print' | 'timeout';
+
+/** Where the report page was opened from (`doctor_report_opened.from` / `doctor_report_created.from`). */
+export type DoctorReportFrom = 'today' | 'meds_history' | 'emergency_icon';
+const DOCTOR_REPORT_FROM = ['today', 'meds_history', 'emergency_icon'] as const;
+const EMAIL_LINK_TARGETS = [
+  'today',
+  'meds',
+  'history',
+  'report',
+  'vitals',
+  'calendar',
+  'tasks',
+  'notes',
+  'emergency',
+  'documents',
+  'members',
+  'activity',
+  'new-circle',
+  'unknown',
+] as const;
+
+/** A coarse, enum-like failure code (upper snake case, short); anything else is 'UNKNOWN'. */
+function sanitizeCoarseCode(code: unknown): string {
+  return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,31}$/.test(code) ? code : 'UNKNOWN';
+}
 
 /** Coerce an unknown value to one of a fixed set; anything else gets the fallback. */
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -1108,8 +1144,22 @@ export const Analytics = {
   // per-circle questions are answered from Postgres, not PostHog. (Mobile's
   // `quick_access_tapped` predates that decision and still sends circle_id;
   // web's deliberately does not.)
-  /** A Quick Access row was opened. `destination` is the row id (e.g. 'calendar'). */
-  quickAccessTapped: (destination: string) => capture('quick_access_tapped', { destination }),
+  /**
+   * A Quick Access row was opened. `destination` is the row id (e.g. 'calendar').
+   * Today's "Report for the doctor" link (destination 'medicationReport', mobile parity) adds
+   * `role`, `has_doses` and `premium`: enum + booleans only, absent on every other row.
+   */
+  quickAccessTapped: (destination: string, report?: QuickAccessReportProps) =>
+    capture('quick_access_tapped', {
+      destination,
+      ...(report
+        ? {
+            role: pickEnum(report.role, CIRCLE_VIEWER_ROLES, 'member'),
+            has_doses: report.hasDoses === true,
+            premium: report.premium === true,
+          }
+        : {}),
+    }),
   /**
    * The Care team page was opened from Today (1.4.4 navigation fixes; same name and enum as
    * mobile). `header` = the gear in the Today header, `today_row` = the Care team row.
@@ -1281,6 +1331,10 @@ export const Analytics = {
   /** "That's all of them" on the more-meds step. Enums / booleans only. */
   nextStepAllMedsConfirmed: (hadMedications: boolean) =>
     capture('next_step_all_meds_confirmed', { step: 'more_meds', had_medications: hadMedications === true }),
+  // Marketing-email consent box at sign-up (Europe only). Enums and booleans; same names and payloads as mobile.
+  marketingConsentShown: (path: MarketingConsentPath) => capture('marketing_consent_shown', { path }),
+  marketingConsentSet: (region: 'europe' | 'other', consent: boolean, path: MarketingConsentPath) =>
+    capture('marketing_consent_set', { region, consent, path }),
   nextStepShown: (step: 'first_med' | 'more_meds' | 'reminders' | 'invite') =>
     capture('next_step_shown', { step }),
   nextStepTapped: (step: 'first_med' | 'more_meds' | 'reminders' | 'invite') =>
@@ -2583,6 +2637,10 @@ export const Analytics = {
   /** "Discard" on the restored-draft line. Same enum-only rule as `noteDraftRestored`. */
   noteDraftDiscarded: (opts: { source: NoteDraftSource }) =>
     capture('note_draft_discarded', { source: noteDraftSource(opts.source) }),
+  /** The care-note body reached its 2,000 character limit, once per composer session. Enum only:
+   *  no text, no length, no circle_id. Twin of mobile. */
+  noteLengthLimitReached: (opts: { surface: 'create' | 'edit' }) =>
+    capture('note_length_limit_reached', { surface: opts.surface === 'edit' ? 'edit' : 'create' }),
   /** A daily care note was EDITED. Mirrors `care_note_added`: a category COUNT
    *  and nothing else — never mood, body, or category names. */
   careNoteUpdated: (
@@ -2905,60 +2963,99 @@ export const Analytics = {
     }),
 
   // ============================================
-  // PDF EXPORTS (mobile parity: services/analytics.ts ~L1828-1857)
+  // REPORT FOR THE DOCTOR (docs/plans/unified-doctor-report.md section 8; same names and
+  // payloads as mobile). Replaces care_summary_* and adherence_report_*. Enums, counts and
+  // booleans ONLY: never a name, a note, a date of birth or a file name. `circle_id` is on
+  // `doctor_report_created` alone and is dropped by the anonymous pipeline when the user
+  // declined analytics (no substitute id).
   // ============================================
-  /**
-   * The adherence report was handed to the browser's print dialog. Mobile
-   * fires this on share hand-off; the dialog is modal and unobservable, so
-   * web fires when the dialog is REQUESTED (plan decision 7). Same name, same
-   * shape — `period` is the '7d' | … | 'all' enum, never a date.
-   */
-  adherenceReportExported: (
-    circleId: string,
-    period: string,
-    opts?: { hasMoodSummary: boolean }
+  /** The report page was shown (once per opening). */
+  doctorReportOpened: (opts: {
+    from: DoctorReportFrom;
+    role: 'owner' | 'manager' | 'member';
+    premium: boolean;
+    viewOnly: boolean;
+  }) =>
+    capture('doctor_report_opened', {
+      from: pickEnum(opts.from, DOCTOR_REPORT_FROM, 'emergency_icon'),
+      role: pickEnum(opts.role, CIRCLE_VIEWER_ROLES, 'member'),
+      premium: opts.premium === true,
+      view_only: opts.viewOnly === true,
+    }),
+
+  /** A Premium row was activated on a circle where Premium does not apply to the viewer. */
+  doctorReportLockedTapped: (
+    section: 'doses' | 'vitals' | 'link',
+    role: 'owner' | 'manager' | 'member'
   ) =>
-    capture('adherence_report_exported', {
-      circle_id: circleId,
-      period,
-      ...(opts ? { has_mood_summary: opts.hasMoodSummary } : {}),
+    capture('doctor_report_locked_tapped', {
+      section: pickEnum(section, ['doses', 'vitals', 'link'] as const, 'doses'),
+      role: pickEnum(role, CIRCLE_VIEWER_ROLES, 'member'),
     }),
 
   /**
-   * The care summary was handed off — `format` mirrors mobile's two shares.
-   *
-   * `notesOptions` (notes-first-class plan, task 30): booleans ONLY — never
-   * note text, count of notes, or mood. Omitted entirely for a caller that
-   * never asked about notes at all (keeps the event's shape byte-identical to
-   * every pre-Slice-4 capture).
+   * The document was handed to the browser's print dialog (mobile: after the share hand-off; the
+   * dialog is modal and unobservable, so web fires when it is REQUESTED).
    */
-  careSummaryShared: (
+  doctorReportCreated: (
     circleId: string,
-    format: 'pdf' | 'text',
-    notesOptions?: { includeVisitNotes: boolean; includeCareNotes: boolean }
+    opts: {
+      period: string;
+      about: boolean;
+      medications: boolean;
+      doses: boolean;
+      vitals: boolean;
+      visitNotes: boolean;
+      careNotes: boolean;
+      hasMoodSummary: boolean;
+      from: DoctorReportFrom;
+    }
   ) =>
-    capture('care_summary_shared', {
+    capture('doctor_report_created', {
       circle_id: circleId,
-      format,
-      ...(notesOptions
-        ? {
-            include_visit_notes: notesOptions.includeVisitNotes,
-            include_care_notes: notesOptions.includeCareNotes,
-          }
-        : {}),
+      period: pickEnum(opts.period, ['7d', '14d', '30d', '60d', '90d', 'all'] as const, '30d'),
+      about: opts.about === true,
+      medications: opts.medications === true,
+      doses: opts.doses === true,
+      vitals: opts.vitals === true,
+      visit_notes: opts.visitNotes === true,
+      care_notes: opts.careNotes === true,
+      section_count: [
+        opts.about,
+        opts.medications,
+        opts.doses,
+        opts.vitals,
+        opts.visitNotes,
+        opts.careNotes,
+      ].filter(Boolean).length,
+      has_mood_summary: opts.hasMoodSummary === true,
+      from: pickEnum(opts.from, DOCTOR_REPORT_FROM, 'emergency_icon'),
+    }),
+
+  /** A ticked optional section failed to load and was left out of the document. */
+  doctorReportSectionSkipped: (
+    section: 'vitals' | 'day_ratings' | 'visit_notes' | 'care_notes' | 'as_needed_prior',
+    code: string
+  ) =>
+    capture('doctor_report_section_skipped', {
+      section: pickEnum(
+        section,
+        ['vitals', 'day_ratings', 'visit_notes', 'care_notes', 'as_needed_prior'] as const,
+        'vitals'
+      ),
+      code: sanitizeCoarseCode(code),
     }),
 
   /**
-   * The Emergency Info PDF export failed. `stage` and a coarse `code` ONLY —
-   * no `circle_id` (not needed to count failures), and never the error
-   * message or document title: the title carries the care recipient's name.
+   * The report could not be created. `stage` and a coarse `code` ONLY: no circle_id, never an error
+   * message or the document title (it carries the care recipient's name). A failed data read is
+   * stage 'fetch' with code 'FETCH_FAILED' (the web has no move/share stage).
    */
-  careSummaryExportFailed: (opts: { stage: ExportFailureStage; code: string }) =>
-    capture('care_summary_export_failed', { stage: opts.stage, code: opts.code }),
-
-  /** Same contract as `careSummaryExportFailed`, for the adherence report. */
-  adherenceReportExportFailed: (opts: { stage: ExportFailureStage; code: string }) =>
-    capture('adherence_report_export_failed', { stage: opts.stage, code: opts.code }),
+  doctorReportFailed: (opts: { stage: ExportFailureStage; code: string }) =>
+    capture('doctor_report_failed', {
+      stage: pickEnum(opts.stage, ['fetch', 'print', 'timeout'] as const, 'print'),
+      code: sanitizeCoarseCode(opts.code),
+    }),
 
   // ============================================
   // ERRORS (mobile parity: services/analytics.ts `errorOccurred`)
@@ -3037,6 +3134,19 @@ export const Analytics = {
       app_state: props.appState,
       landed: props.landed,
       target_found: props.targetFound,
+    }),
+
+  /**
+   * An email deep link `/open/<target>?c=&src=` was resolved (web twin of mobile: event `open_link_resolved`,
+   * SAME `{ target, src }` payload; the separate `email_link_opened` event keeps its own payload). `target` is the enum of lib/openLink.ts (the known targets plus
+   * 'unknown'); `src` the tag sanitised to [a-z0-9_]{1,40} ('none' when absent). Never the circle id; the tag is
+   * never placed in a URL.
+   */
+  openLinkResolved: (opts: { target: string; src: string }) =>
+    capture('open_link_resolved', {
+      target: pickEnum(opts.target, EMAIL_LINK_TARGETS, 'unknown'),
+      src:
+        typeof opts.src === 'string' && /^[a-z0-9_]{1,40}$/.test(opts.src) ? opts.src : 'none',
     }),
 
   // ── Notifications inbox (enums, counts and booleans only: never a circle id,

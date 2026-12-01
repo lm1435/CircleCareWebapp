@@ -19,6 +19,19 @@ describe('RouteTitle: Visits & notes', () => {
   });
 });
 
+describe('RouteTitle: Report for the doctor', () => {
+  it('titles /circles/:id/report (the query string is not part of the path)', async () => {
+    render(
+      <HelmetProvider>
+        <MemoryRouter initialEntries={['/circles/c1/report?from=today']}>
+          <RouteTitle />
+        </MemoryRouter>
+      </HelmetProvider>
+    );
+    await waitFor(() => expect(document.title).toBe('Report for the doctor · CircleCare'));
+  });
+});
+
 describe('RouteTitle: one circle\'s notifications', () => {
   it('titles /circles/:id/notifications', async () => {
     render(

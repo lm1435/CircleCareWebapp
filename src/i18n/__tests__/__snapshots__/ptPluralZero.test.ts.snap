@@ -212,16 +212,6 @@ exports[`pt / pt-PT plural keys read correctly at count 0 > review artifact: eve
     "Notas: 1",
     "2 notas",
   ],
-  "pt emergency:shareSummary.careNotesCount": [
-    "0 notas diárias de cuidado",
-    "1 nota diária de cuidado",
-    "2 notas diárias de cuidado",
-  ],
-  "pt emergency:shareSummary.visitNotesCount": [
-    "0 notas de consulta",
-    "1 nota de consulta",
-    "2 notas de consulta",
-  ],
   "pt freemium:circleSelection.memberCount": [
     "Membros: 0",
     "Membros: 1",
@@ -376,6 +366,46 @@ exports[`pt / pt-PT plural keys read correctly at count 0 > review artifact: eve
     "0 horas de atraso",
     "1 hora de atraso",
     "2 horas de atraso",
+  ],
+  "pt report:count.careNotes": [
+    "0 notas diárias de cuidado",
+    "1 nota diária de cuidado",
+    "2 notas diárias de cuidado",
+  ],
+  "pt report:count.doses": [
+    "{{rate}}% tomadas, 0 doses programadas",
+    "{{rate}}% tomadas, 1 dose programada",
+    "{{rate}}% tomadas, 2 doses programadas",
+  ],
+  "pt report:count.meds": [
+    "0 medicamentos",
+    "1 medicamento",
+    "2 medicamentos",
+  ],
+  "pt report:count.readings": [
+    "0 registros",
+    "1 registro",
+    "2 registros",
+  ],
+  "pt report:count.visitNotes": [
+    "0 notas de consulta",
+    "1 nota de consulta",
+    "2 notas de consulta",
+  ],
+  "pt report:count.vitalTypes": [
+    "0 tipos",
+    "1 tipo",
+    "2 tipos",
+  ],
+  "pt report:pdf.readings": [
+    "0 registros",
+    "1 registro",
+    "2 registros",
+  ],
+  "pt report:pdf.times": [
+    "0 vezes",
+    "1 vez",
+    "2 vezes",
   ],
   "pt shifts:duration.hours": [
     "0 hora",
@@ -702,16 +732,6 @@ exports[`pt / pt-PT plural keys read correctly at count 0 > review artifact: eve
     "Notas: 1",
     "2 notas",
   ],
-  "pt-PT emergency:shareSummary.careNotesCount": [
-    "0 notas diárias de cuidado",
-    "1 nota diária de cuidado",
-    "2 notas diárias de cuidado",
-  ],
-  "pt-PT emergency:shareSummary.visitNotesCount": [
-    "0 notas de consulta",
-    "1 nota de consulta",
-    "2 notas de consulta",
-  ],
   "pt-PT freemium:circleSelection.memberCount": [
     "Membros: 0",
     "Membros: 1",
@@ -866,6 +886,46 @@ exports[`pt / pt-PT plural keys read correctly at count 0 > review artifact: eve
     "0 horas de atraso",
     "1 hora de atraso",
     "2 horas de atraso",
+  ],
+  "pt-PT report:count.careNotes": [
+    "0 notas diárias de cuidado",
+    "1 nota diária de cuidado",
+    "2 notas diárias de cuidado",
+  ],
+  "pt-PT report:count.doses": [
+    "{{rate}}% tomadas, 0 doses programadas",
+    "{{rate}}% tomadas, 1 dose programada",
+    "{{rate}}% tomadas, 2 doses programadas",
+  ],
+  "pt-PT report:count.meds": [
+    "0 medicamentos",
+    "1 medicamento",
+    "2 medicamentos",
+  ],
+  "pt-PT report:count.readings": [
+    "0 registros",
+    "1 registro",
+    "2 registros",
+  ],
+  "pt-PT report:count.visitNotes": [
+    "0 notas de consulta",
+    "1 nota de consulta",
+    "2 notas de consulta",
+  ],
+  "pt-PT report:count.vitalTypes": [
+    "0 tipos",
+    "1 tipo",
+    "2 tipos",
+  ],
+  "pt-PT report:pdf.readings": [
+    "0 registros",
+    "1 registro",
+    "2 registros",
+  ],
+  "pt-PT report:pdf.times": [
+    "0 vezes",
+    "1 vez",
+    "2 vezes",
   ],
   "pt-PT shifts:duration.hours": [
     "0 hora",

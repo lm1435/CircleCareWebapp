@@ -14,6 +14,8 @@
     "discardDraftA11y": "Scarta la bozza ripristinata",
     "label": "Aggiungi una nota",
     "placeholder": "Com'è andata la giornata?",
+    "charCount": "{{count}} di {{max}}",
+    "charLimitReached": "La nota ha raggiunto il limite di {{max}} caratteri",
     "moodLabel": "Umore",
     "categoriesLabel": "Categorie",
     "post": "Pubblica",

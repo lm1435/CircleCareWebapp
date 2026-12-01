@@ -17,6 +17,7 @@ import { AuthTopBar } from '@/components/auth/AuthTopBar';
 import { AppFirstBlock } from '@/components/appFirst/AppFirstBlock';
 import { AuthHeader } from '@/components/auth/AuthHeader';
 import { AuthDivider } from '@/components/auth/AuthDivider';
+import { clearEmailPreferencesIntent } from '@/lib/emailPreferencesSync';
 import { OAuthButtons } from '@/components/auth/OAuthButtons';
 
 // Task 8 — email/password login (cookie mode) + Google/Apple OAuth broker.
@@ -63,6 +64,11 @@ export default function LoginPage(): ReactElement {
 
   // An email link that needed a login first: remember it so the landing event
   // reports app_state 'signed_out' (the marker is matched to this exact path).
+  // The sign-in page never asks for marketing consent: an answer left parked by an abandoned sign-up attempt
+  // must not be relayed by an OAuth sign-in from here.
+  useEffect(() => {
+    clearEmailPreferencesIntent();
+  }, []);
   useEffect(() => {
     if (stateDestination) markEmailLinkNeededLogin(stateDestination);
   }, [stateDestination]);

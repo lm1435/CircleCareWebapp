@@ -36,6 +36,7 @@ import enFreemium from './en/freemium.json';
 import enUpgrade from './en/upgrade.json';
 import enDailyUpdate from './en/dailyUpdate.json';
 import enShifts from './en/shifts.json';
+import enReport from './en/report.json';
 import { LOCALE_LABELS, SUPPORTED_LOCALES, type SupportedLanguage } from './locales';
 
 // The shipped-language set lives in ./locales (the registry); this is its
@@ -66,6 +67,7 @@ export const namespaces = [
   'upgrade',
   'dailyUpdate',
   'shifts',
+  'report',
 ] as const;
 
 export type Namespace = (typeof namespaces)[number];
@@ -94,6 +96,7 @@ const enResources: NamespaceResources = {
   upgrade: enUpgrade,
   dailyUpdate: enDailyUpdate,
   shifts: enShifts,
+  report: enReport,
 };
 
 /**

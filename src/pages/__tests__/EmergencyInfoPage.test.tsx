@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/i18n';
 // A US browser regardless of the sweep zone (week start, phone seed): src/test/regionZonePin.ts.
 vi.mock('@/lib/regionResolver', async (orig) =>
@@ -11,43 +10,6 @@ import { apiClient } from '@/lib/api';
 import type { EmergencyInfo } from '@/api/emergencyInfo';
 import { ToastProvider } from '@/components/ui';
 import EmergencyInfoPage from '@/pages/EmergencyInfoPage';
-
-// The export hook is exercised in its own suite (useCareSummaryExport.test.tsx);
-// here it is a controllable stub so the page's confirm flow can be asserted
-// without an iframe print. `mockExportPdf` is reset per test. `exportPdf` now
-// takes the share sheet's options object (task 30) — `careSummaryNotesWindow`
-// is re-exported via `importOriginal` since `CareSummaryShareDialog` imports
-// it from this same module for its own count queries' window.
-const mockExportPdf =
-  vi.fn<(options?: { includeVisitNotes: boolean; includeCareNotes: boolean }) => Promise<void>>();
-let mockIsExporting = false;
-vi.mock('@/hooks/useCareSummaryExport', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useCareSummaryExport')>();
-  return {
-    ...actual,
-    useCareSummaryExport: () => ({
-      exportPdf: mockExportPdf,
-      isExporting: mockIsExporting,
-      error: null,
-      clearError: vi.fn(),
-    }),
-  };
-});
-
-// CareSummaryShareDialog's own two count queries (task 30) — this file's
-// focus is page wiring, not the counting logic itself (that is
-// CareSummaryShareDialog's own suite). A quiet, resolved-empty default keeps
-// every pre-existing share-flow test's dialog free of "Counting notes…".
-const mockUseEventNotesRange = vi.fn();
-const mockUseCareNotes = vi.fn();
-vi.mock('@/hooks/useEventNotes', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useEventNotes')>();
-  return { ...actual, useEventNotesRange: (...args: unknown[]) => mockUseEventNotesRange(...args) };
-});
-vi.mock('@/hooks/useCareNotes', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useCareNotes')>();
-  return { ...actual, useCareNotes: (...args: unknown[]) => mockUseCareNotes(...args) };
-});
 
 // @/lib/api is mocked globally in src/test/setup.ts. The real apiClient's
 // response interceptor unwraps to the `{ success, data }` envelope, so the
@@ -164,6 +126,12 @@ function mockApi(emergencyInfo: EmergencyInfo | null, canEdit = false): void {
   });
 }
 
+/** Stands in for the report page: shows where the Share control sent the user. */
+function ReportProbe() {
+  const location = useLocation();
+  return <p data-testid="report-probe">{`${location.pathname}${location.search}`}</p>;
+}
+
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -174,6 +142,7 @@ function renderPage() {
         <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/emergency`]}>
           <Routes>
             <Route path="/circles/:circleId/emergency" element={<EmergencyInfoPage />} />
+            <Route path="/circles/:circleId/report" element={<ReportProbe />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
@@ -187,17 +156,6 @@ describe('EmergencyInfoPage', () => {
     mockEvents = [];
     mockedPut.mockReset();
     mockedPost.mockReset();
-    mockExportPdf.mockReset();
-    mockExportPdf.mockResolvedValue(undefined);
-    mockIsExporting = false;
-    mockUseEventNotesRange.mockReset();
-    mockUseCareNotes.mockReset();
-    mockUseEventNotesRange.mockReturnValue({ data: [], isLoading: false, isError: false });
-    mockUseCareNotes.mockReturnValue({
-      data: { notes: [], today: '2026-06-01', timezone: 'America/New_York' },
-      isLoading: false,
-      isError: false,
-    });
   });
 
   // A circle can hold nothing but an allergy list or a blood type. Those render
@@ -455,136 +413,57 @@ describe('EmergencyInfoPage', () => {
     expect(headings[0]).toHaveTextContent('No emergency information yet');
   });
 
-  // ── Share / care summary PDF (docs/plans/pdf-export-parity.md B3) ───────────────────────
+  // ── Share opens the unified "Report for the doctor" page ─────────────────────────────────
 
-  it('shows Share in the masthead, not Print, and never calls window.print', async () => {
+  it('P: the Share control opens the report page from the Emergency icon entry (About + meds pre-ticks)', async () => {
+    mockApi(fullInfo);
+    renderPage();
+    const [share] = await screen.findAllByRole('button', { name: 'Share' });
+    fireEvent.click(share);
+    expect(await screen.findByTestId('report-probe')).toHaveTextContent(
+      `/circles/${CIRCLE_ID}/report?from=emergency_icon`
+    );
+  });
+
+  it('N: rendering alone goes nowhere, the old "Care summary (PDF)" link is gone, window.print is never called', async () => {
     const printSpy = vi.fn();
     window.print = printSpy;
-
     mockApi(fullInfo);
     renderPage();
-
-    // Two renderings, like every masthead action: the round control below
-    // xl and the labelled button at xl. Both carry the accessible name.
-    const exportButtons = await screen.findAllByRole('button', { name: 'Share' });
-    expect(exportButtons.length).toBeGreaterThan(0);
+    const buttons = await screen.findAllByRole('button', { name: 'Share' });
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('report-probe')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Care summary/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('emergency-care-summary-link')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Print' })).not.toBeInTheDocument();
-
-    fireEvent.click(exportButtons[0]);
+    fireEvent.click(buttons[0]);
     expect(printSpy).not.toHaveBeenCalled();
-    // The click opens the confirm — it does not export on its own.
-    expect(mockExportPdf).not.toHaveBeenCalled();
   });
 
-  it('click → share sheet with the privacy copy, as two paragraphs, plus the two note switches', async () => {
+  it('N: there is no share dialog any more (Share navigates, it does not open a sheet)', async () => {
     mockApi(fullInfo);
     renderPage();
-
-    const [exportButton] = await screen.findAllByRole('button', { name: 'Share' });
-    fireEvent.click(exportButton);
-
-    const dialog = await screen.findByRole('dialog');
-    // Notes-first-class (task 30): the plain privacy confirm is replaced by
-    // the full share sheet — new title, same privacy sentence verbatim.
-    expect(within(dialog).getByText('Share care summary')).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        'This summary contains sensitive health information including medications, allergies, and insurance details. Only share with people you trust.'
-      )
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        "By sharing, you confirm you have permission to share this person's health information."
-      )
-    ).toBeInTheDocument();
-    // The two switches, at their documented defaults (visit ON, care OFF).
-    expect(within(dialog).getByRole('switch', { name: 'Include visit notes' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    expect(
-      within(dialog).getByRole('switch', { name: 'Include daily care notes' })
-    ).toHaveAttribute('aria-checked', 'false');
-    expect(within(dialog).getByText('Includes 0 visit notes and 0 daily care notes')).toBeInTheDocument();
-    // The footer holds Cancel + Share; the shell's close (x) reuses the cancel
-    // label as its accessible name, so scope to the footer row.
-    const footer = within(dialog.querySelector('[data-modal-footer]') as HTMLElement);
-    expect(footer.getByRole('button', { name: 'Share' })).toBeInTheDocument();
-    expect(footer.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-  });
-
-  it('confirm → export invoked exactly once, with the default switch payload, and the dialog closes', async () => {
-    mockApi(fullInfo);
-    renderPage();
-
-    const [exportButton] = await screen.findAllByRole('button', { name: 'Share' });
-    fireEvent.click(exportButton);
-    const dialog = await screen.findByRole('dialog');
-    const share = within(dialog).getByRole('button', { name: 'Share' });
-    // Two clicks in one tick: the shell's guard admits one.
+    const [share] = await screen.findAllByRole('button', { name: 'Share' });
     fireEvent.click(share);
-    fireEvent.click(share);
-
-    await waitFor(() => expect(mockExportPdf).toHaveBeenCalledTimes(1));
-    expect(mockExportPdf).toHaveBeenCalledWith({
-      includeVisitNotes: true,
-      includeCareNotes: false,
-    });
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('toggling a switch before confirming changes the export payload', async () => {
-    const user = userEvent.setup();
+  it('the section jump nav is desktop-only: hidden below xl (phone), shown at xl', async () => {
     mockApi(fullInfo);
     renderPage();
-
-    const [exportButton] = await screen.findAllByRole('button', { name: 'Share' });
-    await user.click(exportButton);
-    const dialog = await screen.findByRole('dialog');
-
-    await user.click(within(dialog).getByRole('switch', { name: 'Include visit notes' }));
-    await user.click(within(dialog).getByRole('switch', { name: 'Include daily care notes' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
-
-    await waitFor(() =>
-      expect(mockExportPdf).toHaveBeenCalledWith({
-        includeVisitNotes: false,
-        includeCareNotes: true,
-      })
-    );
-  });
-
-  it('cancel → export not invoked and the dialog closes', async () => {
-    mockApi(fullInfo);
-    renderPage();
-
-    const [exportButton] = await screen.findAllByRole('button', { name: 'Share' });
-    fireEvent.click(exportButton);
-    const dialog = await screen.findByRole('dialog');
-    const footer = within(dialog.querySelector('[data-modal-footer]') as HTMLElement);
-    fireEvent.click(footer.getByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(mockExportPdf).not.toHaveBeenCalled();
-  });
-
-  it('marks the Share control busy and disabled while exporting', async () => {
-    mockIsExporting = true;
-    mockApi(fullInfo);
-    renderPage();
-
-    const exportButtons = await screen.findAllByRole('button', { name: 'Share' });
-    for (const button of exportButtons) {
-      expect(button).toBeDisabled();
-      expect(button).toHaveAttribute('aria-busy', 'true');
-    }
+    const nav = await screen.findByTestId('emergency-jump-nav');
+    const classes = nav.className.split(/\s+/);
+    expect(classes).toContain('hidden');
+    expect(classes).toContain('xl:block');
+    // The links are still there for desktop.
+    expect(within(nav).getAllByRole('link')).toHaveLength(4);
   });
 
   it('renders the in-page navigation with anchors to every section', async () => {
     mockApi(fullInfo);
     renderPage();
 
-    const nav = await screen.findByRole('navigation', { name: 'On this page' });
+    const nav = await screen.findByTestId('emergency-jump-nav');
     expect(nav).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Current medications' })).toHaveAttribute(
       'href',

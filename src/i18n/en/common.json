@@ -59,7 +59,8 @@
     "providerVisits": "Visits & notes",
     "howItWorks": "See how it works",
     "welcome": "Welcome",
-    "routineCheckIn": "Follow-up alerts"
+    "routineCheckIn": "Follow-up alerts",
+    "report": "Report for the doctor"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -377,7 +378,7 @@
     },
     "tabHealth": {
       "title": "Health",
-      "body": "Vitals, medical info and documents."
+      "body": "Emergency info and documents."
     },
     "tabAsk": {
       "title": "Ask",

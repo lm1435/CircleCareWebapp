@@ -14,6 +14,8 @@
     "discardDraftA11y": "Wiederhergestellten Entwurf verwerfen",
     "label": "Notiz hinzufügen",
     "placeholder": "Wie war der Tag?",
+    "charCount": "{{count}} von {{max}}",
+    "charLimitReached": "Die Notiz hat das Limit von {{max}} Zeichen erreicht",
     "moodLabel": "Stimmung",
     "categoriesLabel": "Kategorien",
     "post": "Veröffentlichen",

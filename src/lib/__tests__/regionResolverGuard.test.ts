@@ -27,6 +27,8 @@ export const DEVICE_ZONE_ALLOWLIST: Readonly<Record<string, string>> = {
   [RESOLVER]: 'the resolver itself (zone as region evidence)',
   'utils/timezone.ts': 'scheduling: the viewer zone fallback; zone-alias equality',
   'pages/SignUpPage.tsx': 'account: the new account is created in the browser zone',
+  'lib/marketingRegion.ts':
+    'consent: the sign-up marketing-email box is shown when EITHER the zone or the language region says Europe (mobile twin utils/marketingRegion.ts); a legal consent gate, not display conventions',
   'lib/checkoutCountry.ts':
     'tax: the web-checkout gate is a fail-closed ZONE allowlist (merchant of record), deliberately not the language-aware region',
 };
@@ -51,7 +53,10 @@ export function stripComments(source: string): string {
 export function findRegionDerivations(rel: string, source: string): string[] {
   if (rel === RESOLVER) return [];
   const code = stripComments(source);
-  const hits = RULES.filter((r) => r.re.test(code)).map((r) => r.id);
+  // marketingRegion.ts mirrors mobile byte for byte, including its `signals.regionCode` parameter (not an OS read).
+  const hits = RULES.filter((r) => r.re.test(code))
+    .map((r) => r.id)
+    .filter((id) => !(rel === 'lib/marketingRegion.ts' && id === 'os-region-read'));
   if (DEVICE_ZONE_RE.test(code) && !Object.prototype.hasOwnProperty.call(DEVICE_ZONE_ALLOWLIST, rel)) {
     hits.push('device-zone-read');
   }

@@ -167,6 +167,13 @@ export interface PdfVitalsSeriesPoint {
 export interface PdfVitalsSummary {
   /** Already-localised label ("Blood pressure"), not the raw vital type. */
   type: string;
+  /** The raw vital type (`blood_pressure`, `weight`, ...). Lets the Health summary's glance strip find
+   *  blood pressure and weight without parsing the localised label. Absent on older summaries. */
+  key?: string;
+  /** ISO instant of the latest reading (`recorded_at`). Absent on older summaries. */
+  latestAt?: string;
+  /** Number of readings in the period. Absent on older summaries. */
+  count?: number;
   latest: { value1: number; value2?: number; unit: string };
   average: number;
   min: number;

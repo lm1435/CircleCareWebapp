@@ -278,7 +278,7 @@ test.describe('Today: Quick access', () => {
       ['Tasks', 'Shared to-dos', `${base}/tasks`],
       ['Calendar', 'Nothing yet', `${base}/calendar`],
       ['Meds', 'Nothing yet', `${base}/meds`],
-      ['Vitals', 'Blood pressure, weight', `${base}/vitals`],
+      ['Vitals', 'Readings and trends', `${base}/vitals`],
       ['Emergency info', 'Doctors and contacts', `${base}/emergency`],
     ];
     for (const [i, [label, status, href]] of expected.entries()) {
@@ -289,9 +289,13 @@ test.describe('Today: Quick access', () => {
 
     // Quiet links below the card.
     const quiet = page.locator('section[aria-labelledby="quick-access-heading"] > ul');
-    await expect(quiet.getByRole('link')).toHaveText(['Shifts', 'Activity']);
+    await expect(quiet.getByRole('link')).toHaveText(['Shifts', 'Activity', 'Report for the doctor']);
     await expect(quiet.getByRole('link', { name: 'Shifts' })).toHaveAttribute('href', `${base}/calendar?mode=shifts`);
     await expect(quiet.getByRole('link', { name: 'Activity' })).toHaveAttribute('href', `${base}/activity`);
+    await expect(quiet.getByRole('link', { name: 'Report for the doctor' })).toHaveAttribute(
+      'href',
+      `${base}/report?from=today`
+    );
 
     // Click-through on one tile and one link, then come back.
     await tiles.nth(1).click();

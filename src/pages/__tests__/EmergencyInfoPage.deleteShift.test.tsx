@@ -16,19 +16,6 @@ import EmergencyInfoPage from '@/pages/EmergencyInfoPage';
 // rendered from when Delete was picked (hooks/useEmergencyInfo buildEmergencyDelete).
 // Same scenario in a real browser: e2e/flows/emergency-stale-delete.spec.ts.
 
-vi.mock('@/hooks/useCareSummaryExport', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/hooks/useCareSummaryExport')>();
-  return {
-    ...actual,
-    useCareSummaryExport: () => ({
-      exportPdf: vi.fn(),
-      isExporting: false,
-      error: null,
-      clearError: vi.fn(),
-    }),
-  };
-});
-
 const mockedGet = vi.mocked(apiClient.get);
 const mockedPut = vi.mocked(apiClient.put);
 const CIRCLE_ID = 'circle-1';

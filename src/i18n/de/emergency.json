@@ -254,11 +254,9 @@
     "title": "Pflegeübersicht",
     "subtitle": "Gesundheitsinformationen für {{name}}",
     "share": "Teilen",
-    "shareTitle": "Pflegeübersicht teilen",
     "shareAsPdf": "Als PDF teilen",
     "shareAsText": "Als Text teilen",
     "generating": "Wird erstellt …",
-    "error": "Die Übersicht konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
     "sections": {
       "careRecipient": "Umsorgte Person",
       "emergencyContacts": "Notfallkontakte",
@@ -335,20 +333,6 @@
       "preparedBy": "Erstellt von {{name}}",
       "dobAge": "Geb. {{dob}} · Alter {{age}}"
     }
-  },
-  "shareSummary": {
-    "title": "Pflegezusammenfassung teilen",
-    "includeVisitNotes": "Besuchsnotizen einbeziehen",
-    "includeCareNotes": "Tägliche Pflegenotizen einbeziehen",
-    "countLine": "Enthält {{visit}} und {{care}}",
-    "visitNotesCount_zero": "0 Besuchsnotizen",
-    "careNotesCount_zero": "0 tägliche Pflegenotizen",
-    "visitNotesCount_one": "{{count}} Besuchsnotiz",
-    "visitNotesCount_other": "{{count}} Besuchsnotizen",
-    "careNotesCount_one": "{{count}} tägliche Pflegenotiz",
-    "careNotesCount_other": "{{count}} tägliche Pflegenotizen",
-    "counting": "Notizen werden gezählt …",
-    "countError": "Notizen konnten nicht geladen werden. Die Zusammenfassung wird ohne sie geteilt."
   },
   "phone": {
     "countryLabel": "Ländervorwahl",

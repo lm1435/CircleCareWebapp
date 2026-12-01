@@ -37,6 +37,8 @@ const GATE_PAGES = [
   { name: 'Emergency', sub: 'emergency', at: undefined },
   { name: 'Members', sub: 'members', at: undefined },
   { name: 'Documents', sub: 'documents', at: undefined },
+  // "Report for the doctor": its own toasts (the locked Premium rows) must not cover its controls either.
+  { name: 'Report for the doctor', sub: 'report?from=today', at: undefined },
 ];
 const GATE_COPY = "That feature isn't included in the free plan. Upgrade to Premium to unlock it for your whole circle.";
 

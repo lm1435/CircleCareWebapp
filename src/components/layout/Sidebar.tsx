@@ -144,9 +144,9 @@ export function Sidebar({
   const { t } = useTranslation('common');
   const { circleId } = useParams<{ circleId: string }>();
   // A doctor's Visits & notes page (`/providers/:id`) belongs to Medical Info:
-  // that item stays lit while it is open.
+  // that item stays lit while it is open. So does the Report for the doctor page (a health document).
   const { pathname } = useLocation();
-  const onDoctorVisits = /\/providers\/[^/]+/.test(pathname);
+  const onDoctorVisits = /\/providers\/[^/]+/.test(pathname) || /\/report\/?$/.test(pathname);
   const [addOpen, setAddOpen] = useState(false);
   // A circle change (browser back/forward) closes the type menu: the create
   // flow belongs to the circle it was opened in (AppLayout's `createFor`).

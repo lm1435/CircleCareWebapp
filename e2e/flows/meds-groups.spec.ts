@@ -156,7 +156,7 @@ test.describe('signed in as the worker premium owner', () => {
   // The file-level empty storageState is for the scoped-account tests above.
   test.use({ storageState: undefined });
 
-test('the 7-day summary lives on Meds ("This week N% taken · Report") and Report opens History; Today no longer shows adherence', async ({
+test('the 7-day summary lives on Meds ("This week N% taken · Report") and it opens the report page; Today no longer shows adherence', async ({
     page,
     circleId,
   }) => {
@@ -164,8 +164,10 @@ test('the 7-day summary lives on Meds ("This week N% taken · Report") and Repor
     const summary = page.getByTestId('week-adherence');
     await expect(summary).toBeVisible({ timeout: 30_000 });
     await expect(summary).toContainText(/This week \d{1,3}% taken/);
-    await summary.getByRole('button', { name: /Report/ }).click();
-    await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+    await expect(summary).toHaveAttribute('aria-label', /Open the report for the doctor/);
+    await summary.click();
+    await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/report\\?from=meds_history`));
+    await expect(page.getByTestId('doctor-report-page')).toBeVisible();
   
     // Today has no adherence card any more.
     await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });

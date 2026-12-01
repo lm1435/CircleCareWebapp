@@ -342,3 +342,18 @@ export async function exportUserData(): Promise<Blob> {
     return Promise.reject(await normalizeBlobRejection(err));
   }
 }
+
+export type SignupRegion = 'europe' | 'other';
+
+export interface EmailPreferencesBody {
+  signup_region: SignupRegion;
+  marketing_consent: boolean;
+}
+
+/** PUT /users/me/email-preferences: the sign-up notice's answer. Throws (the caller decides on a retry). */
+export async function putEmailPreferences(body: EmailPreferencesBody): Promise<EmailPreferencesBody> {
+  const response = (await apiClient.put('/users/me/email-preferences', body)) as unknown as {
+    data: EmailPreferencesBody;
+  };
+  return response.data;
+}

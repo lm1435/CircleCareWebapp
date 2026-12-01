@@ -11,15 +11,6 @@ import EmergencyInfoPage from '@/pages/EmergencyInfoPage';
 // each doctor card has a "Visits & notes" row (count only above 0, for every
 // member), and removing a doctor ARCHIVES it through /providers.
 
-vi.mock('@/hooks/useCareSummaryExport', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/hooks/useCareSummaryExport')>()),
-  useCareSummaryExport: () => ({
-    exportPdf: vi.fn(),
-    isExporting: false,
-    error: null,
-    clearError: vi.fn(),
-  }),
-}));
 vi.mock('@/hooks/useEventNotes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/useEventNotes')>()),
   useEventNotesRange: () => ({ data: [], isLoading: false, isError: false }),

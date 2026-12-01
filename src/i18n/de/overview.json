@@ -8,7 +8,7 @@
     "tasksNote_one": "{{count}} offen",
     "tasksNote_other": "{{count}} offen",
     "vitals": "Vitalwerte",
-    "vitalsNote": "Blutdruck, Gewicht",
+    "vitalsNote": "Messwerte und Verläufe",
     "emergencyNote": "Ärzte und Kontakte",
     "notesWrote": "{{who}} schrieb {{ago}}",
     "someone": "Jemand",
@@ -22,7 +22,8 @@
     "medsEmpty": "Noch nichts",
     "shifts": "Schichten",
     "healthInfo": "Notfallinfos",
-    "activity": "Aktivität"
+    "activity": "Aktivität",
+    "medicationReport": "Bericht für den Arzt"
   },
   "appointments": {
     "today": "Heute",

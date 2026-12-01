@@ -132,6 +132,24 @@ describe('Today analytics contract', () => {
     expect(last()).toEqual(['quick_access_tapped', { destination: 'shifts' }]);
   });
 
+  it('the report link adds role, has_doses and premium (enum + booleans only, no circle_id)', async () => {
+    const A = await load();
+    A.quickAccessTapped('medicationReport', { role: 'manager', hasDoses: false, premium: true });
+    expect(last()).toEqual([
+      'quick_access_tapped',
+      { destination: 'medicationReport', role: 'manager', has_doses: false, premium: true },
+    ]);
+  });
+
+  it('N: an unknown role is sent as member, never passed through', async () => {
+    const A = await load();
+    A.quickAccessTapped('medicationReport', { role: 'helper' as never, hasDoses: true, premium: false });
+    expect(last()).toEqual([
+      'quick_access_tapped',
+      { destination: 'medicationReport', role: 'member', has_doses: true, premium: false },
+    ]);
+  });
+
   it('no Today event ever carries a circle_id', async () => {
     const A = await load();
     A.todayViewed({ has_items: true, next_up_count: 1, coaching: 'none' });

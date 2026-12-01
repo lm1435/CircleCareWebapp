@@ -254,11 +254,9 @@
     "title": "Resumen de cuidado",
     "subtitle": "Información de salud de {{name}}",
     "share": "Compartir",
-    "shareTitle": "Compartir resumen de cuidado",
     "shareAsPdf": "Compartir como PDF",
     "shareAsText": "Compartir como texto",
     "generating": "Generando...",
-    "error": "Error al generar el resumen. Intenta de nuevo.",
     "sections": {
       "careRecipient": "Persona cuidada",
       "emergencyContacts": "Contactos de emergencia",
@@ -335,20 +333,6 @@
       "preparedBy": "Preparado por {{name}}",
       "dobAge": "Nacimiento {{dob}} · Edad {{age}}"
     }
-  },
-  "shareSummary": {
-    "title": "Compartir resumen de cuidado",
-    "includeVisitNotes": "Incluir notas de citas",
-    "includeCareNotes": "Incluir notas de cuidado diarias",
-    "countLine": "Incluye {{visit}} y {{care}}",
-    "visitNotesCount_zero": "0 notas de citas",
-    "careNotesCount_zero": "0 notas de cuidado diarias",
-    "visitNotesCount_one": "{{count}} nota de cita",
-    "visitNotesCount_other": "{{count}} notas de citas",
-    "careNotesCount_one": "{{count}} nota de cuidado diaria",
-    "careNotesCount_other": "{{count}} notas de cuidado diarias",
-    "counting": "Contando notas…",
-    "countError": "No se pudieron cargar las notas. El resumen se compartirá sin ellas."
   },
   "phone": {
     "countryLabel": "Código de país",

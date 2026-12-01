@@ -44,6 +44,8 @@ interface PickerLocationState {
    *  circle (the person lands on the picker, never auto-skipped into the one
    *  circle left) — see the auto-skip effect below. */
   fromSwitcher?: boolean;
+  /** An email deep link (`/open/new-circle`): open the Create circle form on arrival. */
+  openCreate?: boolean;
 }
 
 /**
@@ -58,7 +60,9 @@ export default function CirclePickerPage(): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: circles, isPending, isError, refetch } = useCircles();
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(
+    () => (location.state as PickerLocationState | null)?.openCreate === true
+  );
   const [showJoin, setShowJoin] = useState(false);
 
   const firstName = user?.first_name?.trim();

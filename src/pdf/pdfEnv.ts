@@ -46,6 +46,9 @@ const KEY_PREFIX_MAP: ReadonlyArray<readonly [mobilePrefix: string, webPrefix: s
   // mobile key the Notes tab / NotesPage already render from the `notes`
   // namespace.
   ['notes.', 'notes:'],
+  // `shared/healthSummaryTemplate.ts` (the unified Health summary) owns `report.pdf.*` and
+  // `report.pattern.*`; the web files them in the `report` namespace (`report.json`).
+  ['report.', 'report:'],
 ];
 
 /** Exported for the unit test; not part of the adapter contract. */

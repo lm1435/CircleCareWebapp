@@ -14,6 +14,8 @@
     "discardDraftA11y": "Discard restored draft",
     "label": "Add a note",
     "placeholder": "How was the day?",
+    "charCount": "{{count}} of {{max}}",
+    "charLimitReached": "Note is at the {{max}} character limit",
     "moodLabel": "Mood",
     "categoriesLabel": "Categories",
     "post": "Post",

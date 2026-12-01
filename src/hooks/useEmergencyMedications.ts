@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getEvents, type CalendarEvent } from '@/api/calendarEvents';
-import { careSummaryEventsKey, careSummaryEventsWindow } from '@/hooks/useCareSummaryExport';
+import { careSummaryEventsKey, careSummaryEventsWindow } from '@/lib/doctorReport';
 import {
   selectCareSummaryMedications,
   type CareSummaryMedicationSelection,

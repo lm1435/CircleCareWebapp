@@ -8,7 +8,7 @@ import { TIP_CHROME_TEXT } from './textScale';
 import { tipsForcedOff, useTipsStore } from './tipsStore';
 
 /**
- * "REPLAY TIPS" (owner 2026-11-29, twin of mobile/src/tips/TipsReplayButton.tsx): a quiet text button on each page that
+ * "REPLAY TIPS" (owner 2026-11-29, twin of mobile/src/tips/TipsReplayButton.tsx): an outlined pill button on each page that
  * has a guide (Today, Care, the add / edit forms) while the 14-day period runs (`tips_row_until` is its end).
  * Tapping it starts THIS page's guide from tip 1 now, whatever was seen. Local only: no server write. The Tips on/off
  * switch lives only in Settings.
@@ -44,10 +44,11 @@ export function TipsReplayButton({
     <Button
       type="button"
       size="sm"
-      variant="ghost"
+      variant="outline"
       data-testid={`tips-replay-${surface}`}
       data-replay-guide={guide}
-      className={`min-h-[44px] font-medium ${TIP_CHROME_TEXT} ${className}`}
+      // An outlined pill (owner 2026-11-30: as plain text it was "kinda lost on the page"); twin of mobile.
+      className={`min-h-[44px] rounded-full bg-cream font-semibold ${TIP_CHROME_TEXT} ${className}`}
       onClick={() => {
         // Counted only when a replay really starts (a blocked tap measures nothing).
         void replayGuide(guide).then((started) => {

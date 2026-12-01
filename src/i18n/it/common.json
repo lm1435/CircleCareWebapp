@@ -59,7 +59,8 @@
     "providerVisits": "Visite e note",
     "howItWorks": "Scopri come funziona",
     "welcome": "Benvenuto",
-    "routineCheckIn": "Avvisi di controllo"
+    "routineCheckIn": "Avvisi di controllo",
+    "report": "Report per il medico"
   },
   "errorBoundary": {
     "title": "Qualcosa è andato storto",
@@ -377,7 +378,7 @@
     },
     "tabHealth": {
       "title": "Salute",
-      "body": "Parametri vitali, info mediche e documenti."
+      "body": "Info di emergenza e documenti."
     },
     "tabAsk": {
       "title": "Chiedi",

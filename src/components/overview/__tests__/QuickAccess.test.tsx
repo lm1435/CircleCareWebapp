@@ -9,6 +9,7 @@ import {
   REFILL_SOON_DAYS,
   latestNote,
   medicationsStatus,
+  showMedicationReportLink,
 } from '../QuickAccess';
 import { useTasks } from '@/hooks/useTasks';
 import { useCareNotes } from '@/hooks/useCareNotes';
@@ -27,6 +28,10 @@ const quickAccessTapped = vi.fn();
 vi.mock('@/lib/analytics', () => ({
   Analytics: { quickAccessTapped: (...args: unknown[]) => quickAccessTapped(...args) },
 }));
+
+// The viewer's role, read from the circle-detail cache at tap time (lib/circleViewerRole).
+let mockViewerRole: 'owner' | 'manager' | 'member' = 'owner';
+vi.mock('@/lib/circleViewerRole', () => ({ cachedViewerRole: () => mockViewerRole }));
 
 const TZ = 'America/Denver';
 const TODAY = getDateInTimezone(TZ);
@@ -109,7 +114,7 @@ describe('QuickAccess (Today)', () => {
       'Vitals',
       'Emergency info',
     ]);
-    expect(tile('Vitals')).toHaveTextContent('Blood pressure, weight');
+    expect(tile('Vitals')).toHaveTextContent('Readings and trends');
     expect(tile('Emergency info')).toHaveTextContent('Doctors and contacts');
   });
 
@@ -119,6 +124,7 @@ describe('QuickAccess (Today)', () => {
     expect(all.slice(6).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Shifts', '/circles/c1/calendar?mode=shifts'],
       ['Activity', '/circles/c1/activity'],
+      ['Report for the doctor', '/circles/c1/report?from=today'],
     ]);
     // N: the old name is gone everywhere.
     expect(screen.queryByText('Health info')).not.toBeInTheDocument();
@@ -326,5 +332,79 @@ describe('QuickAccess (Today)', () => {
       expect(quickAccessTapped).toHaveBeenCalledWith(id);
       expect(quickAccessTapped).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('QuickAccess: "Report for the doctor" link (owner 2026-11-30)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockViewerRole = 'owner';
+    setOpenTasks(0);
+    setNotes([]);
+    setEvents([]);
+    setMedPresence(true);
+  });
+
+  const reportLink = (): HTMLElement => screen.getByRole('link', { name: 'Report for the doctor' });
+
+  it.each([
+    ['owner', 'owner'],
+    ['manager', 'manager'],
+    ['helper', 'member'],
+    ['view-only member', 'member'],
+  ] as const)('P: shown for the %s; one tap opens the report page (from=today) and fires ONE event', async (_who, role) => {
+    mockViewerRole = role;
+    renderQuickAccess({ showShiftsLink: false });
+    expect(reportLink()).toHaveAttribute('href', '/circles/c1/report?from=today');
+    expect(quickAccessTapped).not.toHaveBeenCalled();
+    await userEvent.click(reportLink());
+    expect(quickAccessTapped).toHaveBeenCalledTimes(1);
+    expect(quickAccessTapped).toHaveBeenCalledWith('medicationReport', {
+      role,
+      hasDoses: true,
+      premium: false,
+    });
+  });
+
+  it('P: shown with no medication on record yet, and the event says has_doses false; premium circle says so', async () => {
+    setMedPresence(false);
+    renderQuickAccess({ isPremiumCircle: true });
+    await userEvent.click(reportLink());
+    expect(quickAccessTapped).toHaveBeenCalledWith('medicationReport', {
+      role: 'owner',
+      hasDoses: false,
+      premium: true,
+    });
+  });
+
+  it('N: other quiet links keep their one-field event (no role / has_doses / premium)', async () => {
+    renderQuickAccess();
+    await userEvent.click(screen.getByRole('link', { name: 'Activity' }));
+    expect(quickAccessTapped).toHaveBeenCalledWith('activityFeed');
+  });
+
+  it('N: no event without a tap', () => {
+    renderQuickAccess();
+    expect(quickAccessTapped).not.toHaveBeenCalled();
+  });
+
+  it('N: a free circle shows no lock and no Premium word on Today', () => {
+    renderQuickAccess({ isPremiumCircle: false });
+    expect(reportLink().textContent).toBe('Report for the doctor');
+    expect(reportLink().querySelector('svg')).toBeNull();
+    expect(screen.queryByText(/premium|lock/i)).not.toBeInTheDocument();
+  });
+
+  it('N: no Meds door means no report link (the rule it rides on)', () => {
+    expect(showMedicationReportLink(QUICK_ACCESS_TILES.map((t) => t.id))).toBe(true);
+    expect(showMedicationReportLink(['notes', 'tasks', 'calendar', 'vitals', 'careInfo'])).toBe(false);
+    expect(showMedicationReportLink([])).toBe(false);
+  });
+
+  it('large text: the links row wraps (flex-wrap) and the label is never clamped', () => {
+    renderQuickAccess({ stacked: true });
+    const row = reportLink().closest('ul');
+    expect(row?.className).toContain('flex-wrap');
+    expect(reportLink().className).not.toMatch(/truncate|line-clamp|whitespace-nowrap/);
   });
 });

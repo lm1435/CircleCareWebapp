@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ChipSelect, DateField, INPUT_TEXT_CHAT, TextArea, chipClass } from '@/components/ui';
 import {
@@ -9,6 +9,7 @@ import {
   type CareNoteMood,
 } from '@/api/careNotes';
 import { chipRowClass, useChipRowCap } from '@/components/ui/ChipSelect';
+import { Analytics } from '@/lib/analytics';
 
 // Daily Care Notes composer (docs/plans/daily-care-notes.md, Web Task 16).
 // Controlled — the caller owns the draft (the page keeps it to preserve input
@@ -38,6 +39,9 @@ export interface NoteDraft {
    */
   noteDate: string | null;
 }
+
+/** The character counter stays hidden until the body is within 200 characters of the limit. */
+export const NOTE_COUNTER_THRESHOLD = MAX_CARE_NOTE_LENGTH - 200;
 
 export const EMPTY_NOTE_DRAFT: NoteDraft = { body: '', mood: null, categories: [], noteDate: null };
 
@@ -116,6 +120,35 @@ export function NoteComposer({
     if (autoFocus) bodyRef.current?.focus();
   }, []);
 
+  // CHARACTER COUNTER. `body.length` (UTF-16 code units) is what the textarea's `maxLength` counts
+  // (an emoji is 2, a line break is 1 because the API value normalises to LF) and what the backend's
+  // Zod `.max(2000)` counts, so the counter and the limit agree. Clamped so it never exceeds the max.
+  const count = Math.min(draft.body.length, MAX_CARE_NOTE_LENGTH);
+  const showCounter = count >= NOTE_COUNTER_THRESHOLD;
+  const atLimit = count >= MAX_CARE_NOTE_LENGTH;
+  const numberFormat = useMemo(() => {
+    try {
+      return new Intl.NumberFormat(i18n.language);
+    } catch {
+      return new Intl.NumberFormat('en');
+    }
+  }, [i18n.language]);
+  const counterId = `${idPrefix}-counter`;
+  // Once per composer session: the latch re-arms only when the body is emptied (post / clear).
+  const limitSeenRef = useRef(false);
+  const [limitAnnounced, setLimitAnnounced] = useState(false);
+  useEffect(() => {
+    if (draft.body.length === 0) {
+      limitSeenRef.current = false;
+      setLimitAnnounced(false);
+    }
+    if (!atLimit || limitSeenRef.current) return;
+    limitSeenRef.current = true;
+    setLimitAnnounced(true);
+    // The edit composer is the only one handed a Cancel (NoteRow); the page's create composer has none.
+    Analytics.noteLengthLimitReached({ surface: onCancel ? 'edit' : 'create' });
+  }, [atLimit, draft.body.length, onCancel]);
+
   const canSubmit = draft.body.trim().length > 0 || draft.mood !== null;
   const errorId = `${idPrefix}-error`;
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -149,6 +182,7 @@ export function NoteComposer({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <div>
       <TextArea
         ref={bodyRef}
         id={`${idPrefix}-body`}
@@ -159,7 +193,27 @@ export function NoteComposer({
         maxLength={MAX_CARE_NOTE_LENGTH}
         rows={3}
         className={INPUT_TEXT_CHAT}
+        aria-describedby={showCounter ? counterId : undefined}
       />
+      {showCounter ? (
+        <p
+          id={counterId}
+          data-testid={`${idPrefix}-counter`}
+          className={`m-0 mt-1 text-end text-xs ${atLimit ? 'text-ink-2' : 'text-ink-3'}`}
+        >
+          {t('composer.charCount', {
+            count: numberFormat.format(count),
+            max: numberFormat.format(MAX_CARE_NOTE_LENGTH),
+          })}
+        </p>
+      ) : null}
+      {/* Polite live region, always mounted so the one announcement is spoken; filled once at the limit. */}
+      <p className="sr-only" aria-live="polite" data-testid={`${idPrefix}-limit-announcement`}>
+        {limitAnnounced
+          ? t('composer.charLimitReached', { max: numberFormat.format(MAX_CARE_NOTE_LENGTH) })
+          : ''}
+      </p>
+      </div>
 
       {/* Date row: defaults to Today; a past day shows "Reset to today". The
           ceiling is the recipient-timezone today, never the browser's. */}

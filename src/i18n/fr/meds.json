@@ -99,7 +99,6 @@
     "zoneAhead_one": "Les heures sont celles de {{name}} · {{hours}} heure de plus que vous",
     "zoneAhead_other": "Les heures sont celles de {{name}} · {{hours}} heures de plus que vous",
     "weekSummary": "Cette semaine {{pct}} % pris",
-    "weekReport": "Rapport",
     "anytime": "À tout moment",
     "zoneBehindHm": "Les heures sont celles de {{name}} · {{hours}} h {{minutes}} min de moins que vous",
     "zoneAheadHm": "Les heures sont celles de {{name}} · {{hours}} h {{minutes}} min de plus que vous",
@@ -111,7 +110,9 @@
       "mixed_other": "{{scheduled}} planifiés · {{asNeeded}} si besoin",
       "asNeededOnly": "{{asNeeded}} si besoin"
     },
-    "historySubtitle": "Suivez l’observance et consultez ce qui a été pris, et quand."
+    "historySubtitle": "Suivez l’observance et consultez ce qui a été pris, et quand.",
+    "weekReportLabel": "Cette semaine {{pct}} % pris. Ouvrir le rapport pour le médecin",
+    "weekReportLink": "Rapport ›"
   },
   "needsAttention": "À vérifier",
   "needsAttentionHint": "Doses d’hier restées sans réponse",
@@ -152,15 +153,13 @@
     "vsLastMonth": "{{sign}}{{pct}} % par rapport au mois dernier",
     "sameAsLastMonth": "Identique au mois dernier",
     "taken": "pris",
-    "summary": "{{period}}, {{pct}} % pris"
+    "summary": "{{period}}, {{pct}} % pris",
+    "emptyHint": "Le résumé des 30 derniers jours apparaîtra ici une fois les doses renseignées."
   },
   "allDone": "Tous les médicaments du jour sont renseignés",
   "export": {
     "button": "Exporter le rapport",
     "title": "Rapport d’observance",
-    "selectPeriod": "Choisir la période du rapport",
-    "generating": "Génération du PDF…",
-    "error": "Impossible de générer le rapport. Réessayez.",
     "generatedBy": "Généré par CircleCare",
     "confidential": "Confidentiel : informations de santé protégées",
     "period7": "7 derniers jours",
@@ -191,8 +190,6 @@
     "timeBreakdown": "Répartition par moment de la journée",
     "time": "Heure",
     "dateRange": "{{start}} – {{end}}",
-    "cancel": "Annuler",
-    "fetchError": "Impossible de charger les données du rapport. Réessayez.",
     "healthVitals": "Constantes de santé",
     "vitalType": "Type",
     "vitalLatest": "Dernière",
@@ -231,8 +228,7 @@
     "asNeededGiven_one": "{{name}} : {{count}} dose donnée",
     "asNeededGiven_other": "{{name}} : {{count}} doses données",
     "asNeededGivenBy": "Donnée par",
-    "asNeededNote": "Note",
-    "link": "Exporter"
+    "asNeededNote": "Note"
   },
   "asNeeded": {
     "section": {

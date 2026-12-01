@@ -1,0 +1,39 @@
+{
+  "note": "Care note character counter. Same wording on mobile (notes.*) and web (notes.json composer.*). Byte-identical copy in the other app.",
+  "keys": {
+    "charCount": {
+      "mobile": "notes.charCount",
+      "web": "composer.charCount"
+    },
+    "charLimitReached": {
+      "mobile": "notes.charLimitReached",
+      "web": "composer.charLimitReached"
+    }
+  },
+  "locales": {
+    "en": {
+      "charCount": "{{count}} of {{max}}",
+      "charLimitReached": "Note is at the {{max}} character limit"
+    },
+    "es": {
+      "charCount": "{{count}} de {{max}}",
+      "charLimitReached": "La nota llegó al límite de {{max}} caracteres"
+    },
+    "pt": {
+      "charCount": "{{count}} de {{max}}",
+      "charLimitReached": "A nota atingiu o limite de {{max}} caracteres"
+    },
+    "de": {
+      "charCount": "{{count}} von {{max}}",
+      "charLimitReached": "Die Notiz hat das Limit von {{max}} Zeichen erreicht"
+    },
+    "it": {
+      "charCount": "{{count}} di {{max}}",
+      "charLimitReached": "La nota ha raggiunto il limite di {{max}} caratteri"
+    },
+    "fr": {
+      "charCount": "{{count}} sur {{max}}",
+      "charLimitReached": "La note a atteint la limite de {{max}} caractères"
+    }
+  }
+}

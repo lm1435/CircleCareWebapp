@@ -4907,7 +4907,7 @@ function AddEventForm({
         {/* "Want tips as you go?": only on the REQUIRED first-run form, only in `ask` mode until answered. */}
         {firstRunMode && firstRunRequired ? <TipsOffer surface="first_run" /> : null}
         {/* "Replay tips" (mode `on`, inside the server window): this form's guide again, from tip 1. Not on the first run. */}
-        {!firstRun && !shiftMode ? <TipsReplayButton surface="form" guide={tipGuideId} className="-ml-4 self-start" /> : null}
+        {!firstRun && !shiftMode ? <TipsReplayButton surface="form" guide={tipGuideId} className="self-start" /> : null}
         {firstRun && (
           <header className="flex flex-col gap-1.5" data-testid="first-run-form-heading">
             <Eyebrow>
