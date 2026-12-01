@@ -91,6 +91,7 @@
     "editPrimaryDoctor": "Editar doctor principal",
     "removePrimaryDoctor": "Quitar doctor principal",
     "itemActionsAria": "Acciones para {{name}}",
+    "makePrimary": "Hacer principal",
     "doctor": {
       "addTitle": "Agregar doctor",
       "editTitle": "Editar doctor",

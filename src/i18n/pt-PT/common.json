@@ -1,6 +1,7 @@
 {
   "otpCharacter": "Carácter {{index}} de {{length}}",
   "loading": "A carregar...",
+  "saved": "Guardado",
   "save": "Guardar",
   "pageTitles": {
     "profile": "Definições",

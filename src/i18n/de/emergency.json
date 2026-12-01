@@ -91,6 +91,7 @@
     "editPrimaryDoctor": "Hausarztpraxis bearbeiten",
     "removePrimaryDoctor": "Hausarztpraxis entfernen",
     "itemActionsAria": "Aktionen für {{name}}",
+    "makePrimary": "Als primär festlegen",
     "doctor": {
       "addTitle": "Ärztin/Arzt hinzufügen",
       "editTitle": "Ärztin/Arzt bearbeiten",

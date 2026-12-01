@@ -391,6 +391,26 @@ describe('analytics wrapper — active path (key set)', () => {
     });
   });
 
+  it('emergency_item_menu carries circle_id + item_type + action, the same props as mobile', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.emergencyItemMenu('circle-123', 'doctor', 'make_primary');
+    expect(capture).toHaveBeenCalledWith('emergency_item_menu', {
+      circle_id: 'circle-123',
+      item_type: 'doctor',
+      action: 'make_primary',
+    });
+  });
+
+  it('negative: emergency_item_menu never carries an item name or id, and an unknown enum is clamped', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.emergencyItemMenu('circle-123', 'Dr. Chen' as never, 'nuke' as never);
+    expect(capture).toHaveBeenCalledWith('emergency_item_menu', {
+      circle_id: 'circle-123',
+      item_type: 'insurance',
+      action: 'edit',
+    });
+  });
+
   it('circle_updated / circle_deleted carry only circle_id', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
     Analytics.circleUpdated('circle-123');

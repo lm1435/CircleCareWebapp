@@ -91,6 +91,7 @@
     "editPrimaryDoctor": "Modifier le médecin traitant",
     "removePrimaryDoctor": "Retirer le médecin traitant",
     "itemActionsAria": "Actions pour {{name}}",
+    "makePrimary": "Définir comme principal",
     "doctor": {
       "addTitle": "Ajouter un médecin",
       "editTitle": "Modifier le médecin",

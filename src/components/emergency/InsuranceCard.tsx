@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Text } from '@/components/ui';
 import type { InsurancePlan } from '@/api/emergencyInfo';
-import { CardActions } from './CardActions';
+import { CardActions, cardBodyEdit } from './CardActions';
 import { PrimaryNameHeading } from './PrimaryNameHeading';
 import { FieldList, type Field } from './FieldList';
 import { PhoneLink } from './PhoneLink';
@@ -11,10 +11,12 @@ export interface InsuranceCardProps {
   plan: InsurancePlan;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Set only for a plan that is not already primary. */
+  onMakePrimary?: () => void;
 }
 
 /** Read-only insurance plan display (policy/group/Rx identifiers). */
-export function InsuranceCard({ plan, onEdit, onDelete }: InsuranceCardProps): ReactElement {
+export function InsuranceCard({ plan, onEdit, onDelete, onMakePrimary }: InsuranceCardProps): ReactElement {
   const { t } = useTranslation('emergency');
 
   const fields: Field[] = [];
@@ -48,7 +50,7 @@ export function InsuranceCard({ plan, onEdit, onDelete }: InsuranceCardProps): R
   }
 
   return (
-    <Card padding="lg" className="print-card">
+    <Card padding="lg" className={`print-card${onEdit ? ' cursor-pointer' : ''}`} onClick={cardBodyEdit(onEdit)}>
       <div className="mb-3 flex items-start justify-between gap-2">
         {/* At most ONE chip beside the name (owner 2026-11-08): Primary. The plan's own label
             ("Medicare", "Secondary") is a caption line under it, as on mobile. */}
@@ -64,6 +66,8 @@ export function InsuranceCard({ plan, onEdit, onDelete }: InsuranceCardProps): R
           <CardActions
             onEdit={onEdit}
             onDelete={onDelete}
+            onMakePrimary={onMakePrimary}
+            itemType="insurance"
             name={plan.carrier}
             editLabel={t('edit.editInsuranceAria', { name: plan.carrier })}
             deleteLabel={t('edit.deleteInsuranceAria', { name: plan.carrier })}

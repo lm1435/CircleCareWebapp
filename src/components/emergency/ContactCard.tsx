@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui';
-import { CardActions } from './CardActions';
+import { CardActions, cardBodyEdit } from './CardActions';
 import { PrimaryNameHeading } from './PrimaryNameHeading';
 import { FieldList, type Field } from './FieldList';
 import { PhoneLink } from './PhoneLink';
@@ -14,6 +14,8 @@ export interface ContactCardProps {
   isPrimary?: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Set only for a contact that is not already primary. */
+  onMakePrimary?: () => void;
 }
 
 /** Read-only emergency contact display. */
@@ -25,6 +27,7 @@ export function ContactCard({
   isPrimary = false,
   onEdit,
   onDelete,
+  onMakePrimary,
 }: ContactCardProps): ReactElement {
   const { t } = useTranslation('emergency');
 
@@ -40,13 +43,15 @@ export function ContactCard({
   });
 
   return (
-    <Card padding="lg" className="print-card">
+    <Card padding="lg" className={`print-card${onEdit ? ' cursor-pointer' : ''}`} onClick={cardBodyEdit(onEdit)}>
       <div className="mb-3 flex items-start justify-between gap-2">
         <PrimaryNameHeading name={name} isPrimary={isPrimary} />
         {onEdit && onDelete && (
           <CardActions
             onEdit={onEdit}
             onDelete={onDelete}
+            onMakePrimary={onMakePrimary}
+            itemType="contact"
             name={name}
             editLabel={t('edit.editContactAria', { name })}
             deleteLabel={t('edit.deleteContactAria', { name })}

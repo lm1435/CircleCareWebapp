@@ -3,6 +3,7 @@
   "otpDigit": "Ziffer {{index}} von {{length}}",
   "otpCharacter": "Zeichen {{index}} von {{length}}",
   "loading": "Wird geladen …",
+  "saved": "Gespeichert",
   "error": "Fehler",
   "retry": "Erneut versuchen",
   "cancel": "Abbrechen",

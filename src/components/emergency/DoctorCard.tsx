@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card, Icon } from '@/components/ui';
-import { CardActions } from './CardActions';
+import { CardActions, cardBodyEdit } from './CardActions';
 import { PrimaryNameHeading } from './PrimaryNameHeading';
 import { FieldList, type Field } from './FieldList';
 import { MapsLink } from '@/components/MapsLink';
@@ -26,6 +26,8 @@ export interface DoctorCardProps {
   onEdit?: () => void;
   /** When set (canEdit), renders the Delete action. */
   onDelete?: () => void;
+  /** Set only for an additional doctor that can be promoted to primary (has a stable id). */
+  onMakePrimary?: () => void;
 }
 
 /** Read-only doctor display (primary doctor or additional doctor). */
@@ -40,6 +42,7 @@ export function DoctorCard({
   visits,
   onEdit,
   onDelete,
+  onMakePrimary,
 }: DoctorCardProps): ReactElement {
   const { t } = useTranslation('emergency');
 
@@ -65,13 +68,15 @@ export function DoctorCard({
   }
 
   return (
-    <Card padding="lg" className="print-card">
+    <Card padding="lg" className={`print-card${onEdit ? ' cursor-pointer' : ''}`} onClick={cardBodyEdit(onEdit)}>
       <div className="mb-3 flex items-start justify-between gap-2">
         <PrimaryNameHeading name={name} isPrimary={isPrimary} />
         {onEdit && onDelete && (
           <CardActions
             onEdit={onEdit}
             onDelete={onDelete}
+            onMakePrimary={onMakePrimary}
+            itemType="doctor"
             name={name}
             editLabel={t('edit.editDoctorAria', { name })}
             deleteLabel={t('edit.deleteDoctorAria', { name })}

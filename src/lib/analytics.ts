@@ -583,6 +583,11 @@ export type ExportFailureStage = 'fetch' | 'print' | 'timeout';
 /** Where the report page was opened from (`doctor_report_opened.from` / `doctor_report_created.from`). */
 export type DoctorReportFrom = 'today' | 'meds_history' | 'emergency_icon';
 const DOCTOR_REPORT_FROM = ['today', 'meds_history', 'emergency_icon'] as const;
+/** Emergency info per-item "…" menu: which list the card is in, and which item was picked. */
+export const EMERGENCY_ITEM_TYPES = ['insurance', 'doctor', 'contact'] as const;
+export const EMERGENCY_ITEM_ACTIONS = ['edit', 'make_primary', 'remove'] as const;
+export type EmergencyItemType = (typeof EMERGENCY_ITEM_TYPES)[number];
+export type EmergencyItemAction = (typeof EMERGENCY_ITEM_ACTIONS)[number];
 const EMAIL_LINK_TARGETS = [
   'today',
   'meds',
@@ -2743,6 +2748,16 @@ export const Analytics = {
   /** The SOS card's call button (1.4.3, web gained the card). No number, no region, no circle:
    *  only that it was pressed. Mobile's card fires no event yet (owner: mobile unchanged). */
   emergencySosDialTapped: () => capture('emergency_sos_dial_tapped', {}),
+  /** An item was picked from a card's "…" menu on Emergency info. `circle_id` plus two enums: no
+   *  name, no item id, nothing about the entry. `circle_id` goes only with analytics consent (the
+   *  anonymous pipeline drops every `*_id`). Same name and props as mobile (circle_id, item_type,
+   *  action). */
+  emergencyItemMenu: (circleId: string, itemType: EmergencyItemType, action: EmergencyItemAction) =>
+    capture('emergency_item_menu', {
+      circle_id: circleId,
+      item_type: pickEnum(itemType, EMERGENCY_ITEM_TYPES, 'insurance'),
+      action: pickEnum(action, EMERGENCY_ITEM_ACTIONS, 'edit'),
+    }),
   /** `fieldsUpdated` is FIELD NAMES only (e.g. `Object.keys(partial)`) —
    *  never the values, which can carry PHI (blood type, allergies, DOB). */
   emergencyInfoUpdated: (circleId: string, fieldsUpdated: string[]) =>

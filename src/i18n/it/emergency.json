@@ -91,6 +91,7 @@
     "editPrimaryDoctor": "Modifica il medico principale",
     "removePrimaryDoctor": "Rimuovi il medico principale",
     "itemActionsAria": "Azioni per {{name}}",
+    "makePrimary": "Imposta come principale",
     "doctor": {
       "addTitle": "Aggiungi medico",
       "editTitle": "Modifica medico",

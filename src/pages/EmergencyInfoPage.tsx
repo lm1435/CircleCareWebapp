@@ -24,7 +24,11 @@ import { getEmergencyNumber } from '@/lib/emergencyNumber';
 import { synthesizeEmptyEmergencyInfo } from '@/components/emergency/emptyEmergencyInfo';
 import {
   buildEmergencyDelete,
+  toRequestContacts,
+  toRequestPlans,
+  upsertWithPrimaryExclusivity,
   useUpdateEmergencyInfo,
+  withIfMatch,
   type EmergencyDeleteTarget,
 } from '@/hooks/useEmergencyInfo';
 import { getEmergencyInfoConflict } from '@/lib/apiErrors';
@@ -47,9 +51,10 @@ import { doctorReportPath } from '@/lib/doctorReport';
 import { useCircleMembers } from '@/hooks/useCircleMembers';
 import { useCircles } from '@/hooks/useCircles';
 import { useEmergencyInfo } from '@/hooks/useEmergencyInfo';
-import { useArchiveProvider, useProviders } from '@/hooks/useProviders';
+import { useArchiveProvider, useProviders, useUpdateProvider } from '@/hooks/useProviders';
 import { isProviderArchivedError } from '@/lib/apiErrors';
 import { Analytics } from '@/lib/analytics';
+import { useToast } from '@/components/ui';
 import '@/styles/print.css';
 
 // PHI page: never log the payload, never attach any of it to analytics.
@@ -244,6 +249,12 @@ export default function EmergencyInfoPage(): ReactElement {
   // Notes by doctor: removing a doctor archives it (its visits keep the link);
   // the active list also carries each doctor's visit count for the card rows.
   const archive = useArchiveProvider(circleId);
+  const updateProvider = useUpdateProvider(circleId);
+  const { showToast } = useToast();
+  // Make primary from the card menu has no modal to close: confirm it the way the web confirms a
+  // finished save elsewhere (a success toast; mobile's twin is the success haptic). Failures toast
+  // from the mutation hooks themselves, so this runs on success only.
+  const primarySaved = { onSuccess: () => showToast(t('common:saved'), 'success') };
   const { providers } = useProviders(circleId);
   const navigate = useNavigate();
   // The Share control opens the unified "Report for the doctor" page (About + Current medications pre-ticked).
@@ -333,6 +344,26 @@ export default function EmergencyInfoPage(): ReactElement {
     };
     update.mutate(buildEmergencyDelete(pendingDelete.base, pendingDelete), cbs);
   };
+
+  // "Make primary" from the card menu: the same writes the edit modals make on save (single-primary
+  // exclusivity over the list the card was rendered from, with its versions), or the per-doctor
+  // PATCH, which demotes the current primary server-side.
+  const makeContactPrimary = (index: number): void => {
+    const list = info?.emergency_contacts ?? [];
+    const contact = list[index];
+    if (!contact) return;
+    const next = upsertWithPrimaryExclusivity(list, { ...contact, is_primary: true }, index);
+    update.mutate(withIfMatch(info, { emergency_contacts: toRequestContacts(next) }), primarySaved);
+  };
+  const makeInsurancePrimary = (index: number): void => {
+    const list = info?.insurance_plans ?? [];
+    const plan = list[index];
+    if (!plan) return;
+    const next = upsertWithPrimaryExclusivity(list, { ...plan, is_primary: true }, index);
+    update.mutate(withIfMatch(info, { insurance_plans: toRequestPlans(next) }), primarySaved);
+  };
+  const makeDoctorPrimary = (providerId: string): void =>
+    updateProvider.mutate({ providerId, data: { is_primary: true } }, primarySaved);
 
   const deleteCopy: Record<PendingDelete['kind'], { title: string; message: string }> = {
     'doctor-primary': {
@@ -467,6 +498,11 @@ export default function EmergencyInfoPage(): ReactElement {
         onDelete={
           canEdit ? () => askDelete({ kind: 'doctor', index: row.index }, row.doctor.id) : undefined
         }
+        onMakePrimary={
+          canEdit && row.doctor.id
+            ? () => makeDoctorPrimary(row.doctor.id as string)
+            : undefined
+        }
       />
     );
 
@@ -480,6 +516,9 @@ export default function EmergencyInfoPage(): ReactElement {
       isPrimary={contact.is_primary}
       onEdit={canEdit ? () => setOpenModal({ kind: 'contact', index }) : undefined}
       onDelete={canEdit ? () => askDelete({ kind: 'contact', index }) : undefined}
+      onMakePrimary={
+        canEdit && !contact.is_primary ? () => makeContactPrimary(index) : undefined
+      }
     />
   );
 
@@ -489,6 +528,9 @@ export default function EmergencyInfoPage(): ReactElement {
       plan={plan}
       onEdit={canEdit ? () => setOpenModal({ kind: 'insurance', index }) : undefined}
       onDelete={canEdit ? () => askDelete({ kind: 'insurance', index }) : undefined}
+      onMakePrimary={
+        canEdit && !plan.is_primary ? () => makeInsurancePrimary(index) : undefined
+      }
     />
   );
 
