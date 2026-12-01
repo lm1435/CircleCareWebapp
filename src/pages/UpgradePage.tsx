@@ -1224,8 +1224,8 @@ function PaywallHero({ circle }: { circle: PaywallCircle }): ReactElement {
           {circle.more > 0 ? (
             // card-shell-ok: the "+N" avatar chip, a word-sized label.
             <span
-              data-testid="paywall-hero-more"
               className="absolute right-3.5 -bottom-0.5 inline-flex h-9 min-w-9 items-center justify-center rounded-full border border-line-2 bg-cream px-1 text-sm font-semibold text-ink-2"
+              data-testid="paywall-hero-more"
             >
               {`+${circle.more}`}
             </span>
