@@ -220,7 +220,8 @@
       "h1": "1 ora prima",
       "m30": "30 minuti prima",
       "m15": "15 minuti prima",
-      "webDelivery": "I promemoria arrivano nell'app mobile CircleCare.",
+      "webDelivery": "I promemoria arrivano sui telefoni con l’app CircleCare.",
+      "getOnPhone": "Ricevi i promemoria sul telefono",
       "howItWorks": {
         "button": "Come funzionano le notifiche",
         "title": "Come funzionano le notifiche",
@@ -384,7 +385,6 @@
       "eyebrowSelf": "IL TUO PRIMO FARMACO",
       "title": "Cosa prende {{name}}?",
       "titleSelf": "Cosa prendi?",
-      "hint": "Basta il nome, la parola grande sulla confezione. La dose è facoltativa.",
       "skip": "Salta per ora",
       "discard": {
         "title": "Vuoi scartare le modifiche?",

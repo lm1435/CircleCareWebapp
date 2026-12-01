@@ -373,7 +373,7 @@ export function Header(): ReactElement {
   const brandTo = circleId ? `/circles/${circleId}` : '/circles';
 
   return (
-    <header className="sticky top-0 z-20 flex h-[60px] items-center justify-between gap-3 border-b border-line bg-cream px-4 sm:px-6">
+    <header data-app-chrome className="sticky top-0 z-20 flex h-[60px] items-center justify-between gap-3 border-b border-line bg-cream px-4 sm:px-6">
       <Wordmark to={brandTo} />
 
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">

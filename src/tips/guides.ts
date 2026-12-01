@@ -70,6 +70,12 @@ export interface TipDef {
   bodySelfKey?: string;
   /** Copy for the same control while the calendar is in Shifts mode (`data-tip-state="shifts"` on the target). */
   bodyShiftsKey?: string;
+  /**
+   * The tip is one of a run of SIBLINGS whose order teaches nothing (the navigation entries): consecutive tips with this
+   * flag follow the order they are DRAWN in on this layout (`orderByLayout`), so the card walks the bar or the sidebar
+   * in one direction instead of zigzagging. Never set on a sequence (a form top to bottom, Today's first action).
+   */
+  followsLayout?: true;
 }
 
 const remindersTip: TipDef = {
@@ -85,13 +91,16 @@ export interface GuideDef {
   tips: readonly TipDef[];
 }
 
+// Listed in the phone bar's order (Care, New, Health, Ask, left to right). WEB: the wide sidebar draws New ABOVE Care, so
+// these follow the drawn order there (New, Care, Health, Ask, top to bottom): `followsLayout`.
 const NAV_TIPS: TipDef[] = [
-  { id: 'tab_care', target: 'tab_care', titleKey: 'tips.tabCare.title', bodyKey: 'tips.tabCare.body' },
-  { id: 'tab_new', target: 'tab_new', requires: ['canEdit'], titleKey: 'tips.tabNew.title', bodyKey: 'tips.tabNew.body' },
-  { id: 'tab_health', target: 'tab_health', titleKey: 'tips.tabHealth.title', bodyKey: 'tips.tabHealth.body' },
+  { id: 'tab_care', target: 'tab_care', followsLayout: true, titleKey: 'tips.tabCare.title', bodyKey: 'tips.tabCare.body' },
+  { id: 'tab_new', target: 'tab_new', followsLayout: true, requires: ['canEdit'], titleKey: 'tips.tabNew.title', bodyKey: 'tips.tabNew.body' },
+  { id: 'tab_health', target: 'tab_health', followsLayout: true, titleKey: 'tips.tabHealth.title', bodyKey: 'tips.tabHealth.body' },
   {
     id: 'tab_ask',
     target: 'tab_ask',
+    followsLayout: true,
     usesName: true,
     titleKey: 'tips.tabAsk.title',
     bodyKey: 'tips.tabAsk.body',
@@ -158,6 +167,8 @@ export const GUIDES: Record<GuideId, GuideDef> = {
   care_nav: {
     id: 'care_nav',
     tips: [
+      // WEB: only the in-page switcher (SectionTabs, below xl) is this target. On a wide screen the sidebar lists the same
+      // four pages, so nothing registers it there and the tip is dropped before the guide starts ("1 of 4").
       { id: 'care_tabs', target: 'care_tabs', titleKey: 'tips.careTabs.title', bodyKey: 'tips.careTabs.body' },
       { id: 'care_scope', target: 'care_scope', titleKey: 'tips.careScope.title', bodyKey: 'tips.careScope.body' },
       { id: 'care_range', target: 'care_range', titleKey: 'tips.careRange.title', bodyKey: 'tips.careRange.body' },
@@ -177,6 +188,42 @@ export function isSeenKey(v: unknown): v is (typeof SEEN_KEYS)[number] {
 /** The tips of a guide this viewer may see (role rules only; target presence is checked by the provider). */
 export function tipsForRole(guide: GuideId, ctx: Pick<TipContext, TipRule>): TipDef[] {
   return GUIDES[guide].tips.filter((tip) => (tip.requires ?? []).every((flag) => ctx[flag] === true));
+}
+
+/**
+ * Each run of consecutive `followsLayout` tips is put in the order its controls are drawn: top to bottom, then left to
+ * right (a row of controls whose tops are within `rowTolerance` px counts as one row). Every other tip keeps its place.
+ * A tip whose box is unknown keeps the run in registry order. PURE: the caller passes the boxes.
+ */
+export function orderByLayout<T extends Pick<TipDef, 'target' | 'followsLayout'>>(
+  steps: readonly T[],
+  boxOf: (tip: T) => { x: number; y: number } | null,
+  rowTolerance = 8
+): T[] {
+  const out = [...steps];
+  let i = 0;
+  while (i < out.length) {
+    if (!out[i].followsLayout) {
+      i += 1;
+      continue;
+    }
+    let j = i;
+    while (j < out.length && out[j].followsLayout) j += 1;
+    const run = out.slice(i, j).map((tip, k) => ({ tip, k, box: boxOf(tip) }));
+    if (run.every((r) => r.box !== null)) {
+      run.sort((a, b) => {
+        const dy = a.box!.y - b.box!.y;
+        if (Math.abs(dy) > rowTolerance) return dy;
+        const dx = a.box!.x - b.box!.x;
+        return dx !== 0 ? dx : a.k - b.k;
+      });
+      run.forEach((r, k) => {
+        out[i + k] = r.tip;
+      });
+    }
+    i = j;
+  }
+  return out;
 }
 
 /** The copy keys + interpolation for one tip (self-care circles read "you"). */

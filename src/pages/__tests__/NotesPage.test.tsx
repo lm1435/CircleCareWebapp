@@ -382,6 +382,15 @@ describe('NotesPage — live summary subtitle', () => {
     renderCollapsed();
     expect(screen.getByTestId('page-subtitle')).toHaveTextContent(/^Last note today at .+ by Ana Lopez$/);
   });
+  it('P: each day group header is a small uppercase label with a hairline rail (mobile parity)', () => {
+    mockUseCareNotes.mockReturnValue(notesResult([makeNote({ note_date: TODAY })]));
+    renderPage();
+    const label = screen.getByTestId('notes-day-label');
+    expect(label.tagName).toBe('H2');
+    expect(label.className).toContain('uppercase');
+    expect(label.className).not.toContain('text-base');
+    expect(label.parentElement!.querySelector('div.h-px.flex-1')).not.toBeNull();
+  });
   it('says "No notes yet" with none', () => {
     mockUseCareNotes.mockReturnValue(notesResult([]));
     renderCollapsed();
@@ -853,14 +862,26 @@ describe('NotesPage — ?date= deep link', () => {
 });
 
 describe('NotesPage — empty state', () => {
+  it('N: a member who cannot write keeps the passive hint, still without an icon tile', () => {
+    circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
+    mockUseCareNotes.mockReturnValue(notesResult([]));
+    renderPage();
+    expect(
+      screen.getByText('Jot down how the day went — everyone in the circle can see it.')
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('note-entry-line')).toBeNull();
+  });
+
   it('shows the calm empty state with the entry line still visible and no starter chips', () => {
     mockUseCareNotes.mockReturnValue(notesResult([]));
     renderPage();
 
     expect(screen.getByText('No notes yet')).toBeInTheDocument();
+    // Mirrors mobile: a writer gets the title only (no hint, no icon tile).
     expect(
-      screen.getByText('Jot down how the day went — everyone in the circle can see it.')
-    ).toBeInTheDocument();
+      screen.queryByText('Jot down how the day went — everyone in the circle can see it.')
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('notes-empty').querySelector('.rounded-full')).toBeNull();
 
     // The entry line remains the call to action.
     expect(screen.getByTestId('note-entry-line')).toBeInTheDocument();

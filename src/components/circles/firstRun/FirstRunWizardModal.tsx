@@ -15,6 +15,7 @@ import { INVITE_QUIET_AFTER_FIRST_RUN_MS, quietNextStepUntil } from '@/lib/today
 import { recordFirstRunChoice } from '@/lib/firstRunChoice';
 import { consumeOnboardingPaywall, peekOnboardingPaywallPending } from '@/lib/onboardingPaywall';
 import { withInviteLocale } from '@/utils/inviteShareUrl';
+import { buildInviteSharePayload } from '@/utils/inviteSharePayload';
 import { AllSetStep } from './AllSetStep';
 
 /**
@@ -202,7 +203,8 @@ export function FirstRunWizardModal({
     }
     if (canShare) {
       try {
-        await navigator.share({ text: shareText(url) });
+        // The link is its own share item so Messages shows the preview card (mobile parity, owner 2026-12-01).
+        await navigator.share(buildInviteSharePayload(shareText(url), url));
         Analytics.inviteLinkShared(circleId, 'caregiver');
         markShared();
         Analytics.firstRunInviteAction({ circleId, method: 'share_link', completed: true });

@@ -165,7 +165,8 @@ test.describe('first-run wizard, phone (onboarding 1.3.1: Setup -> the ONE simpl
     // The folded form, headed by the first-med eyebrow and the big question.
     await expect(page.getByText(COPY.en.title(recipient))).toBeVisible();
     await expect(page.getByText(`${recipient.toUpperCase()}'S FIRST MED`, { exact: true })).toBeVisible();
-    await expect(page.getByText('Just the name, the big word on the bottle. Dose is optional.')).toBeVisible();
+    // Owner 2026-12-01: the "Just the name, the big word on the bottle" subtitle is gone.
+    await expect(page.getByText(/big word on the bottle/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0); // required first item: no Skip
     await listbox.getByRole('option').nth(2).click();
     await expect(page.getByLabel(COPY.en.nameLabel)).toHaveValue(DRUGS[2].name);

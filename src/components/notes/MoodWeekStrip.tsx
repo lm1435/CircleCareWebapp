@@ -88,7 +88,7 @@ export function MoodWeekStrip({ notes, today, onSelectDay }: MoodWeekStripProps)
   );
 
   return (
-    <div className="px-5">
+    <div className="px-5 pt-4">
       <div className="grid grid-cols-7 gap-1">
         {weekDays.map((date) => {
           // Every mood-having note for the day, in canonical order (so the
@@ -118,19 +118,19 @@ export function MoodWeekStrip({ notes, today, onSelectDay }: MoodWeekStripProps)
               onClick={() => onSelectDay(date)}
               aria-label={accessibleName}
               aria-current={isToday ? 'date' : undefined}
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg py-2 transition-colors ${
-                isToday ? 'bg-ink' : 'hover:bg-bg-2'
-              }`}
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-lg py-1 transition-colors hover:bg-bg-2`}
             >
               <span
                 aria-hidden="true"
-                className={`text-xs font-normal uppercase ${isToday ? 'text-cream' : 'text-ink-3'}`}
+                className="text-xs font-normal uppercase text-ink-3"
               >
                 {getWeekdayName(getDayOfWeek(date), 'narrow')}
               </span>
               <span
                 aria-hidden="true"
-                className={`text-sm font-semibold ${isToday ? 'text-cream' : 'text-ink'}`}
+                className={`inline-flex h-8 min-w-8 items-center justify-center px-0.5 text-sm font-semibold text-ink ${
+                  isToday ? 'rounded-full bg-line' : ''
+                }`}
               >
                 {formatDateForDisplay(date, { day: 'numeric' })}
               </span>
@@ -140,7 +140,7 @@ export function MoodWeekStrip({ notes, today, onSelectDay }: MoodWeekStripProps)
                 ))}
                 {overflow > 0 && (
                   <span
-                    className={`text-2xs leading-none ${isToday ? 'text-cream' : 'text-ink-3'}`}
+                    className="text-2xs leading-none text-ink-3"
                   >
                     +{overflow}
                   </span>

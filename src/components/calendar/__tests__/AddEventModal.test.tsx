@@ -518,7 +518,7 @@ describe('AddEventModal', () => {
       }
     });
 
-    it('tells the user reminders are delivered by the mobile app', async () => {
+    it('tells the user reminders go to phones with the app (owner 2026-12-01: never "delivered to the app")', async () => {
       // The web app has no push and never registers a token; the backend's
       // notificationService returns `no_token` and stops, with no email
       // fallback. Without this line the section is configuration for something
@@ -528,11 +528,12 @@ describe('AddEventModal', () => {
       await user.click(doseChip(/Morning/));
       expandRemindersRow();
 
-      expect(
-        screen.getByText(
-          'Reminders are delivered to the CircleCare mobile app.'
-        )
-      ).toBeInTheDocument();
+      expect(screen.getByText('Reminders go to phones with the CircleCare app.')).toBeInTheDocument();
+      // NEGATIVE: the old line promised delivery to an app the person may not have.
+      expect(screen.queryByText(/delivered to the CircleCare mobile app/)).toBeNull();
+      // NEGATIVE: whether this user has the app is unknown here (the platforms read has no answer), so the
+      // "Get reminders on your phone" box stays out: it shows only on a KNOWN no-app.
+      expect(screen.queryByTestId('reminders-app-box')).toBeNull();
     });
 
     it('does not silently truncate a midnight-crossing duration', async () => {

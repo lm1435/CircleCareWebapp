@@ -70,3 +70,56 @@ export function computeTipPlacement(p: PlacementInput): Placement {
     ? { mode: 'edge-bottom', top: bottomLimit - height, maxHeight, hairline: null }
     : { mode: 'edge-top', top: topLimit, maxHeight, hairline: null };
 }
+
+/** The horizontal band the card should stay inside: the content region that holds the control (the page's <main>, a dialog). */
+export interface HBounds {
+  left: number;
+  right: number;
+}
+
+/**
+ * The card's left edge. Centred on the control, then kept inside the viewport gutters AND, when the control sits in a
+ * content region wide enough for the card (the page's main column, a dialog), inside that region: on a wide page a card
+ * for a control near the sidebar no longer hangs over the sidebar, and a form's card stays over the form. A region too
+ * narrow for the card (or a control outside any, like the sidebar or the header) uses the viewport. PURE.
+ */
+export function computeCardLeft(p: {
+  rect: Rect;
+  cardWidth: number;
+  viewportWidth: number;
+  bounds?: HBounds | null;
+  gutter?: number;
+}): number {
+  const g = p.gutter ?? TIP_CARD_MARGIN;
+  let lo = g;
+  let hi = Math.max(lo, p.viewportWidth - g - p.cardWidth);
+  if (p.bounds) {
+    const bl = Math.max(lo, p.bounds.left + g);
+    const bh = Math.min(hi, p.bounds.right - g - p.cardWidth);
+    if (bh >= bl) {
+      lo = bl;
+      hi = bh;
+    }
+  }
+  const center = p.rect.x + p.rect.width / 2;
+  return Math.round(Math.min(Math.max(center - p.cardWidth / 2, lo), hi));
+}
+
+/** How long the card takes to glide from one tip's place to the next one's. */
+export const TIP_MOVE_MS = 220;
+
+/**
+ * The offset the card starts from when it moves to the next tip (it then glides to 0,0), or null for no animation: the
+ * first tip, no real move, or reduced motion (then the card simply appears in its new place). PURE.
+ */
+export function cardMoveFrom(
+  prev: { left: number; top: number } | null,
+  next: { left: number; top: number },
+  reducedMotion: boolean
+): { dx: number; dy: number } | null {
+  if (!prev || reducedMotion) return null;
+  const dx = prev.left - next.left;
+  const dy = prev.top - next.top;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
+  return { dx, dy };
+}

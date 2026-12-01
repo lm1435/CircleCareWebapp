@@ -324,7 +324,10 @@ describe('FirstRunWizardModal v2: All set', () => {
     expect(button).toHaveTextContent('Share invite link');
     await userEvent.setup().click(button);
     await waitFor(() => expect(share).toHaveBeenCalled());
-    expect(share.mock.calls[0][0].text).toContain('Join me on CircleCare to help coordinate care for Rosa.');
+    // The sentence is the text and the link its own item (Messages' preview card, owner 2026-12-01).
+    expect(share.mock.calls[0][0].text).toBe('Join me on CircleCare to help coordinate care for Rosa.');
+    expect(share.mock.calls[0][0].url).toEqual(expect.stringContaining('/invite/ABCD2345'));
+    expect(share.mock.calls[0][0].text).not.toContain('/invite/');
     await waitFor(() =>
       expect(screen.getByTestId('circle-emblem-seat')).toHaveAttribute('data-filled', 'true')
     );

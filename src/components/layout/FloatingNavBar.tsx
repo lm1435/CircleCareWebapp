@@ -162,6 +162,7 @@ export function FloatingNavBar({
     <nav
       aria-label={t('nav.label')}
       data-testid="floating-nav"
+      data-app-chrome
       className={keyboardUp ? `${PILL} ${PILL_HIDDEN}` : PILL}
       data-keyboard-hidden={keyboardUp ? 'true' : undefined}
       aria-hidden={keyboardUp ? true : undefined}

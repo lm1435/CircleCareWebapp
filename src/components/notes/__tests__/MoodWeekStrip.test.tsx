@@ -67,6 +67,19 @@ describe('MoodWeekStrip — layout', () => {
     expect(expectedDates[0]).toBe('2026-09-20');
   });
 
+  it('today is a compact circle behind the number only, not a filled cell', () => {
+    renderStrip([]);
+    const today = screen
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('aria-current') === 'date')!;
+    expect(today.className).not.toContain('bg-ink');
+    expect(today.className).toContain('min-h-[44px]');
+    const circles = document.querySelectorAll('span.bg-line');
+    expect(circles).toHaveLength(1);
+    expect(circles[0].className).toContain('h-8');
+    expect(today.contains(circles[0])).toBe(true);
+  });
+
   it('marks only today with aria-current="date"', () => {
     renderStrip([]);
     const buttons = screen.getAllByRole('button');

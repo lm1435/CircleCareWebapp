@@ -164,7 +164,8 @@ test.describe('first-run wizard (first run v2: the first-item form -> All set)',
     // The folded form, headed by the first-med eyebrow and the big question.
     await expect(page.getByText(COPY.en.title(recipient))).toBeVisible();
     await expect(page.getByText(`${recipient.toUpperCase()}'S FIRST MED`, { exact: true })).toBeVisible();
-    await expect(page.getByText('Just the name, the big word on the bottle. Dose is optional.')).toBeVisible();
+    // Owner 2026-12-01: the "Just the name, the big word on the bottle" subtitle is gone.
+    await expect(page.getByText(/big word on the bottle/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0); // required first item: no Skip
     // 1.4.2 (owner): the first-run step is 1:1 the regular Add medication form: the same visible "What is it?"
     // heading and the same labelled dose field; only the header copy above differs.

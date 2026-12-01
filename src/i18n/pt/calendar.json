@@ -220,7 +220,8 @@
       "h1": "1 hora antes",
       "m30": "30 minutos antes",
       "m15": "15 minutos antes",
-      "webDelivery": "Os lembretes são entregues no app CircleCare do celular.",
+      "webDelivery": "Os lembretes chegam aos celulares com o app CircleCare.",
+      "getOnPhone": "Receba lembretes no celular",
       "howItWorks": {
         "button": "Como as notificações funcionam",
         "title": "Como as notificações funcionam",
@@ -384,7 +385,6 @@
       "eyebrowSelf": "SEU PRIMEIRO MEDICAMENTO",
       "title": "O que {{name}} toma?",
       "titleSelf": "O que você toma?",
-      "hint": "Só o nome, a palavra grande na embalagem. A dose é opcional.",
       "skip": "Pular por enquanto",
       "discard": {
         "title": "Descartar alterações?",

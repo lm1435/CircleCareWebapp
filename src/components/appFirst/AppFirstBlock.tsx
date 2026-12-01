@@ -7,7 +7,7 @@ import { Analytics, type AppFirstSurface } from '@/lib/analytics';
 import { playStoreUrlFor } from '@/lib/appFirst';
 
 export interface AppFirstBlockProps {
-  surface: Exclude<AppFirstSurface, 'invite' | 'desktop_qr'>;
+  surface: Exclude<AppFirstSurface, 'invite' | 'desktop_qr' | 'reminders_qr'>;
   /** Present on a post-join panel for an invite: the Android install referrer carries it. */
   inviteCode?: string;
   /** Post-join panel: a "Not now" that hides it for a week. */

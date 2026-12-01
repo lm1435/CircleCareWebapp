@@ -13,6 +13,7 @@ import type { DrugSearchResult } from '@/api/drugs';
 import { DrugAutocomplete } from './DrugAutocomplete';
 import { DoctorField } from './DoctorField';
 import { NotificationInfoModal } from './NotificationInfoModal';
+import { RemindersAppBox } from '@/components/appFirst/RemindersAppBox';
 import { DoseQuietHoursNote } from './DoseQuietHoursNote';
 import { DosePastTimeNote } from './DosePastTimeNote';
 import { DoseDuplicateNote, DoseSummaryLine } from './DoseSummaryLine';
@@ -3063,13 +3064,14 @@ function AddEventForm({
               they wanted — the phrasing just implied nothing would happen.
 
               The case it was protecting is a web-only user with NO device, for
-              whom these really do go nowhere. That warning wants
-              `GET /push-tokens` (already routed; `queryKeys.pushTokens` is
-              reserved and unused), so it can fire only for a viewer with no
-              active token and say "you" rather than "no one" — the member
-              payload carries no device info, so this surface can never speak for
-              anybody else. Until then one true sentence beats a blanket one. */}
+              whom these really do go nowhere: RemindersAppBox below speaks to
+              exactly that viewer ("you", never "no one"), from their own
+              `GET /push-tokens/platforms`. The member payload carries no device
+              info, so this surface never speaks for anybody else.
+              Owner 2026-12-01: "go to phones with the app", not "are delivered
+              to the app": the viewer may not have it. */}
           <p className="m-0 text-sm text-ink-3">{t('addEvent.reminders.webDelivery')}</p>
+          <RemindersAppBox />
           {/* The explainer trigger, mobile's ⓘ beside the notifications row.
               NOT folded into the `<legend>` above, in either direction: a legend
               must be the fieldset's FIRST child or it stops naming the group, so
@@ -4803,6 +4805,10 @@ function AddEventForm({
       onClose={firstRunMode ? requestDismiss : handleClose}
       closeLabel={t('addEvent.close')}
       size="lg"
+      // First run is onboarding, not a pop-up (owner 2026-12-01): its own opaque screen, wider column,
+      // nothing of Today behind it. Mobile's reference is the full-screen form. Every other add / edit
+      // stays the ordinary dialog.
+      presentation={firstRunMode ? 'screen' : 'dialog'}
       closeOnBackdropClick={false}
       hideClose={firstRunMode && firstRunRequired}
       headerAction={firstRunMode && firstRunRequired ? firstRunHeaderAction : undefined}
@@ -4931,7 +4937,6 @@ function AddEventForm({
                 ? t('addEvent.firstRun.titleSelf')
                 : t('addEvent.firstRun.title', { name: circle?.recipient_name ?? '' })}
             </Text>
-            <Text variant="caption">{t('addEvent.firstRun.hint')}</Text>
           </header>
         )}
         {simpleFields}

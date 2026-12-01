@@ -159,15 +159,15 @@ describe('first-run mode', () => {
     expect(screen.getByRole('checkbox', { name: /Morning/ })).not.toBeChecked();
   });
 
-  it('is headed by the first-med eyebrow, the big question and the hint; Skip for now replaces Cancel', () => {
+  it('is headed by the first-med eyebrow and the big question (no subtitle); Skip for now replaces Cancel', () => {
     renderForm({ firstRun: true });
     expect(screen.getByText("ROSA'S FIRST MED")).toBeInTheDocument();
     // The first-run eyebrow is the only one: no plain "New" beside it.
     expect(screen.queryByText(/^[•·]?\s*(NEW|EDIT)$/i)).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'What does Rosa take?' })).toBeInTheDocument();
-    expect(
-      screen.getByText('Just the name, the big word on the bottle. Dose is optional.')
-    ).toBeInTheDocument();
+    // NEGATIVE (owner 2026-12-01): the "Just the name, the big word on the bottle" subtitle is gone.
+    expect(screen.queryByText(/big word on the bottle/)).toBeNull();
+    expect(screen.queryByText('addEvent.firstRun.hint')).toBeNull();
     expect(screen.getByTestId('first-run-skip')).toHaveTextContent('Skip for now');
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     // It IS the real simple form: the same Save, chips and How often.
@@ -175,6 +175,44 @@ describe('first-run mode', () => {
     // Build 11: the time-first chips are a multi-select group on a new medication; How often? is the grid in When?.
     expect(screen.getByRole('group', { name: 'Common dose times' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'How often?' })).toBeInTheDocument();
+  });
+
+  describe('presentation: first run is its own screen, not a pop-up (owner 2026-12-01)', () => {
+    const backdropOf = (): HTMLElement => screen.getByRole('dialog').parentElement as HTMLElement;
+
+    it('POSITIVE: first run covers the app with an OPAQUE page and a wider (720px) centred column', () => {
+      renderForm({ firstRun: true, firstRunRequired: true });
+      const backdrop = backdropOf();
+      expect(backdrop).toHaveAttribute('data-modal-presentation', 'screen');
+      expect(backdrop.className).toMatch(/\bbg-bg\b/);
+      // Nothing of Today shows through: no translucent overlay.
+      expect(backdrop.className).not.toMatch(/bg-overlay/);
+      const panel = screen.getByRole('dialog');
+      expect(panel.className).toMatch(/max-w-\[720px\]/);
+      expect(panel.className).toMatch(/\bh-full\b/);
+      expect(panel.className).not.toMatch(/shadow-xl|rounded-xl|max-h-\[90vh\]/);
+      // Still the same form: Sign out slot, type switch, the footer hint and the primary button.
+      expect(screen.getByTestId('first-run-required-hint')).toBeInTheDocument();
+      expect(screen.getByTestId('add-event-save')).toHaveTextContent('Add medication');
+    });
+
+    it('POSITIVE: focus lands on the first field (the medication name)', () => {
+      renderForm({ firstRun: true, firstRunRequired: true });
+      expect(screen.getByLabelText(/medication name/i)).toHaveFocus();
+    });
+
+    it('NEGATIVE (regression): the everyday Add medication form is still the ordinary dialog', () => {
+      renderForm();
+      const backdrop = backdropOf();
+      expect(backdrop).toHaveAttribute('data-modal-presentation', 'dialog');
+      expect(backdrop.className).toMatch(/\bbg-overlay\b/);
+      expect(backdrop.className).not.toMatch(/\bbg-bg\b/);
+      const panel = screen.getByRole('dialog', { name: 'New medication' });
+      expect(panel.className).toMatch(/\bmax-w-2xl\b/);
+      expect(panel.className).toMatch(/max-h-\[90vh\]/);
+      expect(panel.className).toMatch(/rounded-xl/);
+      expect(panel.className).not.toMatch(/max-w-\[720px\]/);
+    });
   });
 
   it('self-care: "YOUR FIRST MED" / "What do you take?"', () => {

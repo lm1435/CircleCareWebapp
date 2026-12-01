@@ -26,6 +26,7 @@ import {
   type FieldErrors,
 } from '@/components/ui';
 import { CHIP_SELECTED, CHIP_UNSELECTED } from '@/components/ui/inputStyles';
+import { buildInviteSharePayload } from '@/utils/inviteSharePayload';
 
 // "Invite a member" form for the owner AND managers. Two ways out (1.4.3):
 // "Send invitation" (an email address; the backend emails them a link) or
@@ -260,12 +261,12 @@ export function InviteMemberModal({
     const url = urlOverride ?? shareUrl;
     if (!url) return;
     try {
-      // Message only, exactly as mobile's `Share.share({ message })`. Safari
-      // and Android both PREPEND `title` to the shared text, so the old
-      // `{ title, text }` landed in Messages as two lines — "Join our care
-      // circle" stacked over the real sentence — instead of the one sentence
-      // the recipient gets from the app.
-      await navigator.share({ text: shareMessage(url) });
+      // No `title`: Safari and Android both PREPEND it to the shared text, so
+      // the old `{ title, text }` landed in Messages as two lines. The link is
+      // its OWN item (`url`) and the sentence (`text`) no longer carries it,
+      // exactly as mobile's `buildInviteShareContent`: Messages builds the
+      // link preview card only from `url` (owner 2026-12-01).
+      await navigator.share(buildInviteSharePayload(shareMessage(url), url));
       // navigator.share resolves on completion and REJECTS on cancel, so this
       // counts an actual share rather than an intent — unlike the mobile SDK,
       // which resolves either way.

@@ -551,8 +551,13 @@ describe('InviteMemberModal — sharing the link', () => {
     await user.click(screen.getByRole('button', { name: 'Share invite link' }));
 
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share.mock.calls[0][0].text).toContain('https://x/invite/ABC123');
-    // Message only, like mobile: Safari/Android prepend `title` to the text,
+    // POSITIVE (owner 2026-12-01, mobile's buildInviteShareContent): the link is its OWN item, so Messages
+    // builds the preview card; the sentence is still there.
+    expect(share.mock.calls[0][0].url).toBe('https://x/invite/ABC123');
+    expect(share.mock.calls[0][0].text).toMatch(/^Join me on CircleCare to help coordinate care for .+\.$/);
+    // NEGATIVE: the link is not ALSO buried in the text (the recipient would see it twice, and no card).
+    expect(share.mock.calls[0][0].text).not.toMatch(/https?:\/\//);
+    // No `title`: Safari/Android prepend `title` to the text,
     // which stacked a second line over the sentence in Messages.
     expect(share.mock.calls[0][0]).not.toHaveProperty('title');
   });
@@ -650,7 +655,8 @@ describe('InviteMemberModal — sharing the link', () => {
       const user = await sendInvite({ share, clipboard: { writeText: vi.fn() } });
       await user.click(screen.getByRole('button', { name: 'Share invite link' }));
 
-      expect(share.mock.calls[0][0].text).toContain('https://x/invite/ABC123?lang=es');
+      expect(share.mock.calls[0][0].url).toBe('https://x/invite/ABC123?lang=es');
+      expect(share.mock.calls[0][0].text).not.toContain('https://');
     });
 
     it('shows the SAME marked link on screen as it copies', async () => {
@@ -1151,7 +1157,8 @@ describe('InviteMemberModal — share invite link (1.4.3)', () => {
     render(<InviteMemberModal viewerIsOwner circleId={CIRCLE_ID} isSelfCare={false} onClose={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Share invite link' }));
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
-    expect(share.mock.calls[0][0].text).toContain(LINK);
+    expect(share.mock.calls[0][0].url).toBe(LINK);
+    expect(share.mock.calls[0][0].text).not.toContain(LINK);
     // Still offered on the sent step, beside Copy.
     expect(screen.getByRole('button', { name: 'Share invite link' })).toBeInTheDocument();
   });

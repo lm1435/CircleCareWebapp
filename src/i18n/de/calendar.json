@@ -220,7 +220,8 @@
       "h1": "1 Stunde vorher",
       "m30": "30 Minuten vorher",
       "m15": "15 Minuten vorher",
-      "webDelivery": "Erinnerungen werden an die CircleCare-App auf dem Mobilgerät gesendet.",
+      "webDelivery": "Erinnerungen gehen an Handys mit der CircleCare-App.",
+      "getOnPhone": "Erinnerungen auf dem Handy erhalten",
       "howItWorks": {
         "button": "So funktionieren Benachrichtigungen",
         "title": "So funktionieren Benachrichtigungen",
@@ -384,7 +385,6 @@
       "eyebrowSelf": "IHR ERSTES MEDIKAMENT",
       "title": "Was nimmt {{name}} ein?",
       "titleSelf": "Was nehmen Sie ein?",
-      "hint": "Nur der Name, das große Wort auf der Packung. Die Dosis ist optional.",
       "skip": "Vorerst überspringen",
       "discard": {
         "title": "Änderungen verwerfen?",

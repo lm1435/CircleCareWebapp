@@ -220,7 +220,8 @@
       "h1": "1 heure avant",
       "m30": "30 minutes avant",
       "m15": "15 minutes avant",
-      "webDelivery": "Les rappels sont envoyés à l’application mobile CircleCare.",
+      "webDelivery": "Les rappels arrivent sur les téléphones qui ont l’application CircleCare.",
+      "getOnPhone": "Recevez les rappels sur votre téléphone",
       "howItWorks": {
         "button": "Fonctionnement des notifications",
         "title": "Fonctionnement des notifications",
@@ -384,7 +385,6 @@
       "eyebrowSelf": "VOTRE PREMIER MÉDICAMENT",
       "title": "Que prend {{name}} ?",
       "titleSelf": "Que prenez-vous ?",
-      "hint": "Juste le nom, le mot en gros sur la boîte. La dose est facultative.",
       "skip": "Passer pour l’instant",
       "discard": {
         "title": "Abandonner les modifications ?",

@@ -14,6 +14,15 @@
  * silently win (Toast.test.tsx pins that). */
 @custom-variant modal-open (body:has([aria-modal="true"]) &);
 
+/* A Modal in `presentation="screen"` (the first-run first-item form, owner 2026-12-01) is its own page: the app's
+ * chrome (the sticky header, the phone nav pill: `data-app-chrome`) is HIDDEN while it is up, not merely covered.
+ * Covering is not enough: right after a route change the page wrapper's own fade-in is a stacking context, and for
+ * those 200ms the header painted over the screen. `visibility: hidden` also takes it out of the Tab order and the
+ * accessibility tree. Unlayered, so it outranks the layered `display` utilities on those elements. */
+body:has([data-modal-presentation='screen']) [data-app-chrome] {
+  visibility: hidden;
+}
+
 /* `pin-footer:` — the paywall's buy footer is pinned to the bottom of the screen
  * ONLY on a phone-width viewport that is also tall enough to hold it with room to
  * spare (UpgradePage.tsx). A short viewport (large browser zoom, landscape) gets

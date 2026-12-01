@@ -6,7 +6,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { queryClient } from '@/lib/queryClient';
 import { readFirstRunRequired } from '@/lib/firstRunRequired';
 import { useAuthStore } from '@/store/authStore';
-import { tipsForRole, type GuideId, type TipContext } from './guides';
+import { orderByLayout, tipsForRole, type GuideId, type TipContext, type TipDef } from './guides';
 import { findTipTarget, tipTargetUnresolved } from './targets';
 import {
   adoptUser,
@@ -128,6 +128,24 @@ export function TipsProvider({ children }: { children?: ReactNode }): ReactEleme
       ) : null}
     </>
   );
+}
+
+/**
+ * The tips that will run, in order: those whose control is drawn right now (a control that is not, such as the Care
+ * switcher on a wide screen where the sidebar replaces it, drops its tip BEFORE the start, so "1 of N" is right from the
+ * first tip), with the sibling navigation tips in the order this layout draws them (`orderByLayout`).
+ */
+export function plannedSteps(allowed: readonly TipDef[]): TipDef[] {
+  const found = new Map<TipDef, HTMLElement>();
+  for (const tip of allowed) {
+    const el = findTipTarget(tip.target);
+    if (el) found.set(tip, el);
+  }
+  const drawn = allowed.filter((tip) => found.has(tip));
+  return orderByLayout(drawn, (tip) => {
+    const r = found.get(tip)?.getBoundingClientRect();
+    return r ? { x: r.x, y: r.y } : null;
+  });
 }
 
 // ── host hook ────────────────────────────────────────────────────────────────
@@ -257,7 +275,7 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
           return;
         }
       }
-      const steps = allowed.filter((tip) => findTipTarget(tip.target) !== null);
+      const steps = plannedSteps(allowed);
       if (steps.length === 0) return;
       if (firstRunForm) startedOnce.current = true;
       beginGuide(guide, steps);
@@ -328,7 +346,7 @@ export async function replayGuide(guide: GuideId): Promise<boolean> {
       if (somethingOnTop()) return false;
       const unresolved = allowed.filter((tip) => tipTargetUnresolved(tip.target));
       if (unresolved.length === 0 || (waitedSince !== 0 && Date.now() - waitedSince >= PLAN_WAIT_MS)) {
-        const steps = allowed.filter((tip) => findTipTarget(tip.target) !== null);
+        const steps = plannedSteps(allowed);
         if (steps.length === 0) return false;
         beginGuide(guide, steps, { replay: true });
         return true;

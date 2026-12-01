@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  EmptyState,
   Icon,
   Skeleton,
   careCardListGap,
@@ -758,7 +757,7 @@ export default function NotesPage(): ReactElement {
   // write (view-only members).
   const entryLine: ReactElement | null =
     canEdit && today ? (
-      <div className="mx-5 mt-4">
+      <div className="mx-5 mt-4 mb-4">
       <button
         ref={entryLineRef}
         type="button"
@@ -844,13 +843,13 @@ export default function NotesPage(): ReactElement {
     // the entry line above is the call to action.
     body = (
       <div className="flex flex-col gap-6 px-5">
-        <EmptyState
-          tone="dusk"
-          icon="document-text-outline"
-          title={t('notes:empty.title')}
-          description={t('notes:empty.hint')}
-          actions={<HowDoesThisWork slug="daily-care-notes" />}
-        />
+        {/* Mirrors mobile: a writer sees the title + help link only (the entry line is the invitation); a
+            member who cannot write keeps the passive hint. No icon tile on either. */}
+        <div className="flex flex-col items-center gap-2 py-6 text-center" data-testid="notes-empty">
+          <h2 className="m-0 text-lg font-semibold text-ink">{t('notes:empty.title')}</h2>
+          {!canEdit && <p className="m-0 text-sm text-ink-3">{t('notes:empty.hint')}</p>}
+          <HowDoesThisWork slug="daily-care-notes" />
+        </div>
         {olderControl}
       </div>
     );
@@ -863,7 +862,16 @@ export default function NotesPage(): ReactElement {
             id={dayGroupElementId(group.date)}
             aria-label={dayLabel(group.date)}
           >
-            <h2 className="m-0 text-base font-semibold text-ink">{dayLabel(group.date)}</h2>
+            {/* Mirrors mobile: small uppercase label with a hairline rail to its right. */}
+            <div className="flex items-center gap-3">
+              <h2
+                className="m-0 text-xs font-semibold uppercase tracking-[0.08em] text-ink-2"
+                data-testid="notes-day-label"
+              >
+                {dayLabel(group.date)}
+              </h2>
+              <div aria-hidden="true" className="h-px flex-1 bg-line" />
+            </div>
             <ul className={`${careCardListGap} m-0 mt-3 list-none p-0`}>
               {group.notes.map((note) => {
                 const perms = notePermissions(note);
@@ -950,7 +958,7 @@ export default function NotesPage(): ReactElement {
           even on an empty week (never hidden — it teaches the feature). */}
       {today && <MoodWeekStrip notes={notes} today={today} onSelectDay={scrollToDayGroup} />}
 
-      <div className="mt-2">{body}</div>
+      <div className="mt-6">{body}</div>
 
       {detailNote && (
         <NoteDetailModal

@@ -127,9 +127,9 @@ function navValue(level: NavLevel, v: unknown): string {
   return typeof v === 'string' && set.includes(v) ? v : (set.includes('other') ? 'other' : set[0]);
 }
 
-export type AppFirstSurface = 'invite' | 'post_join' | 'login' | 'signup' | 'desktop_qr';
+export type AppFirstSurface = 'invite' | 'post_join' | 'login' | 'signup' | 'desktop_qr' | 'reminders_qr';
 export type AppFirstPlatform = 'ios' | 'android' | 'unknown' | 'desktop';
-const APP_FIRST_SURFACES: readonly string[] = ['invite', 'post_join', 'login', 'signup', 'desktop_qr'];
+const APP_FIRST_SURFACES: readonly string[] = ['invite', 'post_join', 'login', 'signup', 'desktop_qr', 'reminders_qr'];
 const APP_FIRST_PLATFORMS: readonly string[] = ['ios', 'android', 'unknown', 'desktop'];
 function appFirstSurface(v: unknown): AppFirstSurface {
   return (typeof v === 'string' && APP_FIRST_SURFACES.includes(v) ? v : 'invite') as AppFirstSurface;

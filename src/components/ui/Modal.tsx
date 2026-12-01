@@ -90,6 +90,14 @@ export interface ModalProps {
    * overridden by the close-button focus below.
    */
   initialFocusRef?: RefObject<FocusableHandle | null>;
+  /**
+   * `dialog` (default): the panel floats over a dimmed page. `screen`: an onboarding step that is its
+   * own page (the first-run first-item form, owner 2026-12-01): an OPAQUE page background covers the
+   * whole app (nothing behind it shows through), and the panel is a centred column up to 720px wide,
+   * full height, full width with the panel's own padding on phones. Focus, the Tab trap, Escape and
+   * every dismiss rule behave exactly as in `dialog`; `size` is ignored.
+   */
+  presentation?: 'dialog' | 'screen';
 }
 
 /**
@@ -197,6 +205,7 @@ export function Modal({
   hideTitle = false,
   header,
   initialFocusRef,
+  presentation = 'dialog',
 }: ModalProps): ReactElement | null {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -553,13 +562,18 @@ export function Modal({
   if (!mounted) return null;
 
   const closing = phase === 'closing';
+  const screen = presentation === 'screen';
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 motion-reduce:animate-none ${
-        closing
-          ? 'animate-[fade-in_160ms_ease-in_reverse_forwards]'
-          : 'animate-fade-in'
+      data-modal-presentation={presentation}
+      className={`fixed inset-0 z-50 flex justify-center motion-reduce:animate-none ${
+        // A screen is opaque from its first frame: fading its page in would show the app through it.
+        screen
+          ? 'items-stretch bg-bg'
+          : `items-center bg-overlay p-4 ${
+              closing ? 'animate-[fade-in_160ms_ease-in_reverse_forwards]' : 'animate-fade-in'
+            }`
       }`}
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
@@ -570,13 +584,17 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[90vh] w-full ${
-          SIZE_CLASS[size]
-        } flex-col overflow-hidden rounded-xl bg-cream p-6 shadow-xl motion-reduce:animate-none ${
-          closing
-            ? 'animate-modal-out'
-            : 'animate-modal-in'
-        }`}
+        className={
+          screen
+            ? // Its own page: no card, no shadow, no scale-in; the column fills the height so the
+              // footer (Save) sits at the bottom of the screen like mobile's pinned button.
+              'flex h-full w-full max-w-[720px] flex-col overflow-hidden bg-bg p-6 animate-fade-in motion-reduce:animate-none md:pt-10'
+            : `flex max-h-[90vh] w-full ${
+                SIZE_CLASS[size]
+              } flex-col overflow-hidden rounded-xl bg-cream p-6 shadow-xl motion-reduce:animate-none ${
+                closing ? 'animate-modal-out' : 'animate-modal-in'
+              }`
+        }
       >
         <div
           className={

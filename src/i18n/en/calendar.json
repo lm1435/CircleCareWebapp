@@ -220,7 +220,8 @@
       "h1": "1 hour before",
       "m30": "30 minutes before",
       "m15": "15 minutes before",
-      "webDelivery": "Reminders are delivered to the CircleCare mobile app.",
+      "webDelivery": "Reminders go to phones with the CircleCare app.",
+      "getOnPhone": "Get reminders on your phone",
       "howItWorks": {
         "button": "How notifications work",
         "title": "How notifications work",
@@ -384,7 +385,6 @@
       "eyebrowSelf": "YOUR FIRST MED",
       "title": "What does {{name}} take?",
       "titleSelf": "What do you take?",
-      "hint": "Just the name, the big word on the bottle. Dose is optional.",
       "skip": "Skip for now",
       "discard": {
         "title": "Discard changes?",

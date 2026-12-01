@@ -34,7 +34,8 @@
       "atTimeOff": "Nada será enviado no horário agendado, apenas os lembretes antecipados que escolher abaixo.",
       "escalationSelf": "Se uma dose não for confirmada, avisamos novamente: a própria pessoa após 15 minutos, os cuidadores após 30 e todo o círculo após uma hora.",
       "offGeneric": "Ninguém será lembrado disto: nem a própria pessoa, nem qualquer outra pessoa do círculo.",
-      "webDelivery": "Os lembretes são entregues na app CircleCare do telemóvel.",
+      "webDelivery": "Os lembretes chegam aos telemóveis com a app CircleCare.",
+      "getOnPhone": "Receba lembretes no telemóvel",
       "howItWorks": {
         "scheduledBody": "Uma notificação é enviada no horário agendado, para a app CircleCare do telemóvel."
       },

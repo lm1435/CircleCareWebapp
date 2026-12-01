@@ -72,6 +72,72 @@ test.describe('required first item (web)', () => {
     await expect(page.getByTestId('first-run-all-set')).toHaveCount(0);
   });
 
+  // ONBOARDING, NOT A POP-UP (owner 2026-12-01): the first-item form is its own screen. An opaque page covers the
+  // whole app (no Today, sidebar or header shows through), the column is wider (<= 720px, centred) on a desktop and
+  // full width on a phone; Sign out, the tabs, the hint and the primary button are all still there; focus starts in
+  // the name field. Set WEB_BATCH_SHOTS=<dir> to also save the screenshots.
+  for (const vp of [
+    { name: 'desktop', width: 1440, height: 900 },
+    { name: 'phone', width: 390, height: 844 },
+  ]) {
+    test(`POSITIVE the first-item form is its own screen, nothing of the app behind it (${vp.name})`, async ({
+      page,
+      context,
+      baseURL,
+    }) => {
+      test.slow();
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await openRequired(page, context, baseURL);
+      const screenRoot = page.locator('[data-modal-presentation="screen"]');
+      await expect(screenRoot).toBeVisible();
+      const dlg = dialogOf(page);
+      await expect(page.getByRole('combobox', { name: /^Medication name/ })).toBeFocused();
+      // The app chrome is hidden, not just covered (no header flash while the page fades in after the route change).
+      await expect(page.locator('header[data-app-chrome]')).toBeHidden();
+      // Opaque: the page colour, no translucent overlay.
+      const bg = await screenRoot.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(bg).toMatch(/^rgb\(/);
+      // Every corner and both edges of the viewport belong to the first-run screen: nothing behind it is reachable.
+      const points = [
+        [2, 2],
+        [vp.width - 3, 2],
+        [2, vp.height - 3],
+        [vp.width - 3, vp.height - 3],
+        [2, vp.height / 2],
+        [vp.width - 3, vp.height / 2],
+      ];
+      for (const [x, y] of points) {
+        const inside = await page.evaluate(
+          ([px, py]) => !!document.elementFromPoint(px, py)?.closest('[data-modal-presentation="screen"]'),
+          [x, y]
+        );
+        expect(inside, `point ${x},${y} is the first-run screen`).toBe(true);
+      }
+      const box = (await dlg.boundingBox())!;
+      if (vp.name === 'desktop') {
+        expect(box.width).toBeGreaterThan(672); // wider than the everyday form's 672px
+        expect(box.width).toBeLessThanOrEqual(720);
+        expect(Math.abs(box.x - (vp.width - (box.x + box.width)))).toBeLessThanOrEqual(2); // centred
+      } else {
+        expect(box.width).toBe(vp.width);
+      }
+      expect(box.height).toBeGreaterThanOrEqual(vp.height - 1);
+      // Kept: Sign out, the tabs, the hint and the primary button.
+      await expect(page.getByTestId('first-run-sign-out')).toBeVisible();
+      await expect(page.getByRole('tablist')).toBeVisible();
+      await expect(page.getByTestId('first-run-required-hint')).toBeVisible();
+      await expect(page.getByTestId('add-event-save')).toBeVisible();
+      // The subtitle is gone (owner 2026-12-01).
+      await expect(page.getByText(/big word on the bottle/)).toHaveCount(0);
+      const shots = process.env.WEB_BATCH_SHOTS;
+      if (shots) {
+        // Let the page's own 200ms fade-in finish so the capture is the settled screen.
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await page.screenshot({ path: `${shots}/first-run-${vp.width}x${vp.height}.png` });
+      }
+    });
+  }
+
   for (const kind of ['Medication', 'Appointment', 'Task'] as const) {
     test(`POSITIVE ${kind.toLowerCase()} first completes the run: All set, one row, no marker left`, async ({ page, context, baseURL }) => {
       test.slow();

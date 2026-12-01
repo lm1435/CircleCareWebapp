@@ -28,9 +28,11 @@ interface NavItem {
   tip?: TipTargetId;
 }
 
+// Tips: the Care GROUP is deliberately NOT the `care_tabs` target. On a wide screen the sidebar already lists Calendar,
+// Medications, Tasks and Notes, and the person is on one of them, so a tip saying "Calendar, Meds, Tasks, Notes: tap to
+// switch" points at nothing new (owner 1.4.4). `care_tabs` is only the in-page switcher (SectionTabs, below xl), where
+// it is the only way between those pages; with no target drawn here the Care guide drops that tip and counts one less.
 interface NavGroup {
-  /** Tips: the guide control the whole group is (the Care group is `care_tabs` on a wide screen). */
-  tip?: TipTargetId;
   /** `common` key for the eyebrow, or `null` for the unlabelled middle group. */
   labelKey: string | null;
   items: NavItem[];
@@ -50,7 +52,6 @@ const GROUPS: readonly NavGroup[] = [
   },
   {
     labelKey: 'nav.careShort',
-    tip: 'care_tabs',
     items: [
       {
         segment: 'calendar',
@@ -205,7 +206,6 @@ export function Sidebar({
               )}
               <ul
                 aria-label={label}
-                {...(group.tip ? tipTargetProps(group.tip) : {})}
                 className={`m-0 flex list-none flex-col gap-1 p-0 ${label ? '' : 'pt-4'}`}
               >
                 {group.items.map((item) => (

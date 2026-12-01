@@ -5,7 +5,7 @@ import fixture from './__fixtures__/firstRunCopyParity.json';
 /**
  * PARITY (owner 2026-11-18): the first-run v2 words are the SAME on web and mobile, in every
  * language. The fixture holds mobile's values (mobile/src/i18n/locales: firstRunV2, edit.discard,
- * welcome.haveInviteCode, the appointment / task quick names, the first-run hint). A web value that
+ * welcome.haveInviteCode, the appointment / task quick names). A web value that
  * drifts from it fails here. pt-PT resolves through pt, as i18next does on both.
  */
 const ROOT = join(__dirname, '..');

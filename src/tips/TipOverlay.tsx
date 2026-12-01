@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui';
 import { cardButtonsStacked, tipCopyKeys } from './guides';
-import { computeTipPlacement } from './placement';
+import { prefersReducedMotion } from '@/components/ui/motion';
+import { TIP_MOVE_MS, cardMoveFrom, computeCardLeft, computeTipPlacement, type HBounds } from './placement';
 import { computePlate, cornerRadii, hairlineX, roundedRectPath, veilPath, type Plate } from './plate';
 import { useTipsStore, announceTip, dropCurrentTip, dropUnfindableFrom, finishGuide, nextTip, prevTip } from './tipsStore';
 import { TIP_CHROME_TEXT, rootFontScale, useLargeText } from './textScale';
@@ -45,6 +46,15 @@ const TARGET_WAIT_MS = 2500;
 const TOP_ROW_PX = 44;
 /** Hole radius for a control that reports none (never a sharp corner that lets the page peek through the band). */
 const FRAME_FALLBACK_RADIUS = 4;
+/** The content region a control lives in (a dialog's panel, the page's main column): the card stays inside it. */
+const REGION_SELECTOR = '[role="dialog"]:not([data-tip-card]), main';
+
+function regionBounds(el: HTMLElement | null): HBounds | null {
+  const region = el?.closest<HTMLElement>(REGION_SELECTOR);
+  if (!region) return null;
+  const r = region.getBoundingClientRect();
+  return r.width > 0 ? { left: r.left, right: r.right } : null;
+}
 
 export function TipOverlay(): ReactElement | null {
   const { t } = useTranslation('common');
@@ -233,6 +243,32 @@ export function TipOverlay(): ReactElement | null {
           cardHeight,
         })
       : null;
+  const cardWidth = Math.min(360, viewport.width - 32);
+  const cardLeft = rect
+    ? computeCardLeft({ rect, cardWidth, viewportWidth: viewport.width, bounds: regionBounds(el) })
+    : 0;
+
+  // THE MOVE between tips (owner 1.4.4: "on web the tips jump around everywhere cause the page is wider"): when the card
+  // is drawn for a NEW tip, it glides from where the previous tip's card was (a short transform animation) instead of
+  // jumping. Re-measures of the same tip (scroll, resize) follow at once. Reduced motion: no animation, it just appears.
+  // The first render of a new tip still carries the previous control's box (the target hook re-measures in its layout
+  // effect), so a position only counts once the measured element IS this tip's control.
+  const lastCardRef = useRef<{ key: string; left: number; top: number } | null>(null);
+  const forThisStep = !!(el && step && el.closest(`[data-tip-target="${step.target}"]`));
+  useLayoutEffect(() => {
+    if (!drawn || !placement || !forThisStep) return;
+    const next = { left: cardLeft, top: placement.top };
+    const prev = lastCardRef.current;
+    lastCardRef.current = { key: stepKey, ...next };
+    if (!prev || prev.key === stepKey) return;
+    const from = cardMoveFrom(prev, next, prefersReducedMotion());
+    const card = cardRef.current;
+    if (!from || !card || typeof card.animate !== 'function') return;
+    card.animate([{ transform: `translate(${from.dx}px, ${from.dy}px)` }, { transform: 'translate(0px, 0px)' }], {
+      duration: TIP_MOVE_MS,
+      easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+    });
+  });
 
   if (!active || !step) return null;
   // Between tips (the next control is being scrolled into view, measured or checked) the overlay NEVER drops: the same
@@ -264,13 +300,11 @@ export function TipOverlay(): ReactElement | null {
   // no page corner peeks through). The band between the control and the outline is drawn as a card-coloured frame.
   const hole: Plate = { ...control, radius: control.radius > 0 ? control.radius : FRAME_FALLBACK_RADIUS };
   const bandPath = `path(evenodd, '${roundedRectPath({ ...plate, x: 0, y: 0 })}${roundedRectPath({ ...hole, x: hole.x - plate.x, y: hole.y - plate.y })}')`;
-  const cardWidth = Math.min(360, viewport.width - 32);
   const stacked =
     forceStack === stepKey ||
     largeText ||
     cardButtonsStacked(cardWidth, last ? t('tips.done') : t('tips.next'), active.index > 0 ? t('tips.back') : null, rootFontScale());
   const center = rect.x + rect.width / 2;
-  const cardLeft = Math.round(Math.min(Math.max(center - cardWidth / 2, 16), viewport.width - 16 - cardWidth));
   // The hairline starts at the plate's edge, centred on the control (never on a corner curve).
   const hairX = hairlineX(plate, center);
   // The veil keeps its rounded window, but the click blocker is the WHOLE viewport: the highlighted control is inert too.
@@ -319,7 +353,9 @@ export function TipOverlay(): ReactElement | null {
         <div
           aria-hidden="true"
           data-testid="tip-hairline"
-          className="pointer-events-none fixed w-[1.5px] bg-ink forced-colors:bg-[CanvasText]"
+          // Keyed per tip: it fades in at the new control while the card glides over, never trailing across the page.
+          key={stepKey}
+          className="pointer-events-none fixed w-[1.5px] bg-ink forced-colors:bg-[CanvasText] motion-safe:animate-fade-in"
           style={{ left: hairX - 0.75, top: placement.hairline.top, height: placement.hairline.height }}
         />
       )}

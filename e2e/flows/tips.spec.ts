@@ -80,7 +80,8 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     const card = await tipCard(page).boundingBox();
     expect(box && card && (card.y >= box.y + box.height - 1 || card.y + card.height <= box.y + 1), 'card does not cover its control').toBe(true);
     const titles = await walkGuide(page);
-    expect(titles).toEqual(['Taken', 'All of today', 'Notifications', 'Care', 'New', 'Health', 'Ask']);
+    // The navigation tips follow the drawn order: the wide sidebar (this project's 1280 viewport) puts New above Care.
+    expect(titles).toEqual(['Taken', 'All of today', 'Notifications', 'New', 'Care', 'Health', 'Ask']);
     await expect.poll(async () => (await tipsState(request, a.owner)).seen).toMatchObject({ today: 'done', menu_bar: 'done' });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
@@ -424,6 +425,30 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await expect(tipBody(page)).toHaveText('Switch circle or see all your circles.');
     await expect(tipNext(page)).toHaveText('Done');
   });
+
+  // Owner 1.4.4: on a wide screen the sidebar already lists Calendar, Medications, Tasks and Notes, so the Care guide's
+  // "Calendar, Meds, Tasks, Notes" tip is not shown there. Below xl the in-page switcher is the only way between them.
+  for (const [label, size, total, first] of [
+    ['wide 1440: NEGATIVE no switcher tip on the sidebar', { width: 1440, height: 900 }, 4, 'Schedule and Shifts'],
+    ['phone 390: POSITIVE the in-page switcher tip comes first', { width: 390, height: 844 }, 5, 'Calendar, Meds, Tasks, Notes'],
+  ] as const) {
+    test(`CARE SWITCHER (${label})`, async ({ page, context, request, baseURL }) => {
+      const a = await arrange(request, 'tipscs');
+      sqlExec(`update users set tips_seen = '{"today":"done","menu_bar":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
+      await cookieLogin(context, a.owner, baseURL);
+      await page.setViewportSize(size);
+      await page.goto(`/circles/${a.circleId}/calendar`, { waitUntil: 'domcontentloaded' });
+      const n = await waitForGuide(page, 'care_nav');
+      // Wide: exactly the four page controls. Phone: the switcher plus whatever of the rest that width draws.
+      if (total === 4) expect(n).toBe(4);
+      else expect(n).toBeGreaterThanOrEqual(2);
+      await expect(tipTitle(page)).toHaveText(first);
+      const titles = await walkGuide(page);
+      expect(titles).toHaveLength(n);
+      expect(titles.filter((t) => t === 'Calendar, Meds, Tasks, Notes')).toHaveLength(total === 5 ? 1 : 0);
+      await expect.poll(async () => (await tipsState(request, a.owner)).seen.care_nav).toBe('done');
+    });
+  }
 
   for (const [label, size] of [
     ['desktop 1280', { width: 1280, height: 800 }],
