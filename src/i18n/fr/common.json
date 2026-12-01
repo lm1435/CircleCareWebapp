@@ -407,5 +407,8 @@
       "title": "Cercles",
       "body": "Changez de cercle ou voyez tous vos cercles."
     }
+  },
+  "boot": {
+    "tagline": "Prendre soin ensemble"
   }
 }

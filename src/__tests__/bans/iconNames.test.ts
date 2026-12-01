@@ -42,6 +42,8 @@ const SVG_ALLOWLIST = [
   'components/appFirst/QrCode.tsx',
   // First run v2 circle emblem (motion.md M2): an animated ring drawing, not an icon.
   'components/circles/firstRun/CircleEmblem.tsx',
+  // Boot lockup (D2 splash, 1.4.4): the decorative moss ring drawn around the mark, not an icon.
+  'components/BootScreen.tsx',
   'components/meds/AdherenceRing.tsx',
   'components/vitals/VitalsChart.tsx',
   // Adherence report PDF: the per-vital trend line is a data chart drawn as an

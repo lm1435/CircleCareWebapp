@@ -2,7 +2,10 @@
  * BootScreen: the one full-page boot state (AuthGuard's bootstrapping state and
  * App.tsx's Suspense fallback). Parity with mobile's LoadingScreen: the brand mark
  * at the viewport centre with the "CircleCare" wordmark below, a slow breath, and a
- * status line ("Loading...") that only appears after 3 s. No spinner, ring or dots.
+ * status line ("Loading...") that only appears after 3 s. No spinner or dots. Since 1.4.4
+ * (D2 splash) a moss ring and a "Caring together" tagline complete the lockup, and the
+ * cold-start intro plays once per page load in BootIntroOverlay
+ * (BootIntroOverlay.test.tsx).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
@@ -114,7 +117,7 @@ describe('BootScreen accessibility', () => {
 });
 
 describe('BootScreen lockup', () => {
-  it('has no spinner, ring or dots', () => {
+  it('has no spinner or dots; one decorative moss ring (already drawn), r 84, 2px', () => {
     const { container } = render(<BootScreen />);
     act(() => {
       vi.advanceTimersByTime(BOOT_STATUS_DELAY_MS);
@@ -122,13 +125,41 @@ describe('BootScreen lockup', () => {
     expect(container.querySelector('.animate-spin')).toBeNull();
     expect(container.querySelector('[class*="rounded-full"]')).toBeNull();
     expect(container.querySelectorAll('img')).toHaveLength(2);
+    const ring = screen.getByTestId('boot-ring');
+    expect(ring).toHaveAttribute('aria-hidden', 'true');
+    // Later sessions never replay the draw: the ring only fades in with the wordmark.
+    expect(ring).toHaveClass('cc-boot-wordmark');
+    expect(ring).not.toHaveClass('cc-intro-ring');
+    const circle = screen.getByTestId('boot-ring-circle');
+    expect(circle).toHaveAttribute('r', '84');
+    expect(circle).toHaveAttribute('cx', '88');
+    expect(circle).toHaveAttribute('stroke-width', '2');
+    expect(circle).toHaveAttribute('stroke', 'var(--color-moss)');
+  });
+
+  it('shows "Caring together" under the wordmark, decorative (the region label names the screen)', () => {
+    render(<BootScreen />);
+    const tagline = screen.getByTestId('boot-tagline');
+    expect(tagline).toHaveTextContent('Caring together');
+    expect(tagline).toHaveAttribute('aria-hidden', 'true');
+    expect(tagline).toHaveClass('text-md', 'font-medium', 'leading-[22px]', 'text-ink-2', 'whitespace-nowrap');
+    // Wordmark centre 120px, tagline centre 150px below the mark centre (ConceptD).
+    expect(screen.getByTestId('boot-wordmark')).toHaveClass('mt-[17px]', 'leading-[30px]');
+    expect(tagline).toHaveClass('mt-1');
   });
 
   it('draws the mark in a 120px box whose centre is the viewport centre', () => {
     render(<BootScreen />);
     const lockup = screen.getByTestId('boot-lockup');
-    // Top edge at 50% minus half the mark; the wordmark and status hang below.
-    expect(lockup).toHaveClass('absolute', 'top-1/2', '-mt-[60px]');
+    // Top edge at 50% minus half the 176px ring box the mark is centred in; the
+    // wordmark, tagline and status hang below.
+    expect(lockup).toHaveClass('absolute', 'top-1/2', '-mt-[88px]');
+    expect(screen.getByTestId('boot-mark-wrap')).toHaveClass(
+      'h-[176px]',
+      'w-[176px]',
+      'items-center',
+      'justify-center'
+    );
     for (const id of ['boot-mark-light', 'boot-mark-dark']) {
       const mark = screen.getByTestId(id);
       expect(mark).toHaveAttribute('width', '120');

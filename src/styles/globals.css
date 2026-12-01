@@ -891,6 +891,68 @@ body:has([data-modal-presentation='screen']) [data-app-chrome] {
     animation: cc-boot-fade 300ms cubic-bezier(0.33, 1, 0.68, 1) both;
   }
 
+  /*
+   * Cold-start boot intro (BootScreen.tsx BootIntroOverlay), "D2 then fade out", parity with
+   * mobile's utils/bootIntro.ts (numbers from design/splash-remotion ConceptD.tsx):
+   *   ring      draws 0 -> 360deg from 12 o'clock (`standard`) and fades in (`enter`), 133-633 ms
+   *   wordmark  rises in (opacity, 8px, 0.98 -> 1; `enter`), 333-733 ms
+   *   tagline   the same, 466-866 ms
+   *   overlay   fades out over 400 ms (`standard`) once the app is ready and the intro shown
+   * `standard` = ease-in-out, `enter` = ease-out cubic (mobile theme/motion.ts).
+   * Reduce Motion (block below): no draw, rise or scale; ring + words cross-fade in over 250 ms.
+   */
+  @keyframes cc-intro-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes cc-intro-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .cc-intro-ring {
+    animation: cc-boot-fade 500ms cubic-bezier(0.33, 1, 0.68, 1) 133ms both;
+  }
+  .cc-intro-ring circle {
+    animation: cc-intro-draw 500ms cubic-bezier(0.42, 0, 0.58, 1) 133ms both;
+  }
+  .cc-intro-rise {
+    animation: cc-intro-rise 400ms cubic-bezier(0.33, 1, 0.68, 1) 333ms both;
+  }
+  .cc-intro-rise-late {
+    animation-delay: 466ms;
+  }
+  .cc-boot-overlay {
+    transition: opacity 400ms cubic-bezier(0.42, 0, 0.58, 1);
+  }
+  .cc-boot-overlay-out {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Beats the global 0.01ms rule (same !important, higher specificity). */
+    .cc-intro-ring,
+    .cc-intro-rise,
+    .cc-intro-rise-late {
+      animation: cc-boot-fade 250ms cubic-bezier(0.42, 0, 0.58, 1) 133ms both !important;
+    }
+    .cc-intro-ring circle {
+      animation: none !important;
+      stroke-dashoffset: 0;
+    }
+    .cc-boot-overlay {
+      transition: opacity 400ms cubic-bezier(0.42, 0, 0.58, 1) !important;
+    }
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;

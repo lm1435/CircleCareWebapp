@@ -39,7 +39,8 @@
     "billingAnnualTrial": "Período experimental gratuito de {{length}}, depois cobrança anual",
     "billingMonthlyTrial": "Período experimental gratuito de {{length}}, depois cobrança mensal",
     "termsAnnualTrial": "Período experimental gratuito de {{length}}, depois {{price}} por ano. Renova todos os anos até cancelar nas definições da sua conta.",
-    "termsMonthlyTrial": "Período experimental gratuito de {{length}}, depois {{price}} por mês. Renova todos os meses até cancelar nas definições da sua conta."
+    "termsMonthlyTrial": "Período experimental gratuito de {{length}}, depois {{price}} por mês. Renova todos os meses até cancelar nas definições da sua conta.",
+    "saveTag": "Poupe {{percent}}%"
   },
   "subscribing": "A abrir o pagamento…",
   "orUseApp": "Prefere a app? Também pode fazer o upgrade na app CircleCare e pagar através da loja de aplicações.",
@@ -70,6 +71,7 @@
   "headlineOnboardingMedication": "Todos os que ajudam veem cada dose marcada.",
   "headlineOnboardingInvite": "Junte todos os que ajudam, não só uma pessoa.",
   "headlineOnboardingAppointment": "Planeie quem acompanha cada consulta.",
+  "headlineNamed": "Junte todos ao cuidado de {{name}}.",
   "onboarding": {
     "continueFreeSub": "1 círculo de cuidado, si + 1 cuidador. Lembretes e alertas são sempre gratuitos."
   },

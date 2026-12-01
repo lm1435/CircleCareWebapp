@@ -878,16 +878,27 @@ describe('doctor_report_* events (docs/plans/unified-doctor-report.md section 8;
 });
 
 describe('paywall events mirror mobile exactly', () => {
-  it('plan_selection_viewed carries paywall_context + the compact layout, trial_shown and default_plan', async () => {
+  it('plan_selection_viewed carries paywall_context + the your_circle layout, trial_shown, default_plan and has_member_avatars', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
-    Analytics.planSelectionViewed('onboarding', { trialShown: true, defaultPlan: 'annual' });
+    Analytics.planSelectionViewed('onboarding', { trialShown: true, defaultPlan: 'annual', hasMemberAvatars: true });
     expect(capture).toHaveBeenCalledWith('plan_selection_viewed', {
       paywall_context: 'onboarding',
       variant: 'default',
-      layout: 'compact',
+      layout: 'your_circle',
       trial_shown: true,
       default_plan: 'annual',
+      has_member_avatars: true,
     });
+  });
+
+  it('plan_selection_viewed sends has_member_avatars false (a strict boolean) when the hero had no members', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.planSelectionViewed('general', { hasMemberAvatars: 'yes' as unknown as boolean });
+    const props = capture.mock.calls.find((c) => c[0] === 'plan_selection_viewed')?.[1] as Record<string, unknown>;
+    expect(props.has_member_avatars).toBe(false);
+    expect(props.layout).toBe('your_circle');
+    // No names or ids ride on it.
+    expect(Object.keys(props).filter((k) => /_id$|name/.test(k))).toEqual([]);
   });
 
   it('plan_selection_plan_changed carries plan + paywall_context only', async () => {
@@ -1026,9 +1037,10 @@ describe('paywall events mirror mobile exactly', () => {
     Analytics.paywallDismissed();
     expect(capture).toHaveBeenCalledWith('plan_selection_viewed', {
       paywall_context: 'general',
-      layout: 'compact',
+      layout: 'your_circle',
       trial_shown: false,
       default_plan: 'annual',
+      has_member_avatars: false,
     });
     expect(capture).toHaveBeenCalledWith('paywall_dismissed', {
       trigger: 'general',

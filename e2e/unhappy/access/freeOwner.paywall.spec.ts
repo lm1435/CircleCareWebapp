@@ -1,6 +1,6 @@
 import { test, expect } from '../../fixtures';
 import { checkA11y } from '../../helpers';
-import { countRequests, dbCount, sqlStr } from '../../unhappy';
+import { countRequests, dbCount, dbQuery, sqlStr } from '../../unhappy';
 import { sqlExec } from '../../db';
 import {
   UPGRADE_GATE_MESSAGE,
@@ -124,11 +124,36 @@ test('invite at the free caregiver cap: the cap card shows BEFORE the form, Upgr
 // One headline, one colour (paywall redesign 1.4.2): ONE <h1> in the page-title
 // style, ink, no coral accent word (one accent = moss, the buy button). Mobile's
 // PlanSelectionScreen renders the same words.
+//
+// Design A, "Your circle" (1.4.4 build 18): the free owner has ONE circle, so the general
+// paywall speaks about it: the headline names the person cared for (from the DB,
+// never a literal) and the hero draws the circle's real members (max 3, then +N).
+// A self-care circle keeps the generic headline.
 // ---------------------------------------------------------------------------
 const HEADLINES = [
-  { name: 'EN', locale: 'en-US', text: 'Unlock the full experience.' },
-  { name: 'ES', locale: 'es-MX', text: 'Desbloquea la experiencia completa.' },
+  {
+    name: 'EN',
+    locale: 'en-US',
+    generic: 'Unlock the full experience.',
+    named: (n: string) => `Bring everyone into ${n}'s care.`,
+  },
+  {
+    name: 'ES',
+    locale: 'es-MX',
+    generic: 'Desbloquea la experiencia completa.',
+    named: (n: string) => `Suma a todos al cuidado de ${n}.`,
+  },
 ] as const;
+
+/** What the general paywall must say and draw for this circle, read from the database. */
+function expectedYourCircle(circleId: string): { recipient: string | null; members: number } {
+  const [c] = dbQuery<{ recipient_name: string | null; is_self_care: boolean | null }>(
+    `select recipient_name, is_self_care from care_circles where id = ${sqlStr(circleId)}::uuid`
+  );
+  const members = dbCount(`select 1 from circle_memberships where circle_id = ${sqlStr(circleId)}::uuid`);
+  const name = c?.recipient_name?.trim() ?? '';
+  return { recipient: !c?.is_self_care && name ? name : null, members };
+}
 
 for (const hl of HEADLINES) {
   test.describe(`upgrade headline (${hl.name})`, () => {
@@ -144,7 +169,14 @@ for (const hl of HEADLINES) {
       await page.goto('/upgrade');
       const h1 = page.getByRole('heading', { level: 1 });
       await expect(h1).toHaveCount(1, { timeout: 20_000 });
-      await expect(h1).toHaveAccessibleName(hl.text);
+      const yours = expectedYourCircle(h.circleId);
+      await expect(h1).toHaveAccessibleName(yours.recipient ? hl.named(yours.recipient) : hl.generic);
+      // The hero: real members only, at most three avatars, the rest as "+N"; none below two members.
+      const hero = page.getByTestId('paywall-hero');
+      await expect(hero).toBeVisible();
+      const drawn = yours.members >= 2 ? Math.min(3, yours.members) : 0;
+      await expect(hero.getByTestId('paywall-hero-avatar')).toHaveCount(drawn);
+      await expect(hero.getByTestId('paywall-hero-more')).toHaveCount(yours.members > 3 ? 1 : 0);
       await expect(h1.locator('[data-headline-accent]')).toHaveCount(0);
 
       const measure = async (): Promise<{ size: number; weight: number; color: string; overflow: boolean }> =>

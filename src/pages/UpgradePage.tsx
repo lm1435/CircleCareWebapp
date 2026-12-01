@@ -10,15 +10,19 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  Avatar,
   Button,
   Card,
   CircleButton,
   EmptyState,
   Eyebrow,
+  Icon,
   Spinner,
   Text,
   useToast,
 } from '@/components/ui';
+import type { IconName } from '@/components/ui/iconNames';
+import { usePaywallCircle, type PaywallCircle } from '@/hooks/usePaywallCircle';
 import { StoreBadges } from '@/components/layout/StoreBadges';
 import { useEffectivePremium } from '@/hooks/useEffectivePremium';
 import { useWebPlans, usePurchasePlan, useManageSubscription } from '@/hooks/useWebBilling';
@@ -88,6 +92,17 @@ export default function UpgradePage(): ReactElement {
   const [variant] = useState<PaywallVariant | undefined>(() =>
     isOnboarding ? readFirstRunVariant(peekDeferredFirstRun()?.circleId) : undefined
   );
+
+  /**
+   * "YOUR CIRCLE" (1.4.4 build 18, design A): the circle this paywall speaks about, for the hero's member
+   * avatars and the recipient's name in the headline. Onboarding: the circle just set up (the parked
+   * return target); otherwise the circle last open, else the only one (hooks/usePaywallCircle.ts).
+   * Fixed at mount like the variant.
+   */
+  const [preferredCircleId] = useState<string | null>(() =>
+    isOnboarding ? (peekDeferredFirstRun()?.circleId ?? null) : null
+  );
+  const paywallCircle = usePaywallCircle(preferredCircleId);
 
   // PREMIUM = backend tier OR an active entitlement (1.4.3 item 2, hooks/useEffectivePremium.ts).
   // Plans render at once and swap when the entitlement read returns; the Subscribe button is
@@ -173,9 +188,10 @@ export default function UpgradePage(): ReactElement {
    * someone, as before.
    */
   const viewedRef = useRef(false);
-  const viewInfoRef = useRef<{ trialShown: boolean; defaultPlan: PlanKey }>({
+  const viewInfoRef = useRef<{ trialShown: boolean; defaultPlan: PlanKey; hasMemberAvatars: boolean }>({
     trialShown: false,
     defaultPlan: 'annual',
+    hasMemberAvatars: false,
   });
   const ensureViewed = useCallback((): void => {
     if (viewedRef.current) return;
@@ -361,6 +377,8 @@ export default function UpgradePage(): ReactElement {
   viewInfoRef.current = {
     trialShown: showsPlans && trialShownFor(defaultPlan),
     defaultPlan: plans?.annual ? 'annual' : plans?.monthly ? 'monthly' : 'annual',
+    // The hero drew real members (only ever on the plans view).
+    hasMemberAvatars: showsPlans && paywallCircle.avatars.length > 0,
   };
   useEffect(() => {
     if (settled) ensureViewed();
@@ -562,6 +580,7 @@ export default function UpgradePage(): ReactElement {
           isOnboarding={isOnboarding}
           paywallContext={paywallContext}
           variant={variant}
+          circle={paywallCircle}
           onSubscribe={handleSubscribe}
           onContinueFree={handleContinueFree}
           onClose={handleClose}
@@ -744,8 +763,25 @@ export function trialShownFor(plan: WebPlan | null | undefined): boolean {
   return Boolean(plan?.hasFreeTrial && knownTrialUnit(plan.trialPeriod));
 }
 
-/** The reason rows on the first view: what people pay for (spec §5, three, no icons). */
+/** The reason rows on the first view: what people pay for (spec §5, three; design A gives each a line icon). */
 type BenefitId = PremiumFeatureId;
+
+/** One plain moss line icon per feature card (design A), all from the app's shared icon set. */
+const BENEFIT_ICON: Record<BenefitId, IconName> = {
+  caregivers: 'people-outline',
+  shifts: 'calendar-outline',
+  circles: 'heart-outline',
+  voice: 'create-outline',
+  team: 'person-add-outline',
+  exports: 'document-text-outline',
+  storage: 'clipboard-outline',
+  ai: 'sparkles-outline',
+};
+
+/** The contexts whose generic headline becomes "Bring everyone into {{name}}'s care." (design A). */
+const NAMED_HEADLINE_CONTEXTS: ReadonlySet<PaywallContext> = new Set(['general', 'feature', 'shifts']);
+
+const NO_CIRCLE: PaywallCircle = { recipientName: null, avatars: [], more: 0 };
 
 const DETAILS_ID = 'upgrade-details';
 
@@ -774,6 +810,8 @@ interface PlansViewProps {
   paywallContext: PaywallContext;
   /** First-run variant (lib/paywallVariant.ts): headline + reason order. Onboarding only. */
   variant?: PaywallVariant;
+  /** The circle the hero and the named headline speak about (hooks/usePaywallCircle.ts). */
+  circle?: PaywallCircle;
   /** `planKey` is passed alongside the plan because analytics must send
    *  mobile's `'monthly' | 'annual'`, not RevenueCat's `$rc_*` identifiers. */
   onSubscribe: (plan: WebPlan, planKey: PlanKey) => void;
@@ -805,6 +843,7 @@ function PlansView({
   isOnboarding,
   paywallContext,
   variant = 'default',
+  circle = NO_CIRCLE,
   onSubscribe,
   onContinueFree,
   onClose,
@@ -830,10 +869,15 @@ function PlansView({
     headlineOnboardingAppointment: t('headlineOnboardingAppointment'),
   };
   const order = PAYWALL_VARIANT_TABLE[paywallContext === 'onboarding' ? variant : 'default'];
+  // Design A: the generic contexts name the person cared for when we know who it is. Capacity,
+  // invite cap, earned and onboarding keep their own sentence.
+  const named = circle.recipientName && NAMED_HEADLINE_CONTEXTS.has(paywallContext);
   const headline =
     paywallContext === 'onboarding'
       ? onboardingHeadlines[order.headlineKey]
-      : contextHeadlines[HEADLINE_KEY[paywallContext]];
+      : named
+        ? t('headlineNamed', { name: circle.recipientName })
+        : contextHeadlines[HEADLINE_KEY[paywallContext]];
 
   const benefits: Record<BenefitId, { title: string; sub: string }> = {
     caregivers: { title: t('benefits.caregivers.title'), sub: t('benefits.caregivers.sub') },
@@ -868,18 +912,8 @@ function PlansView({
       : null;
   const perMonthEquivalent = annual ? formatMoney(annual.priceMicros / 12, annual.currency) : null;
 
-  /** Line 2 of a plan card (spec §5 row 5). Null = say nothing rather than something false. */
-  const billingLine = (plan: WebPlan, key: PlanKey): string | null => {
-    const trial = trialShownFor(plan);
-    if (key === 'annual') {
-      return trial
-        ? t('plans.billingAnnualTrial', { length: trialLengthLabel(plan.trialPeriod) })
-        : t('plans.billingAnnual');
-    }
-    if (trial) return t('plans.billingMonthlyTrial', { length: trialLengthLabel(plan.trialPeriod) });
-    // "No free trial." would be false for an offer that has one we could not size.
-    return plan.hasFreeTrial ? null : t('plans.billingMonthly');
-  };
+  // Design A drops the old billing line ("Billed yearly", "7 days free, then billed yearly") from the
+  // price area: the trial, when there is one, is stated by the buy button and the terms line under it.
 
   /** Row 9: price, length of any trial, and that it renews until cancelled. */
   const termsLine = (plan: WebPlan, key: PlanKey): string => {
@@ -936,40 +970,26 @@ function PlansView({
     (key): key is PlanKey => key !== null
   );
 
+  // A feature card (design A): a plain moss line icon, a semibold title and one muted line, in the
+  // shared outlined card. Static content, never a control.
   const reasonRow = (id: BenefitId): ReactElement => (
-    <li key={id} data-benefit={id} className="border-b border-line py-3">
-      <span className="block text-md font-semibold text-ink">{benefits[id].title}</span>
-      <span className="block text-sm text-ink-2">{benefits[id].sub}</span>
+    <li key={id} data-benefit={id}>
+      <Card variant="outlined" padding="none" className="flex items-start gap-3 px-4 py-3.5">
+        <Icon name={BENEFIT_ICON[id]} size="row" className="mt-0.5 text-moss" />
+        <span className="min-w-0">
+          <span className="block text-md font-semibold text-ink">{benefits[id].title}</span>
+          <span className="block text-sm text-ink-2">{benefits[id].sub}</span>
+        </span>
+      </Card>
     </li>
   );
 
+  const showSaveTag = selectedKey === 'annual' && savePercent !== null && savePercent > 0;
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col text-left">
-      {/* Eyebrow row: the 22px logo sits INLINE before the eyebrow, in the same
-          row as the close X, so it adds no height (owner decision 2026-11-13).
-          Decorative: alt="" + aria-hidden, so "CircleCare" is not read twice. */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <img
-            src="/logo-mark.png"
-            alt=""
-            aria-hidden="true"
-            width={22}
-            height={22}
-            data-paywall-logo=""
-            className="cc-logo-mark-light h-[22px] w-[22px] shrink-0 rounded-[6px]"
-          />
-          <img
-            src="/logo-mark-dark.png"
-            alt=""
-            aria-hidden="true"
-            width={22}
-            height={22}
-            data-paywall-logo=""
-            className="cc-logo-mark-dark h-[22px] w-[22px] shrink-0 rounded-[6px]"
-          />
-          <Eyebrow className="font-semibold">{t('eyebrow')}</Eyebrow>
-        </div>
+      {/* The close X stays at the top right, on its own row so it never sits over the hero. */}
+      <div className="flex justify-end">
         <CircleButton
           name="close-outline"
           label={t('common:close')}
@@ -979,16 +999,18 @@ function PlansView({
         />
       </div>
 
-      {/* ONE <h1>, one colour, the page-title style. Onboarding has its own
-          sentence; every other context keeps its own headline (spec §5). */}
-      <Text variant="pageTitle" as="h1" className="mt-2">
+      <PaywallHero circle={circle} />
+
+      {/* Eyebrow and ONE <h1>, centred under the hero. Onboarding has its own sentence; the
+          generic contexts name the person cared for when known (design A). */}
+      <Eyebrow className="mt-4 block text-center font-semibold">{t('eyebrow')}</Eyebrow>
+      <Text variant="pageTitle" as="h1" className="mt-2 text-center">
         {headline}
       </Text>
 
-      {/* Annual / monthly toggle + ONE price card (1.4.3, mobile parity: PlanSelectionScreen's
-          `plan-toggle` and `plan-price-card`). Two pressed-state buttons, annual first with the
-          honest savings badge; the card below shows only the chosen plan. Prices come from the
-          store (RevenueCat Web Billing) exactly as before: nothing here is a literal. */}
+      {/* Annual / monthly toggle (no savings badge in it any more: the price line carries the
+          tag) and ONE centred price line. Prices come from the store (RevenueCat Web Billing)
+          exactly as before: nothing here is a literal. */}
       {planOrder.length > 1 && (
         <div
           role="group"
@@ -1011,17 +1033,7 @@ function PlansView({
                   on ? 'bg-selected-fill text-on-selected' : 'text-ink-2 hover:text-ink',
                 ].join(' ')}
               >
-                <span>{key === 'annual' ? t('plans.annual') : t('plans.monthly')}</span>
-                {key === 'annual' && savePercent ? (
-                  // A solid card-surface pill: it sits on the dark selected fill or the pale
-                  // track, and a translucent Badge ground failed contrast on the former.
-                  <span
-                    data-testid="plan-savings"
-                    className="inline-flex items-center rounded-full bg-cream px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-ink"
-                  >
-                    {t('plans.savePercent', { percent: savePercent })}
-                  </span>
-                ) : null}
+                {key === 'annual' ? t('plans.annual') : t('plans.monthly')}
               </button>
             );
           })}
@@ -1029,39 +1041,40 @@ function PlansView({
       )}
 
       {selectedPlan && (
-        <Card
-          variant="outlined"
-          padding="md"
+        // The BILLED amount is the largest price on the page (Apple 3.1.2; Google: an annual plan
+        // is not shown mainly as a monthly price). Per-month and the savings tag stay smaller.
+        <p
           data-testid="plan-price-card"
           aria-live="polite"
-          className="mt-3 flex flex-col text-left"
+          className="m-0 mt-3 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-1 text-center"
         >
-          <p className="m-0 flex flex-wrap items-baseline gap-x-1.5">
-            <Text variant="pageTitle" as="span" data-price="" className="tabular-nums">
-              {selectedPlan.formattedPrice}
+          <Text variant="pageTitle" as="span" data-price="" className="tabular-nums">
+            {selectedPlan.formattedPrice}
+          </Text>
+          <Text variant="caption" as="span">
+            {selectedPlan.currency}
+          </Text>
+          <Text variant="caption" as="span">
+            {selectedKey === 'annual' ? t('plans.perYear') : t('plans.perMonth')}
+          </Text>
+          {selectedKey === 'annual' && perMonthEquivalent && (
+            <Text variant="caption" as="span" data-per-month="" data-testid="plan-per-month">
+              {`· ${t('plans.perMonthEquivalent', { perMonth: perMonthEquivalent })}`}
             </Text>
-            <Text variant="caption" as="span">
-              {selectedPlan.currency}
-            </Text>
-            <Text variant="caption" as="span">
-              {selectedKey === 'annual' ? t('plans.perYear') : t('plans.perMonth')}
-            </Text>
-          </p>
-          {billingLine(selectedPlan, selectedKey) && (
-            <span data-billing="" className="block text-sm font-semibold text-ink">
-              {billingLine(selectedPlan, selectedKey)}
+          )}
+          {showSaveTag && (
+            <span
+              data-testid="plan-save-tag"
+              className="inline-flex items-center self-center rounded-full bg-moss-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-moss-deep"
+            >
+              {t('plans.saveTag', { percent: savePercent })}
             </span>
           )}
-          {selectedKey === 'annual' && perMonthEquivalent && (
-            <Text variant="caption" as="span" data-per-month="" className="block">
-              {t('plans.perMonthBilled', { price: perMonthEquivalent })}
-            </Text>
-          )}
-        </Card>
+        </p>
       )}
 
-      {/* Three reasons, text only: semibold title, one muted line, hairline between. */}
-      <ul data-reasons="" className="m-0 mt-4 list-none p-0">
+      {/* Three feature cards, each with a moss line icon (design A). */}
+      <ul data-reasons="" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
         {order.top.map(reasonRow)}
       </ul>
 
@@ -1070,7 +1083,7 @@ function PlansView({
         aria-expanded={expanded}
         aria-controls={DETAILS_ID}
         onClick={toggleDetails}
-        className="mt-1 inline-flex min-h-11 items-center self-start text-md font-semibold text-ink underline underline-offset-4 hover:text-ink-2"
+        className="mt-1 inline-flex min-h-11 items-center self-center text-md font-semibold text-ink underline underline-offset-4 hover:text-ink-2"
       >
         {expanded ? t('showLess') : t('seeEverything')}
       </button>
@@ -1078,7 +1091,7 @@ function PlansView({
           `aria-controls` never points at nothing. */}
       <div id={DETAILS_ID}>
         {expanded && (
-          <ul data-details="" className="m-0 list-none p-0">
+          <ul data-details="" className="m-0 flex list-none flex-col gap-2 p-0">
             {order.details.map(reasonRow)}
           </ul>
         )}
@@ -1099,7 +1112,7 @@ function PlansView({
         {/* Row 9: ALWAYS on the first view, never behind the details link
             (Google: terms visible without an extra action). */}
         {selectedPlan && (
-          <Text variant="caption" data-testid="upgrade-terms" className="text-left">
+          <Text variant="caption" data-testid="upgrade-terms" className="text-center">
             {termsLine(selectedPlan, selectedKey)}
           </Text>
         )}
@@ -1109,7 +1122,9 @@ function PlansView({
             has owned a care circle for a few seconds. In the pinned footer, so it
             is on the first view. */}
         {isOnboarding && (
-          <Button variant="ghost" fullWidth className="flex-col gap-0.5 py-2" onClick={onContinueFree}>
+          // `whitespace-normal`: the shared Button is nowrap, which clipped the free-plan line off both
+          // edges of a 390px phone (seen in the 1.4.4 e2e screenshots). It wraps now.
+          <Button variant="ghost" fullWidth className="flex-col gap-0.5 py-2 text-center whitespace-normal!" onClick={onContinueFree}>
             <span className="font-semibold text-ink">{t('onboarding.continueFree')}</span>
             <span className="text-sm font-normal text-ink-2">{t('onboarding.continueFreeSub')}</span>
           </Button>
@@ -1157,6 +1172,71 @@ function PlansView({
 }
 
 /* ----------------------------- bits ----------------------------- */
+
+/** The hero's avatar spots on the dashed ring, at 45° points (design A): three people, then "+N". */
+const HERO_SPOTS = ['left-3.5 -top-0.5', 'right-3.5 -top-0.5', 'left-3.5 -bottom-0.5'] as const;
+
+/**
+ * "YOUR CIRCLE" HERO (1.4.4 build 18, design A): the app logo inside a soft dashed ring of the circle's real
+ * members, at most three, then "+N". With fewer than two members (or no circle) it is the logo alone:
+ * never a ring of placeholder people. Wholly decorative (`aria-hidden`): the eyebrow names the brand
+ * and the people are not the content of this page. Mobile twin: PlanSelectionScreen's hero.
+ */
+function PaywallHero({ circle }: { circle: PaywallCircle }): ReactElement {
+  const withPeople = circle.avatars.length > 0;
+  // The app icon itself (the dark rounded square, as on the home screen), per the mock. The same
+  // file in both themes; the dark copy adds the faint outline.
+  const logo = (
+    <>
+      <img
+        src="/icon.png"
+        alt=""
+        width={64}
+        height={64}
+        data-paywall-logo=""
+        className="cc-logo-mark-light h-16 w-16 shrink-0 rounded-2xl"
+      />
+      {/* Dark: a faint outline keeps the black icon off the charcoal ground (as mobile). */}
+      <img
+        src="/icon.png"
+        alt=""
+        width={64}
+        height={64}
+        data-paywall-logo=""
+        className="cc-logo-mark-dark h-16 w-16 shrink-0 rounded-2xl border border-line-2"
+      />
+    </>
+  );
+  return (
+    <div aria-hidden="true" data-testid="paywall-hero" className="flex justify-center">
+      {withPeople ? (
+        <div className="relative h-28 w-36">
+          <span
+            data-testid="paywall-hero-ring"
+            className="absolute top-0 left-1/2 h-28 w-28 -translate-x-1/2 rounded-full border border-dashed border-line-2"
+          />
+          <span className="absolute inset-0 flex items-center justify-center">{logo}</span>
+          {circle.avatars.map((p, i) => (
+            <span key={p.id} data-testid="paywall-hero-avatar" className={`absolute ${HERO_SPOTS[i]}`}>
+              <Avatar size="sm" bordered name={p.name} colorKey={p.colorKey} />
+            </span>
+          ))}
+          {circle.more > 0 ? (
+            // card-shell-ok: the "+N" avatar chip, a word-sized label.
+            <span
+              data-testid="paywall-hero-more"
+              className="absolute right-3.5 -bottom-0.5 inline-flex h-9 min-w-9 items-center justify-center rounded-full border border-line-2 bg-cream px-1 text-sm font-semibold text-ink-2"
+            >
+              {`+${circle.more}`}
+            </span>
+          ) : null}
+        </div>
+      ) : (
+        logo
+      )}
+    </div>
+  );
+}
 
 function BackLink({
   children,

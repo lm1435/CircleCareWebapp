@@ -22,6 +22,11 @@ import { markEarnedUpsellPresented, resetEarnedUpsellSession } from '@/lib/earne
  *    A mocked navigate would pass even if OverviewPage could never open.
  */
 
+// The "Your circle" hero's data (1.4.4 build 18): no circle here, so the logo alone and the context's own
+// headline. UpgradePage.yourCircle.test.tsx owns the hero and the named headline.
+vi.mock('@/hooks/usePaywallCircle', () => ({
+  usePaywallCircle: () => ({ recipientName: null, avatars: [], more: 0 }),
+}));
 vi.mock('@/hooks/useWebBilling', () => ({
   useWebPlans: vi.fn(),
   usePurchasePlan: vi.fn(),
@@ -211,7 +216,7 @@ describe('UpgradePage — paywall_context', () => {
   it('reports the view with the context it was opened from', () => {
     renderAt({ paywallContext: 'onboarding' });
 
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default' });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false });
   });
 
   it.each(['capacity', 'invite_cap', 'feature', 'general'] as const)(
@@ -219,7 +224,7 @@ describe('UpgradePage — paywall_context', () => {
     (context) => {
       renderAt({ paywallContext: context });
 
-      expect(Analytics.planSelectionViewed).toHaveBeenCalledWith(context, { trialShown: false, defaultPlan: 'annual' });
+      expect(Analytics.planSelectionViewed).toHaveBeenCalledWith(context, { trialShown: false, defaultPlan: 'annual', hasMemberAvatars: false });
     }
   );
 
@@ -261,13 +266,13 @@ describe('UpgradePage — paywall_context', () => {
     // value must land in an EXISTING bucket, never invent a cohort.
     renderAt({ paywallContext: 'not-a-real-context' });
 
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('general', { trialShown: false, defaultPlan: 'annual' });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('general', { trialShown: false, defaultPlan: 'annual', hasMemberAvatars: false });
   });
 
   it('falls back to general when the entry carried no state at all', () => {
     renderAt(null);
 
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('general', { trialShown: false, defaultPlan: 'annual' });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('general', { trialShown: false, defaultPlan: 'annual', hasMemberAvatars: false });
   });
 });
 

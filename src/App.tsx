@@ -6,7 +6,7 @@ import { queryClient } from '@/lib/queryClient';
 import { queryKeys } from '@/lib/queryKeys';
 import { getCurrentUser } from '@/api/users';
 import { ToastProvider } from '@/components/ui/Toast';
-import { BootScreen } from '@/components/BootScreen';
+import { BootIntroOverlay, BootScreen } from '@/components/BootScreen';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAuthStore } from '@/store/authStore';
 import { router } from '@/router';
@@ -111,6 +111,14 @@ export default function App(): ReactElement {
             </ToastProvider>
           </QueryClientProvider>
         </Suspense>
+        {/*
+          The cold-start intro (1.4.4, "D2 then fade out"): once per page load it covers
+          the app, draws the ring, shows the name, then fades out onto whatever page
+          loaded. OUTSIDE the Suspense boundary so a suspending page can never restart
+          it, and after it in the DOM so page content comes first. It never suspends
+          (`useSuspense: false`), is aria-hidden and click-through.
+        */}
+        <BootIntroOverlay />
       </HelmetProvider>
     </ErrorBoundary>
   );

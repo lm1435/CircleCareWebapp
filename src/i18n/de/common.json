@@ -407,5 +407,8 @@
       "title": "Kreise",
       "body": "Wechseln Sie den Kreis oder sehen Sie alle Ihre Kreise."
     }
+  },
+  "boot": {
+    "tagline": "Gemeinsam umsorgen"
   }
 }

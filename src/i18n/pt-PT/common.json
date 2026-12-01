@@ -123,5 +123,8 @@
   },
   "writeRetry": {
     "lost": "Não foram guardadas antes de a app fechar. Confirme e volte a fazê-las."
+  },
+  "boot": {
+    "tagline": "Cuidar em conjunto"
   }
 }

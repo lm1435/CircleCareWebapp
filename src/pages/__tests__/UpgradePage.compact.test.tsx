@@ -17,6 +17,11 @@ import { ToastProvider } from '@/components/ui';
  * is shown once) are owned by their existing suites, named at the bottom.
  */
 
+// The "Your circle" hero's data (1.4.4 build 18): no circle here, so the logo alone and the context's own
+// headline. UpgradePage.yourCircle.test.tsx owns the hero and the named headline.
+vi.mock('@/hooks/usePaywallCircle', () => ({
+  usePaywallCircle: () => ({ recipientName: null, avatars: [], more: 0 }),
+}));
 vi.mock('@/hooks/useWebBilling', () => ({
   useWebPlans: vi.fn(),
   usePurchasePlan: vi.fn(),
@@ -174,7 +179,7 @@ const LANG = {
 const rowTitles = (list: HTMLElement): string[] =>
   within(list)
     .getAllByRole('listitem')
-    .map((li) => li.querySelector('span')?.textContent ?? '');
+    .map((li) => li.querySelector('.font-semibold')?.textContent ?? '');
 
 /** Every value an analytics mock was called with must be an enum, a boolean or an integer. */
 function expectOnlyEnumsBooleansIntegers(calls: unknown[][]): void {
@@ -193,24 +198,28 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
     await i18n.changeLanguage(lng);
   });
 
-  it('P1_compact_default_shows_three_reasons_and_no_icons', () => {
+  it('P1_compact_default_shows_three_reasons_as_cards_with_one_moss_icon_each', () => {
     const { container } = renderAt({ paywallContext: 'onboarding' });
     const reasons = container.querySelector('[data-reasons]') as HTMLElement;
     expect(rowTitles(reasons)).toEqual(L.reasons);
     // Collapsed: the five detail rows are not in the document.
     expect(container.querySelector('[data-details]')).toBeNull();
     expect(screen.getByRole('button', { name: L.seeAll })).toHaveAttribute('aria-expanded', 'false');
-    // Text only: no icon in any row, no trust strip.
-    expect(reasons.querySelector('svg, img')).toBeNull();
+    // Design A (1.4.4 build 18): each reason is a card with ONE plain moss line icon; no trust strip.
+    for (const li of within(reasons).getAllByRole('listitem')) {
+      expect(li.querySelectorAll('svg')).toHaveLength(1);
+      expect(li.querySelector('.text-moss')).not.toBeNull();
+      expect(li.querySelector('img')).toBeNull();
+    }
     expect(container.textContent).not.toMatch(/Encrypted|Cifrado|Private by design|Privado por diseño/);
-    // The only images are the decorative 22px logo (light + dark copies), hidden from AT.
+    // The only images are the hero's decorative 64px logo (light + dark copies), hidden from AT.
     const imgs = Array.from(container.querySelectorAll('img'));
     expect(imgs.length).toBe(2);
     for (const img of imgs) {
       expect(img).toHaveAttribute('data-paywall-logo');
       expect(img).toHaveAttribute('alt', '');
-      expect(img).toHaveAttribute('aria-hidden', 'true');
-      expect(img).toHaveAttribute('width', '22');
+      expect(img.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(img).toHaveAttribute('width', '64');
     }
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
@@ -360,7 +369,7 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
       for (const el of [card, cta, terms]) expect(el.textContent).not.toMatch(L.freeWord);
       unmount();
     }
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default' });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false });
   });
 
   it('N6_no_free_button_outside_onboarding_context', () => {
@@ -441,7 +450,7 @@ describe('compact paywall footer', () => {
   it('plan_selection_viewed reports trial_shown when the default plan shows a trial', () => {
     renderAt({ paywallContext: 'onboarding' });
     expect(Analytics.planSelectionViewed).toHaveBeenCalledTimes(1);
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: true, defaultPlan: 'annual', variant: 'default' });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: true, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false });
   });
 });
 
@@ -498,6 +507,10 @@ const SHARED: Array<[string, string]> = [
   ['headlineOnboardingAppointment', 'headlineOnboardingAppointment'],
   ['eyebrow', 'eyebrow'],
   ['onboarding.continueFreeSub', 'freePlanSub'],
+  // 1.4.4 build 18 design A ("Your circle").
+  ['headlineNamed', 'headlineNamed'],
+  ['plans.saveTag', 'saveTag'],
+  ['plans.perMonthEquivalent', 'perMonthEquivalent'],
 ];
 
 describe('compact paywall copy, every locale', () => {

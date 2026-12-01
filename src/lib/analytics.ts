@@ -874,14 +874,17 @@ export const Analytics = {
    */
   planSelectionViewed: (
     paywallContext: PaywallContext = DEFAULT_PAYWALL_CONTEXT,
-    details: { trialShown?: boolean; defaultPlan?: PlanKey; variant?: string } = {}
+    details: { trialShown?: boolean; defaultPlan?: PlanKey; variant?: string; hasMemberAvatars?: boolean } = {}
   ) =>
     capture('plan_selection_viewed', {
       paywall_context: paywallContext,
       ...variantProps(paywallContext, details.variant),
-      layout: 'compact',
+      // 1.4.4 build 18 design A ("Your circle"): was 'compact'. Splits the funnel before / after the redesign.
+      layout: 'your_circle',
       trial_shown: details.trialShown === true,
       default_plan: pickEnum(details.defaultPlan, PLAN_KEYS, 'annual'),
+      // The hero drew the circle's real members (a boolean; never who they are).
+      has_member_avatars: details.hasMemberAvatars === true,
     }),
 
   /** The user switched the selected plan (only on an actual change). */

@@ -407,5 +407,8 @@
       "title": "Círculos",
       "body": "Cambia de círculo o mira todos tus círculos."
     }
+  },
+  "boot": {
+    "tagline": "Cuidando juntos"
   }
 }

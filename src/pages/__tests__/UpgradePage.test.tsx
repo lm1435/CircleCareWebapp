@@ -5,6 +5,11 @@ import type { ReactElement } from 'react';
 import i18n from '@/i18n';
 import { ToastProvider } from '@/components/ui';
 
+// The "Your circle" hero's data (1.4.4 build 18): no circle here, so the logo alone and the context's own
+// headline. UpgradePage.yourCircle.test.tsx owns the hero and the named headline.
+vi.mock('@/hooks/usePaywallCircle', () => ({
+  usePaywallCircle: () => ({ recipientName: null, avatars: [], more: 0 }),
+}));
 vi.mock('@/hooks/useWebBilling', () => ({
   useWebPlans: vi.fn(),
   usePurchasePlan: vi.fn(),
@@ -177,24 +182,27 @@ describe('UpgradePage', () => {
     expect(i18n.t('upgrade:onboarding.continueFreeSub')).not.toMatch(/two caregivers|2 caregivers/);
   });
 
-  // The "nothing due today" hero pill is gone (spec §6): the card's line 2 and
-  // the terms line under the button say it, with the length and the price.
-  it('has no trial hero pill; the trial is stated on the card and in the terms line', () => {
+  // The "nothing due today" hero pill is gone (spec §6). Design A (1.4.4 build 18) also drops the price
+  // line's billing sentence: the buy button and the terms line under it state the trial, with the
+  // length and the price.
+  it('has no trial hero pill; the trial is stated by the button and in the terms line', () => {
     renderPage();
     expect(screen.queryByText(/nothing due today/)).toBeNull();
-    expect(screen.getByTestId('plan-price-card')).toHaveTextContent('1 week free, then billed yearly');
+    expect(screen.getByTestId('plan-price-card')).not.toHaveTextContent(/billed yearly|free/i);
+    expect(screen.getByRole('button', { name: 'Start 1-week free trial' })).toBeInTheDocument();
     expect(screen.getByTestId('upgrade-terms')).toHaveTextContent(
       '1 week free, then $59.99 per year. Renews every year until you cancel in your account settings.'
     );
   });
 
-  // Design pass 1.4.4: the terms and "Prefer the app?" are long paragraphs: left-aligned (P7);
-  // the price uses tabular figures so a swap between plans does not shift the digits (P8).
-  it('P7: the terms line and the "Prefer the app?" block are left-aligned', () => {
+  // Design A (1.4.4 build 18): the renewal line under the button is centred, per the mock; "Prefer the app?"
+  // stays a left-aligned paragraph (P7). The price uses tabular figures so a swap between plans does
+  // not shift the digits (P8).
+  it('P7: the renewal line is centred and the "Prefer the app?" block is left-aligned', () => {
     renderPage();
     const terms = screen.getByTestId('upgrade-terms');
-    expect(terms).toHaveClass('text-left');
-    expect(terms).not.toHaveClass('text-center');
+    expect(terms).toHaveClass('text-center');
+    expect(terms).not.toHaveClass('text-left');
     const prefer = screen.getByText(/Prefer the app\?/);
     const block = prefer.closest('div') as HTMLElement;
     expect(block).toHaveClass('text-left');
@@ -248,11 +256,13 @@ describe('UpgradePage', () => {
     expect(within(screen.getByTestId('plan-price-card')).getByText('USD')).toBeInTheDocument();
   });
 
-  it('POSITIVE: the toggle is two pressed-state buttons, Annual first with its savings', () => {
+  // Design A (1.4.4 build 18): the savings moved out of the toggle onto the price line.
+  it('POSITIVE: the toggle is two pressed-state buttons, Annual first, with no savings badge in it', () => {
     renderPage();
     const group = screen.getByRole('group', { name: 'Choose a plan' });
     const [annual, monthly] = within(group).getAllByRole('button');
-    expect(annual).toHaveTextContent(/^Annual28% off$/);
+    expect(annual).toHaveTextContent(/^Annual$/);
+    expect(within(group).queryByText(/%/)).toBeNull();
     expect(monthly).toHaveTextContent(/^Monthly$/);
     expect(annual).toHaveAttribute('aria-pressed', 'true');
     expect(monthly).toHaveAttribute('aria-pressed', 'false');
@@ -266,11 +276,13 @@ describe('UpgradePage', () => {
     expect(eyebrow.className).toContain('text-ink-3');
   });
 
-  it('shows the data-driven annual savings and per-month equivalent', () => {
+  it('shows the data-driven annual savings tag and per-month equivalent on the price line', () => {
     renderPage();
-    // 59.99 vs 6.99×12 (83.88) → ~28% off; 59.99/12 → $5.00/mo
-    expect(screen.getByText('28% off')).toBeInTheDocument();
-    expect(screen.getByText('$5.00/mo billed annually')).toBeInTheDocument();
+    // 59.99 vs 6.99×12 (83.88) → Save 28%; 59.99/12 → $5.00/mo
+    const line = screen.getByTestId('plan-price-card');
+    expect(within(line).getByTestId('plan-save-tag')).toHaveTextContent(/^Save 28%$/);
+    expect(within(line).getByTestId('plan-per-month')).toHaveTextContent('· $5.00/mo');
+    expect(screen.queryByText(/% off/)).toBeNull();
   });
 
   it('selects annual by default, with one shared CTA', () => {

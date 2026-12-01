@@ -13,6 +13,11 @@ import { ToastProvider } from '@/components/ui';
  * store-review banner for the tab session (lib/reviewMoments.ts).
  */
 
+// The "Your circle" hero's data (1.4.4 build 18): no circle here, so the logo alone and the context's own
+// headline. UpgradePage.yourCircle.test.tsx owns the hero and the named headline.
+vi.mock('@/hooks/usePaywallCircle', () => ({
+  usePaywallCircle: () => ({ recipientName: null, avatars: [], more: 0 }),
+}));
 vi.mock('@/hooks/useWebBilling', () => ({
   useWebPlans: vi.fn(),
   usePurchasePlan: vi.fn(),

@@ -8,6 +8,7 @@ import { Analytics } from '@/lib/analytics';
 import { trackCirclesLoaded } from '@/lib/onboardingAnalytics';
 import { reportEmailLinkLanding } from '@/lib/emailLinkLanding';
 import { takeDeferredFirstRun } from '@/lib/onboardingPaywall';
+import { forgetViewedCircle } from '@/lib/lastViewedCircle';
 import { useAuth } from '@/hooks/useAuth';
 import { inviteeWelcomePath, peekPendingInviteeWelcome } from '@/lib/inviteeWelcome';
 import { Button, Card, Text } from '@/components/ui';
@@ -60,6 +61,10 @@ export default function CirclePickerPage(): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: circles, isPending, isError, refetch } = useCircles();
+  // Back on the circles list: no circle is "open" for the paywall's hero (mobile clears lastCircle here too).
+  useEffect(() => {
+    forgetViewedCircle();
+  }, []);
   const [showCreate, setShowCreate] = useState(
     () => (location.state as PickerLocationState | null)?.openCreate === true
   );
