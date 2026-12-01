@@ -255,7 +255,8 @@ const TRANS_KEY = /i18nKey=\s*(['"])([^'"\n]+)\1/g;
  * `i18n/format` placeNames.
  */
 // 62 -> 60 (2026-11-11): the legacy add-form layout and its `addEvent.types.${type}` / `addEvent.durations.${mins}` labels were deleted.
-const EXPECTED_DYNAMIC_KEY_CALL_SITES = 60;
+// 60 -> 64 (2026-11-30): the note form and note detail build `moods.${mood}` / `categories.${category}` from the two fixed enums (CARE_NOTE_MOODS / CARE_NOTE_CATEGORIES), as the composer and row they replace did; the same enums, four more call sites.
+const EXPECTED_DYNAMIC_KEY_CALL_SITES = 64;
 
 /**
  * Comments are stripped before scanning — a `t(key)` inside a JSDoc block is

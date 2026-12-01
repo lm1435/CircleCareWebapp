@@ -479,16 +479,16 @@ test('2. the same writes through the app UI succeed and persist (event edit, tas
   const me = await o.api.get('/api/users/me');
   expect(((await me.json()) as { data: { user: { first_name: string } } }).data.user.first_name).toBe(newFirst);
 
-  // (d) care_notes DELETE — through the Notes page row menu.
+  // (d) care_notes DELETE — through the note's detail (Delete), then the confirm.
   await page.goto(`/circles/${o.circleId}/notes`, { waitUntil: 'domcontentloaded' });
-  const rowActions = /^Actions for note by /;
+  // The card opens the note's detail; Delete is there (far left), then the confirm.
   const row = page
     .locator('li')
     .filter({ hasText: new RegExp(escapeRe(noteBody)) })
-    .filter({ has: page.getByRole('button', { name: rowActions }) })
+    .filter({ has: page.getByTestId('note-card-open') })
     .last();
-  await row.getByRole('button', { name: rowActions }).click({ timeout: 20_000 });
-  await page.getByRole('menu').getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await row.getByTestId('note-card-open').click({ timeout: 20_000 });
+  await page.getByTestId('note-detail-actions').getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('dialog').or(page.getByRole('alertdialog')).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(() => dbCount(`select 1 from care_notes where id = ${c(noteId)}`), { timeout: 15_000 }).toBe(0);
   const notes = await o.api.get(`/api/circles/${o.circleId}/care-notes`);
@@ -661,13 +661,13 @@ const SURFACES: Surface[] = [
       return page.getByRole('button', { name: 'Post', exact: true });
     },
     async kept({ page, label }) {
-      await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveValue(label);
+      await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue(label);
     },
     rows: ({ o, label }) => `select 1 from care_notes where circle_id = ${c(o.circleId)} and body = ${sqlStr(label)}`,
     before: 0,
     after: 1,
     async succeeded({ page }) {
-      await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveCount(0, { timeout: 20_000 }); // folded back into its button after the post
+      await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveCount(0, { timeout: 20_000 }); // folded back into its button after the post
     },
   },
   {
@@ -960,7 +960,7 @@ test('4. rotation: with sha256 and sha256_next both present, a backend with EITH
     try {
       await page.getByRole('button', { name: 'Post', exact: true }).click();
       await expect.poll(() => via.answered[0], { timeout: 20_000 }).toBe(201);
-      await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveCount(0, { timeout: 20_000 }); // folded back into its button after the post
+      await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveCount(0, { timeout: 20_000 }); // folded back into its button after the post
       expect(noteCount(o, label)).toBe(1);
     } finally {
       await via.dispose();

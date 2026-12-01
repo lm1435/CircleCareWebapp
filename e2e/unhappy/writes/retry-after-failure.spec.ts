@@ -126,10 +126,10 @@ const SURFACES: Surface[] = [
       return page.getByRole('button', { name: 'Post', exact: true });
     },
     async inputKept({ page, label }) {
-      await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveValue(label);
+      await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue(label);
     },
     async succeeded({ page, label }) {
-      await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveCount(0, { timeout: 20_000 }); // folded back into its button after the post
+      await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveCount(0, { timeout: 20_000 }); // folded back into its button after the post
       await expect(page.locator('li').filter({ hasText: label }).first()).toBeVisible({ timeout: 20_000 });
     },
     rows: (ctx) => `select 1 from care_notes where circle_id = ${c(ctx)} and body = ${sqlStr(ctx.label)}`,
@@ -435,7 +435,7 @@ for (const surface of SURFACES) {
         if (surface.inline) {
           const inlineError = errorToast(page, surface.toast);
           expect(await inlineError.evaluate((el) => !!el.closest('[data-toast-region]')), 'shown inline, not as a toast').toBe(false);
-          expect(await inlineError.evaluate((el) => !!el.closest('form')), 'inside the surface form').toBe(true);
+          expect(await inlineError.evaluate((el) => !!el.closest('form, [role="dialog"]')), 'inside the surface form (or the form dialog)').toBe(true);
           await expect(page.locator('[data-toast-region] > [data-toast]'), 'no toast raised').toHaveCount(0);
           await save.click({ timeout: 2_000 });
           await expect(inlineError, 'the retry clears the inline error').toHaveCount(0);

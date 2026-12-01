@@ -14,17 +14,18 @@ test('the counter is hidden below 1,800, appears at 1,800+, and reads max of max
 }) => {
   await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
   const field = await openNoteComposer(page);
-  const counter = page.getByTestId('care-note-counter');
+  const counter = page.getByTestId('note-form-counter');
 
   // N: below the threshold nothing is rendered and the field has no description.
   await field.fill('a'.repeat(1799));
   await expect(counter).toHaveCount(0);
-  await expect(field).not.toHaveAttribute('aria-describedby', /.+/);
+  // Only the hint ("Shared with everyone in the circle") describes the field below the threshold.
+  await expect(field).toHaveAttribute('aria-describedby', 'note-form-body-hint');
 
   // P: at 1,800 it appears, under the field, tied to it, and stays inside the phone viewport.
   await field.fill('a'.repeat(1850));
   await expect(counter).toHaveText('1,850 of 2,000');
-  await expect(field).toHaveAttribute('aria-describedby', 'care-note-counter');
+  await expect(field).toHaveAttribute('aria-describedby', 'note-form-body-hint note-form-counter');
   const box = (await counter.boundingBox())!;
   const fieldBox = (await field.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height - 1);
@@ -37,10 +38,10 @@ test('the counter is hidden below 1,800, appears at 1,800+, and reads max of max
   // P: at the limit it reads 2,000 of 2,000 and the polite live region carries the one announcement.
   await field.fill('a'.repeat(2000));
   await expect(counter).toHaveText('2,000 of 2,000');
-  await expect(page.getByTestId('care-note-limit-announcement')).toHaveText(
+  await expect(page.getByTestId('note-form-limit-announcement')).toHaveText(
     'Note is at the 2,000 character limit'
   );
-  await expect(page.getByTestId('care-note-limit-announcement')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.getByTestId('note-form-limit-announcement')).toHaveAttribute('aria-live', 'polite');
 
   // N: the field itself refuses a 2,001st character, so the counter can never say 2,001.
   await field.press('End');
@@ -48,6 +49,6 @@ test('the counter is hidden below 1,800, appears at 1,800+, and reads max of max
   await expect(counter).toHaveText('2,000 of 2,000');
   await expect(field).toHaveValue('a'.repeat(2000));
 
-  // The sticky Post row is still on screen with the counter showing.
+  // The dialog's pinned footer keeps Post on screen with the counter showing.
   await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeInViewport();
 });

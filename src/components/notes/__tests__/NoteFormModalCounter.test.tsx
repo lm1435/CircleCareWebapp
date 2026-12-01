@@ -9,37 +9,39 @@ vi.mock('@/lib/analytics', async (orig) => {
 });
 
 import { Analytics } from '@/lib/analytics';
-import { NoteComposer, EMPTY_NOTE_DRAFT, type NoteDraft } from '../NoteComposer';
+import { NoteFormModal } from '../NoteFormModal';
+import { EMPTY_NOTE_DRAFT, type NoteDraft } from '../noteDraft';
 
 const limitEvent = Analytics.noteLengthLimitReached as unknown as ReturnType<typeof vi.fn>;
 
-function Harness({ onCancel }: { onCancel?: () => void }): ReactElement {
-  const [draft, setDraft] = useState<NoteDraft>(EMPTY_NOTE_DRAFT);
+function Harness({ mode = 'new', initial = EMPTY_NOTE_DRAFT }: { mode?: 'new' | 'edit'; initial?: NoteDraft }): ReactElement {
+  const [draft, setDraft] = useState<NoteDraft>(initial);
   return (
-    <NoteComposer
-      idPrefix="note"
+    <NoteFormModal
+      mode={mode}
       draft={draft}
+      baseline={EMPTY_NOTE_DRAFT}
       onChange={setDraft}
       onSubmit={() => {}}
-      submitLabel="Post"
-      onCancel={onCancel}
+      onClose={() => {}}
+      formatDay={(d) => d}
     />
   );
 }
 
-const box = () => screen.getByRole('textbox') as HTMLTextAreaElement;
+const box = () => screen.getByRole('textbox', { name: 'How was the day?' }) as HTMLTextAreaElement;
 const type = (value: string) => fireEvent.change(box(), { target: { value } });
-const counter = () => screen.queryByTestId('note-counter');
-const announcement = () => screen.getByTestId('note-limit-announcement');
+const counter = () => screen.queryByTestId('note-form-counter');
+const announcement = () => screen.getByTestId('note-form-limit-announcement');
 
-describe('NoteComposer character counter', () => {
+describe('NoteFormModal character counter', () => {
   beforeEach(() => limitEvent.mockClear());
 
   it('P: at 1,800 characters the counter appears with the right text, tied to the field', () => {
     render(<Harness />);
     type('a'.repeat(1850));
     expect(counter()).toHaveTextContent('1,850 of 2,000');
-    expect(box()).toHaveAttribute('aria-describedby', 'note-counter');
+    expect(box()).toHaveAttribute('aria-describedby', 'note-form-body-hint note-form-counter');
     expect(counter()).not.toHaveAttribute('aria-live');
   });
 
@@ -71,8 +73,8 @@ describe('NoteComposer character counter', () => {
     expect(limitEvent).toHaveBeenCalledWith({ surface: 'create' });
   });
 
-  it('P: the edit composer (has Cancel) reports the edit surface', () => {
-    render(<Harness onCancel={() => {}} />);
+  it('P: the edit form reports the edit surface', () => {
+    render(<Harness mode="edit" />);
     type('a'.repeat(2000));
     expect(limitEvent).toHaveBeenCalledWith({ surface: 'edit' });
   });
@@ -81,7 +83,8 @@ describe('NoteComposer character counter', () => {
     render(<Harness />);
     type('a'.repeat(1799));
     expect(counter()).toBeNull();
-    expect(box()).not.toHaveAttribute('aria-describedby');
+    // Only the hint ("Shared with everyone...") describes the field below the threshold.
+    expect(box()).toHaveAttribute('aria-describedby', 'note-form-body-hint');
     expect(limitEvent).not.toHaveBeenCalled();
   });
 
@@ -119,5 +122,20 @@ describe('NoteComposer character counter', () => {
     // 899 emoji-units would be below the threshold: 1,799 units shows nothing
     type('😀'.repeat(449) + 'a'.repeat(901));
     expect(counter()).toBeNull();
+  });
+
+  it('N: opening ALREADY at the limit (restored draft / long edit) fires no event and announces nothing', () => {
+    render(<Harness initial={{ ...EMPTY_NOTE_DRAFT, body: 'a'.repeat(2000) }} />);
+    expect(counter()).toHaveTextContent('2,000 of 2,000');
+    expect(limitEvent).not.toHaveBeenCalled();
+    expect(announcement()).toHaveTextContent('');
+  });
+
+  it('P: but emptying the box and reaching the limit again by typing does fire it, once', () => {
+    render(<Harness initial={{ ...EMPTY_NOTE_DRAFT, body: 'a'.repeat(2000) }} />);
+    type('');
+    type('a'.repeat(2000));
+    expect(limitEvent).toHaveBeenCalledTimes(1);
+    expect(announcement()).toHaveTextContent('Note is at the 2,000 character limit');
   });
 });

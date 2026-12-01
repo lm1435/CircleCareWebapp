@@ -30,6 +30,21 @@ export function clearDraftRequestId(scope: string, id?: string): void {
   held.delete(scope);
 }
 
+/** The id held for `scope` and the content it is keyed to (null when none). Read-only. */
+export function peekDraftRequestId(scope: string): { fingerprint: string; id: string } | null {
+  const current = held.get(scope);
+  return current ? { fingerprint: current.fingerprint, id: current.id } : null;
+}
+
+/**
+ * Put back an id that was held when the draft was saved (a draft restored after a forced sign-out, which
+ * clears the in-memory map): a re-post of the same content after a lost response then still reuses the id,
+ * and the server answers `replayed: true` instead of writing a duplicate. Never overwrites a newer id.
+ */
+export function adoptDraftRequestId(scope: string, fingerprint: string, id: string): void {
+  if (!held.has(scope)) held.set(scope, { fingerprint, id });
+}
+
 export function clearAllDraftRequestIds(): void {
   held.clear();
 }

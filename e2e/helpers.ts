@@ -305,16 +305,49 @@ export async function refuseZoneSync(target: Page | BrowserContext): Promise<voi
   );
 }
 
+/** The New note / Edit note form's body field (the dialog's textarea, "How was the day?"). */
+export function noteField(page: Page): Locator {
+  return page.getByRole('textbox', { name: /^How was the day\?/ });
+}
+
 /**
- * The Notes composer starts COLLAPSED into an "Add a note" button (owner 2026-11-07). Open it when it is
- * folded (it is already open when the page arrived from the New menu or restored a draft) and return the
- * textarea.
+ * The note form is a dialog (owner 2026-11-30), opened from the entry line under the Notes title ("How was the
+ * day?" with a pencil). Open it when it is closed (it is already open when the page arrived from the New menu or
+ * restored a draft) and return the textarea. The Date / Mood / Category controls are in the folded
+ * "What kind of day?" row: open them with `openNoteDetails`.
  */
 export async function openNoteComposer(page: Page): Promise<Locator> {
-  const field = page.getByRole('textbox', { name: /^Add a note/ });
-  const trigger = page.getByTestId('note-composer-expand');
-  await expect(trigger.or(field)).toBeVisible({ timeout: 20_000 });
-  if (await trigger.isVisible()) await trigger.click();
+  const field = noteField(page);
+  const trigger = page.getByTestId('note-entry-line');
+  // Both are on screen when the form opened by itself (a restored draft): the field wins.
+  await expect(field.or(trigger).first()).toBeVisible({ timeout: 20_000 });
+  if (!(await field.isVisible()) && (await trigger.isVisible())) await trigger.click();
+  await expect(field).toBeVisible({ timeout: 10_000 });
+  return field;
+}
+
+/** Expand the form's "What kind of day?" row (no-op when it is open already). */
+export async function openNoteDetails(page: Page): Promise<void> {
+  const row = page.getByTestId('note-details-row');
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Press a note's card (the one whose text matches) and return the detail dialog it opens. */
+export async function openNoteDetail(page: Page, text: RegExp | string): Promise<Locator> {
+  const card = page.locator('li').filter({ has: page.getByTestId('note-card-open') }).filter({ hasText: text }).last();
+  await card.getByTestId('note-card-open').click();
+  const detail = page.getByRole('dialog').filter({ has: page.getByTestId('note-detail') });
+  await expect(detail).toBeVisible({ timeout: 10_000 });
+  return detail;
+}
+
+/** From a note's detail: Edit, returning the Edit note form's body field. */
+export async function startNoteEdit(page: Page, text: RegExp | string): Promise<Locator> {
+  const detail = await openNoteDetail(page, text);
+  await detail.getByRole('button', { name: 'Edit', exact: true }).click();
+  const field = noteField(page);
   await expect(field).toBeVisible({ timeout: 10_000 });
   return field;
 }

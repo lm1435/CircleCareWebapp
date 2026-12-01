@@ -12,7 +12,6 @@
     "draftRestored": "Brouillon restauré",
     "discardDraft": "Effacer",
     "discardDraftA11y": "Effacer le brouillon restauré",
-    "label": "Ajouter une note",
     "placeholder": "Comment s’est passée la journée ?",
     "charCount": "{{count}} sur {{max}}",
     "charLimitReached": "La note a atteint la limite de {{max}} caractères",
@@ -48,8 +47,7 @@
     "seenBy3_other": "Vu par {{first}}, {{second}} et {{count}} autres",
     "seenByListLabel": "Vu par",
     "seenByMore_one": "+{{count}} autre",
-    "seenByMore_other": "+{{count}} autres",
-    "actionsFor": "Actions pour la note : {{author}}"
+    "seenByMore_other": "+{{count}} autres"
   },
   "day": {
     "today": "Aujourd’hui",
@@ -84,5 +82,14 @@
     "lastYesterday": "Dernière note hier à {{time}} par {{name}}",
     "lastOn": "Dernière note le {{date}} à {{time}} par {{name}}",
     "none": "Rien d’écrit pour l’instant"
-  }
+  },
+  "newNote": "Nouvelle note",
+  "editNote": "Modifier la note",
+  "bodyPlaceholder": "Repas, humeur, visites, tout ce qui mérite d’être partagé",
+  "detailsLabel": "Quel genre de journée ?",
+  "detailsEmpty": "Ajouter une humeur ou des catégories",
+  "detailsHint": "Affiche la date, l’humeur et les catégories.",
+  "moreActions": "Plus d’actions pour la note de {{name}}, {{time}}",
+  "shellTitle": "Notes du jour",
+  "shellSubtitle": "Partagées avec tout le cercle"
 }

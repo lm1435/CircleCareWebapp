@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
-import { openNoteComposer, checkA11y } from '../helpers';
+import { openNoteComposer, openNoteDetails, checkA11y } from '../helpers';
 
 // 1.2.3 "first session focus", sections E + F — the parts jsdom cannot see.
 //
@@ -316,38 +316,33 @@ test.describe('Save is solid; pressing it with a field missing takes you to that
   });
 });
 
-test.describe('Notes composer: the Post row is a sticky footer', () => {
-  // The composer is taller than what is left of a 360x520 viewport.
+test.describe('New note form: Post is pinned in the dialog footer', () => {
+  // The form with its "What kind of day?" row open is taller than what is left of a 360x520 viewport.
   test.use({ viewport: { width: 360, height: 520 } });
 
-  test('Post stays on screen above the nav pill while the composer is in view', async ({
+  test('Post stays on screen while the form (details open) is taller than the viewport', async ({
     page,
     circleId,
   }) => {
     await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
     const body = await openNoteComposer(page);
-    const footer = page.getByTestId('note-composer-footer').first();
-    const post = footer.getByRole('button', { name: 'Post', exact: true });
+    await openNoteDetails(page);
+    const dialog = page.getByRole('dialog', { name: 'New note' });
+    const post = dialog.getByRole('button', { name: 'Post', exact: true });
     await expect(post).toBeDisabled();
-
-    // Bring the textarea to the top of the viewport: the composer's own end is
-    // now below the fold, which is when the row has to stick.
-    await body.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(post).toBeInViewport({ ratio: 1 });
-    // The page scrolls smoothly; wait for the textarea to settle at the top
-    // before measuring against it.
-    await expect
-      .poll(async () => (await box(body)).y, { message: 'textarea scrolled to the top' })
-      .toBeLessThan(150);
-    const nav = page.getByTestId('floating-nav');
+
+    // The panel fits the viewport (the body scrolls UNDER the footer, never the footer off screen).
+    const panel = await box(dialog);
+    expect(panel.y + panel.height).toBeLessThanOrEqual(520 + 1);
+    // Scroll the end of the details into view: Post is still on screen, and not over the field typed in.
+    await dialog.getByRole('group', { name: 'Categories' }).scrollIntoViewIfNeeded();
+    await expect(post).toBeInViewport({ ratio: 1 });
     const p = await box(post);
-    const n = await box(nav);
-    expect(p.y + p.height, 'Post sits above the floating nav pill').toBeLessThanOrEqual(n.y);
-    // And it is not covering the field being typed in.
     const b = await box(body);
     expect(p.y).toBeGreaterThanOrEqual(b.y);
 
-    await body.fill('Sticky footer check');
+    await body.fill('Pinned footer check');
     await expect(post).toBeEnabled();
     await body.fill('');
   });

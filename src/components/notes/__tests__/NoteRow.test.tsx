@@ -1,10 +1,8 @@
-import { useState, type ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@/i18n';
 import { NoteRow } from '../NoteRow';
 import type { CareNote } from '@/api/careNotes';
-import type { NoteDraft } from '../NoteComposer';
 
 // WA2 — the entry timestamp must route through the VIEWER's resolved
 // 12h/24h clock (resolveHourCycle), not the runtime's default locale. Pin
@@ -32,34 +30,22 @@ function makeNote(overrides: Partial<CareNote> = {}): CareNote {
   };
 }
 
-const noop = () => {};
-
 interface RenderRowOverrides {
   timezone?: string;
-  canEditOwn?: boolean;
-  canDelete?: boolean;
-  editing?: boolean;
-  onStartEdit?: () => void;
-  onCancelEdit?: () => void;
-  onSaveEdit?: (draft: NoteDraft) => void;
-  onDelete?: () => void;
-  savePending?: boolean;
+  hasActions?: boolean;
+  onOpen?: (from: 'card' | 'ellipsis') => void;
 }
 
 function renderRow(note: CareNote, overrides: RenderRowOverrides = {}) {
   return render(
-    <NoteRow
-      note={note}
-      timezone={overrides.timezone ?? 'America/New_York'}
-      canEditOwn={overrides.canEditOwn ?? false}
-      canDelete={overrides.canDelete ?? false}
-      editing={overrides.editing ?? false}
-      onStartEdit={overrides.onStartEdit ?? noop}
-      onCancelEdit={overrides.onCancelEdit ?? noop}
-      onSaveEdit={overrides.onSaveEdit ?? noop}
-      onDelete={overrides.onDelete ?? noop}
-      savePending={overrides.savePending ?? false}
-    />
+    <ul>
+      <NoteRow
+        note={note}
+        timezone={overrides.timezone ?? 'America/New_York'}
+        hasActions={overrides.hasActions ?? false}
+        onOpen={overrides.onOpen ?? (() => {})}
+      />
+    </ul>
   );
 }
 
@@ -105,90 +91,74 @@ describe('NoteRow', () => {
     expect(screen.getByText('Ate a good breakfast.')).toBeInTheDocument();
   });
 
-  // Wave 3, Task 16 review fix — actions live behind a MoreMenu now
-  // (ellipsis trigger, named "Actions for note by <author>" — not the
-  // generic "More", so multiple notes on a page each get a disambiguated
-  // trigger name); assert it appears only for the affordances the caller
-  // actually grants, and that it carries the right menu items.
-  //
-  // makeNote()'s default author is Sam Rivera, hence this fixed label.
-  const MENU_TRIGGER_NAME = 'Actions for note by Sam Rivera';
-
-  describe('actions — canEditOwn / canDelete gate the MoreMenu', () => {
+  // OPENING (owner 2026-11-30): no pencil, no trash, no menu. The card's author / time line is a stretched
+  // button (the whole card is its hit area) and the "..." opens the same detail; the "..." exists only when
+  // the viewer has an action. Edit and Delete live in the detail (NoteDetailModal).
+  describe('opening the detail', () => {
     beforeEach(() => {
       mockUseHourCycle.mockReturnValue('12h');
     });
 
-    it('renders no MoreMenu when neither canEditOwn nor canDelete', () => {
-      renderRow(makeNote(), { canEditOwn: false, canDelete: false });
-      expect(screen.queryByRole('button', { name: MENU_TRIGGER_NAME })).not.toBeInTheDocument();
-    });
-
-    it('offers only Edit when canEditOwn and not canDelete', async () => {
+    it('P: the card control opens the detail from "card"', async () => {
+      const onOpen = vi.fn();
       const user = userEvent.setup();
-      renderRow(makeNote(), { canEditOwn: true, canDelete: false });
-
-      await user.click(screen.getByRole('button', { name: MENU_TRIGGER_NAME }));
-      expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument();
+      renderRow(makeNote(), { onOpen });
+      await user.click(screen.getByTestId('note-card-open'));
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenCalledWith('card');
     });
 
-    it('offers only Delete when canDelete and not canEditOwn (circle-owner-on-others-note shape)', async () => {
+    it('P: the card control is named by the author and time, described by the note', () => {
+      renderRow(makeNote());
+      const open = screen.getByRole('button', { name: 'Sam Rivera, 4:30 PM' });
+      expect(open).toHaveAccessibleDescription('Ate a good breakfast.');
+      // Stretched over the card: the hit area is the whole card, not the name.
+      expect(open.className).toContain('after:inset-0');
+    });
+
+    it('P: with an action the "..." opens the detail from "ellipsis", named per note and time', async () => {
+      const onOpen = vi.fn();
       const user = userEvent.setup();
-      renderRow(makeNote(), { canEditOwn: false, canDelete: true });
-
-      await user.click(screen.getByRole('button', { name: MENU_TRIGGER_NAME }));
-      expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
-      expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
+      renderRow(makeNote(), { hasActions: true, onOpen });
+      const more = screen.getByRole('button', {
+        name: 'More actions for the note by Sam Rivera, 4:30 PM',
+      });
+      await user.click(more);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenCalledWith('ellipsis');
     });
 
-    it('offers both Edit and Delete, and fires the right callback for each', async () => {
-      const onStartEdit = vi.fn();
-      const onDelete = vi.fn();
+    it('N: no action for the viewer: no "..." (the card still opens the detail)', () => {
+      renderRow(makeNote(), { hasActions: false });
+      expect(screen.queryByTestId('note-card-more')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /More actions/ })).not.toBeInTheDocument();
+      expect(screen.getByTestId('note-card-open')).toBeInTheDocument();
+    });
+
+    it('N: no pencil, trash, Edit or Delete control on the card, and no menu', () => {
+      renderRow(makeNote(), { hasActions: true });
+      expect(screen.queryByRole('button', { name: /^(Edit|Delete)$/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
+    });
+
+    it('N: the "..." press does not also fire the card open (one detail, one event)', async () => {
+      const onOpen = vi.fn();
       const user = userEvent.setup();
-      renderRow(makeNote(), { canEditOwn: true, canDelete: true, onStartEdit, onDelete });
-
-      await user.click(screen.getByRole('button', { name: MENU_TRIGGER_NAME }));
-      await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
-      expect(onStartEdit).toHaveBeenCalledTimes(1);
-      expect(onDelete).not.toHaveBeenCalled();
-
-      await user.click(screen.getByRole('button', { name: MENU_TRIGGER_NAME }));
-      await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-      expect(onDelete).toHaveBeenCalledTimes(1);
+      renderRow(makeNote(), { hasActions: true, onOpen });
+      await user.click(screen.getByTestId('note-card-more'));
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).not.toHaveBeenCalledWith('card');
     });
 
-    // Regression guard for the review fix: the trigger must be named PER
-    // NOTE (via the author), not the generic default "More" — otherwise two
-    // notes on the same page render two identically-named controls.
-    it('names the trigger per-note via the author, not the generic default', async () => {
-      renderRow(makeNote(), { canEditOwn: true, canDelete: true });
-      expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: MENU_TRIGGER_NAME })).toBeInTheDocument();
+    it('P: the card keeps its "Seen by" line, outside the card button (not in its name)', () => {
+      renderRow(makeNote({ seen_by: [{ user_id: 'u1', first_name: 'Maria' }] }));
+      const line = screen.getByText('Seen by Maria');
+      // Not inside the card's own button: reachable and announced separately.
+      expect(line.closest('button')).toBeNull();
+      expect(screen.getByTestId('note-card-open')).not.toContainElement(line);
+      expect(line.closest('button')).toBeNull();
     });
-  });
-
-  // `editing=true` swaps the whole row for the NoteComposer (mirrors the
-  // create composer, seeded from the note's own body/mood/categories).
-  it('swaps to the NoteComposer when editing is true', () => {
-    renderRow(
-      makeNote({ body: 'Original text', mood: 'okay', categories: ['meal'] }),
-      { editing: true }
-    );
-
-    // The composer's own field, id-prefixed for this note (`note-edit-<id>`).
-    const field = screen.getByLabelText(/^Add a note/) as HTMLTextAreaElement;
-    expect(field.value).toBe('Original text');
-    expect(field.id).toBe('note-edit-note-1-body');
-
-    // Save/Cancel — the edit-mode footer, not the create composer's Post.
-    expect(screen.getByRole('button', { name: 'Save note' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
-
-    // The static row's own content (author/body paragraph, MoreMenu) is gone —
-    // this is the ONE editing surface, not an overlay on top of the row.
-    expect(screen.queryByText('Ate a good breakfast.')).not.toBeInTheDocument();
   });
 
   // Mood/category display pills render as the shared `Badge` primitive in
@@ -208,58 +178,6 @@ describe('NoteRow', () => {
   it('renders no pill row when there is no mood and no categories', () => {
     renderRow(makeNote({ mood: null, categories: [] }));
     expect(screen.queryByText('Great day')).not.toBeInTheDocument();
-  });
-
-  // WCAG 2.4.3 (focus order) — a STATEFUL harness, since NoteRow is
-  // controlled: real Edit/Cancel navigation requires the parent (here, the
-  // harness, standing in for NotesPage) to actually flip `editing`.
-  function EditableHarness({ note }: { note: CareNote }): ReactElement {
-    const [editing, setEditing] = useState(false);
-    return (
-      <NoteRow
-        note={note}
-        timezone="America/New_York"
-        canEditOwn
-        canDelete
-        editing={editing}
-        onStartEdit={() => setEditing(true)}
-        onCancelEdit={() => setEditing(false)}
-        onSaveEdit={() => setEditing(false)}
-        onDelete={noop}
-        savePending={false}
-      />
-    );
-  }
-
-  describe('focus order (WCAG 2.4.3)', () => {
-    beforeEach(() => {
-      mockUseHourCycle.mockReturnValue('12h');
-    });
-
-    it('moves focus into the textarea when Edit is chosen from the MoreMenu', async () => {
-      const user = userEvent.setup();
-      render(<EditableHarness note={makeNote()} />);
-
-      await user.click(screen.getByRole('button', { name: MENU_TRIGGER_NAME }));
-      await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
-
-      const textarea = screen.getByLabelText(/^Add a note/);
-      expect(document.activeElement).toBe(textarea);
-    });
-
-    it('returns focus to the row\'s MoreMenu trigger when Cancel exits edit mode', async () => {
-      const user = userEvent.setup();
-      render(<EditableHarness note={makeNote()} />);
-
-      await user.click(screen.getByRole('button', { name: MENU_TRIGGER_NAME }));
-      await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
-      await user.click(screen.getByRole('button', { name: 'Cancel' }));
-
-      // The static row (and its trigger) is a BRAND NEW DOM node — the whole
-      // branch remounted — so this re-query is the point, not an oversight.
-      const trigger = screen.getByRole('button', { name: MENU_TRIGGER_NAME });
-      expect(document.activeElement).toBe(trigger);
-    });
   });
 
   // "(edited)" only when the note was actually modified after creation.

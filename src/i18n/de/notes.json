@@ -12,7 +12,6 @@
     "draftRestored": "Entwurf wiederhergestellt",
     "discardDraft": "Verwerfen",
     "discardDraftA11y": "Wiederhergestellten Entwurf verwerfen",
-    "label": "Notiz hinzufügen",
     "placeholder": "Wie war der Tag?",
     "charCount": "{{count}} von {{max}}",
     "charLimitReached": "Die Notiz hat das Limit von {{max}} Zeichen erreicht",
@@ -26,9 +25,9 @@
     "saveNote": "Notiz speichern"
   },
   "moods": {
-    "great": "Toller Tag",
+    "great": "Sehr guter Tag",
     "good": "Guter Tag",
-    "okay": "Okay",
+    "okay": "In Ordnung",
     "tough": "Schwerer Tag"
   },
   "categories": {
@@ -48,8 +47,7 @@
     "seenBy3_other": "Gesehen von {{first}}, {{second}} und {{count}} weiteren Personen",
     "seenByListLabel": "Gesehen von",
     "seenByMore_one": "+{{count}} weitere",
-    "seenByMore_other": "+{{count}} weitere",
-    "actionsFor": "Aktionen für die Notiz von {{author}}"
+    "seenByMore_other": "+{{count}} weitere"
   },
   "day": {
     "today": "Heute",
@@ -84,5 +82,14 @@
     "lastYesterday": "Letzte Notiz gestern um {{time}} von {{name}}",
     "lastOn": "Letzte Notiz am {{date}} um {{time}} von {{name}}",
     "none": "Noch nichts geschrieben"
-  }
+  },
+  "newNote": "Neue Notiz",
+  "editNote": "Notiz bearbeiten",
+  "bodyPlaceholder": "Essen, Stimmung, Besuche, alles, was erwähnenswert ist",
+  "detailsLabel": "Was für ein Tag?",
+  "detailsEmpty": "Stimmung oder Kategorien hinzufügen",
+  "detailsHint": "Zeigt Datum, Stimmung und Kategorien.",
+  "moreActions": "Weitere Aktionen für die Notiz von {{name}}, {{time}}",
+  "shellTitle": "Tagesnotizen",
+  "shellSubtitle": "Für alle im Kreis sichtbar"
 }

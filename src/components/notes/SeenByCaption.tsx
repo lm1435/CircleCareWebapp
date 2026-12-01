@@ -86,6 +86,9 @@ export function SeenByCaption({ line, names }: SeenByCaptionProps): ReactElement
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // Capture phase + stop: the caption now lives inside the note's detail dialog, and the same Escape must
+      // fold the list, not also close the dialog under it (the next Escape does that).
+      e.stopPropagation();
       setPinned(false);
       setDismissed(true);
     };
@@ -93,10 +96,10 @@ export function SeenByCaption({ line, names }: SeenByCaptionProps): ReactElement
       if (rootRef.current && e.target instanceof Node && rootRef.current.contains(e.target)) return;
       closeAll();
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPointerDown);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [open, closeAll]);

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import '@/i18n';
 import i18n from '@/i18n';
-import { NoteRow } from '../NoteRow';
+import { NoteDetailModal } from '../NoteDetailModal';
 import type { CareNote } from '@/api/careNotes';
 
 // "Seen by" caption on the Notes row: reader sentences (1 / 2 / 3+), en + es, and the cases that
@@ -39,28 +39,26 @@ function makeNote(seen_by?: CareNote['seen_by']): CareNote {
 function renderRow(note: CareNote) {
   const noop = () => {};
   return render(
-    <NoteRow
+    <NoteDetailModal
       note={note}
-      timezone="America/New_York"
-      canEditOwn={false}
+      whenLabel="Today, 4:30 PM"
+      authorName="Sam Rivera"
+      canEdit={false}
       canDelete={false}
-      editing={false}
-      onStartEdit={noop}
-      onCancelEdit={noop}
-      onSaveEdit={noop}
+      onClose={noop}
+      onEdit={noop}
       onDelete={noop}
-      savePending={false}
     />
   );
 }
 
-const seenLine = () => document.querySelector('li p:not(.whitespace-pre-wrap)');
+const seenLine = () => document.querySelector('[data-testid="note-detail-seen-by"]');
 
 afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-describe('NoteRow "Seen by": positive', () => {
+describe('NoteDetailModal "Seen by": positive', () => {
   it('P3 en: 1 / 2 / 3 / 4 readers', () => {
     const cases: Array<[CareNote['seen_by'], string]> = [
       [[r('u1', 'Maria')], 'Seen by Maria'],
@@ -116,17 +114,17 @@ describe('NoteRow "Seen by": positive', () => {
     expect(screen.getByText('Seen by Someone')).toBeInTheDocument();
   });
 
-  it('the line is real text in the note content, after the body (reading order)', () => {
+  it('the line is real text in the note detail, after the body (reading order)', () => {
     renderRow(makeNote([r('u1', 'Maria')]));
     const body = screen.getByText('Ate a good breakfast.');
     const line = screen.getByText('Seen by Maria');
     expect(line.getAttribute('aria-hidden')).toBeNull();
     expect(body.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(line.closest('li')).toBe(body.closest('li'));
+    expect(line.closest('[data-testid="note-detail"]')).toBe(body.closest('[data-testid="note-detail"]'));
   });
 });
 
-describe('NoteRow "Seen by": negative', () => {
+describe('NoteDetailModal "Seen by": negative', () => {
   it('N8: absent, empty, or only me and/or the author renders NO element and never "Not seen"', () => {
     const cases: Array<CareNote['seen_by']> = [
       undefined,
@@ -154,7 +152,7 @@ describe('NoteRow "Seen by": negative', () => {
     renderRow(makeNote([r(ME, 'Viola'), r(AUTHOR, 'Sam'), r('u1', 'Maria')]));
     expect(screen.getByText('Seen by Maria')).toBeInTheDocument();
     expect(screen.queryByText(/Viola/)).toBeNull();
-    // "Sam" appears only as the author's header name, never in the Seen by line.
+    // "Sam" appears only as the detail's author subtitle, never in the Seen by line.
     expect(screen.getByText('Seen by Maria').textContent).not.toMatch(/Sam|Viola/);
   });
 

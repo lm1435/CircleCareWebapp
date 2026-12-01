@@ -1,14 +1,6 @@
-import { useEffect, useRef, useState, type ReactElement, type Ref } from 'react';
+import { useId, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge,
-  Card,
-  Icon,
-  MoreMenu,
-  type MoreMenuItem,
-  type MoreMenuTriggerProps,
-} from '@/components/ui';
-import { NoteComposer, type NoteDraft } from './NoteComposer';
+import { Badge, Card, Icon } from '@/components/ui';
 import type { CareNote } from '@/api/careNotes';
 import { useHourCycle } from '@/hooks/useHourCycle';
 import { useAuthStore } from '@/store/authStore';
@@ -18,52 +10,24 @@ import { SeenByCaption } from './SeenByCaption';
 import { formatTimeOfDay } from '@/utils/timezone';
 import type { HourCycle } from '@/utils/hourCycle';
 
-/** Assigns `node` to every ref in `refs` — object refs and callback refs alike. */
-function setRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
-  return (node) => {
-    for (const ref of refs) {
-      if (!ref) continue;
-      if (typeof ref === 'function') ref(node);
-      else (ref as { current: T | null }).current = node;
-    }
-  };
-}
-
-// Daily Care Notes entry row (Wave 3, Task 16 — web twin of mobile's
-// CareNoteRow). Author avatar initial + name, time in the CARE RECIPIENT's
-// timezone, body, and mood/category display pills (`Badge variant="dusk"` —
-// the shared semantic tint; the old inline dusk-tinted `style` prop this
-// replaced is gone, deleted with globals.css's DEPRECATED block in Task 24).
-// Own-note edit + delete live behind a `MoreMenu` (author-only), matching the
-// actions convention every other care row on web now uses. Inline edit reuses
-// NoteComposer with a local draft.
+// Daily Care Notes entry card (web twin of mobile's CareNoteRow). Author avatar initial + name, time in
+// the CARE RECIPIENT's timezone, body, and mood/category display pills (`Badge variant="dusk"`).
 //
-// FOCUS ORDER (WCAG 2.4.3), both directions of the editing<->static swap:
-//   EDIT   → NoteComposer's `autoFocus` moves focus into the body textarea.
-//   SAVE / CANCEL → this row refocuses its OWN MoreMenu trigger (`triggerRef`
-//     below), via `renderTrigger` rather than the generic `label` trigger.
-// Neither relies on MoreMenu's own `close(true)` refocus: `item.onSelect()`
-// (→ `onStartEdit`) and `menu.close(true)` both fire in the same tick, before
-// React commits the re-render that swaps this row into its editing branch —
-// so the OLD trigger button is still mounted when `close(true)` focuses it,
-// and is then unmounted a moment later when editing flips true, dropping
-// focus to `<body>`. Handling both transitions explicitly here sidesteps
-// that timing entirely instead of fighting it.
+// OPENING (owner 2026-11-30, mobile parity; the medication rows' pattern): no pencil, no trash. The card
+// opens the note's detail (NoteDetailModal) from its author / time line, a STRETCHED button whose hit
+// area is the whole card (the name line is the control; the note text is its description). The "..." at
+// the end opens the same detail and is there only when the viewer has an action (edit own, delete own or
+// as circle owner); Edit and Delete live in the detail.
 
 interface NoteRowProps {
   note: CareNote;
-  /** Care recipient IANA timezone — entry times render in it, never device-local. */
+  /** Care recipient IANA timezone: entry times render in it, never device-local. */
   timezone: string;
-  canEditOwn: boolean;
-  canDelete: boolean;
-  editing: boolean;
-  onStartEdit: () => void;
-  onCancelEdit: () => void;
-  onSaveEdit: (draft: NoteDraft) => void;
-  onDelete: () => void;
-  savePending: boolean;
-  /** Recipient-timezone today — the edit Date row's ceiling. */
-  today?: string;
+  /** The viewer can edit (the author) or delete (the author, or the circle owner) this note. */
+  hasActions: boolean;
+  /** A provisional (optimistic) note: not saved yet, so it does not open a detail until the server's copy replaces it. */
+  pending?: boolean;
+  onOpen: (from: 'card' | 'ellipsis') => void;
 }
 
 /**
@@ -103,83 +67,24 @@ export function formatNoteTime(isoString: string, timezone: string, cycle: HourC
   }
 }
 
-export function NoteRow({
-  note,
-  timezone,
-  canEditOwn,
-  canDelete,
-  editing,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  onDelete,
-  savePending,
-  today,
-}: NoteRowProps): ReactElement {
-  const { t } = useTranslation('notes');
+export function NoteRow({ note, timezone, hasActions, pending = false, onOpen }: NoteRowProps): ReactElement {
+  const { t } = useTranslation(['notes', 'shifts']);
   const hourCycle = useHourCycle();
+  const bodyId = useId();
   const viewerId = useAuthStore((s) => s.user?.id);
-  const [draft, setDraft] = useState<NoteDraft>(() => ({
-    body: note.body ?? '',
-    mood: note.mood,
-    categories: note.categories,
-    noteDate: note.note_date,
-  }));
-
-  // The row's own MoreMenu trigger — kept across the editing<->static
-  // branch swap so it can be refocused when editing ENDS (see below). Note
-  // that during `editing`, the branch that renders this button doesn't
-  // mount at all, so the ref is momentarily null; it's set again the instant
-  // the static branch remounts, before effects run.
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  // Tracks the PREVIOUS `editing` value so the refocus effect below fires
-  // only on the true→false transition (Save/Cancel), never on first mount.
-  const wasEditingRef = useRef(editing);
-
-  // Re-seed the draft each time edit mode OPENS — the row stays mounted across
-  // a save + refetch, so the mount-time draft would otherwise go stale on a
-  // second edit of the same note.
-  useEffect(() => {
-    if (editing) {
-      setDraft({
-        body: note.body ?? '',
-        mood: note.mood,
-        categories: note.categories,
-        noteDate: note.note_date,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing]);
-
-  // WCAG 2.4.3 (focus order) fix: choosing "Edit" unmounts the MoreMenu
-  // trigger that had focus, and the trigger's OWN "did you focus the field
-  // you're about to type in" is handled by NoteComposer's `autoFocus` (see
-  // there) — this effect handles the OTHER direction. When editing ends
-  // (Save succeeds, or Cancel), the static branch remounts a BRAND NEW
-  // trigger button (a fresh DOM node), and nothing else would ever move
-  // focus back to it, leaving `<body>` focused. `wasEditingRef` gates this to
-  // fire only on that true→false transition — the trigger doesn't exist yet
-  // on first mount when `editing` starts false, so an unconditional effect
-  // would try to focus a still-null ref every time.
-  useEffect(() => {
-    if (wasEditingRef.current && !editing) {
-      triggerRef.current?.focus();
-    }
-    wasEditingRef.current = editing;
-  }, [editing]);
 
   const authorName = note.author
     ? `${note.author.first_name ?? ''} ${note.author.last_name ?? ''}`.trim() ||
       t('row.formerMember')
     : t('row.formerMember');
-  // Single initial (mobile parity — CareNoteRow's avatarInitial).
+  // Single initial (mobile parity: CareNoteRow's avatarInitial).
   const authorInitial = (note.author?.first_name ?? '?').charAt(0).toUpperCase();
   const timeLabel = formatNoteTime(note.created_at, timezone, hourCycle);
   const wasEdited = note.updated_at !== note.created_at;
   const hasPills = note.mood !== null || note.categories.length > 0;
 
-  // "Seen by": readers other than the viewer and the author. Nothing to show renders NOTHING
-  // (absence is never "Not seen": members on old app builds never register as readers).
+  // "Seen by": readers other than the viewer and the author. Nothing to show renders NOTHING (absence is
+  // never "Not seen": members on old app builds never register as readers).
   const readers = seenByNames(note, viewerId, t('shifts:someone'));
   const seenByLine =
     readers.length === 0
@@ -190,56 +95,11 @@ export function NoteRow({
           ? t('row.seenBy2', { first: readers[0], second: readers[1] })
           : t('row.seenBy3', { first: readers[0], second: readers[1], count: readers.length - 2 });
 
-  if (editing) {
-    return (
-      <Card
-        as="li"
-        padding="sm"
-        className="border-[1.5px] border-line-2"
-        {...{ [SEEN_ROW_ATTR]: note.id }}
-      >
-        <NoteComposer
-          idPrefix={`note-edit-${note.id}`}
-          draft={draft}
-          onChange={setDraft}
-          onSubmit={() => onSaveEdit(draft)}
-          submitLabel={t('composer.saveNote')}
-          submitting={savePending}
-          onCancel={onCancelEdit}
-          cancelLabel={t('composer.cancel')}
-          // See the module's focus-order comment above: the trigger that
-          // opened this (the row's MoreMenu "Edit" item) is gone the instant
-          // this mounts, so this is what carries focus forward instead of
-          // letting it fall to <body>.
-          autoFocus
-          today={today}
-        />
-      </Card>
-    );
-  }
-
-  const menuItems: MoreMenuItem[] = [
-    ...(canEditOwn
-      ? [{ id: 'edit', label: t('row.edit'), icon: 'create-outline' as const, onSelect: onStartEdit }]
-      : []),
-    ...(canDelete
-      ? [
-          {
-            id: 'delete',
-            label: t('row.delete'),
-            icon: 'trash-outline' as const,
-            onSelect: onDelete,
-            danger: true,
-          },
-        ]
-      : []),
-  ];
-
   return (
     <Card
       as="li"
       padding="sm"
-      className="border-[1.5px] border-line-2 flex items-start gap-3"
+      className="relative flex items-start gap-3 border-[1.5px] border-line-2"
       {...{ [SEEN_ROW_ATTR]: note.id }}
     >
       <span
@@ -251,14 +111,31 @@ export function NoteRow({
 
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex flex-wrap items-center gap-1">
-          <span className="text-sm text-ink">{authorName}</span>
-          <span aria-hidden="true" className="h-[3px] w-[3px] rounded-full bg-ink-3" />
-          <span className="text-xs text-ink-3">{timeLabel}</span>
-          {wasEdited && <span className="text-xs text-ink-3">{t('row.edited')}</span>}
+          {/* The card's control: stretched over the whole card (after:inset-0), so its hit area is the card. */}
+          <button
+            type="button"
+            data-testid="note-card-open"
+            data-note-open={note.id}
+            aria-label={`${authorName}, ${timeLabel}${wasEdited ? `, ${t('row.edited')}` : ''}`}
+            aria-describedby={note.body ? bodyId : undefined}
+            aria-disabled={pending || undefined}
+            onClick={() => {
+              if (!pending) onOpen('card');
+            }}
+            className="m-0 inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-moss"
+          >
+            <span className="text-sm text-ink">{authorName}</span>
+            <span aria-hidden="true" className="h-[3px] w-[3px] rounded-full bg-ink-3" />
+            <span className="text-xs text-ink-3">{timeLabel}</span>
+            {wasEdited && <span className="text-xs text-ink-3">{t('row.edited')}</span>}
+          </button>
         </div>
 
         {note.body && (
-          <p className="m-0 whitespace-pre-wrap break-words text-md leading-[22px] text-ink-2">
+          <p
+            id={bodyId}
+            className="m-0 whitespace-pre-wrap break-words text-md leading-[22px] text-ink-2"
+          >
             {note.body}
           </p>
         )}
@@ -278,35 +155,33 @@ export function NoteRow({
           </div>
         )}
 
+        {/* The "Seen by" line stays on the card (owner 2026-11-30). One or two readers: plain muted text, no
+            control of its own: a press on it lands on the card's stretched button and opens the detail
+            (mobile parity). Three or more: the expandable caption (SeenByCaption), a real button ABOVE the
+            stretched card button (relative z-10), so keyboard and screen readers reach it separately
+            from the card's own control, and pressing it never opens the detail. Never part of the card
+            button's name (that is the explicit author / time label). */}
         {seenByLine &&
           (readers.length >= 3 ? (
-            <SeenByCaption line={seenByLine} names={readers} />
+            <div className="relative z-10 mt-2 w-fit max-w-full">
+              <SeenByCaption line={seenByLine} names={readers} />
+            </div>
           ) : (
             <p className="m-0 mt-2 text-xs text-ink-3">{seenByLine}</p>
           ))}
       </div>
 
-      {menuItems.length > 0 && (
-        <MoreMenu
-          items={menuItems}
-          // A custom trigger — visually IDENTICAL to MoreMenu's own default
-          // (same classes, same glyph) — so `triggerRef` can hold onto the
-          // physical button node across the editing<->static remounts (see
-          // the module comment above). `label` is ignored once a custom
-          // trigger is supplied (MoreMenu's own contract), so the accessible
-          // name goes on the button directly instead.
-          renderTrigger={(triggerProps: MoreMenuTriggerProps) => (
-            <button
-              {...triggerProps}
-              ref={setRefs(triggerProps.ref, triggerRef)}
-              type="button"
-              aria-label={t('row.actionsFor', { author: authorName })}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-bg-2"
-            >
-              <Icon name="ellipsis-horizontal" size="row" />
-            </button>
-          )}
-        />
+      {hasActions && !pending && (
+        <button
+          type="button"
+          data-testid="note-card-more"
+          aria-label={t('moreActions', { name: authorName, time: timeLabel })}
+          onClick={() => onOpen('ellipsis')}
+          // Above the stretched card control (relative + z-10), the same 44x44 glyph button the menu used.
+          className="relative z-10 -mr-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-bg-2"
+        >
+          <Icon name="ellipsis-horizontal" size="row" />
+        </button>
       )}
     </Card>
   );

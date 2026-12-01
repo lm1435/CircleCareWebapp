@@ -16,5 +16,7 @@
   "loading": "A carregar notas",
   "moodStrip": {
     "empty": "Nenhum humor registado nesta semana"
-  }
+  },
+  "bodyPlaceholder": "Refeições, humor, visitas, tudo o que vale a pena partilhar",
+  "shellSubtitle": "Partilhadas com todos do círculo"
 }

@@ -181,7 +181,7 @@ test.describe('notes first-class: feed previews + deep links', () => {
     await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
     await (await openNoteComposer(page)).fill(noteBody);
     await page.getByRole('button', { name: 'Post' }).click();
-    await expect(page.getByText(noteBody)).toBeVisible({ timeout: 25_000 });
+    await expect(page.locator('li').getByText(noteBody)).toBeVisible({ timeout: 25_000 }); // the note's card (the open form's box holds the same text while posting)
 
     let noteId: string | undefined;
     try {
@@ -227,7 +227,7 @@ test.describe('notes first-class: feed previews + deep links', () => {
       // delete" could pass vacuously (it was never there to begin with, e.g.
       // if the write silently failed).
       await gotoActivitySettled(page, circleId);
-      await expect(page.getByText(noteBody)).toBeVisible({ timeout: 25_000 });
+      await expect(page.locator('li').getByText(noteBody)).toBeVisible({ timeout: 25_000 }); // the note's card (the open form's box holds the same text while posting)
 
       // --- Delete the note from the calendar ---
       await gotoCalendarSettled(page, circleId);

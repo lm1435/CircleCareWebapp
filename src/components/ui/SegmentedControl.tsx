@@ -1,5 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 
+import type { TipTargetId } from '@/tips/guides';
+import { tipTargetProps } from '@/tips/targets';
+
 export interface SegmentedControlOption {
   value: string;
   label: string;
@@ -17,6 +20,8 @@ export interface SegmentedControlChangeMeta {
 }
 
 export interface SegmentedControlProps {
+  /** Tips: this control IS the highlighted target. The id goes on the visible track (the bordered strip), not a wrapper. */
+  tip?: TipTargetId;
   options: SegmentedControlOption[];
   /** Currently selected option value. */
   value: string;
@@ -139,6 +144,7 @@ export function SegmentedControl({
   className,
   focusOnMount = false,
   compact = true,
+  tip,
 }: SegmentedControlProps): ReactElement {
   const count = options.length;
   // An unknown `value` (a stale tab id, say) must not park the thumb off-screen
@@ -179,6 +185,7 @@ export function SegmentedControl({
       <div
         role="tablist"
         aria-label={label}
+        {...(tip ? tipTargetProps(tip) : {})}
         className={`relative flex bg-cream rounded-[14px] border border-line-2 ${compact ? 'p-0.5' : 'p-1'} ${
           STACK_CONTROL[count] ?? ''
         }`.trim()}

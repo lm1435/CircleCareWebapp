@@ -630,8 +630,9 @@ export default function CalendarPage(): ReactElement {
         {/* "Replay tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
         <TipsReplayButton surface="care" guide="care_nav" />
         {shiftsEntry !== 'hidden' && (
-          <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2" {...tipTargetProps('care_scope')}>
+          <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2">
             <SegmentedControl
+              tip="care_scope"
               label={t('shifts:mode.label')}
               value={shiftsMode ? 'shifts' : 'schedule'}
               onChange={(next) => {

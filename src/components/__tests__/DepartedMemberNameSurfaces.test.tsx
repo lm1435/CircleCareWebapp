@@ -120,18 +120,63 @@ describe('departed member name surfaces', () => {
       author: DEPARTED,
     } as CareNote;
     render(
-      <NoteRow
-        note={note}
-        timezone="America/New_York"
-        canEditOwn={false}
-        canDelete={false}
-        editing={false}
-        onStartEdit={() => {}}
-        onCancelEdit={() => {}}
-        onSaveEdit={() => {}}
-        onDelete={() => {}}
-        savePending={false}
-      />
+      <ul>
+        <NoteRow note={note} timezone="America/New_York" hasActions={false} onOpen={() => {}} />
+      </ul>
+    );
+    expect(screen.getByText('Lisa Departed')).toBeInTheDocument();
+  });
+
+  it('b. EventNotesPanel renders a note with author: null without throwing', () => {
+    notesData = [eventNote(null)];
+    render(
+      <ToastProvider>
+        <EventNotesPanel circleId="circle-1" eventId="event-1" />
+      </ToastProvider>
+    );
+    expect(screen.getByText('Left a message for the nurse.')).toBeInTheDocument();
+  });
+
+  it('c. DocumentRow shows the departed uploader first name', () => {
+    const doc = {
+      id: 'doc-1',
+      circle_id: 'circle-1',
+      uploaded_by: DEPARTED.id,
+      label: 'Insurance Card',
+      category: 'insurance',
+      note: null,
+      file_path: 'circle-documents/circle-1/1.jpg',
+      file_type: 'image/jpeg',
+      file_size: 524288,
+      created_at: '2026-05-02T12:00:00.000Z',
+      updated_at: '2026-05-02T12:00:00.000Z',
+      uploaded_by_user: DEPARTED,
+    } as unknown as CircleDocument;
+    render(
+      <ul>
+        <DocumentRow doc={doc} circleId="circle-1" onPreview={vi.fn()} />
+      </ul>
+    );
+    expect(screen.getByText('512 KB').parentElement).toHaveTextContent('Lisa');
+  });
+
+  it('d. care-notes NoteRow shows the departed author full name', () => {
+    const note = {
+      id: 'note-1',
+      circle_id: 'circle-1',
+      author_id: DEPARTED.id,
+      note_date: '2026-08-10',
+      body: 'Ate a good breakfast.',
+      mood: null,
+      categories: [],
+      created_at: '2026-08-10T20:30:00.000Z',
+      updated_at: '2026-08-10T20:30:00.000Z',
+      author: DEPARTED,
+    } as CareNote;
+    render(
+      <ul>
+        <NoteRow note={note} timezone="America/New_York" hasActions={false} onOpen={() => {}} />
+      </ul>
     );
     expect(screen.getByText('Lisa Departed')).toBeInTheDocument();
   });

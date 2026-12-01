@@ -90,6 +90,14 @@ function noteDraftSource(source: unknown): NoteDraftSource {
   return NOTE_DRAFT_SOURCES.includes(source as NoteDraftSource) ? (source as NoteDraftSource) : 'session';
 }
 
+// The new-note / edit-note screen and the note sheet (owner 2026-11-30, mobile parity). Enums and booleans only.
+export const NOTE_SCREEN_MODES = ['new', 'edit'] as const;
+export const NOTE_SCREEN_FROMS = ['entry_line', 'plus', 'sheet', 'deep_link'] as const;
+export const NOTE_SHEET_FROMS = ['card', 'ellipsis'] as const;
+function oneOf<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
+  return list.includes(value as T) ? (value as T) : fallback;
+}
+
 /**
  * TIPS MEASUREMENT: the events that tell whether tips help (forms opened and abandoned, Today viewed) carry the
  * account's resolved `tips_enabled` (false when the backend does not support tips). The value comes from a getter
@@ -2652,6 +2660,29 @@ export const Analytics = {
       category_count: opts.categoryCount,
       backdated: opts.backdated,
       days_back: opts.daysBack,
+    }),
+  /** The note form opened. `mode` new|edit; `from` entry_line|plus|sheet|deep_link. Enums only. Twin of mobile. */
+  noteScreenOpened: (opts: {
+    mode: (typeof NOTE_SCREEN_MODES)[number];
+    from: (typeof NOTE_SCREEN_FROMS)[number];
+  }) =>
+    capture('note_screen_opened', {
+      mode: oneOf(NOTE_SCREEN_MODES, opts.mode, 'new'),
+      from: oneOf(NOTE_SCREEN_FROMS, opts.from, 'entry_line'),
+    }),
+  /** The "What kind of day?" summary row was expanded or folded. Boolean only. Twin of mobile. */
+  noteDetailsToggled: (opts: { expanded: boolean }) =>
+    capture('note_details_toggled', { expanded: opts.expanded === true }),
+  /** The note detail sheet opened. Enum + booleans only. Twin of mobile. */
+  noteSheetOpened: (opts: {
+    from: (typeof NOTE_SHEET_FROMS)[number];
+    canEdit: boolean;
+    canDelete: boolean;
+  }) =>
+    capture('note_sheet_opened', {
+      from: oneOf(NOTE_SHEET_FROMS, opts.from, 'card'),
+      can_edit: opts.canEdit === true,
+      can_delete: opts.canDelete === true,
     }),
   careNoteDeleted: (circleId: string) => capture('care_note_deleted', { circle_id: circleId }),
   /**

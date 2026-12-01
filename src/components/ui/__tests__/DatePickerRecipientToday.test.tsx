@@ -2,14 +2,15 @@ import { useState, type ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@/i18n';
-import { NoteComposer, EMPTY_NOTE_DRAFT, type NoteDraft } from '@/components/notes/NoteComposer';
+import { NoteFormModal } from '@/components/notes/NoteFormModal';
+import { EMPTY_NOTE_DRAFT, type NoteDraft } from '@/components/notes/noteDraft';
 import { addDaysToIsoDay } from '@/utils/recipientEventDate';
 import { getDateInTimezone, getDeviceTimezone } from '@/utils/timezone';
 
 /**
  * The date picker's "Today" must be the FIELD's today, not the viewer's.
  *
- * A note's date is a RECIPIENT-frame day (NoteComposer's `today` comes from the
+ * A note's date is a RECIPIENT-frame day (NoteFormModal's `today` comes from the
  * server in the recipient's zone). The picker used to compute today from the
  * DEVICE zone, so a Denver viewer of a Sydney recipient at 2026-10-28T03:00Z
  * saw 10-27 ringed and "Today" saved noteDate 2026-10-27 (backdated); in the
@@ -42,21 +43,24 @@ function Harness({
 }): ReactElement {
   const [draft, setDraft] = useState<NoteDraft>(initial);
   return (
-    <NoteComposer
-      idPrefix="note"
+    <NoteFormModal
+      mode="new"
+      onClose={() => {}}
+      formatDay={(d) => d}
       draft={draft}
       onChange={(d) => {
         setDraft(d);
         onDraft(d);
       }}
       onSubmit={() => {}}
-      submitLabel="Post"
       today={today}
     />
   );
 }
 
 async function openPicker(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  // The Date control lives in the expanded "What kind of day?" panel.
+  await user.click(screen.getByTestId('note-details-row'));
   await user.click(screen.getByRole('button', { name: 'Choose a date' }));
   await screen.findByRole('dialog', { name: 'Date picker' });
 }

@@ -494,13 +494,17 @@ export const SURFACES: Surface[] = [
     async open(page, d) {
       await gotoCirclePage(page, d.circleId, 'notes');
       await expect(page.getByText(need(d.careNoteBody, 'a care note')).first()).toBeVisible({ timeout: 20_000 });
-      // The composer starts collapsed into an "Add a note" button (owner 2026-11-07); open it when offered.
-      const trigger = page.getByTestId('note-composer-expand');
-      if ((await trigger.count()) > 0) await trigger.click();
+      // Writing is a dialog opened from the entry line under the title (owner 2026-11-30); open it when
+      // offered (a view-only member has no entry line, so nothing opens).
+      const entryLine = page.getByTestId('note-entry-line');
+      const hadEntryLine = (await entryLine.count()) > 0;
+      const rowActions = page.getByRole('button', { name: /^More actions for the note by / });
+      if (hadEntryLine) await entryLine.click();
       return [
-        { label: 'note composer', locator: page.getByRole('textbox', { name: /^Add a note/ }) },
+        { label: 'note entry line', locator: entryLine },
+        { label: 'note composer', locator: page.getByRole('textbox', { name: /^How was the day\?/ }) },
         { label: 'Post', locator: page.getByRole('button', { name: 'Post', exact: true }), offered: 'visible' },
-        { label: 'note row actions', locator: page.getByRole('button', { name: /^Actions for note by / }) },
+        { label: 'note row actions', locator: rowActions },
       ];
     },
   },

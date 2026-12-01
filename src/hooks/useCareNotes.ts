@@ -22,6 +22,7 @@ import { invalidateCircleAccessFlags } from '@/lib/circleAccessFlags';
 import { failureContext, isPermissionDeniedError, type FailureAction, isUnreportedFailure } from '@/lib/apiErrors';
 import { Analytics } from '@/lib/analytics';
 import { clearDraftRequestId, requestIdForDraft } from '@/lib/noteRequestId';
+import { OPTIMISTIC_NOTE_PREFIX, careNoteRequestScope } from '@/lib/noteOptimistic';
 import { SessionEndedError, sendWithQuietRetry } from '@/lib/writeRetryQueue';
 import { useAuthStore } from '@/store/authStore';
 import { olderPageRange } from '@/lib/noteDate';
@@ -106,6 +107,8 @@ interface DeleteCareNoteVariables {
 interface CreateCareNoteContext {
   /** Snapshot of every careNotes window for rollback on failure. */
   previous: Array<[readonly unknown[], GetCareNotesResponse | undefined]>;
+  /** The provisional row's id, so success can swap the server's note in for it. */
+  optimisticId: string;
 }
 
 function invalidateCareNotes(
@@ -157,7 +160,7 @@ export function useCreateCareNote(): UseMutationResult<
       // ONE request id per submit (1.4.3 item 7): see useCreateNote. The optimistic row stays
       // while a network drop is retried quietly; onError rolls it back only if every attempt fails.
       // Held with the draft (lib/noteRequestId.ts): a re-save of the same content reuses the id.
-      const scope = `care_note:${circleId}:${input.note_date ?? ''}`;
+      const scope = careNoteRequestScope(circleId, input.note_date);
       const clientRequestId = requestIdForDraft(scope, JSON.stringify(input));
       return sendWithQuietRetry(`care_note:${clientRequestId}`, 'care_note', () =>
         createCareNote(circleId, { ...input, client_request_id: clientRequestId })
@@ -176,6 +179,7 @@ export function useCreateCareNote(): UseMutationResult<
 
       const user = useAuthStore.getState().user;
       const nowIso = new Date().toISOString();
+      const optimisticId = `${OPTIMISTIC_NOTE_PREFIX}${nowIso}`;
 
       // Filed under its own day in every cached window that covers it; a stable
       // sort with the new row first keeps it ahead of the rest of its day.
@@ -185,7 +189,7 @@ export function useCreateCareNote(): UseMutationResult<
         if (!old) return old;
         const noteDate = input.note_date ?? old.today;
         const optimistic: CareNote = {
-          id: `optimistic-${nowIso}`,
+          id: optimisticId,
           circle_id: circleId,
           author_id: user?.id ?? '',
           note_date: noteDate,
@@ -211,7 +215,24 @@ export function useCreateCareNote(): UseMutationResult<
         });
       }
 
-      return { previous } satisfies CreateCareNoteContext;
+      return { previous, optimisticId } satisfies CreateCareNoteContext;
+    },
+    // The server's note takes the provisional row's place in EVERY cached window (it carries the real id, so
+    // it can be edited and deleted), before the refetch confirms the rest.
+    onSuccess: (note, variables, context) => {
+      if (!context) return;
+      queryClient.setQueriesData<GetCareNotesResponse>(
+        { queryKey: queryKeys.careNotes(variables.circleId) },
+        (old) =>
+          old && old.notes
+            ? {
+                ...old,
+                notes: old.notes.map((n) =>
+                  n.id === context.optimisticId ? { ...n, ...note, author: note.author ?? n.author } : n
+                ),
+              }
+            : old
+      );
     },
     onError: (error, variables, context) => {
       // The session ended while the write waited: the caches were cleared with it, so there is nothing
@@ -239,7 +260,23 @@ export function useUpdateCareNote(): UseMutationResult<
   return useMutation({
     mutationFn: ({ circleId, noteId, input }: UpdateCareNoteVariables) =>
       updateCareNote(circleId, noteId, input),
-    onSuccess: (_note, variables) => {
+    onSuccess: (note, variables) => {
+      // Write the saved note into EVERY cached window first (inactive older-page windows included), so no
+      // window keeps the old text for the next Edit to seed from; then refetch the rest.
+      queryClient.setQueriesData<GetCareNotesResponse>(
+        { queryKey: queryKeys.careNotes(variables.circleId) },
+        (old) =>
+          old && old.notes
+            ? {
+                ...old,
+                notes: old.notes.map((n) =>
+                  n.id === variables.noteId
+                    ? { ...n, ...note, author: note.author ?? n.author, seen_by: note.seen_by ?? n.seen_by }
+                    : n
+                ),
+              }
+            : old
+      );
       invalidateCareNotes(queryClient, variables.circleId);
     },
     onError: (error, variables) =>
@@ -258,6 +295,13 @@ export function useDeleteCareNote(): UseMutationResult<
     mutationFn: ({ circleId, noteId }: DeleteCareNoteVariables) =>
       deleteCareNote(circleId, noteId),
     onSuccess: (_void, variables) => {
+      // Drop the note from EVERY cached window (inactive older pages too) before the refetch, so no window
+      // shows or seeds an Edit from a note that is gone.
+      queryClient.setQueriesData<GetCareNotesResponse>(
+        { queryKey: queryKeys.careNotes(variables.circleId) },
+        (old) =>
+          old && old.notes ? { ...old, notes: old.notes.filter((n) => n.id !== variables.noteId) } : old
+      );
       invalidateCareNotes(queryClient, variables.circleId);
     },
     onError: (error, variables) =>

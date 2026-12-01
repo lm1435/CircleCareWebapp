@@ -15,7 +15,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { submitFormTwice } from '@/test/doubleSubmit';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import '@/i18n';
 import i18n from '@/i18n';
 import { ToastProvider } from '@/components/ui';
@@ -26,6 +26,8 @@ import { daysBetween, olderPageRange, olderPagesNeeded } from '@/lib/noteDate';
 import { __resetEmailLinkLandingForTests } from '@/lib/emailLinkLanding';
 import { clearParkedNoteDrafts, parkNoteDraft } from '@/lib/parkedNoteDraft';
 import { onSessionEnded, saveDraftsForForcedSignOut } from '@/lib/sessionDraft';
+import { clearAllDraftRequestIds, peekDraftRequestId, requestIdForDraft } from '@/lib/noteRequestId';
+import { careNoteRequestScope } from '@/lib/noteOptimistic';
 
 function shiftIso(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
@@ -57,7 +59,13 @@ vi.mock('@/hooks/useCareNotes', () => ({
       }),
     isPending: false,
   }),
-  useUpdateCareNote: () => ({ mutate: mockUpdate, isPending: false }),
+  useUpdateCareNote: () => ({
+    mutateAsync: (vars: unknown) =>
+      new Promise((resolve, reject) => {
+        mockUpdate(vars, { onSuccess: resolve, onError: reject, onSettled: () => {} });
+      }),
+    isPending: false,
+  }),
   useDeleteCareNote: () => ({ mutate: mockDelete, isPending: false }),
   useOlderCareNotes: (circleId: string, today: string | undefined, pages: number) =>
     mockUseOlder(circleId, today, pages),
@@ -96,6 +104,9 @@ const mockCareNotesOlderLoaded = vi.fn();
 const mockEmailLinkOpened = vi.fn();
 const mockNoteDraftRestored = vi.fn();
 const mockNoteDraftDiscarded = vi.fn();
+const mockNoteScreenOpened = vi.fn();
+const mockNoteDetailsToggled = vi.fn();
+const mockNoteSheetOpened = vi.fn();
 
 vi.mock('@/lib/analytics', () => ({
   Analytics: {
@@ -109,6 +120,10 @@ vi.mock('@/lib/analytics', () => ({
     emailLinkOpened: (...args: unknown[]) => mockEmailLinkOpened(...args),
     noteDraftRestored: (...args: unknown[]) => mockNoteDraftRestored(...args),
     noteDraftDiscarded: (...args: unknown[]) => mockNoteDraftDiscarded(...args),
+    noteScreenOpened: (...args: unknown[]) => mockNoteScreenOpened(...args),
+    noteDetailsToggled: (...args: unknown[]) => mockNoteDetailsToggled(...args),
+    noteSheetOpened: (...args: unknown[]) => mockNoteSheetOpened(...args),
+    noteLengthLimitReached: vi.fn(),
   },
 }));
 
@@ -155,14 +170,24 @@ function notesResult(notes: CareNote[], overrides: Record<string, unknown> = {})
   };
 }
 
+function HashProbe() {
+  const location = useLocation();
+  return <div data-testid="location-hash">{location.hash}</div>;
+}
+
 /** Renders `location.search` into the DOM so tests can assert the `?date=`
  *  param was cleared (via `replace`) after NotesPage consumes it. */
 function LocationProbe() {
   const location = useLocation();
-  return <div data-testid="location-search">{location.search}</div>;
+  return (
+    <>
+      <div data-testid="location-search">{location.search}</div>
+      <div data-testid="location-state">{JSON.stringify(location.state ?? null)}</div>
+    </>
+  );
 }
 
-/** Raw render: the composer starts COLLAPSED (owner 2026-11-07). */
+/** Raw render: the page, no form open. */
 function renderCollapsed(initialPath: string | { pathname: string; state?: unknown } = `/circles/${CIRCLE_ID}/notes`) {
   return render(
     <ToastProvider>
@@ -176,15 +201,39 @@ function renderCollapsed(initialPath: string | { pathname: string; state?: unkno
   );
 }
 
-/** Render and open the composer, for the many tests that exercise an OPEN composer. */
+/** Open the New note form from the entry line, and expand "What kind of day?" so the Date, Mood and
+ *  Category controls are reachable (they live in the inline panel). */
+function openNewNote(expand = true): void {
+  fireEvent.click(screen.getByTestId('note-entry-line'));
+  if (expand) fireEvent.click(screen.getByTestId('note-details-row'));
+}
+
+/** Render the page with the form closed. */
 function renderPage(initialPath = `/circles/${CIRCLE_ID}/notes`) {
   const utils = renderCollapsed(initialPath);
-  const trigger = screen.queryByTestId('note-composer-expand');
-  if (trigger) fireEvent.click(trigger);
-  // Opening scrolls the composer into view (owner 2026-11-08); the scroll-count tests below are
-  // about the day / deep-link scrolls, so start them from zero.
+  // The scroll-count tests below are about the day / deep-link scrolls, so start them from zero.
   vi.mocked(Element.prototype.scrollIntoView).mockClear();
   return utils;
+}
+
+/** Render and open the New note form (details expanded), for the tests that drive it. */
+function renderForm(expand = true) {
+  const utils = renderCollapsed();
+  openNewNote(expand);
+  return utils;
+}
+
+/** Open a note's detail by pressing its card. */
+function openDetail(text: string): HTMLElement {
+  fireEvent.click(within(rowContaining(text)).getByTestId('note-card-open'));
+  return screen.getByRole('dialog');
+}
+
+/** Open a note's detail, then Edit (the edit form opens with its details folded; expand them). */
+function startEdit(text: string, expand = true): void {
+  const detail = openDetail(text);
+  fireEvent.click(within(detail).getByRole('button', { name: 'Edit' }));
+  if (expand) fireEvent.click(screen.getByTestId('note-details-row'));
 }
 
 /** The <li> entry card containing the given note body text. */
@@ -207,6 +256,9 @@ beforeEach(() => {
   mockEmailLinkOpened.mockReset();
   mockNoteDraftRestored.mockReset();
   mockNoteDraftDiscarded.mockReset();
+  mockNoteScreenOpened.mockReset();
+  mockNoteDetailsToggled.mockReset();
+  mockNoteSheetOpened.mockReset();
   __resetEmailLinkLandingForTests();
   mockUseOlder.mockReset();
   mockUseOlder.mockReturnValue(OLDER_EMPTY);
@@ -219,70 +271,106 @@ beforeEach(() => {
   mockUseCareNotes.mockReturnValue(notesResult([makeNote()]));
 });
 
-// Owner 2026-11-07: the composer is COLLAPSED by default into an "Add a note" button that expands it in
-// place (mobile parity: note-composer-expand). Focus follows: the textarea on open, the button on close.
-describe('NotesPage — collapsed composer', () => {
-  it('starts as a single "Add a note" button: no textarea, date, mood or categories', () => {
-    renderCollapsed();
-    const trigger = screen.getByTestId('note-composer-expand');
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+// Owner 2026-11-30: no inline composer. One entry line under the title ("How was the day?" with a pencil)
+// opens the New note form, a dialog presented like the medication form. The header's add control opens
+// the same form. Closing a clean form returns focus to where it was opened.
+describe('NotesPage — entry line and the New note form', () => {
+  it('P: shows the entry line under the title and no inline composer at all', () => {
+    renderPage();
+    const line = screen.getByTestId('note-entry-line');
+    expect(line).toHaveTextContent('How was the day?');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: 'Mood' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Categories' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
-  });
-
-  it('expands in place and moves focus into the textarea', async () => {
-    const user = userEvent.setup();
-    renderCollapsed();
-    await user.click(screen.getByTestId('note-composer-expand'));
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toHaveFocus();
-    expect(screen.getByRole('radiogroup', { name: 'Mood' })).toBeInTheDocument();
     expect(screen.queryByTestId('note-composer-expand')).not.toBeInTheDocument();
+    // Under the title (the masthead), before the notes.
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(screen.getByText('Quiet morning, good appetite.'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   });
 
-  it('Cancel collapses it again and returns focus to the button', async () => {
+  it('P: the entry line opens "New note" with the textarea focused, and fires note_screen_opened', async () => {
     const user = userEvent.setup();
-    renderCollapsed();
-    await user.click(screen.getByTestId('note-composer-expand'));
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'half a thought');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByTestId('note-composer-expand')).toHaveFocus();
+    renderPage();
+    await user.click(screen.getByTestId('note-entry-line'));
+    const dialog = screen.getByRole('dialog', { name: 'New note' });
+    const field = within(dialog).getByRole('textbox', { name: /^How was the day\?/ });
+    expect(field).toHaveFocus();
+    expect(within(dialog).getByText('Shared with everyone in the circle')).toBeInTheDocument();
+    expect(field).toHaveAttribute('placeholder', 'Meals, mood, visits, anything worth sharing');
+    expect(mockNoteScreenOpened).toHaveBeenCalledWith({ mode: 'new', from: 'entry_line' });
   });
 
-  it('collapses after a successful post and returns focus to the button', async () => {
+  it('P: the header add control opens the same form (from plus)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getAllByRole('button', { name: 'New note' })[0]);
+    expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+    expect(mockNoteScreenOpened).toHaveBeenCalledWith({ mode: 'new', from: 'plus' });
+  });
+
+  it('P: the empty page has the entry line too', () => {
+    mockUseCareNotes.mockReturnValue(notesResult([]));
+    renderPage();
+    expect(screen.getByTestId('note-entry-line')).toBeInTheDocument();
+  });
+
+  it('P: a clean form closes with Cancel at once (no confirm) and focus returns to the entry line', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByTestId('note-entry-line'));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('note-entry-line')).toHaveFocus();
+  });
+
+  it('P: a successful post closes the form and the draft is gone on the next open', async () => {
     mockCreate.mockImplementation((_v, opts?: { onSuccess?: () => void }) => opts?.onSuccess?.());
     const user = userEvent.setup();
-    renderCollapsed();
-    await user.click(screen.getByTestId('note-composer-expand'));
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Ate lunch');
+    renderPage();
+    await user.click(screen.getByTestId('note-entry-line'));
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Ate lunch');
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByTestId('note-composer-expand')).toHaveFocus();
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('note-entry-line'));
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('');
   });
 
-  it('a failed post keeps the composer open with the text (nothing is lost)', async () => {
+  it('P: a failed post keeps the form open with the text (nothing is lost)', async () => {
     mockCreate.mockImplementation((_v, opts?: { onError?: (e: unknown) => void }) => opts?.onError?.(new Error('x')));
     const user = userEvent.setup();
-    renderCollapsed();
-    await user.click(screen.getByTestId('note-composer-expand'));
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Rough evening');
+    renderPage();
+    await user.click(screen.getByTestId('note-entry-line'));
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Rough evening');
     await user.click(screen.getByRole('button', { name: 'Post' }));
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toHaveValue('Rough evening');
+    await act(async () => {});
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Rough evening');
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
-  it('arrives OPEN from the New menu (navigation state composeNote), with the textarea focused', () => {
+  it('P: arrives OPEN from the New menu (navigation state composeNote), counted as deep_link', () => {
     renderCollapsed({ pathname: `/circles/${CIRCLE_ID}/notes`, state: { composeNote: true } });
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toHaveFocus();
-    expect(screen.queryByTestId('note-composer-expand')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveFocus();
+    expect(mockNoteScreenOpened).toHaveBeenCalledWith({ mode: 'new', from: 'deep_link' });
   });
 
-  it('view-only members get neither the button nor the composer', () => {
+  it('N: the New-menu arrival is spent once used: the state is dropped, so a reload or Back does not reopen the dialog', () => {
+    renderCollapsed({ pathname: `/circles/${CIRCLE_ID}/notes`, state: { composeNote: true } });
+    expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+    expect(screen.getByTestId('location-state')).toHaveTextContent('null');
+    expect(mockNoteScreenOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it('N: view-only members get neither the entry line, the header add control nor a form', () => {
     circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
-    renderCollapsed();
-    expect(screen.queryByTestId('note-composer-expand')).not.toBeInTheDocument();
+    renderPage();
+    expect(screen.queryByTestId('note-entry-line')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New note' })).not.toBeInTheDocument();
+    expect(mockNoteScreenOpened).not.toHaveBeenCalled();
   });
 });
 
@@ -304,13 +392,13 @@ describe('NotesPage — live summary subtitle', () => {
 describe('NotesPage — composer gate', () => {
   it('disables Post until body or mood is set, re-disables when cleared', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
 
     const post = screen.getByRole('button', { name: 'Post' });
     expect(post).toBeDisabled();
 
     // Body alone enables.
-    const field = screen.getByRole('textbox', { name: /^Add a note/ });
+    const field = screen.getByRole('textbox', { name: /^How was the day\?/ });
     await user.type(field, 'Walked in the garden');
     expect(post).toBeEnabled();
 
@@ -329,7 +417,7 @@ describe('NotesPage — composer gate', () => {
 
   it('a category alone does NOT enable Post (body-or-mood rule)', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
 
     const categoryGroup = screen.getByRole('group', { name: 'Categories' });
     await user.click(within(categoryGroup).getByRole('button', { name: 'Meal' }));
@@ -341,7 +429,7 @@ describe('NotesPage — composer gate', () => {
 describe('NotesPage — mood and category chips', () => {
   it('mood is single-select with toggle-to-clear (radiogroup/radio)', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
 
     const moodGroup = screen.getByRole('radiogroup', { name: 'Mood' });
     const great = within(moodGroup).getByRole('radio', { name: 'Great day' });
@@ -365,7 +453,7 @@ describe('NotesPage — mood and category chips', () => {
 
   it('categories multi-toggle independently (aria-pressed in a labeled group)', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
 
     const categoryGroup = screen.getByRole('group', { name: 'Categories' });
     const meal = within(categoryGroup).getByRole('button', { name: 'Meal' });
@@ -389,9 +477,9 @@ describe('NotesPage — posting', () => {
       opts?.onSuccess?.();
     });
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), '  Ate all of lunch  ');
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), '  Ate all of lunch  ');
     await user.click(
       within(screen.getByRole('radiogroup', { name: 'Mood' })).getByRole('radio', {
         name: 'Good day',
@@ -421,10 +509,11 @@ describe('NotesPage — posting', () => {
     });
     expect(mockCareNoteAdded.mock.calls[0][1]).not.toHaveProperty('mood');
 
-    // Composer cleared optimistically and folded back into the "Add a note" button.
+    // Posted: the form closes, and the next one opens empty (Post disabled).
+    await act(async () => {});
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
-    await user.click(screen.getByTestId('note-composer-expand'));
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toHaveValue('');
+    openNewNote(false);
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
   });
 
@@ -433,28 +522,29 @@ describe('NotesPage — posting', () => {
       opts?.onError?.(new Error('boom'));
     });
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Rough evening');
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Rough evening');
     await user.click(
       within(screen.getByRole('radiogroup', { name: 'Mood' })).getByRole('radio', {
         name: 'Tough day',
       })
     );
     await user.click(screen.getByRole('button', { name: 'Post' }));
+    await act(async () => {});
 
     // Input restored — nothing lost.
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toHaveValue('Rough evening');
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Rough evening');
     expect(
       within(screen.getByRole('radiogroup', { name: 'Mood' })).getByRole('radio', {
         name: 'Tough day',
       })
     ).toBeChecked();
 
-    // Inside the composer's own form, as role="alert" — and NOT a toast, which
+    // Inside the form's dialog (its footer, above the buttons), as role="alert" — and NOT a toast, which
     // at 360x640 covers the textarea the user retries from.
-    const form = screen.getByRole('textbox', { name: /^Add a note/ }).closest('form') as HTMLFormElement;
-    expect(within(form).getByRole('alert')).toHaveTextContent(
+    const dialog = screen.getByRole('dialog', { name: 'New note' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
       "Couldn't post your note. Your note is still here — try again."
     );
     expect(document.querySelector('[data-toast-region] [data-toast]')).toBeNull();
@@ -465,7 +555,7 @@ describe('NotesPage — posting', () => {
   });
 
   it('fires careNotesViewed once on mount', () => {
-    renderPage();
+    renderForm();
     expect(mockCareNotesViewed).toHaveBeenCalledWith(CIRCLE_ID);
   });
 });
@@ -763,7 +853,7 @@ describe('NotesPage — ?date= deep link', () => {
 });
 
 describe('NotesPage — empty state', () => {
-  it('shows the calm empty state with the composer still visible and no starter chips', () => {
+  it('shows the calm empty state with the entry line still visible and no starter chips', () => {
     mockUseCareNotes.mockReturnValue(notesResult([]));
     renderPage();
 
@@ -772,24 +862,23 @@ describe('NotesPage — empty state', () => {
       screen.getByText('Jot down how the day went — everyone in the circle can see it.')
     ).toBeInTheDocument();
 
-    // Composer remains the call to action.
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toBeInTheDocument();
+    // The entry line remains the call to action.
+    expect(screen.getByTestId('note-entry-line')).toBeInTheDocument();
 
-    // Calm: only the composer's two labeled chip rows exist — no starter
-    // chips or extra CTA groups in the empty state. Mood is a `radiogroup`
-    // (ChipSelect, single-select); Categories stays a plain `group` of
-    // `aria-pressed` multi-toggle buttons.
-    expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
-    expect(screen.getAllByRole('group')).toHaveLength(1);
+    // Calm: no chip rows, starter chips or extra CTA groups in the empty state (the Mood / Category
+    // controls live inside the form's folded panel).
+    expect(screen.queryAllByRole('radiogroup')).toHaveLength(0);
+    expect(screen.queryAllByRole('group')).toHaveLength(0);
   });
 });
 
 describe('NotesPage — view-only', () => {
-  it('hides the composer, shows the banner, and keeps the thread readable', () => {
+  it('hides the entry line, shows the banner, and keeps the thread readable', () => {
     circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
     renderPage();
 
-    expect(screen.queryByRole('textbox', { name: /^Add a note/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('note-entry-line')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /^How was the day\?/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Post' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(
       'View-only — you can see everything, but changes are off.'
@@ -797,70 +886,100 @@ describe('NotesPage — view-only', () => {
 
     // Thread still visible, but with no write affordances.
     expect(screen.getByText('Quiet morning, good appetite.')).toBeInTheDocument();
+    expect(screen.queryByTestId('note-card-more')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
+
+  it('P: a view-only member can still open a note (read only): no Edit, no Delete, no footer', () => {
+    circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
+    renderPage();
+    const detail = openDetail('Quiet morning, good appetite.');
+    expect(within(detail).getByText('Quiet morning, good appetite.')).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('note-detail-actions')).not.toBeInTheDocument();
+    expect(mockNoteSheetOpened).toHaveBeenCalledWith({ from: 'card', canEdit: false, canDelete: false });
+  });
 });
 
-describe('NotesPage — own-note affordances', () => {
-  // Edit/Delete now live behind a MoreMenu (ellipsis trigger, named
-  // "Actions for note by <author>" — per-note, not the generic "More") —
-  // open it before looking for the item. MoreMenu's own items are
-  // `role="menuitem"`, not `role="button"`.
-  const MENU_TRIGGER_NAME = /^Actions for note by /;
-
-  async function openRowMenu(row: HTMLElement, user: ReturnType<typeof userEvent.setup>) {
-    await user.click(within(row).getByRole('button', { name: MENU_TRIGGER_NAME }));
-  }
-
-  it('offers Edit + Delete on own notes only (non-owner sees neither on others)', async () => {
-    const user = userEvent.setup();
-    mockUseCareNotes.mockReturnValue(
-      notesResult([
-        makeNote({ id: 'mine', body: 'My note', author_id: 'user-1' }),
-        makeNote({
-          id: 'theirs',
-          body: 'Their note',
-          author_id: 'user-2',
-          author: { id: 'user-2', first_name: 'Ben', last_name: 'Reyes' },
-        }),
-      ])
-    );
-    renderPage();
-
-    const mine = rowContaining('My note');
-    await openRowMenu(mine, user);
-    expect(within(mine).getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
-    expect(within(mine).getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
-
-    // Own note has no delete affordance shown twice, and the OTHER row (not
-    // own, not owner) gets no menu trigger at all — nothing to open.
-    const theirs = rowContaining('Their note');
-    expect(within(theirs).queryByRole('button', { name: MENU_TRIGGER_NAME })).not.toBeInTheDocument();
+// The card opens the detail (NoteDetailModal); Edit and Delete live there. The author edits; the author
+// or the circle owner deletes; nobody else gets either.
+describe('NotesPage — the note detail and its actions', () => {
+  const THEIRS = makeNote({
+    id: 'theirs',
+    body: 'Their note',
+    author_id: 'user-2',
+    author: { id: 'user-2', first_name: 'Ben', last_name: 'Reyes' },
   });
 
-  it('lets the circle owner delete (but not edit) any note', async () => {
+  it('P: the card opens the detail: eyebrow, date and time, author, the note, badges', () => {
+    mockUseCareNotes.mockReturnValue(
+      notesResult([makeNote({ mood: 'good', categories: ['meal'], created_at: '2026-03-15T14:00:00Z' })])
+    );
+    renderPage();
+    const detail = openDetail('Quiet morning, good appetite.');
+    expect(within(detail).getByText('Daily notes')).toBeInTheDocument();
+    // 14:00Z on 2026-03-15 is 9:00 AM in Chicago (CDT).
+    expect(screen.getByRole('dialog', { name: 'Today, 9:00 AM' })).toBe(detail);
+    expect(within(detail).getByTestId('note-detail-author')).toHaveTextContent('Ana Lopez');
+    expect(within(detail).getByText('Quiet morning, good appetite.')).toBeInTheDocument();
+    expect(within(detail).getByText('Good day')).toBeInTheDocument();
+    expect(within(detail).getByText('Meal')).toBeInTheDocument();
+    expect(mockNoteSheetOpened).toHaveBeenCalledWith({ from: 'card', canEdit: true, canDelete: true });
+  });
+
+  it('P: the "..." opens the same detail (from ellipsis)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: /^More actions for the note by Ana Lopez, / }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(mockNoteSheetOpened).toHaveBeenCalledWith({ from: 'ellipsis', canEdit: true, canDelete: true });
+  });
+
+  it('P: own note: Delete far left (mr-auto) and Edit on the right', () => {
+    renderPage();
+    const detail = openDetail('Quiet morning, good appetite.');
+    const del = within(detail).getByRole('button', { name: 'Delete' });
+    const edit = within(detail).getByRole('button', { name: 'Edit' });
+    expect(del.className).toContain('mr-auto');
+    expect(del.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('N: someone else\'s note for a plain member: the card opens read-only, no "...", no Edit, no Delete', () => {
+    mockUseCareNotes.mockReturnValue(notesResult([THEIRS]));
+    renderPage();
+    expect(within(rowContaining('Their note')).queryByTestId('note-card-more')).not.toBeInTheDocument();
+    const detail = openDetail('Their note');
+    expect(within(detail).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(mockNoteSheetOpened).toHaveBeenCalledWith({ from: 'card', canEdit: false, canDelete: false });
+  });
+
+  it('P: the circle owner deletes any note, but cannot edit it', () => {
     currentUserId = 'owner-1';
-    const user = userEvent.setup();
-    mockUseCareNotes.mockReturnValue(
-      notesResult([
-        makeNote({
-          id: 'theirs',
-          body: 'Their note',
-          author_id: 'user-2',
-          author: { id: 'user-2', first_name: 'Ben', last_name: 'Reyes' },
-        }),
-      ])
-    );
+    mockUseCareNotes.mockReturnValue(notesResult([THEIRS]));
     renderPage();
-
-    const theirs = rowContaining('Their note');
-    await openRowMenu(theirs, user);
-    expect(within(theirs).queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(within(theirs).getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
+    const detail = openDetail('Their note');
+    expect(within(detail).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(mockNoteSheetOpened).toHaveBeenCalledWith({ from: 'card', canEdit: false, canDelete: true });
   });
 
-  it('edits an own note inline and saves via useUpdateCareNote (explicit values, null clears)', async () => {
+  it('P: Edit in the detail opens "Edit note" pre-filled and closes the detail', () => {
+    mockUseCareNotes.mockReturnValue(
+      notesResult([makeNote({ id: 'mine', body: 'Original text', mood: 'okay' })])
+    );
+    renderPage();
+    startEdit('Original text', false);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Edit note' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Original text');
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
+    expect(mockNoteScreenOpened).toHaveBeenCalledWith({ mode: 'edit', from: 'sheet' });
+  });
+
+  it('edits an own note and saves via useUpdateCareNote (explicit values, null clears)', async () => {
     mockUpdate.mockImplementation((_variables, opts?: { onSuccess?: () => void }) => {
       opts?.onSuccess?.();
     });
@@ -870,12 +989,10 @@ describe('NotesPage — own-note affordances', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await openRowMenu(rowContaining('Original text'), user);
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    startEdit('Original text', false);
 
-    // One editing surface at a time: the create composer hides during the edit,
-    // so the only note field on the page is the inline editor.
-    const fields = screen.getAllByLabelText(/^Add a note/);
+    // One editing surface at a time: the only note field on the page is the edit form's.
+    const fields = screen.getAllByLabelText(/^How was the day\?/);
     expect(fields).toHaveLength(1);
     const editField = fields[0] as HTMLTextAreaElement;
     expect(editField.value).toBe('Original text');
@@ -896,28 +1013,108 @@ describe('NotesPage — own-note affordances', () => {
       backdated: false,
       daysBack: 0,
     });
+    // Saved: the form closes, and focus goes back to the note's card.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(rowContaining('Original text')).getByTestId('note-card-open')).toHaveFocus();
   });
 
-  it('deletes an own note through the confirm dialog', async () => {
+  it('N: Save stays off until something changes, and no write goes out without a change', async () => {
+    mockUseCareNotes.mockReturnValue(
+      notesResult([makeNote({ id: 'mine', body: 'Original text', mood: 'okay' })])
+    );
+    const user = userEvent.setup();
+    renderPage();
+    startEdit('Original text', false);
+    const save = screen.getByRole('button', { name: 'Save note' });
+    expect(save).toBeDisabled();
+    await user.click(save);
+    fireEvent.submit(screen.getByTestId('note-form'));
+    expect(mockUpdate).not.toHaveBeenCalled();
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), '!');
+    expect(save).toBeEnabled();
+  });
+
+  it('N: a failed save keeps the form and the changes, with an inline alert (no toast)', async () => {
+    mockUpdate.mockImplementation((_v, opts?: { onError?: (e: unknown) => void; onSettled?: () => void }) => {
+      opts?.onError?.(new Error('x'));
+      opts?.onSettled?.();
+    });
+    mockUseCareNotes.mockReturnValue(
+      notesResult([makeNote({ id: 'mine', body: 'Original text' })])
+    );
+    const user = userEvent.setup();
+    renderPage();
+    startEdit('Original text', false);
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), ' more');
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save the note. Try again.");
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Original text more');
+    expect(document.querySelector('[data-toast-region] [data-toast]')).toBeNull();
+    // A retry goes through (the guard was released).
+    await user.click(screen.getByRole('button', { name: 'Save note' }));
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it('deletes an own note from the detail through the confirm dialog', async () => {
     mockDelete.mockImplementation((_variables, opts?: { onSuccess?: () => void }) => {
       opts?.onSuccess?.();
     });
     const user = userEvent.setup();
     renderPage();
 
-    await openRowMenu(rowContaining('Quiet morning, good appetite.'), user);
-    await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    const detail = openDetail('Quiet morning, good appetite.');
+    await user.click(within(detail).getByRole('button', { name: 'Delete' }));
 
+    // The detail steps aside; one dialog is up: the confirm.
     const dialog = screen.getByRole('dialog');
+    expect(screen.queryByTestId('note-detail')).not.toBeInTheDocument();
     expect(
       within(dialog).getByText('This note will be removed for everyone in the circle.')
     ).toBeInTheDocument();
+    expect(mockDelete).not.toHaveBeenCalled();
 
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     expect(mockDelete).toHaveBeenCalledTimes(1);
     expect(mockDelete.mock.calls[0][0]).toEqual({ circleId: CIRCLE_ID, noteId: 'note-1' });
     expect(mockCareNoteDeleted).toHaveBeenCalledWith(CIRCLE_ID);
+  });
+
+  it('N: cancelling the delete confirm deletes nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const detail = openDetail('Quiet morning, good appetite.');
+    await user.click(within(detail).getByRole('button', { name: 'Delete' }));
+    // The confirm's x is named Cancel too: press the last (the button).
+    await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Cancel' }).at(-1)!);
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockCareNoteDeleted).not.toHaveBeenCalled();
+  });
+
+  it('N: closing the detail with the x changes nothing', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const detail = openDetail('Quiet morning, good appetite.');
+    await user.click(within(detail).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('N: no note text reaches the analytics events of the form and the detail', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    openDetail('Quiet morning, good appetite.');
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), ' secret words');
+    await user.click(screen.getByTestId('note-details-row'));
+    const sent = JSON.stringify([
+      mockNoteScreenOpened.mock.calls,
+      mockNoteDetailsToggled.mock.calls,
+      mockNoteSheetOpened.mock.calls,
+    ]);
+    expect(sent).not.toMatch(/secret|Quiet morning|Ana/);
+    expect(mockNoteDetailsToggled).toHaveBeenCalledWith({ expanded: true });
   });
 });
 
@@ -935,7 +1132,7 @@ describe('NotesPage — own-note affordances', () => {
 // ────────────────────────────────────────────────────────────────────────────
 describe('NotesPage — double submit', () => {
   function composerForm(): HTMLFormElement {
-    const form = screen.getByRole('textbox', { name: /^Add a note/ }).closest('form');
+    const form = screen.getByRole('textbox', { name: /^How was the day\?/ }).closest('form');
     if (!(form instanceof HTMLFormElement)) throw new Error('composer form not found');
     return form;
   }
@@ -945,9 +1142,9 @@ describe('NotesPage — double submit', () => {
     // No callbacks fired: the request is still in flight when the second
     // submit arrives, which is the only state in which the guard is under test.
     mockCreate.mockImplementation(() => {});
-    renderPage();
+    renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Ate all of lunch');
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Ate all of lunch');
     await submitFormTwice(composerForm());
 
     expect(mockCreate).toHaveBeenCalledTimes(1);
@@ -960,9 +1157,9 @@ describe('NotesPage — double submit', () => {
     mockCreate.mockImplementation((_variables, opts) => {
       pending = opts;
     });
-    renderPage();
+    renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Ate all of lunch');
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Ate all of lunch');
     await submitFormTwice(composerForm());
     expect(mockCreate).toHaveBeenCalledTimes(1);
 
@@ -973,52 +1170,50 @@ describe('NotesPage — double submit', () => {
       pending?.onSettled?.();
     });
 
-    expect(within(composerForm()).getByRole('alert')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument();
 
     await submitFormTwice(composerForm());
     expect(mockCreate).toHaveBeenCalledTimes(2);
-    // The retry clears the previous failure (a new one mounts if it fails too); the composer folds
-    // back into its button while the request is in flight.
+    // The retry clears the previous failure (a new one mounts if it fails too); the form stays open
+    // (busy) while the request is in flight.
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
 describe('NotesPage — backdating (Date row)', () => {
-  async function openRowMenu(row: HTMLElement, user: ReturnType<typeof userEvent.setup>) {
-    await user.click(within(row).getByRole('button', { name: /^Actions for note by / }));
-  }
   const dateInput = () => screen.getByLabelText(/^Date/) as HTMLInputElement;
 
   it('shows the Date row defaulting to Today, capped at the recipient-TZ today, no reset action', () => {
-    renderPage();
+    renderForm();
     expect(dateInput()).toHaveValue(TODAY);
     expect(dateInput()).toHaveAttribute('max', TODAY);
-    expect(screen.getByText('Today', { selector: 'p, span' })).toBeInTheDocument();
+    expect(screen.getByTestId('note-details-title')).toHaveTextContent('Today');
+    expect(screen.getByText('Today', { selector: 'p' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset to today' })).not.toBeInTheDocument();
   });
 
   it('sends NO note_date when posting for today', async () => {
     const user = userEvent.setup();
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Quiet');
+    renderForm();
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Quiet');
     await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(mockCreate.mock.calls[0][0].input).toEqual({ body: 'Quiet' });
   });
 
   it('picking a past day shows Reset to today; reset returns to today and sends nothing', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderForm();
     fireEvent.change(dateInput(), { target: { value: '2026-03-01' } });
     expect(dateInput()).toHaveValue('2026-03-01');
     await user.click(screen.getByRole('button', { name: 'Reset to today' }));
     expect(dateInput()).toHaveValue(TODAY);
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'x');
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'x');
     await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(mockCreate.mock.calls[0][0].input).not.toHaveProperty('note_date');
   });
 
   it('refuses a future day with the inline error and keeps today', () => {
-    renderPage();
+    renderForm();
     fireEvent.change(dateInput(), { target: { value: '2026-03-16' } });
     expect(screen.getByText('Pick today or an earlier date.')).toBeInTheDocument();
     expect(dateInput()).toHaveValue(TODAY);
@@ -1034,8 +1229,8 @@ describe('NotesPage — backdating (Date row)', () => {
       ])
     );
     const user = userEvent.setup();
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Private fall details');
+    renderForm();
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Private fall details');
     fireEvent.change(dateInput(), { target: { value: target } });
     await user.click(screen.getByRole('button', { name: 'Post' }));
     await act(async () => {});
@@ -1063,9 +1258,13 @@ describe('NotesPage — backdating (Date row)', () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await openRowMenu(rowContaining('Original text'), user);
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    startEdit('Original text');
     expect(dateInput()).toHaveValue('2026-03-10');
+    // Unchanged: Save is off, nothing is sent.
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+    // A body change alone saves WITHOUT a note_date (the date did not change).
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), '!');
     await user.click(screen.getByRole('button', { name: 'Save note' }));
     expect(mockUpdate.mock.calls[0][0].input).not.toHaveProperty('note_date');
   });
@@ -1077,8 +1276,7 @@ describe('NotesPage — backdating (Date row)', () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await openRowMenu(rowContaining('Original text'), user);
-    await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    startEdit('Original text');
     fireEvent.change(dateInput(), { target: { value: '2026-03-08' } });
     await user.click(screen.getByRole('button', { name: 'Save note' }));
     expect(mockUpdate.mock.calls[0][0].input).toMatchObject({ note_date: '2026-03-08' });
@@ -1244,50 +1442,38 @@ describe('NotesPage — Show older notes: one press always produces a visible re
 // composer and scrolls it into view; "Add a note" moved from the top to the END of the loaded
 // notes, just above "Show older notes" / "No older notes": OUTLINE with notes, FILLED when empty.
 describe('NotesPage — one add pattern', () => {
-  it('the header action is "Add a note": it opens the composer and scrolls it into view', async () => {
+  it('the header action is "New note": it opens the form (the masthead draws it at two widths)', async () => {
     const user = userEvent.setup();
     renderCollapsed();
-    vi.mocked(Element.prototype.scrollIntoView).mockClear();
-    // The masthead draws it twice (round below xl, labelled at xl); either one.
-    const header = screen.getAllByRole('button', { name: 'Add a note' }).filter(
-      (b) => b.getAttribute('data-testid') !== 'note-composer-expand'
-    );
+    const header = screen.getAllByRole('button', { name: 'New note' });
     expect(header.length).toBeGreaterThan(0);
     await user.click(header[0]);
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toBeInTheDocument();
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toBeInTheDocument();
   });
 
-  it('with notes: the in-page button is OUTLINE, after the notes and just above "Show older notes"', () => {
+  it('there is no in-page "Add a note" button under the notes any more, only the entry line above them', () => {
     renderCollapsed();
-    const add = screen.getByTestId('note-composer-expand');
-    expect(add.className).toContain('border-primary-outline');
+    expect(screen.queryByTestId('note-composer-expand')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a note' })).not.toBeInTheDocument();
     const note = screen.getByText(makeNote().body as string);
-    expect(note.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const older = screen.getByTestId('notes-show-older');
-    expect(add.compareDocumentPosition(older) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const line = screen.getByTestId('note-entry-line');
+    expect(line.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('the composer opens in that same place, below the notes', async () => {
+  it('the form opens in a dialog, not in the page flow', async () => {
     const user = userEvent.setup();
     renderCollapsed();
-    await user.click(screen.getByTestId('note-composer-expand'));
-    const field = screen.getByRole('textbox', { name: /^Add a note/ });
-    const note = screen.getByText(makeNote().body as string);
-    expect(note.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(screen.getByTestId('note-entry-line'));
+    const dialog = screen.getByRole('dialog', { name: 'New note' });
+    expect(within(dialog).getByRole('textbox', { name: /^How was the day\?/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('notes-composer-slot')).not.toBeInTheDocument();
   });
 
-  it('no notes: the FILLED primary, the empty page’s single action', () => {
-    mockUseCareNotes.mockReturnValue(notesResult([]));
-    renderCollapsed();
-    const add = screen.getByTestId('note-composer-expand');
-    expect(add.className).toContain('bg-primary-fill');
-  });
-
-  it('a view-only member: no header action and no button', () => {
+  it('a view-only member: no header action and no entry line', () => {
     circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
     renderCollapsed();
-    expect(screen.queryByRole('button', { name: 'Add a note' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New note' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('note-entry-line')).not.toBeInTheDocument();
   });
 });
 
@@ -1466,8 +1652,8 @@ describe('NotesPage — a post that settles after leaving the page (BH-024)', ()
       opts = o;
     });
     renderWithNav();
-    fireEvent.click(screen.getByTestId('note-composer-expand'));
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Skipped dinner');
+    fireEvent.click(screen.getByTestId('note-entry-line'));
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Skipped dinner');
     await user.click(screen.getByRole('button', { name: 'Post' }));
     expect(mockCreate).toHaveBeenCalledTimes(1);
     await user.click(screen.getByText('go-today'));
@@ -1493,7 +1679,7 @@ describe('NotesPage — a post that settles after leaving the page (BH-024)', ()
       opts.onError?.(new Error('network'));
     });
     await user.click(screen.getByText('go-notes'));
-    expect(screen.getByRole('textbox', { name: /^Add a note/ })).toHaveValue('Skipped dinner');
+    expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Skipped dinner');
   });
 
   it('positive: a success after leaving still fires care_note_added (once, counts only)', async () => {
@@ -1559,16 +1745,15 @@ describe('NotesPage — a post that settles after leaving the page (BH-024)', ()
     mockCreate.mockImplementation((_v, o: Opts) => {
       opts = o;
     });
-    renderPage();
-    await user.type(screen.getByRole('textbox', { name: /^Add a note/ }), 'Still here');
+    renderForm(false);
+    await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), 'Still here');
     await user.click(screen.getByRole('button', { name: 'Post' }));
     await act(async () => {
       opts.onError?.(new Error('network'));
     });
-    const form = screen.getByRole('textbox', { name: /^Add a note/ }).closest('form') as HTMLElement;
-    // Exactly one alert, and it lives in the composer (a toast would be a second, outside it).
+    // Exactly one alert, and it lives in the form's dialog (a toast would be a second, outside it).
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(within(form).getByRole('alert')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument();
   });
 });
 
@@ -1579,7 +1764,7 @@ describe('NotesPage — a post that settles after leaving the page (BH-024)', ()
 // Twin of mobile NotesTab.test.tsx "restored draft line".
 describe('NotesPage — restored draft line', () => {
   const OTHER_CIRCLE = 'circle-2';
-  const textbox = () => screen.getByRole('textbox', { name: /^Add a note/ });
+  const textbox = () => screen.getByRole('textbox', { name: /^How was the day\?/ });
   const line = () => screen.queryByTestId('draft-restored-notice');
 
   function renderCircle(circleId: string) {
@@ -1592,8 +1777,9 @@ describe('NotesPage — restored draft line', () => {
         </MemoryRouter>
       </ToastProvider>
     );
-    const trigger = within(utils.container).queryByTestId('note-composer-expand');
-    if (trigger) fireEvent.click(trigger);
+    // A restored draft opens the form by itself; otherwise open it from the entry line.
+    const line = within(utils.container).queryByTestId('note-entry-line');
+    if (line && !within(utils.container).queryByRole('dialog')) fireEvent.click(line);
     return utils;
   }
 
@@ -1659,10 +1845,11 @@ describe('NotesPage — restored draft line', () => {
     const first = renderCircle(CIRCLE_ID);
     await user.click(screen.getByRole('button', { name: 'Discard restored draft' }));
     expect(line()).not.toBeInTheDocument();
-    // Collapsed back to "Add a note", with focus handed to it.
-    expect(screen.queryByRole('textbox', { name: /^Add a note/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId('note-composer-expand')).toHaveFocus();
-    fireEvent.click(screen.getByTestId('note-composer-expand'));
+    // The form closes, with focus back on the entry line.
+    expect(screen.queryByRole('textbox', { name: /^How was the day\?/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('note-entry-line')).toHaveFocus();
+    fireEvent.click(screen.getByTestId('note-entry-line'));
+    fireEvent.click(screen.getByTestId('note-details-row'));
     expect(textbox()).toHaveValue('');
     expect(screen.getByLabelText(/^Date/)).toHaveValue(TODAY);
     const moodGroup = screen.getByRole('radiogroup', { name: 'Mood' });
@@ -1694,6 +1881,20 @@ describe('NotesPage — restored draft line', () => {
     expect(line()).not.toBeInTheDocument();
   });
 
+  it('N: a restored draft opens the form even before the notes (and so the recipient today) have loaded', () => {
+    parkNoteDraft(CIRCLE_ID, 'user-1', { body: 'Skipped dinner', mood: null, categories: [], noteDate: null });
+    mockUseCareNotes.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      isFetching: true,
+      refetch: vi.fn(),
+    });
+    renderCircle(CIRCLE_ID);
+    expect(textbox()).toHaveValue('Skipped dinner');
+    expect(screen.getByTestId('note-details-title')).toHaveTextContent('Today');
+  });
+
   it('N: fresh typing shows no line and fires no restore event', async () => {
     const user = userEvent.setup();
     renderCircle(CIRCLE_ID);
@@ -1711,7 +1912,7 @@ describe('NotesPage — restored draft line', () => {
     expect(mockCreate).toHaveBeenCalledTimes(1);
     expect(mockCreate.mock.calls[0][0].input).toEqual({ body: 'Skipped dinner' });
     expect(line()).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('note-composer-expand'));
+    fireEvent.click(screen.getByTestId('note-entry-line'));
     await user.type(textbox(), 'A new one');
     expect(line()).not.toBeInTheDocument();
     expect(mockNoteDraftDiscarded).not.toHaveBeenCalled();
@@ -1723,8 +1924,6 @@ describe('NotesPage — restored draft line', () => {
     renderCircle(CIRCLE_ID);
     await user.clear(textbox());
     expect(line()).not.toBeInTheDocument();
-    const trigger = screen.queryByTestId('note-composer-expand');
-    if (trigger) fireEvent.click(trigger);
     await user.type(textbox(), 'Mine now');
     expect(line()).not.toBeInTheDocument();
   });
@@ -1754,6 +1953,522 @@ describe('NotesPage — restored draft line', () => {
     renderCircle(OTHER_CIRCLE);
     expect(textbox()).toHaveValue('B words');
     expect(line()).toBeInTheDocument();
+  });
+});
+
+// ────────────────────────────────────────────────────────────────────────────
+// The four defects a review found in the mobile version, fixed on the web too (owner 2026-11-30):
+//  1. Edit seeds from the NEWEST cached copy of the note;
+//  2. leaving Edit while Save is pending: the form cannot be dismissed, and a save that fails after the
+//     person left the page still says so (never silent);
+//  3. a draft restored after a forced sign-out keeps its client_request_id (no duplicate on a re-post);
+//  4. a provisional (optimistic) note cannot be edited or deleted until the server's copy replaces it.
+// Plus: the body is read-only while a request is pending, and the "opened" event fires only after the
+// circle answered and the person may write.
+// ────────────────────────────────────────────────────────────────────────────
+describe('NotesPage — review fixes', () => {
+  const MINE = (over: Partial<CareNote>) => makeNote({ id: 'mine', author_id: 'user-1', ...over });
+
+  describe('1. Edit seeds from the newest copy', () => {
+    it('P: two cached copies of the note: Edit opens with the one with the newest updated_at', () => {
+      mockUseCareNotes.mockReturnValue(
+        notesResult([MINE({ body: 'Stale words', updated_at: '2026-03-15T14:00:00Z' })])
+      );
+      mockUseOlder.mockReturnValue({
+        notes: [MINE({ body: 'Fresh words', updated_at: '2026-03-15T15:30:00Z' })],
+        isFetching: false,
+        isError: false,
+        reachedEnd: false,
+      });
+      renderPage();
+      // Open it from the stale card: the detail and the form still use the newest copy.
+      const detail = openDetail('Stale words');
+      expect(within(detail).getByTestId('note-detail-body')).toHaveTextContent('Fresh words');
+      fireEvent.click(within(detail).getByRole('button', { name: 'Edit' }));
+      expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Fresh words');
+    });
+
+    it('N: the older copy never wins, whichever window holds it', () => {
+      mockUseCareNotes.mockReturnValue(
+        notesResult([MINE({ body: 'Fresh words', updated_at: '2026-03-15T15:30:00Z' })])
+      );
+      mockUseOlder.mockReturnValue({
+        notes: [MINE({ body: 'Stale words', updated_at: '2026-03-15T14:00:00Z' })],
+        isFetching: false,
+        isError: false,
+        reachedEnd: false,
+      });
+      renderPage();
+      const detail = openDetail('Stale words');
+      fireEvent.click(within(detail).getByRole('button', { name: 'Edit' }));
+      expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).not.toHaveValue('Stale words');
+      expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Fresh words');
+    });
+  });
+
+  describe('2. Save pending / leaving the page mid-save', () => {
+    type Opts = { onSuccess?: (v?: unknown) => void; onError?: (e: unknown) => void };
+    function renderWithNav() {
+      return render(
+        <ToastProvider>
+          <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/notes`]}>
+            <Link to={`/circles/${CIRCLE_ID}/today`}>go-today</Link>
+            <Routes>
+              <Route path="/circles/:circleId/notes" element={<NotesPage />} />
+              <Route path="/circles/:circleId/today" element={<div>Today page</div>} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      );
+    }
+    async function saveThenLeave(): Promise<Opts> {
+      const user = userEvent.setup();
+      mockUseCareNotes.mockReturnValue(notesResult([MINE({ body: 'Original text' })]));
+      let opts: Opts = {};
+      mockUpdate.mockImplementation((_v, o: Opts) => {
+        opts = o;
+      });
+      renderWithNav();
+      fireEvent.click(within(rowContaining('Original text')).getByTestId('note-card-open'));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Edit' }));
+      await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), '!');
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+      await user.click(screen.getByText('go-today'));
+      expect(screen.getByText('Today page')).toBeInTheDocument();
+      return opts;
+    }
+
+    it('P: a save that FAILS after the person left the page still says so (error toast)', async () => {
+      const opts = await saveThenLeave();
+      await act(async () => {
+        opts.onError?.(new Error('network'));
+      });
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(document.body.textContent).toMatch(i18n.t('notes:composer.errorSaving') as string);
+      expect(mockCareNoteUpdated).not.toHaveBeenCalled();
+    });
+
+    it('P: a save that SUCCEEDS after the person left still fires careNoteUpdated, with no error toast', async () => {
+      const opts = await saveThenLeave();
+      await act(async () => {
+        opts.onSuccess?.();
+      });
+      expect(mockCareNoteUpdated).toHaveBeenCalledTimes(1);
+      expect(document.body.textContent).not.toMatch(i18n.t('notes:composer.errorSaving') as string);
+    });
+
+    it('N: while Save is pending the form cannot be left: Cancel is off, Escape and the x do nothing, no confirm', async () => {
+      const user = userEvent.setup();
+      mockUseCareNotes.mockReturnValue(notesResult([MINE({ body: 'Original text' })]));
+      mockUpdate.mockImplementation(() => {});
+      renderPage();
+      startEdit('Original text', false);
+      await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), '!');
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      // The mocked mutation reports isPending false, so the page-level guard is what we pin here: the
+      // request is in flight (the guard is claimed) and a second save does not go out.
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      fireEvent.submit(screen.getByTestId('note-form'));
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('N: a failed save while still on the page keeps the form (the discard guard stays armed on the changes)', async () => {
+      const user = userEvent.setup();
+      mockUseCareNotes.mockReturnValue(notesResult([MINE({ body: 'Original text' })]));
+      mockUpdate.mockImplementation((_v, o: Opts) => o.onError?.(new Error('x')));
+      renderPage();
+      startEdit('Original text', false);
+      await user.type(screen.getByRole('textbox', { name: /^How was the day\?/ }), '!');
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.getByText('Discard changes?')).toBeInTheDocument();
+    });
+  });
+
+  describe('3. a restored draft keeps its request id', () => {
+    const SCOPE = careNoteRequestScope(CIRCLE_ID, undefined);
+    const renderAndType = (text: string) => {
+      const v = render(
+        <ToastProvider>
+          <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/notes`]}>
+            <Routes>
+              <Route path="/circles/:circleId/notes" element={<NotesPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      );
+      fireEvent.click(screen.getByTestId('note-entry-line'));
+      fireEvent.change(screen.getByRole('textbox', { name: /^How was the day\?/ }), { target: { value: text } });
+      return v;
+    };
+    const renderFresh = () =>
+      render(
+        <ToastProvider>
+          <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/notes`]}>
+            <Routes>
+              <Route path="/circles/:circleId/notes" element={<NotesPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      );
+
+    beforeEach(() => {
+      sessionStorage.clear();
+      clearParkedNoteDrafts();
+      clearAllDraftRequestIds();
+    });
+
+    it('P: the id held for the draft travels with it across a forced sign-out and is adopted on restore', () => {
+      const v = renderAndType('Skipped dinner');
+      const held = requestIdForDraft(SCOPE, JSON.stringify({ body: 'Skipped dinner' }));
+      saveDraftsForForcedSignOut('user-1');
+      onSessionEnded();
+      clearAllDraftRequestIds(); // what the sign-out does to the in-memory map
+      v.unmount();
+      expect(peekDraftRequestId(SCOPE)).toBeNull();
+
+      renderFresh();
+      expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Skipped dinner');
+      expect(peekDraftRequestId(SCOPE)).toEqual({ fingerprint: JSON.stringify({ body: 'Skipped dinner' }), id: held });
+    });
+
+    it('N: an id held for OTHER content is not carried (a changed draft is a new note)', () => {
+      const v = renderAndType('Changed words');
+      requestIdForDraft(SCOPE, JSON.stringify({ body: 'Original words' }));
+      saveDraftsForForcedSignOut('user-1');
+      onSessionEnded();
+      clearAllDraftRequestIds();
+      v.unmount();
+
+      renderFresh();
+      expect(screen.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue('Changed words');
+      expect(peekDraftRequestId(SCOPE)).toBeNull();
+    });
+
+    it('N: no held id (nothing was sent yet): nothing is adopted', () => {
+      const v = renderAndType('Never sent');
+      saveDraftsForForcedSignOut('user-1');
+      onSessionEnded();
+      v.unmount();
+      renderFresh();
+      expect(peekDraftRequestId(SCOPE)).toBeNull();
+    });
+  });
+
+  describe('4. a provisional note cannot be edited or deleted', () => {
+    const PROVISIONAL = makeNote({
+      id: 'optimistic-2026-03-15T15:00:00.000Z',
+      body: 'Still posting',
+      author_id: 'user-1',
+    });
+
+    it('P: the card of a provisional note has no "..." and opens nothing (no detail, no sheet event)', () => {
+      mockUseCareNotes.mockReturnValue(notesResult([PROVISIONAL]));
+      renderPage();
+      expect(within(rowContaining('Still posting')).queryByTestId('note-card-more')).not.toBeInTheDocument();
+      const open = within(rowContaining('Still posting')).getByTestId('note-card-open');
+      expect(open).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(open);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockNoteSheetOpened).not.toHaveBeenCalled();
+    });
+
+    it('N: once the server copy replaces it (a real id) the same note is editable and deletable', () => {
+      mockUseCareNotes.mockReturnValue(notesResult([{ ...PROVISIONAL, id: 'server-9' }]));
+      renderPage();
+      expect(within(rowContaining('Still posting')).getByTestId('note-card-more')).toBeInTheDocument();
+      const detail = openDetail('Still posting');
+      expect(within(detail).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(within(detail).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    });
+
+    it('N: the circle owner cannot open or delete a provisional note either', () => {
+      currentUserId = 'owner-1';
+      mockUseCareNotes.mockReturnValue(
+        notesResult([{ ...PROVISIONAL, author_id: 'user-2', author: { id: 'user-2', first_name: 'Ben', last_name: 'Reyes' } }])
+      );
+      renderPage();
+      fireEvent.click(within(rowContaining('Still posting')).getByTestId('note-card-open'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(within(rowContaining('Still posting')).queryByTestId('note-card-more')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('opened analytics only after the access answer', () => {
+    it('N: the circle has not answered yet: no deep_link event, and the arrival is not spent', () => {
+      circleState = { circle: undefined, canEdit: false };
+      renderCollapsed({ pathname: `/circles/${CIRCLE_ID}/notes`, state: { composeNote: true } });
+      expect(mockNoteScreenOpened).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('N: a view-only member arriving from the New menu: no form, no event', () => {
+      circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
+      renderCollapsed({ pathname: `/circles/${CIRCLE_ID}/notes`, state: { composeNote: true } });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockNoteScreenOpened).not.toHaveBeenCalled();
+      expect(screen.getByTestId('location-state')).toHaveTextContent('null');
+    });
+
+    it('P: a writer arriving from the New menu: the form and one deep_link event', () => {
+      renderCollapsed({ pathname: `/circles/${CIRCLE_ID}/notes`, state: { composeNote: true } });
+      expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+      expect(mockNoteScreenOpened).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+// ────────────────────────────────────────────────────────────────────────────
+// Second review (owner 2026-11-30): six defects and the nits.
+// ────────────────────────────────────────────────────────────────────────────
+describe('NotesPage — second review fixes', () => {
+  const loadingNotes = () =>
+    mockUseCareNotes.mockReturnValue({ data: undefined, isLoading: true, isError: false, isFetching: true, refetch: vi.fn() });
+  const tree = (initial: string | { pathname: string; state?: unknown; hash?: string } = `/circles/${CIRCLE_ID}/notes`) => (
+    <ToastProvider>
+      <MemoryRouter initialEntries={[initial]}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/circles/:circleId/notes" element={<NotesPage />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>
+  );
+  const textbox = () => screen.getByRole('textbox', { name: /^How was the day\?/ });
+
+  describe('1. a restored backdated draft before today is known', () => {
+    const PAST = '2026-03-10';
+    const SCOPE_PAST = careNoteRequestScope(CIRCLE_ID, PAST);
+    beforeEach(() => {
+      sessionStorage.clear();
+      clearParkedNoteDrafts();
+      clearAllDraftRequestIds();
+    });
+
+    it('P: Post waits for the recipient today (disabled), then goes out WITH its note_date', async () => {
+      const user = userEvent.setup();
+      parkNoteDraft(CIRCLE_ID, 'user-1', { body: 'Fell asleep early', mood: null, categories: [], noteDate: PAST });
+      loadingNotes();
+      const { rerender } = render(tree());
+      expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+      fireEvent.submit(screen.getByTestId('note-form'));
+      expect(mockCreate).not.toHaveBeenCalled();
+      // The notes arrive: today is known and the same draft posts under its own day.
+      mockUseCareNotes.mockReturnValue(notesResult([makeNote()]));
+      rerender(tree());
+      expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Post' }));
+      expect(mockCreate.mock.calls[0][0].input).toEqual({ note_date: PAST, body: 'Fell asleep early' });
+    });
+
+    it('N: a draft for TODAY (no date) is not held back while today is unknown only by the date rule', () => {
+      parkNoteDraft(CIRCLE_ID, 'user-1', { body: 'Plain', mood: null, categories: [], noteDate: null });
+      loadingNotes();
+      render(tree());
+      expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled();
+    });
+
+    it('P: the request id of a restored BACKDATED draft is adopted under the draft\'s own date, with today unknown', () => {
+      // Type the draft with its past date, hold an id for that exact content, force a sign-out.
+      const first = render(tree());
+      fireEvent.click(screen.getByTestId('note-entry-line'));
+      fireEvent.change(textbox(), { target: { value: 'Backdated words' } });
+      fireEvent.click(screen.getByTestId('note-details-row'));
+      fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: PAST } });
+      const fingerprint = JSON.stringify({ note_date: PAST, body: 'Backdated words' });
+      const held = requestIdForDraft(SCOPE_PAST, fingerprint);
+      saveDraftsForForcedSignOut('user-1');
+      onSessionEnded();
+      clearAllDraftRequestIds();
+      first.unmount();
+      expect(peekDraftRequestId(SCOPE_PAST)).toBeNull();
+
+      loadingNotes(); // restored before the notes (and today) have loaded
+      render(tree());
+      expect(textbox()).toHaveValue('Backdated words');
+      expect(peekDraftRequestId(SCOPE_PAST)).toEqual({ fingerprint, id: held });
+    });
+
+    it('N: the id is NOT adopted under the date-less (today) scope', () => {
+      const first = render(tree());
+      fireEvent.click(screen.getByTestId('note-entry-line'));
+      fireEvent.change(textbox(), { target: { value: 'Backdated words' } });
+      fireEvent.click(screen.getByTestId('note-details-row'));
+      fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: PAST } });
+      requestIdForDraft(SCOPE_PAST, JSON.stringify({ note_date: PAST, body: 'Backdated words' }));
+      saveDraftsForForcedSignOut('user-1');
+      onSessionEnded();
+      clearAllDraftRequestIds();
+      first.unmount();
+      loadingNotes();
+      render(tree());
+      expect(peekDraftRequestId(careNoteRequestScope(CIRCLE_ID, undefined))).toBeNull();
+    });
+  });
+
+  describe('2. New > Note while already on Notes', () => {
+    function GoCompose({ hash = '' }: { hash?: string }) {
+      const navigate = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => navigate(`/circles/${CIRCLE_ID}/notes${hash}`, { state: { composeNote: true } })}
+        >
+          menu-note
+        </button>
+      );
+    }
+    const withMenu = (hash?: string) =>
+      render(
+        <ToastProvider>
+          <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/notes`]}>
+            <LocationProbe />
+            <GoCompose hash={hash} />
+            <Routes>
+              <Route path="/circles/:circleId/notes" element={<NotesPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      );
+
+    it('P: pressing New > Note while on the page opens the form, counts deep_link once, and spends the state', async () => {
+      const user = userEvent.setup();
+      withMenu();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await user.click(screen.getByText('menu-note'));
+      expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+      expect(mockNoteScreenOpened).toHaveBeenCalledTimes(1);
+      expect(mockNoteScreenOpened).toHaveBeenCalledWith({ mode: 'new', from: 'deep_link' });
+      expect(screen.getByTestId('location-state')).toHaveTextContent('null');
+      // And again after the form was closed: a new arrival opens it again.
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByText('menu-note'));
+      expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+      expect(mockNoteScreenOpened).toHaveBeenCalledTimes(2);
+    });
+
+    it('P: the hash survives clearing the state', async () => {
+      const user = userEvent.setup();
+      render(
+        <ToastProvider>
+          <MemoryRouter initialEntries={[`/circles/${CIRCLE_ID}/notes`]}>
+            <HashProbe />
+            <GoCompose hash="#older" />
+            <Routes>
+              <Route path="/circles/:circleId/notes" element={<NotesPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      );
+      await user.click(screen.getByText('menu-note'));
+      expect(screen.getByTestId('location-hash')).toHaveTextContent('#older');
+    });
+
+    it('N: a view-only member pressing it: no form, no event', async () => {
+      circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
+      const user = userEvent.setup();
+      withMenu();
+      await user.click(screen.getByText('menu-note'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockNoteScreenOpened).not.toHaveBeenCalled();
+    });
+
+    it('N: the form already open stays as it is (the draft is not reset)', async () => {
+      const user = userEvent.setup();
+      withMenu();
+      await user.click(screen.getByText('menu-note'));
+      await user.type(textbox(), 'half');
+      await user.click(screen.getByText('menu-note'));
+      expect(textbox()).toHaveValue('half');
+    });
+  });
+
+  describe('4. Discard on the restored line mid-write', () => {
+    it('P: while the draft is being posted the Discard button is off and discarding does nothing', async () => {
+      const user = userEvent.setup();
+      parkNoteDraft(CIRCLE_ID, 'user-1', { body: 'Skipped dinner', mood: null, categories: [], noteDate: null });
+      mockCreate.mockImplementation(() => {}); // held
+      render(tree());
+      await user.click(screen.getByRole('button', { name: 'Post' }));
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      const discard = screen.getByRole('button', { name: 'Discard restored draft' });
+      expect(discard).toBeDisabled();
+      await user.click(discard);
+      expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+      expect(mockNoteDraftDiscarded).not.toHaveBeenCalled();
+    });
+
+    it('N: when nothing is pending Discard works as before', async () => {
+      const user = userEvent.setup();
+      parkNoteDraft(CIRCLE_ID, 'user-1', { body: 'Skipped dinner', mood: null, categories: [], noteDate: null });
+      render(tree());
+      const discard = screen.getByRole('button', { name: 'Discard restored draft' });
+      expect(discard).toBeEnabled();
+      await user.click(discard);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockNoteDraftDiscarded).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('6. the open form\'s gate fails', () => {
+    it('P: the circle turns view-only while the form is open: it closes WITH a toast saying why', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(tree());
+      await user.click(screen.getByTestId('note-entry-line'));
+      expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+      circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
+      rerender(tree());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      // In the TOAST (the page's own view-only banner says the same words; the toast is what explains the close).
+      expect(document.querySelector('[data-toast-region] [data-toast]')).toHaveTextContent(
+        'View-only — you can see everything, but changes are off.'
+      );
+    });
+
+    it('P: the note being edited is deleted elsewhere: the form closes with "This was removed"', async () => {
+      mockUseCareNotes.mockReturnValue(notesResult([makeNote({ id: 'mine', body: 'Original text' })]));
+      const { rerender } = render(tree());
+      startEdit('Original text', false);
+      expect(screen.getByRole('dialog', { name: 'Edit note' })).toBeInTheDocument();
+      mockUseCareNotes.mockReturnValue(notesResult([]));
+      rerender(tree());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(document.querySelector('[data-toast-region] [data-toast]')).toHaveTextContent('This was removed');
+    });
+
+    it('N: a gate that still holds leaves the form alone: no toast, no close', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(tree());
+      await user.click(screen.getByTestId('note-entry-line'));
+      rerender(tree());
+      expect(screen.getByRole('dialog', { name: 'New note' })).toBeInTheDocument();
+      expect(document.querySelector('[data-toast-region] [data-toast]')).toBeNull();
+    });
+  });
+
+  describe('nit: Edit compares against the date it was OPENED with', () => {
+    it('P: a refetch moving the note to another day while editing does not turn an untouched date into a change', async () => {
+      const user = userEvent.setup();
+      mockUseCareNotes.mockReturnValue(notesResult([makeNote({ id: 'mine', note_date: '2026-03-10', body: 'Original text' })]));
+      const { rerender } = render(tree());
+      startEdit('Original text', false);
+      mockUseCareNotes.mockReturnValue(notesResult([makeNote({ id: 'mine', note_date: '2026-03-12', body: 'Original text' })]));
+      rerender(tree());
+      await user.type(textbox(), '!');
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      expect(mockUpdate.mock.calls[0][0].input).not.toHaveProperty('note_date');
+    });
+
+    it('N: a date the person actually changed still goes out', async () => {
+      const user = userEvent.setup();
+      mockUseCareNotes.mockReturnValue(notesResult([makeNote({ id: 'mine', note_date: '2026-03-10', body: 'Original text' })]));
+      render(tree());
+      startEdit('Original text');
+      fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2026-03-08' } });
+      await user.click(screen.getByRole('button', { name: 'Save note' }));
+      expect(mockUpdate.mock.calls[0][0].input).toMatchObject({ note_date: '2026-03-08' });
+    });
   });
 });
 

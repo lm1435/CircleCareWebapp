@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 
 // "Report for the doctor" page (docs/plans/unified-doctor-report.md sections 2, 3, 5; web twin of mobile's screen).
@@ -864,64 +864,30 @@ describe('DoctorReportPage: row states and counts (B2, B3, B8)', () => {
   });
 });
 
-describe('DoctorReportPage: pinned footer', () => {
-  const realMM = window.matchMedia;
-  const realVV = Object.getOwnPropertyDescriptor(window, 'visualViewport');
-  const realOffset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
-  const realInner = window.innerHeight;
-  afterEach(() => {
-    window.matchMedia = realMM;
-    if (realVV) Object.defineProperty(window, 'visualViewport', realVV);
-    else delete (window as unknown as Record<string, unknown>).visualViewport;
-    if (realOffset) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', realOffset);
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: realInner });
-    document.querySelectorAll('[data-test-field]').forEach((n) => n.remove());
-  });
-
-  function stubFooterHeight(footerPx: number, viewportPx: number): void {
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: viewportPx });
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-      configurable: true,
-      get() {
-        return (this as HTMLElement).dataset.testid === 'report-footer' ? footerPx : 0;
-      },
-    });
-  }
-
-  it('P: Create, the status line and the left-out line live in ONE pinned footer after the privacy text; wording and test ids unchanged', async () => {
-    stubFooterHeight(96, 800);
+describe('DoctorReportPage: Create scrolls with the page', () => {
+  it('P: Create, the status line and the left-out line sit in normal flow after the privacy text; test ids unchanged', async () => {
     renderPage();
-    const footer = await screen.findByTestId('report-footer');
-    expect(footer).toHaveAttribute('data-pinned', 'true');
-    expect(footer.className).toContain('sticky');
-    expect(footer.className).toContain('var(--nav-inset,0px)');
-    expect(footer).toContainElement(screen.getByTestId('report-create'));
-    expect(footer).toContainElement(screen.getByTestId('report-status'));
-    expect(footer).toContainElement(screen.getByTestId('report-left-out'));
-    expect(screen.getByRole('button', { name: 'Create report' })).toBeEnabled();
-    // The privacy text comes BEFORE the footer in the page, so it can never sit behind it.
+    const create = await screen.findByTestId('report-create');
     const privacy = screen.getByTestId('report-privacy');
-    expect(privacy.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(footer).not.toContainElement(privacy);
+    expect(privacy.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(privacy.compareDocumentPosition(screen.getByTestId('report-status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('report-status').compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('report-left-out')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create report' })).toBeEnabled();
   });
 
-  it('P: the "nothing to print" reason stays above the footer and still describes the disabled button', async () => {
-    stubFooterHeight(96, 800);
+  it('P: the "nothing to print" reason still describes the disabled button', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId('doctor-report-page');
     await user.click(sw('About Margaret'));
     await user.click(sw('Current medications'));
-    const nothing = screen.getByTestId('report-nothing');
-    const footer = screen.getByTestId('report-footer');
-    expect(footer).not.toContainElement(nothing);
-    expect(nothing.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('report-nothing')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create report' })).toHaveAttribute('aria-describedby', 'report-nothing');
     expect(screen.getByRole('button', { name: 'Create report' })).toBeDisabled();
   });
 
-  it('P: busy state is unchanged inside the footer (status line text, aria-busy, aria-disabled)', async () => {
-    stubFooterHeight(96, 800);
+  it('P: busy state is unchanged (status line text, aria-busy, aria-disabled)', async () => {
     mockIsCreating = true;
     renderPage();
     expect(await screen.findByTestId('report-status')).toHaveTextContent('Generating PDF...');
@@ -930,67 +896,13 @@ describe('DoctorReportPage: pinned footer', () => {
     expect(create).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('N: at very large text (footer over a third of the viewport) it is not pinned: it scrolls with the content', async () => {
-    stubFooterHeight(400, 800);
+  it('N: no sticky or pinned footer exists, and no ancestor of Create is sticky', async () => {
     renderPage();
-    const footer = await screen.findByTestId('report-footer');
-    expect(footer).toHaveAttribute('data-pinned', 'false');
-    expect(footer.className).not.toContain('sticky');
-    // Same button, same place in the order.
-    expect(footer).toContainElement(screen.getByTestId('report-create'));
-  });
-
-  it('N: the floating nav counts toward the third: a footer that fits alone but not with the pill is not pinned', async () => {
-    stubFooterHeight(180, 800); // 180 < 266 alone
-    const nav = document.createElement('nav');
-    nav.setAttribute('data-testid', 'floating-nav');
-    nav.setAttribute('data-test-field', '');
-    nav.getBoundingClientRect = () => ({ top: 700, bottom: 780 }) as DOMRect; // pill + inset = 100px
-    document.body.appendChild(nav);
-    renderPage();
-    expect((await screen.findByTestId('report-footer')).getAttribute('data-pinned')).toBe('false'); // 180 + 100 > 266
-  });
-
-  it('P/N: keyboard up on a touch viewport hides the pinned footer; desktop does not', async () => {
-    stubFooterHeight(96, 800);
-    const vv = Object.assign(new EventTarget(), { height: 800, width: 390 });
-    Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv });
-    const touch = (on: boolean): void => {
-      window.matchMedia = ((q: string) => ({
-        matches: on && /pointer: coarse|hover: none/.test(q),
-        media: q,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        addListener: () => {},
-        removeListener: () => {},
-      })) as unknown as typeof window.matchMedia;
-    };
-    touch(true);
-    renderPage();
-    const footer = await screen.findByTestId('report-footer');
-    const input = document.createElement('input');
-    input.setAttribute('data-test-field', '');
-    document.body.appendChild(input);
-    act(() => input.focus());
-    act(() => {
-      vv.height = 480;
-      vv.dispatchEvent(new Event('resize'));
-    });
-    expect(footer).toHaveAttribute('inert');
-    expect(footer).toHaveAttribute('aria-hidden', 'true');
-    act(() => input.blur());
-    act(() => {
-      vv.height = 800;
-      vv.dispatchEvent(new Event('resize'));
-    });
-    expect(footer).not.toHaveAttribute('inert');
-    // Desktop: the same focus and shrink hide nothing.
-    touch(false);
-    act(() => input.focus());
-    act(() => {
-      vv.height = 480;
-      vv.dispatchEvent(new Event('resize'));
-    });
-    expect(footer).not.toHaveAttribute('inert');
+    const create = await screen.findByTestId('report-create');
+    expect(screen.queryByTestId('report-footer')).toBeNull();
+    for (let el: HTMLElement | null = create; el; el = el.parentElement) {
+      expect(el.className).not.toMatch(/\bsticky\b|\bfixed\b/);
+      expect(el.hasAttribute('data-pinned')).toBe(false);
+    }
   });
 });

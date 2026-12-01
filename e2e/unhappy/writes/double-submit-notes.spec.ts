@@ -26,8 +26,6 @@ import {
 
 test.use({ persona: 'premiumOwner' });
 
-const ACTIONS = /^Actions for note by /;
-
 async function openNotes(page: Page, circleId: string): Promise<void> {
   await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Notes', exact: true })).toBeVisible({ timeout: 20_000 });
@@ -37,7 +35,7 @@ function noteRow(page: Page, body: string) {
   return page
     .locator('li')
     .filter({ hasText: new RegExp(escapeRe(body)) })
-    .filter({ has: page.getByRole('button', { name: ACTIONS }) })
+    .filter({ has: page.getByTestId('note-card-open') })
     .last();
 }
 
@@ -48,28 +46,16 @@ const deleteCareNotes = (circleId: string, ...bodies: string[]) =>
 
 // WHAT POST CAN GUARANTEE, AND WHAT THIS PROVES.
 //
-// `handlePost` clears the composer the moment it claims the submit
-// (NotesPage.tsx:162, optimistic), so once the first POST is pending an
-// IDENTICAL duplicate can no longer be typed: the only identical-duplicate
-// window is the same-tick burst, which only the synchronous `postGuard` claim
-// can refuse (the burst below).
+// The New note form (owner 2026-11-30) STAYS OPEN while the POST is pending: Post shows its busy state
+// (disabled), Cancel and the x are disabled, and the draft is still in the box, so there is no second
+// identical draft to type. `handlePost` claims a synchronous guard (`postGuard`) before the first await, so
+// a same-tick burst posts ONE note; while the request is held the product posts ONE note at a time:
+// the guard is released in `finally`, and the form ignores submits while `submitting`.
 //
-// While the POST is pending the product posts ONE note at a time: the guard is
-// released in `onSettled` (NotesPage.tsx:159,184), and the composer disables
-// Post and ignores submits while `submitting` (NoteComposer.tsx:82,166). It
-// does NOT drop what the user types meanwhile (`onError` restores the failed
-// draft only into an EMPTY composer, NotesPage.tsx:178-182). So the held phase
-// types a NEW, different body, tries every way to post it (force click,
-// `requestSubmit`), and requires: no second POST while held, the first note
-// posted once, the new draft still in the composer, and it posts (once) only
-// after the first settles.
-//
-// The held-phase refusal is TWO independent layers — the page's
-// `isPending`/`postGuard` and the composer's `submitting` — and either alone
-// refuses every UI path (the only way to reach `handlePost` is the composer's
-// submit handler). Removing ONE layer is therefore not observable here and is
-// out of scope; removing BOTH is (see the report for the mutations).
-test('care note post: a same-tick burst posts one note; while it is pending a NEW draft cannot be posted, is kept, and posts once after', async ({
+// The held-phase refusal is TWO independent layers, the page's `isPending`/`postGuard` and the form's
+// `submitting`, and either alone refuses every UI path (the only way to reach `handlePost` is the form's
+// submit handler). Removing ONE layer is therefore not observable here and is out of scope; removing BOTH is.
+test('care note post: a same-tick burst posts one note; while it is pending the form stays open and busy, nothing posts twice', async ({
   page,
   circleId,
 }) => {
@@ -82,7 +68,8 @@ test('care note post: a same-tick burst posts one note; while it is pending a NE
     await openNotes(page, circleId);
     const composer = await openNoteComposer(page);
     const form = page.locator('form').filter({ has: composer });
-    const post = form.getByRole('button', { name: 'Post', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'New note' });
+    const post = dialog.getByRole('button', { name: 'Post', exact: true });
     await composer.fill(first);
 
     const hold = await holdRequest(page, 'POST', path);
@@ -90,18 +77,19 @@ test('care note post: a same-tick burst posts one note; while it is pending a NE
     try {
       await burstClick(post);
       await hold.waitForHeld(1);
-      await expect(composer, 'the composer cleared optimistically and folded into its button').toHaveCount(0);
+      await expect(composer, 'the form stays open while the POST is pending').toBeVisible();
+      await expect(post, 'Post is busy (disabled) while the first POST is pending').toBeDisabled();
+      await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
       // Well past any plausible cooldown guard (see doubleSubmitWhileHeld).
       await page.waitForTimeout(1_000);
       expect(sent.count, 'the burst sent exactly one POST').toBe(1);
 
-      await openNoteComposer(page); // reopen it for the next note
-      await composer.fill(second);
-      await expect(post, 'Post is disabled while the first POST is pending').toBeDisabled();
       await post.click({ force: true });
       await form.evaluate((f) => (f as HTMLFormElement).requestSubmit());
+      await page.keyboard.press('Escape');
       await page.waitForTimeout(500);
       expect(sent.count, 'no second POST while the first one is held').toBe(1);
+      await expect(composer, 'Escape does not close a form whose write is in flight').toBeVisible();
 
       await hold.release();
       await sent.expectCount(1);
@@ -110,7 +98,9 @@ test('care note post: a same-tick burst posts one note; while it is pending a NE
     }
 
     await expect(noteRow(page, first)).toBeVisible({ timeout: 20_000 });
-    await expect(composer, 'the new draft survived the first post settling').toHaveValue(second);
+    await expect(dialog, 'the form closes once the post lands').toHaveCount(0, { timeout: 20_000 });
+    // A genuinely new note posts, once.
+    await (await openNoteComposer(page)).fill(second);
     await expect(post).toBeEnabled();
     await post.click();
     await sent.expectCount(2);
@@ -135,16 +125,16 @@ test('care note edit: double save while the PATCH is pending sends one PATCH', a
   const noteId = await apiCreateCareNote(api, circleId, body);
   try {
     await openNotes(page, circleId);
-    await noteRow(page, body).getByRole('button', { name: ACTIONS }).click();
-    await page.getByRole('menu').getByRole('menuitem', { name: 'Edit', exact: true }).click();
-    const field = page.locator(`#note-edit-${noteId}-body`);
+    await noteRow(page, body).getByTestId('note-card-open').click();
+    await page.getByTestId('note-detail-actions').getByRole('button', { name: 'Edit', exact: true }).click();
+    const field = page.locator('#note-form-body');
     await expect(field).toBeVisible();
     await field.fill(edited);
     const form = page.locator('form').filter({ has: field });
     await doubleSubmitWhileHeld(page, {
       method: 'PATCH',
       path: '/api/circles/:id/care-notes/:noteId',
-      submit: form.getByRole('button', { name: 'Save note', exact: true }),
+      submit: page.getByRole('dialog', { name: 'Edit note' }).getByRole('button', { name: 'Save note', exact: true }),
       form,
     });
     await expect(field).toBeHidden({ timeout: 20_000 });
@@ -166,8 +156,8 @@ test('care note delete: double confirm while the DELETE is pending sends one DEL
   const noteId = await apiCreateCareNote(api, circleId, body);
   try {
     await openNotes(page, circleId);
-    await noteRow(page, body).getByRole('button', { name: ACTIONS }).click();
-    await page.getByRole('menu').getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await noteRow(page, body).getByTestId('note-card-open').click();
+    await page.getByTestId('note-detail-actions').getByRole('button', { name: 'Delete', exact: true }).click();
     const confirm = page.getByRole('dialog', { name: 'Delete note?' });
     await expect(confirm).toBeVisible();
     await doubleSubmitWhileHeld(page, {

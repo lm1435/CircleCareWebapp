@@ -8,7 +8,7 @@
 // failed because the session died parks nothing: PK9's sessionStorage draft covers that case,
 // with its own user + TTL checks), taking it needs the SAME user, and every session end drops
 // them all (store/authStore clearLocalSession).
-import type { NoteDraft } from '@/components/notes/NoteComposer';
+import type { NoteDraft } from '@/components/notes/noteDraft';
 import { DRAFT_TTL_MS } from '@/lib/sessionDraft';
 
 type Parked = { draft: NoteDraft; userId: string; parkedAt: number };

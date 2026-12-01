@@ -1,5 +1,5 @@
 import { test, expect, uniqueLabel } from '../fixtures';
-import { openNoteComposer } from '../helpers';
+import { openNoteComposer, openNoteDetail, openNoteDetails, startNoteEdit } from '../helpers';
 
 // Daily Care Notes write flow: compose a note (body + mood chip + category
 // chip) on the Notes page → verify it appears in Today with its pills → edit
@@ -23,13 +23,16 @@ test('compose, edit, and delete a daily care note', async ({ page, circleId }) =
     timeout: 20_000,
   });
 
-  // --- Compose: body + mood + one category, then post.
+  // --- Compose: body + mood + one category, then post. The New note form is a dialog (entry line under the
+  // title); mood and category live in its "What kind of day?" row.
   const composer = await openNoteComposer(page);
   await composer.fill(body);
+  await openNoteDetails(page);
   // Mood is a ChipSelect — single-select, so it's role="radio" (aria-checked).
-  // Category stays a plain aria-pressed button (multi-select, NoteComposer.tsx).
+  // Category stays a plain aria-pressed button (multi-select, NoteFormModal.tsx).
   await page.getByRole('radio', { name: 'Good day' }).click();
   await page.getByRole('button', { name: 'Meal' }).click();
+  await expect(page.getByTestId('note-details-value')).toHaveText('Good day · Meal');
   const postBtn = page.getByRole('button', { name: 'Post', exact: true });
   await expect(postBtn).toBeEnabled();
   await postBtn.click();
@@ -46,33 +49,11 @@ test('compose, edit, and delete a daily care note', async ({ page, circleId }) =
   await expect(page.getByText('Good day').first()).toBeVisible();
   await expect(page.getByText('Meal').first()).toBeVisible();
 
-  // --- Edit inline: row actions are a MoreMenu now (author-only trigger ->
-  // Edit/Delete menuitems), not plain "Edit"/"Delete" buttons (NoteRow.tsx).
-  // Scope to the row containing our unique body text via its own MoreMenu
-  // trigger — the same leaf-row disambiguation the old "Edit" button filter
-  // used to do.
-  // Scoped to `li` ONLY (not "li, article, div"): NoteRow.tsx's root is always
-  // `<Card as="li">`, and including ancestor divs let the outer feed container
-  // (which also "hasText" the body and "has" *some* row's trigger) win a
-  // `.last()` tie-break, resolving to every row's trigger instead of one.
-  // The trigger's accessible name is per-author ("Actions for note by
-  // <author>", notes.json row.actionsFor), not a plain "More" — NoteRow.tsx
-  // passes that as MoreMenu's `label` override.
-  const rowActions = /^Actions for note by /;
-  const row = () =>
-    page
-      .locator('li')
-      .filter({ hasText: new RegExp(`^(?=[\\s\\S]*${escapeRe(body)})`) })
-      .filter({ has: page.getByRole('button', { name: rowActions }) })
-      .last();
-  await row().getByRole('button', { name: rowActions }).click();
-  const editMenu = page.getByRole('menu');
-  await expect(editMenu).toBeVisible();
-  await editMenu.getByRole('menuitem', { name: 'Edit', exact: true }).click();
-  // The editor's body textarea, by its NoteComposer id (`note-edit-<id>-body`):
-  // since backdated notes (ebe75f8) the editor also renders a date <input>
-  // AFTER the textarea, so a positional `textbox().last()` lands on the date.
-  const editField = page.locator('textarea[id^="note-edit-"][id$="-body"]');
+  // --- Edit from the detail: the card opens it, Edit is its right-hand action, the Edit note form opens
+  // pre-filled and Save note stays off until something changes.
+  const editField = await startNoteEdit(page, new RegExp(escapeRe(body)));
+  await expect(page.getByRole('dialog', { name: 'Edit note' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save note', exact: true })).toBeDisabled();
   await editField.fill(editedBody);
   await page.getByRole('button', { name: 'Save note', exact: true }).click();
   await expect(page.getByText(new RegExp(escapeRe(editedBody))).first()).toBeVisible({
@@ -80,15 +61,8 @@ test('compose, edit, and delete a daily care note', async ({ page, circleId }) =
   });
 
   // --- Delete (cleanup) with confirm; verify gone after reload.
-  const editedRow = page
-    .locator('li')
-    .filter({ hasText: new RegExp(escapeRe(editedBody)) })
-    .filter({ has: page.getByRole('button', { name: rowActions }) })
-    .last();
-  await editedRow.getByRole('button', { name: rowActions }).click();
-  const deleteMenu = page.getByRole('menu');
-  await expect(deleteMenu).toBeVisible();
-  await deleteMenu.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  const detail = await openNoteDetail(page, new RegExp(escapeRe(editedBody)));
+  await detail.getByRole('button', { name: 'Delete', exact: true }).click();
   const confirm = page.getByRole('dialog').or(page.getByRole('alertdialog'));
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText(new RegExp(escapeRe(editedBody)))).toHaveCount(0, {
@@ -111,7 +85,7 @@ test('compose, edit, and delete a daily care note', async ({ page, circleId }) =
   await expect(page.getByRole('heading', { name: 'Notes', exact: true })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByTestId('note-composer-expand')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('note-entry-line')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('ul[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 });
   await expect(
     page

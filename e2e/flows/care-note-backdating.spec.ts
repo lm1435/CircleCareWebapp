@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { openNoteComposer } from '../helpers';
+import { openNoteComposer, openNoteDetails } from '../helpers';
 import { apiSession, type ApiSession } from '../unhappy';
 import { addDaysISO, circleTimezone, dateInTz, escapeRegExp, uniqueSuffix } from '../notesFirstClassShared';
 
@@ -41,6 +41,8 @@ test.describe('care note backdating', () => {
     try {
       await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
       await openNoteComposer(page);
+      // The Date control is in the form's "What kind of day?" row.
+      await openNoteDetails(page);
       const dateInput = page.getByLabel(/^Date/);
       await expect(dateInput).toBeVisible({ timeout: 20_000 });
 
@@ -57,7 +59,7 @@ test.describe('care note backdating', () => {
 
       // Backdate and post.
       await dateInput.fill(past);
-      await page.getByRole('textbox', { name: /^Add a note/ }).fill(body); // the composer is open: opened above
+      await page.getByRole('textbox', { name: /^How was the day\?/ }).fill(body); // the composer is open: opened above
       const posted = page.waitForResponse(
         (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/circles/${circleId}/care-notes`
       );
@@ -95,7 +97,7 @@ test.describe('care note backdating', () => {
 
     try {
       await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('note-composer-expand')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('note-entry-line')).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText(bodyRe)).toHaveCount(0);
 
       const showOlder = page.getByTestId('notes-show-older');
@@ -144,7 +146,7 @@ test.describe('care note backdating', () => {
 
     try {
       await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('note-composer-expand')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('note-entry-line')).toBeVisible({ timeout: 20_000 });
       const showOlder = page.getByTestId('notes-show-older');
       const noOlder = page.getByTestId('notes-no-older');
       const oursText = page.locator(`#notes-day-${ours}`).getByText(bodyRe);

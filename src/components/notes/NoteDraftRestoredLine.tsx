@@ -11,7 +11,14 @@ import { Button } from '@/components/ui';
  * far end of this line, away from Post. The message is a polite live region, announced on
  * appearance; the button is its own control with a full accessible name.
  */
-export function NoteDraftRestoredLine({ onDiscard }: { onDiscard: () => void }): ReactElement {
+export function NoteDraftRestoredLine({
+  onDiscard,
+  disabled = false,
+}: {
+  onDiscard: () => void;
+  /** While the draft is being posted: discarding it now would close the form mid-write. */
+  disabled?: boolean;
+}): ReactElement {
   const { t } = useTranslation('notes');
   return (
     <div className="mb-1 flex items-center justify-between gap-2 pl-1" data-testid="draft-restored-notice">
@@ -23,6 +30,7 @@ export function NoteDraftRestoredLine({ onDiscard }: { onDiscard: () => void }):
         tone="neutral"
         size="sm"
         onClick={onDiscard}
+        disabled={disabled}
         aria-label={t('composer.discardDraftA11y')}
         data-testid="note-draft-discard"
       >

@@ -1,5 +1,5 @@
 import { test, expect, uniqueLabel } from '../fixtures';
-import { openNoteComposer } from '../helpers';
+import { openNoteComposer, openNoteDetails } from '../helpers';
 import { dbQuery, sqlStr } from '../unhappy';
 import { sqlExec } from '../db';
 
@@ -21,6 +21,9 @@ test('touch: type a note, tap a mood chip ONCE, post: the stored note has that m
 
     await composer.tap();
     await composer.pressSequentially(body);
+    // The chips are in the folded "What kind of day?" row: expand it, then back to the textarea.
+    await openNoteDetails(page);
+    await composer.tap();
     await expect(composer).toBeFocused();
 
     const mood = page.getByRole('radio', { name: 'Good day' });

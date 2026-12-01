@@ -257,23 +257,49 @@ async function assertInlineError(page: Page, alert: Locator, fieldSelector: stri
 }
 
 /**
- * Expanding the Notes composer centres it with a SMOOTH scrollIntoView (NotesPage,
- * 372ad2a; the app's intent, reduced-motion aside). That animation is still in
- * flight when openNoteComposer returns, so a "reveal, then act" measurement taken
- * straight away reads the open animation as the action's scroll (3-13px). Wait for
- * scrollY to hold still, then measure.
+ * The New note form's failed Post, reported INLINE in the form's dialog (owner 2026-11-30: the form is a
+ * dialog presented like the medication form; the alert is the LAST footer child, so it sits on the row above
+ * the buttons): NOT a toast, exactly one alert, inside the dialog panel and fully inside the viewport, painted
+ * (nothing on top of it), not holding focus. The floating nav pill is behind the dialog's backdrop, so the
+ * floor is the viewport's, not the pill's.
  */
-async function scrollSettled(page: Page): Promise<void> {
-  let last = -1;
-  let stable = 0;
-  await expect
-    .poll(async () => {
-      const y = await page.evaluate(() => Math.round(scrollY));
-      stable = y === last ? stable + 1 : 0;
-      last = y;
-      return stable;
-    }, { timeout: 5_000, intervals: [100] })
-    .toBeGreaterThanOrEqual(3);
+async function assertDialogAlert(page: Page, alert: Locator, tag: string): Promise<void> {
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(alert).toHaveCount(1);
+  const geo = await alert.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const dialog = el.closest('[role="dialog"]');
+    const painted = [0.1, 0.5, 0.9].every((fx) =>
+      [0.25, 0.75].every((fy) => {
+        const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+        return !!hit && (hit === el || el.contains(hit));
+      })
+    );
+    return {
+      inToast: !!el.closest('[data-toast-region]'),
+      inDialog: !!dialog,
+      alertsInDialog: dialog ? dialog.querySelectorAll('[role="alert"]').length : 0,
+      top: r.top,
+      bottom: r.bottom,
+      left: r.left,
+      right: r.right,
+      vw: document.documentElement.clientWidth,
+      vh: innerHeight,
+      focused: el.contains(document.activeElement),
+      painted,
+    };
+  });
+  console.log(`[${tag}] dialog alert ${JSON.stringify(geo)}`);
+  expect(geo.inToast, 'the error is inline, not a toast').toBe(false);
+  expect(geo.inDialog, 'the error sits in the form dialog').toBe(true);
+  expect(geo.alertsInDialog, 'exactly one alert in the dialog').toBe(1);
+  expect(geo.top, 'the error is inside the viewport (top)').toBeGreaterThanOrEqual(0);
+  expect(geo.bottom, 'the error is inside the viewport (bottom)').toBeLessThanOrEqual(geo.vh);
+  expect(geo.left, 'the error is inside the viewport (left)').toBeGreaterThanOrEqual(0);
+  expect(geo.right, 'the error wraps inside the viewport (right)').toBeLessThanOrEqual(geo.vw);
+  expect(geo.painted, 'nothing is painted over the alert').toBe(true);
+  expect(geo.focused, 'focus was not moved to the error').toBe(false);
+  await expect(page.locator('[data-toast-region] > [data-toast]'), 'no toast over the page').toHaveCount(0);
 }
 
 async function pageSettled(page: Page): Promise<void> {
@@ -330,34 +356,29 @@ test.describe('save failures', () => {
         await assertInlineError(page, errorToast(page, "Couldn't save your changes. Please try again."), '#profile-first-name', `${vp.label}] [ProfilePage`);
       });
 
-      test('NotesPage: the failed "Post" is reported inline in the composer, never as a toast over the page', async ({ page, circleId }) => {
+      test('NotesPage: the failed "Post" is reported inline in the New note dialog, never as a toast over the page', async ({ page, circleId }) => {
         await page.goto(`/circles/${circleId}/notes`, { waitUntil: 'domcontentloaded' });
         await pageSettled(page);
         const composer = await openNoteComposer(page);
-        await scrollSettled(page);
-        await actInPlace(page, composer, () => composer.fill(uniqueLabel('TPO')));
+        await composer.fill(uniqueLabel('TPO'));
         const injected = await failRequest(page, 'POST', '/api/circles/:id/care-notes', { status: 500, times: 1 });
-        const post = page.getByRole('button', { name: 'Post', exact: true });
-        // Not actInPlace: Post optimistically COLLAPSES the composer (NotesPage handlePost) and a
-        // failure re-opens it, so the page legitimately reflows (scrollY clamps, then the alert's
-        // smooth scrollIntoView brings it back). What must hold is the settled state, asserted next.
-        await revealLikeAUser(page, post);
+        const post = page.getByRole('dialog', { name: 'New note' }).getByRole('button', { name: 'Post', exact: true });
         await post.click();
         await injected.expectHits(1);
-        await expect(errorToast(page, "Couldn't post your note. Your note is still here — try again.")).toBeVisible({ timeout: 15_000 });
-        await scrollSettled(page);
-        await assertInlineError(page, errorToast(page, "Couldn't post your note. Your note is still here — try again."), 'textarea', `${vp.label}] [NotesPage`);
+        const alert = errorToast(page, "Couldn't post your note. Your note is still here — try again.");
+        await assertDialogAlert(page, alert, `${vp.label}] [NotesPage`);
+        // The draft is still in the box (retry from where you are).
+        await expect(composer).not.toHaveValue('');
       });
     });
   }
 });
 
 
-// The Notes composer's failed-Post alert lives INSIDE its sticky submit row, so
-// it is on screen whenever Post is. Narrowest phone and 200% text (WCAG 1.4.4):
-// the alert must wrap inside the viewport, be painted (nothing on top of it —
-// not the sticky row's own ground, not the nav pill), and describe Post.
-test.describe('Notes composer failed-Post alert at 320px and 200% text', () => {
+// The New note dialog's failed-Post alert lives in its footer, above the buttons, so it is on screen whenever
+// Post is. Narrowest phone and 200% text (WCAG 1.4.4): the alert must wrap inside the viewport, be painted
+// (nothing on top of it) and describe Post.
+test.describe('New note dialog failed-Post alert at 320px and 200% text', () => {
   for (const vp of [
     { width: 320, height: 640 },
     { width: 390, height: 844 },
@@ -375,26 +396,18 @@ test.describe('Notes composer failed-Post alert at 320px and 200% text', () => {
       const composer = await openNoteComposer(page);
       await composer.fill(uniqueLabel('TPO'));
       const injected = await failRequest(page, 'POST', '/api/circles/:id/care-notes', { status: 500, times: 1 });
-      const post = page.getByRole('button', { name: 'Post', exact: true });
+      const post = page.getByRole('dialog', { name: 'New note' }).getByRole('button', { name: 'Post', exact: true });
       await post.click();
       await injected.expectHits(1);
-      const alert = page.getByTestId('note-composer-footer').getByRole('alert');
+      const alert = page.getByTestId('note-form-error');
       await expect(alert).toBeVisible({ timeout: 15_000 });
       await expect(post).toHaveAttribute('aria-describedby', (await alert.getAttribute('id')) ?? 'missing');
-      // A failed post brings the alert into view if the sticky row was pinned
-      // to the form's top edge with the alert hanging below the floor (the
-      // page scrolls smoothly, so wait for it to settle).
+      // The alert scrolls into view when it appears (the dialog body scrolls under its pinned footer).
       await expect
-        .poll(() => alert.evaluate((el) => {
-          const pill = document.querySelector('[data-testid="floating-nav"]');
-          const floor = pill && getComputedStyle(pill).display !== 'none' ? pill.getBoundingClientRect().top : innerHeight;
-          return el.getBoundingClientRect().bottom <= floor;
-        }), { timeout: 5_000 })
+        .poll(() => alert.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight), { timeout: 5_000 })
         .toBe(true);
       const geo = await alert.evaluate((el) => {
         const r = el.getBoundingClientRect();
-        const pill = document.querySelector('[data-testid="floating-nav"]');
-        const pillTop = pill && getComputedStyle(pill).display !== 'none' ? pill.getBoundingClientRect().top : innerHeight;
         const painted = [0.1, 0.5, 0.9].every((fx) =>
           [0.25, 0.75].every((fy) => {
             const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
@@ -407,8 +420,8 @@ test.describe('Notes composer failed-Post alert at 320px and 200% text', () => {
           top: r.top,
           bottom: r.bottom,
           lineCount: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)),
-          ceiling: document.querySelector('header')?.getBoundingClientRect().bottom ?? 0,
-          floor: Math.min(pillTop, innerHeight),
+          ceiling: 0,
+          floor: innerHeight,
           vw: document.documentElement.clientWidth,
           painted,
         };
@@ -416,8 +429,8 @@ test.describe('Notes composer failed-Post alert at 320px and 200% text', () => {
       console.log(`[notes alert ${vp.width}x${vp.height} @200%] ${JSON.stringify(geo)}`);
       expect(geo.left, 'alert inside the viewport (left)').toBeGreaterThanOrEqual(0);
       expect(geo.right, 'alert wraps inside the viewport (right)').toBeLessThanOrEqual(geo.vw);
-      expect(geo.top, 'alert below the header').toBeGreaterThanOrEqual(geo.ceiling);
-      expect(geo.bottom, 'alert above the nav pill / viewport floor').toBeLessThanOrEqual(geo.floor);
+      expect(geo.top, 'alert inside the viewport (top)').toBeGreaterThanOrEqual(geo.ceiling);
+      expect(geo.bottom, 'alert above the viewport floor').toBeLessThanOrEqual(geo.floor);
       expect(geo.painted, 'nothing is painted over the alert').toBe(true);
       const p = await post.boundingBox();
       expect(p && p.y >= geo.bottom, 'the alert sits above Post').toBe(true);

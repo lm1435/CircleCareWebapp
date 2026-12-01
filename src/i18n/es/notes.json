@@ -12,11 +12,10 @@
     "draftRestored": "Borrador recuperado",
     "discardDraft": "Descartar",
     "discardDraftA11y": "Descartar el borrador recuperado",
-    "label": "Agregar una nota",
     "placeholder": "¿Cómo estuvo el día?",
     "charCount": "{{count}} de {{max}}",
     "charLimitReached": "La nota llegó al límite de {{max}} caracteres",
-    "moodLabel": "Estado de ánimo",
+    "moodLabel": "Ánimo",
     "categoriesLabel": "Categorías",
     "post": "Publicar",
     "save": "Guardar",
@@ -48,8 +47,7 @@
     "seenBy3_other": "Visto por {{first}}, {{second}} y {{count}} más",
     "seenByListLabel": "Visto por",
     "seenByMore_one": "+{{count}} más",
-    "seenByMore_other": "+{{count}} más",
-    "actionsFor": "Acciones para la nota de {{author}}"
+    "seenByMore_other": "+{{count}} más"
   },
   "day": {
     "today": "Hoy",
@@ -84,5 +82,14 @@
     "lastYesterday": "Última nota ayer a las {{time}} por {{name}}",
     "lastOn": "Última nota el {{date}} a las {{time}} por {{name}}",
     "none": "Nada escrito todavía"
-  }
+  },
+  "newNote": "Nueva nota",
+  "editNote": "Editar nota",
+  "bodyPlaceholder": "Comidas, ánimo, visitas, todo lo que valga la pena compartir",
+  "detailsLabel": "¿Qué tipo de día fue?",
+  "detailsEmpty": "Agrega un ánimo o categorías",
+  "detailsHint": "Muestra la fecha, el ánimo y las categorías.",
+  "moreActions": "Más acciones para la nota de {{name}}, {{time}}",
+  "shellTitle": "Notas del día",
+  "shellSubtitle": "Compartido con todo el círculo"
 }

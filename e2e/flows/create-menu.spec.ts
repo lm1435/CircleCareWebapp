@@ -314,7 +314,7 @@ test('create a note end-to-end via the global create menu', async ({ page, circl
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/notes$`), { timeout: 15_000 });
 
   // --- The composer is live: post a note ---
-  const composer = page.getByRole('textbox', { name: /^Add a note/ });
+  const composer = page.getByRole('textbox', { name: /^How was the day\?/ });
   await expect(composer).toBeVisible({ timeout: 20_000 });
   await composer.fill(body);
   const postBtn = page.getByRole('button', { name: 'Post', exact: true });
@@ -323,8 +323,8 @@ test('create a note end-to-end via the global create menu', async ({ page, circl
   await expect(page.getByText(rx(body)).first()).toBeVisible({ timeout: 20_000 });
 
   // Reload before touching row actions: the post is optimistic-then-confirmed
-  // (NoteComposer posts, then the list refetches and swaps the optimistic row
-  // for the server-confirmed one), so clicking the row's MoreMenu right after
+  // (the form posts, then the list refetches and swaps the optimistic row
+  // for the server-confirmed one), so clicking the card right after
   // `postBtn.click()` can race that swap — the trigger you resolved detaches
   // mid-click as the confirmed row remounts. A reload guarantees we're
   // interacting with the settled, server-confirmed row (careNotes.spec.ts
@@ -332,23 +332,15 @@ test('create a note end-to-end via the global create menu', async ({ page, circl
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByText(rx(body)).first()).toBeVisible({ timeout: 20_000 });
 
-  // --- Delete (cleanup, same row-scoping + MoreMenu as careNotes.spec.ts) ---
-  // Scoped to `li` ONLY: NoteRow.tsx's root is always `<Card as="li">`, and
-  // including ancestor divs let the outer feed container win a `.last()`
-  // tie-break, resolving to every row's trigger instead of one.
-  // NoteRow.tsx's MoreMenu trigger is named per-author ("Actions for note by
-  // <author>", notes.json row.actionsFor) — not the plain "More" every other
-  // MoreMenu instance defaults to — so match that instead of an exact "More".
-  const rowActions = /^Actions for note by /;
+  // --- Delete (cleanup): the card opens the note's detail, Delete is its far-left action ---
+  // Scoped to `li` ONLY: NoteRow.tsx's root is always `<Card as="li">`.
   const row = page
     .locator('li')
     .filter({ hasText: rx(body) })
-    .filter({ has: page.getByRole('button', { name: rowActions }) })
+    .filter({ has: page.getByTestId('note-card-open') })
     .last();
-  await row.getByRole('button', { name: rowActions }).click();
-  const rowMenu = page.getByRole('menu');
-  await expect(rowMenu).toBeVisible();
-  await rowMenu.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await row.getByTestId('note-card-open').click();
+  await page.getByTestId('note-detail-actions').getByRole('button', { name: 'Delete', exact: true }).click();
   const confirm = page.getByRole('dialog');
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();

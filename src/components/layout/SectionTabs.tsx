@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SegmentedControl, type SegmentedControlOption } from '@/components/ui';
-import { tipTargetProps } from '@/tips/targets';
 import { trackSubTab } from '@/lib/navTracking';
 import type { TipTargetId } from '@/tips/guides';
 
@@ -60,8 +59,9 @@ export function SectionTabs({ label, options, tip, navLevel }: SectionTabsProps)
   // control (the calendar's date nav, the task filters) follows it with little
   // or no top spacing of its own — without this the two touched.
   return (
-    <div className="px-5 pb-3 pt-1 xl:hidden" {...(tip ? tipTargetProps(tip) : {})}>
+    <div className="px-5 pb-3 pt-1 xl:hidden">
       <SegmentedControl
+        tip={tip}
         label={label}
         value={current}
         focusOnMount={consumePendingTabFocus()}

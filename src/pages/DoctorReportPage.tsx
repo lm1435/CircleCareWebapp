@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,6 @@ import { useCircle } from '@/hooks/useCircle';
 import { useDoctorReportExport, type DoctorReportSkipped } from '@/hooks/useDoctorReportExport';
 import { useEmergencyMedications } from '@/hooks/useEmergencyMedications';
 import { useEventNotesRange } from '@/hooks/useEventNotes';
-import { useKeyboardOpen } from '@/hooks/useKeyboardOpen';
 import { usePremiumGate } from '@/hooks/usePremiumGate';
 import { Analytics } from '@/lib/analytics';
 import {
@@ -356,12 +355,6 @@ function ReportForm({
     );
   };
 
-  const footerRef = useRef<HTMLDivElement>(null);
-  const pinned = usePinnedFooter(footerRef);
-  const keyboardUp = useKeyboardOpen();
-  // Pinned and the phone keyboard up: step out of the way, like the nav pill (never over a focused field).
-  const hideForKeyboard = pinned && keyboardUp;
-
   return (
     <section className="mx-auto max-w-2xl pb-8" data-testid="doctor-report-page">
       <PageMasthead
@@ -470,22 +463,7 @@ function ReportForm({
             </p>
           ) : null}
         </div>
-        {/* Pinned footer: the status line and Create stay in view (phone widths: above the floating nav; xl: the
-            page bottom). `sticky`, not `fixed`, so it sits in the page flow after the privacy text and the
-            "nothing to print" reason and can never cover them. Falls back to scrolling with the content when
-            it plus the nav would take over a third of the viewport (200% zoom, very large text). */}
-        <div
-          ref={footerRef}
-          data-testid="report-footer"
-          data-pinned={pinned ? 'true' : 'false'}
-          aria-hidden={hideForKeyboard ? true : undefined}
-          {...(hideForKeyboard ? ({ inert: '' } as Record<string, string>) : {})}
-          className={`-mx-5 flex flex-col border-t border-line-2 bg-cream px-5 pb-3 pt-3 ${
-            pinned
-              ? 'sticky bottom-[calc(var(--nav-h,0px)+var(--nav-inset,0px))] z-20 transition-[opacity,visibility] duration-fast motion-reduce:transition-none xl:bottom-0'
-              : ''
-          } ${hideForKeyboard ? 'pointer-events-none invisible opacity-0' : ''}`}
-        >
+        <div className="flex flex-col">
           {/* Always mounted, text only while there is something to say (WCAG 4.1.3). */}
           <p role="status" className="m-0 px-1 text-sm text-ink-2 [&:not(:empty)]:pb-2" data-testid="report-status">
             {isCreating ? t('report:generating') : ''}
@@ -512,40 +490,6 @@ function ReportForm({
       </div>
     </section>
   );
-}
-
-/** The pinned footer may take at most this share of the viewport height, nav pill included. */
-export const REPORT_FOOTER_MAX_SHARE = 1 / 3;
-
-/**
- * Pinned unless footer + floating nav would exceed a third of the viewport (200% zoom, very large text, a short
- * landscape phone): then it scrolls with the content instead. The footer is `sticky`, so its height is the same
- * pinned or not and measuring it never flips the answer back and forth.
- */
-function usePinnedFooter(ref: React.RefObject<HTMLElement | null>): boolean {
-  const [pinned, setPinned] = useState(true);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = (): void => {
-      const nav = document.querySelector<HTMLElement>('[data-testid="floating-nav"]');
-      // (`offsetParent` is always null for a fixed box, so ask for `display`: the pill is `xl:hidden`.)
-      const navRect = nav && window.getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
-      // From the pill's top edge to the viewport bottom: the pill, its inset and the gap under it.
-      const navTake = navRect ? Math.max(0, window.innerHeight - navRect.top) : 0;
-      const take = el.offsetHeight + navTake;
-      setPinned(take <= window.innerHeight * REPORT_FOOTER_MAX_SHARE);
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    observer?.observe(el);
-    return () => {
-      window.removeEventListener('resize', measure);
-      observer?.disconnect();
-    };
-  }, [ref]);
-  return pinned;
 }
 
 interface RowModel {

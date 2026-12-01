@@ -1,5 +1,5 @@
 import { test, expect, uniqueLabel } from '../fixtures';
-import { openNoteComposer } from '../helpers';
+import { openNoteComposer, openNoteDetails } from '../helpers';
 import { dbQuery, sqlStr } from '../unhappy';
 import { sqlExec } from '../db';
 
@@ -24,6 +24,10 @@ test('type a note, click a mood chip ONCE, post: the stored note has that mood',
 
     await composer.click();
     await composer.pressSequentially(body);
+    // The chips are in the folded "What kind of day?" row: expand it, then go back to the textarea.
+    await openNoteDetails(page);
+    await composer.click();
+    await composer.press('End');
     // The click below must start from a focused textarea — that is the case
     // under test (blur fires on the chip's mousedown).
     await expect(composer).toBeFocused();

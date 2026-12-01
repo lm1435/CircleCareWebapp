@@ -12,7 +12,6 @@
     "draftRestored": "Bozza ripristinata",
     "discardDraft": "Scarta",
     "discardDraftA11y": "Scarta la bozza ripristinata",
-    "label": "Aggiungi una nota",
     "placeholder": "Com'è andata la giornata?",
     "charCount": "{{count}} di {{max}}",
     "charLimitReached": "La nota ha raggiunto il limite di {{max}} caratteri",
@@ -29,7 +28,7 @@
     "great": "Giornata ottima",
     "good": "Giornata buona",
     "okay": "Così così",
-    "tough": "Giornata difficile"
+    "tough": "Giornata dura"
   },
   "categories": {
     "meal": "Pasto",
@@ -48,8 +47,7 @@
     "seenBy3_other": "Vista da {{first}}, {{second}} e {{count}} altre persone",
     "seenByListLabel": "Vista da",
     "seenByMore_one": "+{{count}} altra",
-    "seenByMore_other": "+{{count}} altre",
-    "actionsFor": "Azioni per la nota di {{author}}"
+    "seenByMore_other": "+{{count}} altre"
   },
   "day": {
     "today": "Oggi",
@@ -84,5 +82,14 @@
     "lastYesterday": "Ultima nota ieri alle {{time}} di {{name}}",
     "lastOn": "Ultima nota il {{date}} alle {{time}} di {{name}}",
     "none": "Niente di scritto ancora"
-  }
+  },
+  "newNote": "Nuova nota",
+  "editNote": "Modifica nota",
+  "bodyPlaceholder": "Pasti, umore, visite, tutto ciò che vale la pena condividere",
+  "detailsLabel": "Che tipo di giornata?",
+  "detailsEmpty": "Aggiungi un umore o delle categorie",
+  "detailsHint": "Mostra la data, l’umore e le categorie.",
+  "moreActions": "Altre azioni per la nota di {{name}}, {{time}}",
+  "shellTitle": "Note quotidiane",
+  "shellSubtitle": "Condivise con tutti nella cerchia"
 }

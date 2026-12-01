@@ -3881,8 +3881,11 @@ function AddEventForm({
       {shiftHoursHint(clockText(windowMode.startTime), clockText(windowEndClock))}
     </Text>
   ) : null;
-  const whenDateTiles = (
-    <div className="grid grid-cols-2 gap-2" data-testid="when-date-tiles">
+  // The tip target (appt_when / task_when) is the TILES grid itself. Each tile's error text sits in a second grid
+  // BELOW it (same two columns), outside the target, so the highlight hugs the tiles and never covers the error.
+  const whenDateTilesFor = (tip?: ReturnType<typeof tipTargetProps>): ReactElement => (
+    <div className="flex flex-col gap-1">
+    <div className="grid grid-cols-2 gap-2" data-testid="when-date-tiles" {...tip}>
       {windowStartsTile ?? (
       <div className="flex min-w-0 flex-col gap-1">
         {valueTile({
@@ -3897,7 +3900,6 @@ function AddEventForm({
           describedBy: startTileError ? 'scheduled_date-error' : undefined,
           onChange: chooseTaskDay,
         })}
-        {fieldError('scheduled_date', startTileError)}
       </div>
       )}
       {!windowMode && (
@@ -3926,11 +3928,18 @@ function AddEventForm({
             clearError('recurrence_end_date');
           },
         })}
-        {fieldError('recurrence_end_date', repeatEndError)}
       </div>
       )}
     </div>
+    {(startTileError || repeatEndError) && (
+      <div className="grid grid-cols-2 gap-2" data-testid="when-date-errors">
+        <div className="min-w-0">{fieldError('scheduled_date', startTileError)}</div>
+        {!windowMode && <div className="min-w-0">{fieldError('recurrence_end_date', repeatEndError)}</div>}
+      </div>
+    )}
+    </div>
   );
+  const whenDateTiles = whenDateTilesFor();
 
   // ── What time? on the appointment and task forms (owner 2026-11-10, build 11) ─────────────────────
   // A small choice, "Pick a time | Any time"; with Pick a time, value tiles that ARE the time picker: the
@@ -4390,7 +4399,7 @@ function AddEventForm({
 
       <section aria-labelledby="sf-when" className="flex flex-col gap-3">
         {sectionHeading('sf-when', t('addEvent.simple.when'), true)}
-        <div {...tipTargetProps('appt_when')}>{whenDateTiles}</div>
+        {whenDateTilesFor(tipTargetProps('appt_when'))}
         {!windowMode && howOftenGrid(
           [
             { value: 'none', label: t('addEvent.simple.once') },
@@ -4536,7 +4545,7 @@ function AddEventForm({
 
       <section aria-labelledby="sf-when" className="flex flex-col gap-3">
         {sectionHeading('sf-when', t('addEvent.simple.when'), true)}
-        <div {...tipTargetProps('task_when')}>{whenDateTiles}</div>
+        {whenDateTilesFor(tipTargetProps('task_when'))}
         <div className="grid grid-cols-2 gap-2 [&_[role=radio]]:w-full [&>button]:w-full">
           <ChipSelect
             id="how-often"

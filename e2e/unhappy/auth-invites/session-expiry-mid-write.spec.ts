@@ -226,9 +226,13 @@ test('PK9 privacy: a VOLUNTARY sign-out purges any saved draft; re-login restore
   expect(saved).toHaveLength(1);
   await loginViaForm(page, acct);
   await openNotes(page, circleId);
-  await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveValue(draft, { timeout: 5_000 });
+  await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveValue(draft, { timeout: 5_000 });
 
-  // Put the entry back (as if the form had not consumed it), then sign out on purpose.
+  // The restored draft opened the form (a modal dialog): close it (Discard), then put the entry back (as if
+  // the form had not consumed it) and sign out on purpose.
+  await page.getByRole('dialog', { name: 'New note' }).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.evaluate((entries) => {
     for (const [k, v] of entries) sessionStorage.setItem(k, v);
   }, saved);
@@ -239,12 +243,18 @@ test('PK9 privacy: a VOLUNTARY sign-out purges any saved draft; re-login restore
   await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
   expect(await DRAFT_ENTRIES(page)).toHaveLength(0);
 
-  // A voluntary sign-out with a live draft in the composer saves nothing.
+  // A draft the person DISCARDED saves nothing. (The New note form is a modal dialog: the Account menu is not
+  // reachable behind it, so a sign-out with a live draft cannot happen from the UI; Cancel asks "Discard
+  // changes?" first, and Discard drops the draft for good.)
   await loginViaForm(page, acct);
   await openNotes(page, circleId);
   const composer = await openNoteComposer(page);
   await expect(composer).toHaveValue('');
   await composer.fill(draft);
+  const dialog = page.getByRole('dialog', { name: 'New note' });
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out', exact: true }).click();
@@ -252,7 +262,7 @@ test('PK9 privacy: a VOLUNTARY sign-out purges any saved draft; re-login restore
   expect(await DRAFT_ENTRIES(page)).toHaveLength(0);
   await loginViaForm(page, acct);
   await openNotes(page, circleId);
-  await expect(page.getByRole('textbox', { name: /^Add a note/ })).toHaveCount(0); // folded back into its button
+  await expect(page.getByRole('textbox', { name: /^How was the day\?/ })).toHaveCount(0); // the form is closed
   await expect(page.getByText('We restored your unsaved draft.')).toHaveCount(0);
   await expect(page.getByText('Draft restored', { exact: true })).toHaveCount(0);
 });
@@ -282,11 +292,12 @@ test('sign out in one tab signs out the other tab (BroadcastChannel) and it writ
 }) => {
   const { circleId } = await setup(request, context, baseURL);
   await page.goto(`/circles/${circleId}/notes`);
-  await openNoteComposer(page);
+  await expect(page.getByTestId('note-entry-line')).toBeVisible({ timeout: 20_000 });
 
   const page2 = await context.newPage();
   const posts2 = countRequests(page2, 'POST', NOTES);
   await page2.goto(`/circles/${circleId}/notes`);
+  // The second tab has its New note form open (a draft in a dialog); the broadcast must still move it.
   await openNoteComposer(page2);
 
   await page.getByRole('button', { name: 'Account' }).click();

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '@/i18n';
-import { NoteRow } from '../NoteRow';
+import { NoteDetailModal } from '../NoteDetailModal';
 import type { CareNote } from '@/api/careNotes';
 
 // Full reader list behind the "Seen by" caption (3+ readers): button, hover / focus / click,
@@ -48,28 +48,30 @@ function makeNote(seen_by: CareNote['seen_by']): CareNote {
   };
 }
 
-function renderRow(seen: CareNote['seen_by']) {
+function detailOf(note: CareNote, authorName = 'Sam Rivera') {
   const noop = () => {};
-  return render(
-    <NoteRow
-      note={makeNote(seen)}
-      timezone="America/New_York"
-      canEditOwn={false}
+  return (
+    <NoteDetailModal
+      note={note}
+      whenLabel="Today, 4:30 PM"
+      authorName={authorName}
+      canEdit={false}
       canDelete={false}
-      editing={false}
-      onStartEdit={noop}
-      onCancelEdit={noop}
-      onSaveEdit={noop}
+      onClose={noop}
+      onEdit={noop}
       onDelete={noop}
-      savePending={false}
     />
   );
+}
+
+function renderRow(seen: CareNote['seen_by']) {
+  return render(detailOf(makeNote(seen)));
 }
 
 const CAPTION = /^Seen by Maria, Luis and 3 others$/;
 const sleep = (ms: number) => act(() => new Promise<void>((res) => setTimeout(res, ms)));
 const dwell = () => sleep(400);
-// Reader list items only (the note card itself is an <li>).
+// Reader list items only.
 const listNames = () =>
   Array.from(document.querySelectorAll('[role="group"] ul li')).map((li) => li.textContent);
 
@@ -78,7 +80,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-describe('NoteRow seen-by list: positive', () => {
+describe('NoteDetailModal seen-by list: positive', () => {
   it('P1 5 readers: the caption is a button; hover shows all 5 names in order', async () => {
     const user = userEvent.setup({ delay: null });
     renderRow(five);
@@ -107,8 +109,9 @@ describe('NoteRow seen-by list: positive', () => {
   it('P2 keyboard focus opens it; Escape closes it and focus stays on the button', async () => {
     const user = userEvent.setup({ delay: null });
     renderRow(five);
-    await user.tab();
+    // The dialog's own controls come first in the Tab order: focus the caption directly, as a Tab onto it does.
     const btn = screen.getByRole('button', { name: CAPTION });
+    act(() => btn.focus());
     expect(btn).toHaveFocus();
     expect(listNames()).toHaveLength(5);
     await user.keyboard('{Escape}');
@@ -163,9 +166,8 @@ describe('NoteRow seen-by list: positive', () => {
   });
 
   it('P8 keyboard focus fires once with trigger focus after the dwell', async () => {
-    const user = userEvent.setup({ delay: null });
     renderRow(five);
-    await user.tab();
+    act(() => screen.getByRole('button', { name: CAPTION }).focus());
     expect(expanded).not.toHaveBeenCalled();
     await dwell();
     expect(expanded).toHaveBeenCalledTimes(1);
@@ -212,7 +214,7 @@ describe('NoteRow seen-by list: positive', () => {
   it('P6 60 readers show 50 names plus "+10 more"', async () => {
     const user = userEvent.setup({ delay: null });
     renderRow(Array.from({ length: 60 }, (_, i) => r(`u${i}`, `Name${i}`)));
-    await user.hover(screen.getByRole('button'));
+    await user.hover(screen.getByRole('button', { name: /^Seen by/ }));
     const shown = listNames();
     expect(shown).toHaveLength(50);
     expect(shown[0]).toBe('Name0');
@@ -225,25 +227,25 @@ describe('NoteRow seen-by list: positive', () => {
     const user = userEvent.setup({ delay: null });
     const seen = [r('u1', 'Maria'), r('u2', 'Luis'), r('u3', null)];
     const { unmount } = renderRow(seen);
-    await user.hover(screen.getByRole('button'));
+    await user.hover(screen.getByRole('button', { name: /^(Seen by|Visto por)/ }));
     expect(listNames()).toEqual(['Maria', 'Luis', 'Someone']);
     unmount();
     await i18n.changeLanguage('es');
     renderRow(seen);
-    await user.hover(screen.getByRole('button'));
+    await user.hover(screen.getByRole('button', { name: /^(Seen by|Visto por)/ }));
     expect(listNames()).toEqual(['Maria', 'Luis', 'Alguien']);
     expect(screen.getByRole('group', { name: 'Visto por' })).toBeInTheDocument();
   });
 });
 
-describe('NoteRow seen-by list: negative', () => {
+describe('NoteDetailModal seen-by list: negative', () => {
   it('N1 one or two readers: plain text, no button, no popover, no event', async () => {
     const user = userEvent.setup({ delay: null });
     for (const seen of [[r('u1', 'Maria')], [r('u1', 'Maria'), r('u2', 'Luis')]]) {
       const { unmount } = renderRow(seen);
       const line = screen.getByText(/^Seen by /);
       expect(line.tagName).toBe('P');
-      expect(screen.queryByRole('button')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Seen by/ })).toBeNull();
       await user.hover(line);
       await user.click(line);
       await dwell();
@@ -256,7 +258,7 @@ describe('NoteRow seen-by list: negative', () => {
   it('N2 zero readers: nothing rendered', () => {
     renderRow([]);
     expect(screen.queryByText(/Seen by/)).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Seen by/ })).toBeNull();
   });
 
   it('N3 the viewer and the author never appear in the list', async () => {
@@ -309,7 +311,7 @@ describe('NoteRow seen-by list: negative', () => {
     const user = userEvent.setup({ delay: null });
     const evil = '<img src=x onerror=alert(1)>';
     renderRow([r('u1', evil), r('u2', 'Luis'), r('u3', 'Ana')]);
-    await user.hover(screen.getByRole('button'));
+    await user.hover(screen.getByRole('button', { name: /^Seen by/ }));
     expect(listNames()[0]).toBe(evil);
     expect(document.querySelector('img')).toBeNull();
   });
@@ -317,24 +319,10 @@ describe('NoteRow seen-by list: negative', () => {
   it('N7 "Former member" is not used for a nameless reader; the author fallback still is', async () => {
     const user = userEvent.setup({ delay: null });
     const note = makeNote([r('u1', null), r('u2', null), r('u3', null)]);
-    const noop = () => {};
-    render(
-      <NoteRow
-        note={{ ...note, author: null }}
-        timezone="America/New_York"
-        canEditOwn={false}
-        canDelete={false}
-        editing={false}
-        onStartEdit={noop}
-        onCancelEdit={noop}
-        onSaveEdit={noop}
-        onDelete={noop}
-        savePending={false}
-      />
-    );
-    await user.hover(screen.getByRole('button'));
+    render(detailOf({ ...note, author: null }, 'Former member'));
+    await user.hover(screen.getByRole('button', { name: /^Seen by/ }));
     expect(screen.getByRole('group').textContent).not.toMatch(/Former member/);
-    expect(screen.getByRole('button').textContent).not.toMatch(/Former member/);
+    expect(screen.getByRole('button', { name: /^Seen by/ }).textContent).not.toMatch(/Former member/);
     // The author header still says "Former member" (unchanged use).
     expect(screen.getByText('Former member')).toBeInTheDocument();
   });

@@ -1,7 +1,7 @@
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { prefersReducedMotion } from '@/components/ui/motion';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -9,7 +9,6 @@ import {
   ConfirmDialog,
   EmptyState,
   Icon,
-  Sheet,
   Skeleton,
   careCardListGap,
   careCardShell,
@@ -21,7 +20,14 @@ import { PageMasthead } from '@/components/layout/PageMasthead';
 import { CareTabs } from '@/components/layout/CareTabs';
 import { ViewOnlyBanner } from '@/components/ViewOnlyBanner';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
-import { NoteComposer, EMPTY_NOTE_DRAFT, type NoteDraft } from '@/components/notes/NoteComposer';
+import {
+  EMPTY_NOTE_DRAFT,
+  noteDraftChanged,
+  noteToDraft,
+  type NoteDraft,
+} from '@/components/notes/noteDraft';
+import { NoteFormModal } from '@/components/notes/NoteFormModal';
+import { NoteDetailModal } from '@/components/notes/NoteDetailModal';
 import { NoteRow, formatNoteTime } from '@/components/notes/NoteRow';
 import { formatDateForDisplay } from '@/components/calendar/dateMath';
 import { useHourCycle } from '@/hooks/useHourCycle';
@@ -44,25 +50,27 @@ import {
   olderSeekPages,
 } from '@/lib/noteDate';
 import { useCircle } from '@/hooks/useCircle';
+import { fieldShell } from '@/components/ui/inputStyles';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
 import { useAuthStore } from '@/store/authStore';
 import { useMarkCareNotesSeen } from '@/hooks/useMarkCareNotesSeen';
 import { Analytics } from '@/lib/analytics';
 import { parkNoteDraft, takeParkedNoteDraft } from '@/lib/parkedNoteDraft';
+import { adoptDraftRequestId, peekDraftRequestId } from '@/lib/noteRequestId';
+import { careNoteRequestScope, isOptimisticNoteId } from '@/lib/noteOptimistic';
 import { takeDraft } from '@/lib/sessionDraft';
-import { NoteDraftRestoredLine } from '@/components/notes/NoteDraftRestoredLine';
 import type { CareNote, CareNoteInput } from '@/api/careNotes';
 import { blockOfflineWrite } from '@/lib/offlineWrite';
 
 // Daily Care Notes page (Wave 3, Task 16 — mobile-parity pass) — the web twin
 // of mobile's NotesTab. A shared per-circle day journal: composer at the top
-// (today by default; a past day via the Date row — "today" is always the
+// (today by default; a past day via the form's Date row: "today" is always the
 // server-resolved recipient-TZ value, never the browser's), then entries grouped by day, reverse-chron, with
-// recipient-TZ day labels. Own entries get an edit/delete MoreMenu; the circle
-// owner can delete any entry. View-only members see the thread but no
-// composer (ViewOnlyBanner, tasks idiom). Posting is OPTIMISTIC: the hook
-// prepends the note, the composer clears immediately, and on failure the hook
-// rolls back while we restore the draft (input preserved) + show a toast.
+// recipient-TZ day labels. Writing is a dialog (NoteFormModal: New note / Edit note), opened from the entry
+// line under the title or the header's add control; a card opens the note's detail (NoteDetailModal),
+// where the author edits and the author or circle owner deletes. View-only members see the thread but no
+// entry line (ViewOnlyBanner, tasks idiom). The form stays open until the post lands; a failed post keeps
+// the draft and says so inline in the form.
 
 const SKELETON_ROWS = [0, 1, 2];
 
@@ -110,11 +118,13 @@ interface DayGroup {
 }
 
 /** Serialize a draft for the API: omit empty fields on create. `note_date` only
- *  for a past day, so the common payload is unchanged. */
+ *  for a past day, so the common payload is unchanged. A date that is set and differs from a KNOWN today
+ *  goes out; with today still unknown the date goes out as set (the form keeps Post off until it is known,
+ *  so a backdated draft is never filed under today and its request-id scope matches). */
 function draftToInput(draft: NoteDraft, today: string | undefined): CareNoteInput {
   const body = draft.body.trim();
   return {
-    ...(draft.noteDate && today && draft.noteDate !== today ? { note_date: draft.noteDate } : {}),
+    ...(draft.noteDate && (!today || draft.noteDate !== today) ? { note_date: draft.noteDate } : {}),
     ...(body ? { body } : {}),
     ...(draft.mood ? { mood: draft.mood } : {}),
     ...(draft.categories.length > 0 ? { categories: draft.categories } : {}),
@@ -123,7 +133,7 @@ function draftToInput(draft: NoteDraft, today: string | undefined): CareNoteInpu
 
 export default function NotesPage(): ReactElement {
   const { circleId = '' } = useParams<{ circleId: string }>();
-  const { t, i18n } = useTranslation(['notes', 'common']);
+  const { t, i18n } = useTranslation(['notes', 'common', 'freemium']);
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -182,45 +192,68 @@ export default function NotesPage(): ReactElement {
 
   const [draft, setDraft] = useState<NoteDraft>(EMPTY_NOTE_DRAFT);
   const [postError, setPostError] = useState<string | null>(null);
-  // "Draft restored · Discard" (owner 2026-11-16). Set when the composer is pre-filled with words the
+  // True from the moment a write is claimed until it settles (state, so the form re-renders busy at once; React
+  // Query's own pending flag commits a render later).
+  const [writing, setWriting] = useState(false);
+  // "Draft restored · Discard" (owner 2026-11-16). Set when the new-note form is pre-filled with words the
   // user did not just type: the PK9 session draft ('session') or the BH-024 parked note that failed to
-  // post after they left ('failed_post'). The line STAYS while they edit, and goes away when they post,
-  // discard, or empty the composer by hand (then later typing is theirs, not restored). A failure while
-  // still on the page restores in place with its own inline error: not a "restored draft". A circle
-  // switch remounts the page (AppLayout keys the outlet by pathname). Twin of mobile NotesTab.
+  // post after they left ('failed_post'). The form OPENS with it, the line STAYS while they edit, and goes
+  // away when they post, discard, or empty the form by hand. A failure while still on the page keeps the
+  // draft in place with its own inline error: not a "restored draft". A circle switch remounts the page
+  // (AppLayout keys the outlet by pathname). Twin of mobile NotesTab.
   const [restoredFrom, setRestoredFrom] = useState<'session' | 'failed_post' | null>(null);
-  // The create composer is COLLAPSED into an "Add a note" button (owner 2026-11-07, mobile parity).
-  // It also shows whenever there is something in it (a restored session draft, or the text kept after
-  // a failed post) so nothing typed is ever hidden.
-  // The New menu's "Note" entry navigates here with `composeNote` state: arrive with it open.
+  // The note form: closed, a NEW note (its draft is `draft`, kept across a failed post), or an EDIT of a
+  // saved note (its draft is `editDraft`, compared with `baseline` for the Save-after-a-change rule).
+  type FormState = { mode: 'new' } | { mode: 'edit'; noteId: string; baseline: NoteDraft };
   const location = useLocation();
-  const [composerOpen, setComposerOpen] = useState(
-    () => (location.state as { composeNote?: boolean } | null)?.composeNote === true
-  );
-  const addNoteRef = useRef<HTMLButtonElement>(null);
-  const composerWrapRef = useRef<HTMLDivElement>(null);
-  // Bring the composer into view on every open (header action or the button under the notes);
-  // a second header press while it is open scrolls back to it.
-  const [composerScrollTick, setComposerScrollTick] = useState(0);
-  const openComposer = (): void => {
-    setComposerOpen(true);
-    setComposerScrollTick((n) => n + 1);
-  };
+  const navigate = useNavigate();
+  const [form, setForm] = useState<FormState | null>(null);
+  const [editDraft, setEditDraft] = useState<NoteDraft>(EMPTY_NOTE_DRAFT);
+  const [detailNoteId, setDetailNoteId] = useState<string | null>(null);
+  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  // The card whose detail led to the edit form: focus returns to it when the form closes.
+  const refocusNoteRef = useRef<string | null>(null);
+  // The New menu's "Note" entry navigates here with `composeNote` state, ALSO when already on Notes (the page is
+  // not remounted then), so it is an effect on the state, not an initial value: open the form (a writer only),
+  // count it (deep_link) only AFTER the circle has answered and the person may write (an access redirect must
+  // not report a form that never opened), and spend the arrival: drop the state (replace, keeping the hash),
+  // or a reload or Back would open the dialog again.
+  const composeArrival = (location.state as { composeNote?: boolean } | null)?.composeNote === true;
   useEffect(() => {
-    if (composerScrollTick === 0) return;
-    // Reduced motion honoured (WCAG 2.3.3).
-    composerWrapRef.current?.scrollIntoView?.({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'center',
-    });
-  }, [composerScrollTick]);
-  const wasComposerShownRef = useRef(false);
-  // PK9: the post clears the composer optimistically, so a session that dies
-  // MID-post would otherwise find it empty. Holds the submitted draft until the
-  // post settles; the forced-sign-out snapshot falls back to it.
+    if (!composeArrival || !circle) return;
+    if (canEdit) {
+      setPostError(null);
+      setForm((current) => current ?? { mode: 'new' });
+      Analytics.noteScreenOpened({ mode: 'new', from: 'deep_link' });
+    }
+    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: null });
+    // Keyed on the arrival itself (each New > Note press is a new location key).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composeArrival, location.key, circle, canEdit]);
+  function openNewForm(from: 'entry_line' | 'plus'): void {
+    setPostError(null);
+    setForm({ mode: 'new' });
+    Analytics.noteScreenOpened({ mode: 'new', from });
+  }
+  function openEditForm(note: CareNote): void {
+    const baseline = noteToDraft(note);
+    setPostError(null);
+    setEditDraft(baseline);
+    setDetailNoteId(null);
+    refocusNoteRef.current = note.id;
+    setForm({ mode: 'edit', noteId: note.id, baseline });
+    Analytics.noteScreenOpened({ mode: 'edit', from: 'sheet' });
+  }
+  function closeForm(): void {
+    setForm(null);
+    setPostError(null);
+  }
+  // PK9: the post is awaited with the draft still in the form, but a session that dies MID-post must
+  // still find it. Holds the submitted draft until the post settles; the forced-sign-out snapshot falls
+  // back to it.
   const inFlightDraftRef = useRef<NoteDraft | null>(null);
   const draftRef = useRef(draft);
-  // False once the page is gone; a post that settles after that cannot touch composer state.
+  // False once the page is gone; a post that settles after that cannot touch form state.
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -231,6 +264,7 @@ export default function NotesPage(): ReactElement {
     if (parked) {
       setDraft(parked);
       setRestoredFrom('failed_post');
+      setForm({ mode: 'new' });
       Analytics.noteDraftRestored({ source: 'failed_post' });
     }
     return () => {
@@ -238,16 +272,31 @@ export default function NotesPage(): ReactElement {
     };
   }, [circleId]);
   draftRef.current = draft;
-  useSessionDraft<NoteDraft>(
+  const todayRef = useRef<string | undefined>(undefined);
+  useSessionDraft<NoteDraft & { requestId?: { fingerprint: string; id: string } }>(
     circleId ? `notes:create:${circleId}` : null,
     () => {
       const d = draftRef.current;
       const live = d.body.trim() !== '' || d.mood !== null || d.categories.length > 0;
-      return live ? d : inFlightDraftRef.current;
+      const snap = live ? d : inFlightDraftRef.current;
+      if (!snap) return null;
+      // The request id held for this content travels with the draft (a forced sign-out clears the in-memory
+      // map): a re-post of the restored draft after a lost response then reuses it, never a duplicate.
+      const input = draftToInput(snap, todayRef.current);
+      // The scope comes from the draft's OWN date (a new note's date, when set, is a past day), never from a
+      // today that may not be known yet.
+      const held = peekDraftRequestId(careNoteRequestScope(circleId, snap.noteDate ?? undefined));
+      return held && held.fingerprint === JSON.stringify(input) ? { ...snap, requestId: held } : snap;
     },
-    (restored) => {
-      setDraft({ ...EMPTY_NOTE_DRAFT, ...restored });
+    (restored: NoteDraft & { requestId?: { fingerprint: string; id: string } }) => {
+      const { requestId, ...rest } = restored;
+      if (requestId) {
+        // Same rule: the stored draft's own note_date picks the scope the post will use, today known or not.
+        adoptDraftRequestId(careNoteRequestScope(circleId, rest.noteDate ?? undefined), requestId.fingerprint, requestId.id);
+      }
+      setDraft({ ...EMPTY_NOTE_DRAFT, ...rest });
       setRestoredFrom('session');
+      setForm({ mode: 'new' });
       Analytics.noteDraftRestored({ source: 'session' });
     },
     // The inline "Draft restored · Discard" line replaces the generic toast here.
@@ -257,31 +306,46 @@ export default function NotesPage(): ReactElement {
   useEffect(() => {
     if (restoredFrom !== null && !draftIsLive) setRestoredFrom(null);
   }, [restoredFrom, draftIsLive]);
-  // Discard a restored draft: empty the composer (body, mood, categories, date), collapse it, and drop
-  // any stored copy (session draft / parked note) for THIS circle only, so it cannot come back on the
-  // next mount. Both stores are read-and-delete already; this is the belt to that braces.
-  function handleDiscardRestored(): void {
-    const source = restoredFrom;
+  // Forget a new-note draft for THIS circle: empty it and drop any stored copy (session draft / parked
+  // note) so it cannot come back on the next mount. Both stores are read-and-delete already; this is the
+  // belt to that braces.
+  function forgetDraft(): void {
     setDraft(EMPTY_NOTE_DRAFT);
     setPostError(null);
-    setComposerOpen(false);
     setRestoredFrom(null);
     inFlightDraftRef.current = null;
     if (circleId) {
       takeDraft(currentUserId, `notes:create:${circleId}`);
       takeParkedNoteDraft(circleId, currentUserId);
     }
+  }
+  // "Discard" on the restored-draft line: forget the draft and close the form.
+  function handleDiscardRestored(): void {
+    // Not while the draft is being posted: forgetting it and closing the form would hide the write.
+    if (createMutation.isPending || inFlightDraftRef.current !== null) return;
+    const source = restoredFrom;
+    forgetDraft();
+    setForm(null);
     if (source) Analytics.noteDraftDiscarded({ source });
   }
-  const composerShown = composerOpen || draftIsLive || postError !== null;
-  // Focus management: when the composer closes (posted, cancelled), the focused control is gone, so
-  // hand focus to the button that reopens it instead of dropping it on <body>.
+  // Focus management: when the form closes, hand focus back. From an edit that began in a note's detail, the
+  // detail is gone, so it goes to that note's card; otherwise to the entry line, if the dialog's own restore
+  // left it on <body> (a form that opened by itself with a restored draft has nothing to restore to).
+  const entryLineRef = useRef<HTMLButtonElement>(null);
+  const formWasOpenRef = useRef(false);
   useEffect(() => {
-    if (wasComposerShownRef.current && !composerShown) addNoteRef.current?.focus();
-    wasComposerShownRef.current = composerShown;
-  }, [composerShown]);
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+    const wasOpen = formWasOpenRef.current;
+    formWasOpenRef.current = form !== null;
+    if (form !== null || !wasOpen) return;
+    const id = refocusNoteRef.current;
+    refocusNoteRef.current = null;
+    if (id) {
+      document.querySelector<HTMLElement>(`[data-note-open="${id}"]`)?.focus();
+      return;
+    }
+    const active = document.activeElement;
+    if (!active || active === document.body) entryLineRef.current?.focus();
+  }, [form]);
 
   // Instrumented from day one (the vitals lesson) — ids only, never content.
   useEffect(() => {
@@ -290,6 +354,7 @@ export default function NotesPage(): ReactElement {
 
   // Server-resolved "today" + timezone (recipient TZ fallback chain applied).
   const today = notesQuery.data?.today;
+  todayRef.current = today;
   const older = useOlderCareNotes(circleId, today, olderPages);
   const notes = useMemo(
     () =>
@@ -425,58 +490,58 @@ export default function NotesPage(): ReactElement {
     }).format(new Date(`${date}T12:00:00Z`));
   }
 
-  // ── Composer (create) ──────────────────────────────────────────────────────
+  // ── New note ───────────────────────────────────────────────────────────────
   async function handlePost(): Promise<void> {
     const submitted = draft;
     const submitterId = currentUserId;
     const input = draftToInput(submitted, today);
     const sentDate = input.note_date ?? null;
     if (input.body === undefined && input.mood === undefined) return;
-    // Offline: explain, never queue — and the draft stays in the composer
-    // (returns before the optimistic clear below). lib/offlineWrite.ts.
+    // A backdated draft waits for the recipient's today (see draftToInput).
+    if (submitted.noteDate && !today) return;
+    // Offline: explain, never queue; the draft stays in the form. lib/offlineWrite.ts.
     if (blockOfflineWrite('save')) return;
-    // THE SYNCHRONOUS DOUBLE-SUBMIT GUARD. `createMutation.isPending` — the
-    // same value NoteComposer receives as `submitting` — is React Query state,
-    // committed a render AFTER the submit that started the request. Two submits
-    // in the SAME tick therefore both get through it AND both read the same
-    // pre-clear `draft` (the optimistic `setDraft(EMPTY_NOTE_DRAFT)` below has
-    // not committed either), so the same care note is posted twice.
-    // `isPending` first, then the ref (`useSubmitGuard`); released in
-    // `onSettled`, since `mutate` returns immediately.
+    // THE SYNCHRONOUS DOUBLE-SUBMIT GUARD. `createMutation.isPending` — the same value the form
+    // receives as `submitting` — is React Query state, committed a render AFTER the submit that started
+    // the request, so two submits in the SAME tick both get through it and both read the same draft:
+    // the same care note would be posted twice. `isPending` first, then the ref (`useSubmitGuard`);
+    // released in `finally`, since the guard must outlive the await.
     if (createMutation.isPending || !postGuard.claim()) return;
 
-    // A retry replaces the previous failure: the alert unmounts now and a new
-    // one mounts (and is announced again) if this attempt fails too.
+    // A retry replaces the previous failure: the alert unmounts now and a new one mounts (and is
+    // announced again) if this attempt fails too.
     setPostError(null);
+    setWriting(true);
     inFlightDraftRef.current = submitted;
-    // Optimistic: the hook prepends the note; clear the composer now.
-    setDraft(EMPTY_NOTE_DRAFT);
-    setComposerOpen(false);
-    setRestoredFrom(null);
-    // mutateAsync, settled on the promise, NOT mutate(vars, {callbacks}): per-call mutate
-    // callbacks are only delivered while this component is still mounted, so leaving the page
-    // mid-post dropped both the failure surface and the analytics event (BH-024). The promise
-    // settles regardless; only the local UI updates are gated on `mountedRef`.
+    // mutateAsync, settled on the promise, NOT mutate(vars, {callbacks}): per-call mutate callbacks are
+    // only delivered while this component is still mounted, so leaving the page mid-post dropped both
+    // the failure surface and the analytics event (BH-024). The promise settles regardless; only the
+    // local UI updates are gated on `mountedRef`.
     try {
       await createMutation.mutateAsync({ circleId, input });
       inFlightDraftRef.current = null;
-      // WB8: mood dropped from the payload — "ids only, never content" for
-      // this event family (careNotesViewed docstring), and mood is
-      // user-authored health content, not an id/count/enum-of-fixed-shape.
+      // WB8: mood dropped from the payload — "ids only, never content" for this event family, and mood
+      // is user-authored health content, not an id/count/enum-of-fixed-shape.
       Analytics.careNoteAdded(circleId, {
         categoryCount: submitted.categories.length,
         backdated: sentDate !== null,
         daysBack: sentDate && today ? daysBetween(sentDate, today) : 0,
       });
-      // Filed under another day: widen to it and bring it into view.
-      if (sentDate && mountedRef.current) {
-        scrolledForDateRef.current = false;
-        setPendingDate(sentDate);
+      if (mountedRef.current) {
+        // Posted: the form closes and the draft is gone (nothing left to restore).
+        setDraft(EMPTY_NOTE_DRAFT);
+        setForm(null);
+        setRestoredFrom(null);
+        // Filed under another day: widen to it and bring it into view.
+        if (sentDate) {
+          scrolledForDateRef.current = false;
+          setPendingDate(sentDate);
+        }
       }
     } catch {
       inFlightDraftRef.current = null;
       if (!mountedRef.current) {
-        // The composer is gone: say so in a toast and park the draft for the next visit.
+        // The form is gone: say so in a toast and park the draft for the next visit.
         showToast(t('notes:composer.errorPosting'), 'error');
         // Only for the user who is STILL signed in as the submitter. A post that failed because
         // the session ended (forced sign-out) settles after the teardown with no user: parking
@@ -486,39 +551,42 @@ export default function NotesPage(): ReactElement {
           parkNoteDraft(circleId, signedInNow, submitted);
         }
       } else {
-        // INLINE in the composer, not a toast — see NoteComposer's `error`.
+        // INLINE in the form, not a toast. The draft never left it: nothing to restore.
         setPostError(t('notes:composer.errorPosting'));
-        // Preserve the input: restore the submitted draft unless the user
-        // has already started composing a new note.
-        setDraft((current) =>
-          current.body === '' && current.mood === null && current.categories.length === 0
-            ? submitted
-            : current
-        );
       }
     } finally {
       postGuard.release();
+      if (mountedRef.current) setWriting(false);
     }
   }
 
-  // ── Inline edit (own notes) ────────────────────────────────────────────────
-  function handleSaveEdit(noteId: string, edited: NoteDraft): void {
-    // Offline: explain, never queue; the edit stays open as typed.
+  // ── Edit (own notes) ───────────────────────────────────────────────────────
+  async function handleSaveEdit(noteId: string, edited: NoteDraft, baseline: NoteDraft): Promise<void> {
+    // Offline: explain, never queue; the form stays open as typed.
     if (blockOfflineWrite('save')) return;
     const body = edited.body.trim();
-    // The edit composer's gate mirrors the server refine (body-or-mood).
+    // The gate mirrors the server refine (body-or-mood), and Save needs a change.
     if (!body && !edited.mood) return;
-    const originalDate = notes.find((n) => n.id === noteId)?.note_date;
+    if (!noteDraftChanged(edited, baseline)) return;
+    // A provisional note cannot be saved (no server id yet).
+    if (isOptimisticNoteId(noteId)) return;
+    // The date the note was OPENED with (the baseline), not whatever a refetch says now.
+    const originalDate = baseline.noteDate ?? noteById(noteId)?.note_date;
     const newDate = edited.noteDate && edited.noteDate !== originalDate ? edited.noteDate : null;
-    // Same guard, same reason as `handlePost` — checked AFTER the validity
-    // gate so a claim is never taken on a call that was going to bail out.
+    // Same guard, same reason as `handlePost`: checked AFTER the validity gate so a claim is never
+    // taken on a call that was going to bail out.
     if (updateMutation.isPending || !editGuard.claim()) return;
-    updateMutation.mutate(
-      {
+    setPostError(null);
+    setWriting(true);
+    // mutateAsync, settled on the promise (like handlePost): per-call mutate callbacks are only delivered
+    // while this page is mounted, so a person who navigated away mid-save would get no analytics and, on a
+    // failure, no word at all. The promise settles regardless; only the local UI is gated on `mountedRef`.
+    try {
+      await updateMutation.mutateAsync({
         circleId,
         noteId,
-        // PATCH sends explicit values (null clears) — the result must still
-        // satisfy body-or-mood, enforced above and by the server refine.
+        // PATCH sends explicit values (null clears); the result must still satisfy body-or-mood,
+        // enforced above and by the server refine.
         input: {
           body: body || null,
           mood: edited.mood,
@@ -526,26 +594,29 @@ export default function NotesPage(): ReactElement {
           // Only when the date actually changed.
           ...(newDate ? { note_date: newDate } : {}),
         },
-      },
-      {
-        onSuccess: () => {
-          // Mirrors careNoteAdded: category COUNT only, never mood/body/names.
-          const finalDate = newDate ?? originalDate;
-          Analytics.careNoteUpdated(circleId, {
-            categoryCount: edited.categories.length,
-            backdated: !!today && !!finalDate && finalDate < today,
-            daysBack: today && finalDate && finalDate < today ? daysBetween(finalDate, today) : 0,
-          });
-          if (newDate) {
-            scrolledForDateRef.current = false;
-            setPendingDate(newDate);
-          }
-          setEditingNoteId(null);
-        },
-        onError: () => showToast(t('notes:composer.errorSaving'), 'error'),
-        onSettled: editGuard.release,
+      });
+      // Mirrors careNoteAdded: category COUNT only, never mood/body/names.
+      const finalDate = newDate ?? originalDate;
+      Analytics.careNoteUpdated(circleId, {
+        categoryCount: edited.categories.length,
+        backdated: !!today && !!finalDate && finalDate < today,
+        daysBack: today && finalDate && finalDate < today ? daysBetween(finalDate, today) : 0,
+      });
+      if (mountedRef.current) {
+        if (newDate) {
+          scrolledForDateRef.current = false;
+          setPendingDate(newDate);
+        }
+        setForm(null);
       }
-    );
+    } catch {
+      // Never silent. On the page: INLINE in the form (the draft stays). Gone from the page: a toast.
+      if (mountedRef.current) setPostError(t('notes:composer.errorSaving'));
+      else showToast(t('notes:composer.errorSaving'), 'error');
+    } finally {
+      editGuard.release();
+      if (mountedRef.current) setWriting(false);
+    }
   }
 
   // ── Delete (own note, or any note for the circle owner) ───────────────────
@@ -681,51 +752,65 @@ export default function NotesPage(): ReactElement {
     </div>
   );
 
-  // ── "Add a note" + the composer it opens ──────────────────────────────────
-  // AFTER the loaded notes, just above "Show older notes" / "No older notes" (owner 2026-11-08,
-  // mobile parity: the top of the page is the user's notes). OUTLINE with notes on the page, the
-  // FILLED primary only as the empty page's one action. One editing surface at a time: hidden
-  // while an inline edit is active (mirrors mobile), and for anyone who may not write.
-  const composerBlock: ReactElement | null =
-    canEdit && editingNoteId === null && today ? (
-      <div ref={composerWrapRef} className="scroll-mt-4" data-testid="notes-composer-slot">
-        {composerShown ? (
-          <Sheet padding="sm">
-            {restoredFrom !== null && draftIsLive ? (
-              <NoteDraftRestoredLine onDiscard={handleDiscardRestored} />
-            ) : null}
-            <NoteComposer
-              idPrefix="care-note"
-              draft={draft}
-              onChange={setDraft}
-              onSubmit={handlePost}
-              submitLabel={t('notes:composer.post')}
-              submitting={createMutation.isPending}
-              error={postError}
-              today={today}
-              autoFocus={composerOpen}
-              onCancel={() => {
-                setDraft(EMPTY_NOTE_DRAFT);
-                setPostError(null);
-                setComposerOpen(false);
-              }}
-            />
-          </Sheet>
-        ) : (
-          <Button
-            ref={addNoteRef}
-            variant={notes.length > 0 ? 'outline' : 'primary'}
-            fullWidth
-            leftIcon={<Icon name="add-outline" size="row" />}
-            aria-expanded={false}
-            data-testid="note-composer-expand"
-            onClick={openComposer}
-          >
-            {t('notes:composer.label')}
-          </Button>
-        )}
+  // ── Entry line ─────────────────────────────────────────────────────────────
+  // Under the title (owner 2026-11-30): ONE line in the form-field style, a pencil and "How was the day?",
+  // that opens the New note form. The header's add control opens the same form. Not for anyone who may not
+  // write (view-only members).
+  const entryLine: ReactElement | null =
+    canEdit && today ? (
+      <div className="mx-5 mt-4">
+      <button
+        ref={entryLineRef}
+        type="button"
+        data-testid="note-entry-line"
+        onClick={() => openNewForm('entry_line')}
+        className={fieldShell({ extra: 'w-full cursor-pointer py-2 text-left outline-none' })}
+      >
+        <span className="shrink-0 text-ink-2">
+          <Icon name="pencil-outline" size="inline" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-md text-ink-3">{t('notes:composer.placeholder')}</span>
+      </button>
       </div>
     ) : null;
+
+  // A note can sit in more than one cached window (a base window and an older page overlapping while a
+  // refetch is in flight): take the copy with the NEWEST updated_at, so Edit never seeds from a stale one.
+  function noteById(id: string | null): CareNote | null {
+    if (!id) return null;
+    let best: CareNote | null = null;
+    for (const n of notes) {
+      if (n.id === id && (!best || n.updated_at > best.updated_at)) best = n;
+    }
+    return best;
+  }
+
+  // ── Who may do what, and the detail ────────────────────────────────────────
+  // The author edits; the author or the circle owner deletes; view-only members neither.
+  function notePermissions(note: CareNote): { canEdit: boolean; canDelete: boolean } {
+    // A provisional (optimistic) note has no server id yet: nothing can edit or delete it until the server's
+    // copy replaces it (an edit or delete aimed at the temporary id would 404).
+    if (isOptimisticNoteId(note.id)) return { canEdit: false, canDelete: false };
+    const isOwn = note.author_id === currentUserId;
+    return { canEdit: canEdit && isOwn, canDelete: canEdit && (isOwn || isCircleOwner) };
+  }
+  function noteAuthorName(note: CareNote): string {
+    return note.author
+      ? `${note.author.first_name ?? ''} ${note.author.last_name ?? ''}`.trim() ||
+          t('notes:row.formerMember')
+      : t('notes:row.formerMember');
+  }
+  /** "Today, 8:15 AM": the note's day, then its time in the recipient's zone on the viewer's clock. */
+  function noteWhenLabel(note: CareNote): string {
+    return `${dayLabel(note.note_date)}, ${formatNoteTime(note.created_at, timezone, hourCycle)}`;
+  }
+  function openDetail(note: CareNote, from: 'card' | 'ellipsis'): void {
+    // A provisional note opens nothing (the card says so); its detail would vanish when the id is swapped.
+    if (isOptimisticNoteId(note.id)) return;
+    const perms = notePermissions(note);
+    setDetailNoteId(note.id);
+    Analytics.noteSheetOpened({ from, canEdit: perms.canEdit, canDelete: perms.canDelete });
+  }
 
   // ── Body ───────────────────────────────────────────────────────────────────
   let body: ReactElement;
@@ -756,7 +841,7 @@ export default function NotesPage(): ReactElement {
     );
   } else if (notes.length === 0) {
     // Calm empty state — no starter chips (empty-states-stay-calm lesson);
-    // the composer above is the call to action.
+    // the entry line above is the call to action.
     body = (
       <div className="flex flex-col gap-6 px-5">
         <EmptyState
@@ -766,7 +851,6 @@ export default function NotesPage(): ReactElement {
           description={t('notes:empty.hint')}
           actions={<HowDoesThisWork slug="daily-care-notes" />}
         />
-        {composerBlock}
         {olderControl}
       </div>
     );
@@ -782,34 +866,46 @@ export default function NotesPage(): ReactElement {
             <h2 className="m-0 text-base font-semibold text-ink">{dayLabel(group.date)}</h2>
             <ul className={`${careCardListGap} m-0 mt-3 list-none p-0`}>
               {group.notes.map((note) => {
-                const isOwn = note.author_id === currentUserId;
+                const perms = notePermissions(note);
                 return (
                   <NoteRow
                     key={note.id}
                     note={note}
                     timezone={timezone}
-                    canEditOwn={canEdit && isOwn && editingNoteId === null}
-                    canDelete={canEdit && (isOwn || isCircleOwner)}
-                    editing={editingNoteId === note.id}
-                    onStartEdit={() => setEditingNoteId(note.id)}
-                    onCancelEdit={() => setEditingNoteId(null)}
-                    onSaveEdit={(edited) => handleSaveEdit(note.id, edited)}
-                    onDelete={() => setDeletingNoteId(note.id)}
-                    savePending={updateMutation.isPending}
-                    today={today}
+                    hasActions={perms.canEdit || perms.canDelete}
+                    pending={isOptimisticNoteId(note.id)}
+                    onOpen={(from) => openDetail(note, from)}
                   />
                 );
               })}
             </ul>
           </section>
         ))}
-        {composerBlock}
         {olderControl}
       </div>
     );
   }
 
-  const deletingNote = notes.find((n) => n.id === deletingNoteId) ?? null;
+  // The open form's gate failed (the circle became view-only or frozen, or the note being edited is gone):
+  // say why and close it, never a dialog that vanishes without a word. Existing copy: the view-only line,
+  // and "This was removed".
+  const editNoteGone = form?.mode === 'edit' && !notesQuery.isLoading && !notesQuery.isPlaceholderData && !noteById(form.noteId);
+  useEffect(() => {
+    if (form === null || !circle) return;
+    if (!canEdit) {
+      closeForm();
+      showToast(t('freemium:viewOnly.bannerShort'), 'error');
+    } else if (editNoteGone) {
+      closeForm();
+      showToast(t('common:removedState.title'), 'error');
+    }
+    // closeForm / showToast / t are stable enough; the trigger is the gate flipping while a form is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, circle, canEdit, editNoteGone]);
+
+  const deletingNote = noteById(deletingNoteId);
+  const detailNote = noteById(detailNoteId);
+  const editingNote = form?.mode === 'edit' ? noteById(form.noteId) : null;
 
   return (
     <section className="mx-auto w-full max-w-5xl pb-8">
@@ -817,11 +913,10 @@ export default function NotesPage(): ReactElement {
         section={t('common:nav.notes')}
         tone="dusk"
         title={t('notes:title')}
-        // "Add a note" (owner 2026-11-08: every Care page's header adds its item): opens the
-        // composer at the end of the notes and scrolls it into view.
+        // The header adds its item (owner 2026-11-08): opens the New note form.
         rightAction={
-          canEdit && editingNoteId === null && today
-            ? { name: 'add-outline', label: t('notes:composer.label'), onClick: openComposer }
+          canEdit && today
+            ? { name: 'add-outline', label: t('notes:newNote'), onClick: () => openNewForm('plus') }
             : undefined
         }
         subtitle={
@@ -848,12 +943,65 @@ export default function NotesPage(): ReactElement {
 
       {!!circle && !canEdit && <ViewOnlyBanner className="mx-5 mt-4" />}
 
+      {entryLine}
+
       {/* Reuses the already-loaded `notes`/`today` — no second request (UI
           States: "renders once the list data is there — same query"). Shown
           even on an empty week (never hidden — it teaches the feature). */}
       {today && <MoodWeekStrip notes={notes} today={today} onSelectDay={scrollToDayGroup} />}
 
       <div className="mt-2">{body}</div>
+
+      {detailNote && (
+        <NoteDetailModal
+          note={detailNote}
+          whenLabel={noteWhenLabel(detailNote)}
+          authorName={noteAuthorName(detailNote)}
+          canEdit={notePermissions(detailNote).canEdit}
+          canDelete={notePermissions(detailNote).canDelete}
+          onClose={() => setDetailNoteId(null)}
+          onEdit={() => openEditForm(detailNote)}
+          onDelete={() => {
+            setDetailNoteId(null);
+            setDeletingNoteId(detailNote.id);
+          }}
+        />
+      )}
+
+      {form?.mode === 'new' && canEdit && (
+        <NoteFormModal
+          mode="new"
+          draft={draft}
+          onChange={setDraft}
+          onSubmit={() => void handlePost()}
+          onClose={() => {
+            forgetDraft();
+            setForm(null);
+          }}
+          submitting={createMutation.isPending || writing}
+          error={postError}
+          today={today}
+          formatDay={dayLabel}
+          restored={
+            restoredFrom !== null && draftIsLive ? { onDiscard: handleDiscardRestored } : null
+          }
+        />
+      )}
+
+      {form?.mode === 'edit' && canEdit && editingNote && (
+        <NoteFormModal
+          mode="edit"
+          draft={editDraft}
+          baseline={form.baseline}
+          onChange={setEditDraft}
+          onSubmit={() => void handleSaveEdit(form.noteId, editDraft, form.baseline)}
+          onClose={closeForm}
+          submitting={updateMutation.isPending || writing}
+          error={postError}
+          today={today}
+          formatDay={dayLabel}
+        />
+      )}
 
       {deletingNote && (
         <ConfirmDialog

@@ -12,7 +12,6 @@
     "draftRestored": "Rascunho restaurado",
     "discardDraft": "Descartar",
     "discardDraftA11y": "Descartar rascunho restaurado",
-    "label": "Adicionar uma nota",
     "placeholder": "Como foi o dia?",
     "charCount": "{{count}} de {{max}}",
     "charLimitReached": "A nota atingiu o limite de {{max}} caracteres",
@@ -28,7 +27,7 @@
   "moods": {
     "great": "Dia ótimo",
     "good": "Dia bom",
-    "okay": "Dia regular",
+    "okay": "Mais ou menos",
     "tough": "Dia difícil"
   },
   "categories": {
@@ -48,8 +47,7 @@
     "seenBy3_other": "Visto por {{first}}, {{second}} e mais {{count}}",
     "seenByListLabel": "Visto por",
     "seenByMore_one": "+{{count}} mais",
-    "seenByMore_other": "+{{count}} mais",
-    "actionsFor": "Ações para a nota de {{author}}"
+    "seenByMore_other": "+{{count}} mais"
   },
   "day": {
     "today": "Hoje",
@@ -84,5 +82,14 @@
     "lastYesterday": "Última nota ontem às {{time}} por {{name}}",
     "lastOn": "Última nota em {{date}} às {{time}} por {{name}}",
     "none": "Nada escrito ainda"
-  }
+  },
+  "newNote": "Nova nota",
+  "editNote": "Editar nota",
+  "bodyPlaceholder": "Refeições, humor, visitas, tudo o que vale a pena compartilhar",
+  "detailsLabel": "Que tipo de dia foi?",
+  "detailsEmpty": "Adicione um humor ou categorias",
+  "detailsHint": "Mostra a data, o humor e as categorias.",
+  "moreActions": "Mais ações para a nota de {{name}}, {{time}}",
+  "shellTitle": "Notas diárias",
+  "shellSubtitle": "Compartilhadas com todos do círculo"
 }
