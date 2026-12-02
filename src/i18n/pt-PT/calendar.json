@@ -1,8 +1,4 @@
 {
-  "noCareRecipient": {
-    "title": "Os lembretes são enviados para si",
-    "description": "Os lembretes de medicamentos são enviados para si (proprietário do círculo) até adicionar uma pessoa cuidada ou escolher um membro que os receba."
-  },
   "empty": {
     "hintReadOnly": "Quando a equipa de cuidado adicionar medicamentos ou consultas, eles aparecerão aqui."
   },

@@ -687,7 +687,7 @@ const SHIFT_SOURCES = ['add_menu', 'shifts_view', 'empty_state', 'add_next', 'he
 const SHIFT_SCOPES = ['occurrence', 'future'] as const;
 const SHIFT_DROP_ROLES = ['self', 'manager', 'owner'] as const;
 const SHIFT_ASSIGN_ROLES = ['owner', 'manager'] as const;
-const SHIFT_TEASER_SOURCES = ['toggle', 'add_menu', 'shifts_nudge'] as const;
+const SHIFT_TEASER_SOURCES = ['toggle', 'add_menu', 'shifts_nudge', 'today_link'] as const;
 // Shift tasks (docs/plans/shift-tasks.md section 8): closed enums, identical on mobile.
 const SHIFT_TASK_SOURCES = ['saved_sheet', 'shift_detail'] as const;
 const SHIFT_ITEM_TYPES = ['task', 'medication', 'appointment'] as const;
@@ -1446,12 +1446,6 @@ export const Analytics = {
     capture('daily_update_opened', { source, dated }),
   /** The card's X was pressed (hidden until the recipient's midnight). */
   dailyUpdateDismissed: () => capture('daily_update_dismissed'),
-  /**
-   * The calendar's "Reminders go to you" notice (owner, no care recipient and no
-   * medication-responsible member) was closed. No properties (never circle_id).
-   * Same name as mobile.
-   */
-  reminderRoutingNoticeDismissed: () => capture('reminder_routing_notice_dismissed'),
   /**
    * The simple form's "Reminders" summary row (an accordion above More details) was tapped: it expanded or
    * folded the Reminders card. Enums only (never circle_id): which form, what the summary said, and which way.

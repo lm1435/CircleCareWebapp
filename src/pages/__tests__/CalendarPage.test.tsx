@@ -784,6 +784,23 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('dialog', { name: 'New event' })).not.toBeInTheDocument();
   });
 
+  // REMOVED 1.4.4 (owner): the "Reminders go to you" line (no care recipient, no responsible member). The
+  // medication form already explains who gets reminders. NEGATIVE: the exact state that used to show it (the
+  // signed-in OWNER of an editable circle with no members marked, medications in the window, nothing dismissed).
+  it('never shows the "Reminders go to you" notice, even to an owner with medications and no care recipient', async () => {
+    const { useAuthStore } = await import('@/store/authStore');
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    localStorage.clear();
+    const ownerRow = { id: 'u1', user_id: 'u1', role: 'owner', first_name: 'Ana', is_care_recipient: false, is_medication_responsible: false };
+    mockGetMembersCircleDetail.mockResolvedValue({ ...MEMBERS_DETAIL, can_edit: true, access_level: 'edit', members: [ownerRow] } as never);
+    mockGetCircleDetail.mockResolvedValue({ ...CIRCLE, can_edit: true, owner_id: 'u1' } as never);
+    renderPage();
+    await screen.findByRole('grid', { name: 'Week view calendar' });
+    expect(screen.getByRole('button', { name: /Metformin/ })).toBeInTheDocument();
+    expect(screen.queryByText('Reminders go to you')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reminder-routing-notice')).not.toBeInTheDocument();
+  });
+
   it('renders no masthead Add-event action for a read-only member', async () => {
     renderPage();
     await screen.findByRole('grid', { name: 'Week view calendar' });

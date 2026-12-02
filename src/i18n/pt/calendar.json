@@ -1,8 +1,4 @@
 {
-  "noCareRecipient": {
-    "title": "Os lembretes vão para você",
-    "description": "Os lembretes de medicamentos vão para você (proprietário do círculo) até que você adicione uma pessoa cuidada ou escolha um membro que os receba."
-  },
   "title": "Calendário",
   "subtitle": "Medicamentos, consultas e tarefas em um só lugar.",
   "day": "Dia",

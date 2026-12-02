@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import '@/i18n';
 import {
   QuickAccess,
@@ -406,5 +406,48 @@ describe('QuickAccess: "Report for the doctor" link (owner 2026-11-30)', () => {
     const row = reportLink().closest('ul');
     expect(row?.className).toContain('flex-wrap');
     expect(reportLink().className).not.toMatch(/truncate|line-clamp|whitespace-nowrap/);
+  });
+});
+
+// OWNER BUG 1.4.4 (19): "clicking shift button from today still no shift". A FREE circle's owner (shifts 'teaser') was sent
+// to a Calendar that can only show Schedule; the link now opens the teaser (-> paywall) on Today. Mobile parity.
+describe('QuickAccess: the Shifts link for a free circle owner (teaser)', () => {
+  function Where(): React.ReactElement {
+    const loc = useLocation();
+    return <span data-testid="where">{`${loc.pathname}${loc.search}`}</span>;
+  }
+  function renderAt(over: Partial<React.ComponentProps<typeof QuickAccess>> = {}): void {
+    render(
+      <MemoryRouter initialEntries={['/circles/c1']}>
+        <QuickAccess circleId="c1" timezone={TZ} showShiftsLink stacked={false} {...over} />
+        <Where />
+      </MemoryRouter>
+    );
+  }
+
+  it('P: teaser -> the handler opens the teaser and the page stays on Today (no Calendar)', async () => {
+    const user = userEvent.setup();
+    const onShiftsTeaser = vi.fn();
+    renderAt({ onShiftsTeaser });
+    await user.click(screen.getByRole('link', { name: /^Shifts/ }));
+    expect(onShiftsTeaser).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('where').textContent).toBe('/circles/c1');
+    expect(quickAccessTapped).toHaveBeenCalledWith('shifts');
+  });
+
+  it('N: premium / readonly (no handler) -> still lands on the Shifts view of the Calendar', async () => {
+    const user = userEvent.setup();
+    renderAt();
+    await user.click(screen.getByRole('link', { name: /^Shifts/ }));
+    expect(screen.getByTestId('where').textContent).toBe('/circles/c1/calendar?mode=shifts');
+  });
+
+  it('N: the teaser handler never hijacks another link (Activity still navigates)', async () => {
+    const user = userEvent.setup();
+    const onShiftsTeaser = vi.fn();
+    renderAt({ onShiftsTeaser });
+    await user.click(screen.getByRole('link', { name: /^Activity/ }));
+    expect(onShiftsTeaser).not.toHaveBeenCalled();
+    expect(screen.getByTestId('where').textContent).toBe('/circles/c1/activity');
   });
 });

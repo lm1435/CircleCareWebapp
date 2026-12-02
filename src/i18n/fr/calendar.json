@@ -1,8 +1,4 @@
 {
-  "noCareRecipient": {
-    "title": "Les rappels vous sont envoyés",
-    "description": "Les rappels de médicaments vous sont envoyés (propriétaire du cercle) jusqu’à ce que vous ajoutiez une personne aidée ou choisissiez un membre pour les recevoir."
-  },
   "title": "Calendrier",
   "subtitle": "Médicaments, rendez-vous et tâches au même endroit.",
   "day": "Jour",

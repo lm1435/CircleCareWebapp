@@ -1,8 +1,4 @@
 {
-  "noCareRecipient": {
-    "title": "Reminders go to you",
-    "description": "Medication reminders go to you (the circle owner) until you add a care recipient or choose a member to receive them."
-  },
   "title": "Calendar",
   "subtitle": "Medications, appointments, and tasks in one place.",
   "day": "Day",

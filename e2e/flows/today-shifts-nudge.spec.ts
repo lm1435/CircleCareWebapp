@@ -110,6 +110,39 @@ test('free circle: the OWNER sees it and "Set up shifts" opens the shifts teaser
   await expect(page).not.toHaveURL(/mode=shifts/);
 });
 
+// OWNER BUG 1.4.4 (19), mobile + web: "clicking shift button from today still no shift". The free OWNER's Today "Shifts"
+// link went to a Calendar that can only show Schedule; it now opens the shifts teaser on Today (mobile parity).
+test('free circle: the OWNER\'s Today "Shifts" link opens the shifts teaser, never a Schedule-only calendar', async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const a = await arrange(request, 'linkf', 'free');
+  await cookieLogin(context, a.owner, baseURL);
+  await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('quick-access-grid')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('quick-link-shifts').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('button', { name: /See Premium/i })).toBeVisible();
+  await expect(page).not.toHaveURL(/calendar/);
+});
+
+test('premium circle (negative): the Today "Shifts" link still lands on the Shifts view', async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const a = await arrange(request, 'linkp', 'premium');
+  await cookieLogin(context, a.owner, baseURL);
+  await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('quick-access-grid')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('quick-link-shifts').click();
+  await expect(page).toHaveURL(new RegExp(`/circles/${a.circleId}/calendar\\?mode=shifts`));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('free circle: a non-owner member never sees it', async ({ page, context, request, baseURL }) => {
   const a = await arrange(request, 'nudgem', 'free');
   await cookieLogin(context, a.older, baseURL);

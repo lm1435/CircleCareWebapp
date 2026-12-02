@@ -132,6 +132,11 @@ export interface QuickAccessProps {
   stacked: boolean;
   /** Premium circle: analytics only (the report link itself is the same for free and Premium). */
   isPremiumCircle?: boolean;
+  /**
+   * A FREE circle's owner (shifts 'teaser'): the Shifts link opens the teaser (-> paywall) here instead of a Calendar
+   * that can only show Schedule (mobile parity, owner 1.4.4 (19): "clicking shift button from today still no shift").
+   */
+  onShiftsTeaser?: () => void;
 }
 
 export function QuickAccess({
@@ -140,6 +145,7 @@ export function QuickAccess({
   showShiftsLink,
   stacked,
   isPremiumCircle = false,
+  onShiftsTeaser,
 }: QuickAccessProps): ReactElement {
   const { t, i18n } = useTranslation('overview');
   const base = `/circles/${circleId}`;
@@ -299,7 +305,13 @@ export function QuickAccess({
             ) : null}
             <Link
               to={`${base}/${link.segment}${link.search ?? ''}`}
-              onClick={() => onLinkClick(link.id)}
+              onClick={(e) => {
+                onLinkClick(link.id);
+                if (link.id === 'shifts' && onShiftsTeaser) {
+                  e.preventDefault();
+                  onShiftsTeaser();
+                }
+              }}
               data-testid={`quick-link-${link.id}`}
               className="inline-flex min-h-11 items-center px-1.5 text-md font-semibold text-moss-deep"
             >

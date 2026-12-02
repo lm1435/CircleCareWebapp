@@ -346,6 +346,14 @@ export default function OverviewPage(): ReactElement {
       showShiftsLink={shiftsEntry !== 'hidden'}
       stacked={largeText}
       isPremiumCircle={isPremiumCircle}
+      onShiftsTeaser={
+        shiftsEntry === 'teaser'
+          ? () => {
+              setShiftsTeaserSource('today_link');
+              setShiftsTeaserOpen(true);
+            }
+          : undefined
+      }
     />
   );
   const shiftsMember =
@@ -354,6 +362,8 @@ export default function OverviewPage(): ReactElement {
       : null;
   const shiftsUpsell = shiftsEntry === 'teaser';
   const [shiftsTeaserOpen, setShiftsTeaserOpen] = useState(false);
+  // Which Today entry opened the teaser (shifts_teaser_shown `source`): the nudge card or the Shifts link.
+  const [shiftsTeaserSource, setShiftsTeaserSource] = useState<'shifts_nudge' | 'today_link'>('shifts_nudge');
   const [shiftsDismissedFor, setShiftsDismissedFor] = useState<string | null>(null);
   // At most 3 showings per user per circle (1.4.2). The count is read ONCE per circle visit, so the
   // card stays for the visit that counted its 3rd showing and is gone from the next one.
@@ -576,7 +586,10 @@ export default function OverviewPage(): ReactElement {
             onSetUp={() => {
               dismissShiftsNudge(circleId);
               setShiftsDismissedFor(circleId);
-              if (shiftsUpsell) setShiftsTeaserOpen(true);
+              if (shiftsUpsell) {
+                setShiftsTeaserSource('shifts_nudge');
+                setShiftsTeaserOpen(true);
+              }
               else navigate(`${base}/calendar?mode=shifts`);
             }}
           />
@@ -657,7 +670,7 @@ export default function OverviewPage(): ReactElement {
       )}
 
       {shiftsTeaserOpen && (
-        <ShiftsTeaserDialog source="shifts_nudge" onClose={() => setShiftsTeaserOpen(false)} />
+        <ShiftsTeaserDialog source={shiftsTeaserSource} onClose={() => setShiftsTeaserOpen(false)} />
       )}
 
       {showAddMed && (

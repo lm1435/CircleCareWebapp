@@ -8,7 +8,7 @@ import { formatTimeDisplay } from '@/utils/timezone';
 
 export interface ShiftsTeaserDialogProps {
   /** Where it was opened from (analytics enum). */
-  source: 'toggle' | 'add_menu' | 'shifts_nudge';
+  source: 'toggle' | 'add_menu' | 'shifts_nudge' | 'today_link';
   onClose: () => void;
 }
 

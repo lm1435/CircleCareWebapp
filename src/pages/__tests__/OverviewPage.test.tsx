@@ -65,17 +65,27 @@ vi.mock('@/components/overview/QuickAccess', () => ({
     circleId,
     showShiftsLink,
     stacked,
+    onShiftsTeaser,
   }: {
     circleId: string;
     showShiftsLink: boolean;
     stacked: boolean;
+    onShiftsTeaser?: () => void;
   }) => (
     <div
       data-testid="quick-access"
       data-circle-id={circleId}
       data-shifts-link={String(showShiftsLink)}
       data-stacked={String(stacked)}
-    />
+      data-shifts-teaser={String(!!onShiftsTeaser)}
+    >
+      {/* The real link's teaser branch is QuickAccess.test.tsx's; here only the page's wiring. */}
+      {onShiftsTeaser ? (
+        <button type="button" data-testid="quick-link-shifts" onClick={onShiftsTeaser}>
+          Shifts
+        </button>
+      ) : null}
+    </div>
   ),
 }));
 // The Care team row has its own suite (CareTeamRow.test.tsx); here only its place.
@@ -1022,6 +1032,16 @@ describe('Today (OverviewPage)', () => {
         expect(screen.queryByTestId('shifts-nudge-card')).not.toBeInTheDocument();
       });
 
+      // OWNER BUG 1.4.4 (19): "clicking shift button from today still no shift" (free owner -> Calendar on Schedule).
+      it("Today's Shifts link opens the teaser (source today_link) on Today, never a Schedule-only Calendar", async () => {
+        const user = userEvent.setup();
+        renderToday();
+        await user.click(screen.getByTestId('quick-link-shifts'));
+        expect(Analytics.shiftsTeaserShown).toHaveBeenCalledWith({ source: 'today_link' });
+        expect(screen.getByRole('button', { name: /See Premium/i })).toBeInTheDocument();
+        expect(screen.queryByTestId('calendar-page')).not.toBeInTheDocument();
+      });
+
       it('Not now is dismissed with upsell, and never comes back', async () => {
         const user = userEvent.setup();
         renderToday();
@@ -1033,6 +1053,12 @@ describe('Today (OverviewPage)', () => {
         renderToday();
         expect(screen.queryByTestId('shifts-nudge-card')).not.toBeInTheDocument();
       });
+    });
+
+    it('NEGATIVE: a premium circle hands Quick access no teaser (its Shifts link goes to the Shifts view)', () => {
+      setCircle({ isPremiumCircle: true });
+      renderToday();
+      expect(screen.getByTestId('quick-access')).toHaveAttribute('data-shifts-teaser', 'false');
     });
 
     it('premium circle is unchanged: upsell false, opens the Shifts view', async () => {
