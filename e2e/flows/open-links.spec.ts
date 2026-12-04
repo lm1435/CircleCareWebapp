@@ -174,6 +174,7 @@ test.describe('open links: every target, signed in', () => {
       await page.goto(`/open/${target}?c=${foreign.id}&src=coach_${target}`, { waitUntil: 'domcontentloaded' });
       await expectCircleList(page, circleId, secondCircleId);
       expect(page.url()).not.toContain(foreign.id);
+      await expect(page.getByTestId('circle-link-not-member')).toBeVisible();
       await expect(page.getByText(foreign.name, { exact: false })).toHaveCount(0);
     }
     await foreignHits.expectCount(0);

@@ -4,7 +4,7 @@ import i18n from '@/i18n';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import { Modal } from '@/components/ui';
 import { clickTwice, neverSettles } from '@/test/doubleSubmit';
-import { EventDetailActions } from '../EventDetailActions';
+import { EventDetailActions as RawEventDetailActions, type EventDetailActionsProps } from '../EventDetailActions';
 import { apiClient } from '@/lib/api';
 import { __resetWriteRetryForTests, hasWriteRetry } from '@/lib/writeRetryQueue';
 
@@ -21,8 +21,32 @@ const statusMutateAsync = vi.fn();
 
 vi.mock('@/hooks/useCalendarEvents', () => ({
   useCompleteEvent: () => ({ mutateAsync: completeMutateAsync, isPending: false }),
-  useMedicationStatus: () => ({ mutateAsync: statusMutateAsync, isPending: false }),
 }));
+
+// Reactivate-before-edit goes through the same dialog as Reactivate (owner decision 2026-12-03): the request is
+// medication-status `scope: 'series'` per chosen time, and the roster says which other times are linked.
+vi.mock('@/api/calendarEvents', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/calendarEvents')>();
+  return { ...actual, setMedicationStatus: (...args: unknown[]) => statusMutateAsync(...args) };
+});
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+let rosterRows: CalendarEvent[] | null = null;
+vi.mock('@/hooks/useMedicationRosterLookup', () => ({
+  useMedicationRosterLookup: () => ({ roster: rosterRows, pending: false }),
+}));
+
+/** The roster holds the tapped medication's series root (plus any `extraRoster` a test sets). */
+let extraRoster: CalendarEvent[] = [];
+function EventDetailActions(props: EventDetailActionsProps) {
+  const { event } = props;
+  rosterRows = [
+    event.parent_event_id
+      ? ({ ...event, id: event.parent_event_id, parent_event_id: null } as CalendarEvent)
+      : event,
+    ...extraRoster,
+  ];
+  return <RawEventDetailActions {...props} />;
+}
 
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
@@ -30,9 +54,12 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 }));
 
 const medicationReactivated = vi.fn();
+const medicationLinkedChoice = vi.fn();
 vi.mock('@/lib/analytics', () => ({
   Analytics: {
     medicationReactivated: (...args: unknown[]) => medicationReactivated(...args),
+    medicationLinkedChoice: (...args: unknown[]) => medicationLinkedChoice(...args),
+    medicationLinkedEditFailed: vi.fn(),
     errorOccurred: vi.fn(),
   },
 }));
@@ -69,6 +96,7 @@ beforeEach(() => {
   // the component reads for analytics — never a client-side count.
   statusMutateAsync.mockResolvedValue({ discontinued: false, affected_count: 1, series_count: 1 });
   completeMutateAsync.mockResolvedValue({});
+  extraRoster = [];
 });
 
 // The i18next instance is shared across this file — a language switch must not
@@ -145,11 +173,7 @@ describe('EventDetailActions', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }));
 
     await waitFor(() =>
-      expect(statusMutateAsync).toHaveBeenCalledWith({
-        eventId: 'm-1',
-        discontinued: false,
-        scope: 'medication',
-      })
+      expect(statusMutateAsync).toHaveBeenCalledWith('circle-1', 'm-1', false, 'series')
     );
 
     // Guard is gone; a second Edit click goes straight to the editor — no
@@ -209,62 +233,63 @@ describe('EventDetailActions', () => {
     await waitFor(() => expect(onReactivated).toHaveBeenCalledTimes(1));
   });
 
-  // WHOLE-MEDICATION reactivate from the CALENDAR, resolved by the SERVER.
-  // Discontinue stops EVERY series sharing name + dosage, so the reactivate
-  // that answers Edit-on-inactive must bring all of them back. The client used
-  // to enumerate those roots from the loaded calendar window and fire one PATCH
-  // each — a series scheduled outside the window was silently left inactive
-  // under a success toast. Now it is ONE request with `scope: 'medication'`;
-  // the window is irrelevant and the component never counts roots itself.
-  it('reactivate-for-edit sends ONE PATCH with scope medication — never one per series', async () => {
-    const user = userEvent.setup();
-    // The tapped dose is a CHILD instance of the 08:00 series: the mutation
-    // must target its parent root, never the instance id.
-    const morningDose = makeMed({
-      id: 'morning-child',
-      parent_event_id: 'root-morning',
-      discontinued_at: '2026-07-01T12:00:00Z',
-    });
-    // The server reports TWO roots mutated (an 08:00 and a 20:00 series of the
-    // same drug at the same dose) — a fact the client could not have known.
-    statusMutateAsync.mockResolvedValue({
-      discontinued: false,
-      affected_count: 9,
-      series_count: 2,
-    });
+  // REACTIVATE-BEFORE-EDIT ASKS (owner decision 2026-12-03: the app asks, the customer decides). With another
+  // linked time at the same dose it is the Reactivate question; "Only" never breaks the link.
+  describe('reactivate-for-edit with another linked time at the same dose', () => {
+    const stopped = '2026-07-01T12:00:00Z';
+    const eveningTime = () =>
+      makeMed({ id: 'evening', scheduled_time: '20:00:00', refill_group_id: 'root-morning', discontinued_at: stopped });
+    const open = async (user: ReturnType<typeof userEvent.setup>) => {
+      // The tapped dose is a CHILD instance of the 08:00 series: requests target its parent root.
+      const morningDose = makeMed({ id: 'morning-child', parent_event_id: 'root-morning', discontinued_at: stopped });
+      extraRoster = [eveningTime()];
+      render(
+        <EventDetailActions
+          circleId="circle-1"
+          careRecipientTimezone="America/New_York"
+          onConfirmDose={vi.fn()}
+          event={morningDose}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onDiscontinue={vi.fn()}
+        />
+      );
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+    };
 
-    render(
-      <EventDetailActions
-        circleId="circle-1"
-        careRecipientTimezone="America/New_York"
-        onConfirmDose={vi.fn()}
-        event={morningDose}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDiscontinue={vi.fn()}
-      />
-    );
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }));
-
-    await waitFor(() => expect(statusMutateAsync).toHaveBeenCalledTimes(1));
-    expect(statusMutateAsync).toHaveBeenCalledWith({
-      eventId: 'root-morning',
-      discontinued: false,
-      scope: 'medication',
+    it('POSITIVE "Both times" sends one series-scoped reactivate per time, and reports 2', async () => {
+      const user = userEvent.setup();
+      await open(user);
+      expect(screen.getByText('Reactivate both times?')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Both times' }));
+      await waitFor(() => expect(statusMutateAsync).toHaveBeenCalledTimes(2));
+      expect(statusMutateAsync.mock.calls.map((c) => [c[1], c[2], c[3]]).sort()).toEqual([
+        ['evening', false, 'series'],
+        ['root-morning', false, 'series'],
+      ]);
+      expect(medicationLinkedChoice).toHaveBeenCalledWith({ action: 'restart', choice: 'all', total: 2 });
+      expect(medicationReactivated).toHaveBeenCalledTimes(1);
+      expect(medicationReactivated).toHaveBeenCalledWith('circle-1', { surface: 'calendar', seriesCount: 2 });
+      expect(showToast).toHaveBeenCalledWith('Medication reactivated', 'success');
     });
 
-    // ONE analytics event for the whole action, and `series_count` comes from
-    // the RESPONSE — not from anything the client counted.
-    expect(medicationReactivated).toHaveBeenCalledTimes(1);
-    expect(medicationReactivated).toHaveBeenCalledWith('circle-1', {
-      surface: 'calendar',
-      seriesCount: 2,
+    it('POSITIVE "Only 8:00 AM" reactivates just that series and the editor can open', async () => {
+      const user = userEvent.setup();
+      await open(user);
+      await user.click(screen.getByRole('button', { name: 'Only 8:00 AM' }));
+      await waitFor(() => expect(statusMutateAsync).toHaveBeenCalledTimes(1));
+      expect(statusMutateAsync).toHaveBeenCalledWith('circle-1', 'root-morning', false, 'series');
+      expect(medicationReactivated).toHaveBeenCalledWith('circle-1', { surface: 'calendar', seriesCount: 1 });
     });
 
-    // The toast no longer hedges about schedules outside the date range: the
-    // server saw every series, so the whole medication really is back.
-    expect(showToast).toHaveBeenCalledWith('Medication reactivated', 'success');
+    it('NEGATIVE closing the question reactivates nothing', async () => {
+      const user = userEvent.setup();
+      await open(user);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(statusMutateAsync).not.toHaveBeenCalled();
+      expect(medicationReactivated).not.toHaveBeenCalled();
+      expect(medicationLinkedChoice).toHaveBeenCalledWith({ action: 'restart', choice: 'dismissed', total: 2 });
+    });
   });
 
   it('the single-series case (the common one) reports the server series_count of 1', async () => {
@@ -285,11 +310,7 @@ describe('EventDetailActions', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }));
 
     await waitFor(() => expect(statusMutateAsync).toHaveBeenCalledTimes(1));
-    expect(statusMutateAsync).toHaveBeenCalledWith({
-      eventId: 'm-1',
-      discontinued: false,
-      scope: 'medication',
-    });
+    expect(statusMutateAsync).toHaveBeenCalledWith('circle-1', 'm-1', false, 'series');
     expect(medicationReactivated).toHaveBeenCalledTimes(1);
     expect(medicationReactivated).toHaveBeenCalledWith('circle-1', {
       surface: 'calendar',
@@ -321,11 +342,7 @@ describe('EventDetailActions', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reactivate' }));
 
     await waitFor(() => expect(statusMutateAsync).toHaveBeenCalledTimes(1));
-    expect(statusMutateAsync).toHaveBeenCalledWith({
-      eventId: 'root-1',
-      discontinued: false,
-      scope: 'medication',
-    });
+    expect(statusMutateAsync).toHaveBeenCalledWith('circle-1', 'root-1', false, 'series');
   });
 
   // The plural count copy is gone with the client-side fan-out, but the toast
@@ -355,7 +372,7 @@ describe('EventDetailActions', () => {
     );
   });
 
-  it('a FAILED PATCH reports no success — no analytics event and no toast', async () => {
+  it('a FAILED PATCH reports no success: no analytics event, no success toast, an error toast naming the time', async () => {
     const user = userEvent.setup();
     statusMutateAsync.mockRejectedValue(new Error('403'));
     const inactive = makeMed({ discontinued_at: '2026-07-01T12:00:00Z' });
@@ -376,7 +393,14 @@ describe('EventDetailActions', () => {
 
     await waitFor(() => expect(statusMutateAsync).toHaveBeenCalledTimes(1));
     expect(medicationReactivated).not.toHaveBeenCalled();
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalledWith('Medication reactivated', 'success');
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        'Done, except for 8:00 AM. Those times did not change.',
+        'error',
+        expect.objectContaining({ label: 'Retry' })
+      )
+    );
   });
 
   // FOUNDER DIRECTIVE — once a task is completed it is no longer editable.

@@ -1,8 +1,8 @@
+import * as grouping from '@/utils/medicationGrouping';
 import {
-  getMedKey,
+  getMedicationGroupId,
   getMedSeriesAnalyticsFacts,
   getRosterDoseTime,
-  getRosterMedKey,
   indexSeriesContent,
   getSeriesRoot,
 } from '@/utils/medicationGrouping';
@@ -23,46 +23,6 @@ const med = (over: Partial<CalendarEvent>): CalendarEvent =>
     ...over,
   }) as CalendarEvent;
 
-describe('getMedKey', () => {
-  it('groups "10mg" and "10 mg" together (internal whitespace collapsed)', () => {
-    const a = getMedKey(med({ medication_name: 'Lisinopril', medication_dosage: '10mg' }));
-    const b = getMedKey(med({ medication_name: 'Lisinopril', medication_dosage: '10 mg' }));
-    expect(a).toBe(b);
-  });
-
-  it('collapses runs of whitespace and tabs in both name and dosage', () => {
-    const a = getMedKey(med({ medication_name: 'Extended  Release', medication_dosage: '10   mg' }));
-    const b = getMedKey(med({ medication_name: 'Extended Release', medication_dosage: '10 mg' }));
-    expect(a).toBe(b);
-  });
-
-  it('remains case-insensitive', () => {
-    const a = getMedKey(med({ medication_name: 'LISINOPRIL', medication_dosage: '10 MG' }));
-    const b = getMedKey(med({ medication_name: 'lisinopril', medication_dosage: '10mg' }));
-    expect(a).toBe(b);
-  });
-
-  it('keeps genuinely distinct doses in separate keys', () => {
-    const a = getMedKey(med({ medication_name: 'Lisinopril', medication_dosage: '10mg' }));
-    const b = getMedKey(med({ medication_name: 'Lisinopril', medication_dosage: '20mg' }));
-    expect(a).not.toBe(b);
-  });
-
-  it('keeps distinct names separate', () => {
-    const a = getMedKey(med({ medication_name: 'Lisinopril', medication_dosage: '10mg' }));
-    const b = getMedKey(med({ medication_name: 'Metformin', medication_dosage: '10mg' }));
-    expect(a).not.toBe(b);
-  });
-
-  it('falls back to title when medication_name is absent', () => {
-    const a = getMedKey(
-      med({ medication_name: undefined, title: 'Aspirin', medication_dosage: '81 mg' })
-    );
-    const b = getMedKey(med({ medication_name: 'Aspirin', medication_dosage: '81mg' }));
-    expect(a).toBe(b);
-  });
-});
-
 describe('getSeriesRoot', () => {
   it('returns parent_event_id when set, else own id', () => {
     expect(getSeriesRoot(med({ id: 'child', parent_event_id: 'parent' }))).toBe('parent');
@@ -70,9 +30,10 @@ describe('getSeriesRoot', () => {
   });
 });
 
-describe('getRosterMedKey', () => {
+describe('no name + dose grouping (owner decision 2026-12-02)', () => {
   // The dosage-edit ghost card: parent edited "10" -> "10mg", materialized
-  // children still carry "10". They must key as ONE medication.
+  // children still carry "10". They are ONE medication through the LINK
+  // (series / group id), never through a name + dose key.
   const root = med({ id: 'root', medication_name: 'Escitalopram', medication_dosage: '10mg' });
   const staleChild = med({
     id: 'child',
@@ -88,27 +49,28 @@ describe('getRosterMedKey', () => {
     is_virtual: true,
   });
 
-  it('keys a stale child under its root when the root is loaded', () => {
+  it('POSITIVE: a stale child and a virtual instance join their series by the link', () => {
     const pool = [root, staleChild, virtual];
     const index = indexSeriesContent(pool);
-    expect(new Set(pool.map((e) => getRosterMedKey(e, index)))).toEqual(
-      new Set([getMedKey(root)])
-    );
-    expect(getMedKey(staleChild)).not.toBe(getMedKey(root)); // the bug, if keyed alone
+    expect(new Set(pool.map((e) => getMedicationGroupId(e, index)))).toEqual(new Set(['root']));
+    // Root outside the window: still one group, through parent_event_id.
+    const rootless = [staleChild, virtual];
+    expect(
+      new Set(rootless.map((e) => getMedicationGroupId(e, indexSeriesContent(rootless))))
+    ).toEqual(new Set(['root']));
   });
 
-  it('keys a stale child via a virtual instance when the root is outside the window', () => {
-    // Roster default window starts 15 days back: an older med arrives rootless.
-    const pool = [staleChild, virtual];
-    const index = indexSeriesContent(pool);
-    expect(getRosterMedKey(staleChild, index)).toBe(getMedKey(virtual));
-    expect(getRosterMedKey(virtual, index)).toBe(getMedKey(virtual));
+  it('NEGATIVE: two medications added separately never share a group, even at the same name + dose', () => {
+    const a = med({ id: 'a', medication_name: 'Lisinopril', medication_dosage: '10mg' });
+    const b = med({ id: 'b', medication_name: 'Lisinopril', medication_dosage: '10 mg' });
+    const index = indexSeriesContent([a, b]);
+    expect(getMedicationGroupId(a, index)).not.toBe(getMedicationGroupId(b, index));
   });
 
-  it('falls back to the event\'s own key when nothing of its series is loaded', () => {
-    expect(getRosterMedKey(staleChild, indexSeriesContent([staleChild]))).toBe(
-      getMedKey(staleChild)
-    );
+  it('NEGATIVE: the name + dose keys are gone from the module', () => {
+    const exported = Object.keys(grouping);
+    expect(exported).not.toContain('getMedKey');
+    expect(exported).not.toContain('getRosterMedKey');
   });
 });
 
@@ -136,9 +98,7 @@ describe('getMedSeriesAnalyticsFacts', () => {
     });
 
   // NOTE — these facts deliberately carry NO series count. Whole-medication
-  // discontinue/reactivate is one `scope: 'medication'` request and the count
-  // of roots mutated comes back on the response, where it is not limited to
-  // whatever pool the page had loaded.
+  // discontinue/reactivate counts the requests that went through, not a pool.
 
   it('measures days_active in the CARE RECIPIENT timezone, not the browser', () => {
     // 03:30Z on the 17th is still the 16th in Denver → 15 days, not 16.
@@ -159,13 +119,14 @@ describe('getMedSeriesAnalyticsFacts', () => {
     expect(getMedSeriesAnalyticsFacts([future], future, 'America/Denver').daysActive).toBe(0);
   });
 
-  it('reports had_confirmations from any loaded occurrence of the same med', () => {
+  it('reports had_confirmations from any loaded occurrence of the same (LINKED) med', () => {
     const plain = dosed({ id: 'am' });
     expect(getMedSeriesAnalyticsFacts([plain], plain, 'America/Denver').hadConfirmations).toBe(
       false
     );
     const answered = dosed({
       id: 'pm',
+      refill_group_id: 'am',
       confirmation: {
         status: 'taken',
         confirmed_at: '2026-08-02T15:00:00Z',

@@ -36,6 +36,8 @@ vi.mock('@/hooks/useCalendarEvents', () => ({
   useCreateEvent: () => ({ mutateAsync: vi.fn().mockResolvedValue({ id: 'new' }), isPending: false }),
   useUpdateEvent: () => ({ mutateAsync: vi.fn().mockResolvedValue({ id: 'x' }), isPending: false }),
   useCachedCircleEvents: () => [],
+  // The complete roster the edit form's linked note reads (same rows as the cache here).
+  useMedicationRoster: () => ({ data: [], events: [], fetchStatus: 'idle' }),
 }));
 vi.mock('@/hooks/useSeriesRoot', () => ({
   useSeriesRoot: (_c: string, event: unknown) => ({ root: event ?? null }),

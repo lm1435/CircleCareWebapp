@@ -18,8 +18,19 @@ import { addDaysToDateString } from './medicationSelection';
  * "All time" has no period before: the caller passes nothing and the template omits the column.
  */
 
-/** Lower-cased, whitespace-free name + dose, the same normalisation the by-medication merge uses. */
-export function asNeededKey(name: string | null | undefined, dosage: string | null | undefined): string {
+/**
+ * Which as-needed MEDICATION a row belongs to. An as-needed medication is one row (`event_id`), and
+ * two added separately are independent even at the same name and dose (owner decision 2026-12-02),
+ * so the id is the key whenever the backend sends it. Without one (an older caller) it falls back to
+ * the lower-cased, whitespace-free name + dose, as before. The chosen period and the period before
+ * come from the same endpoint, so both sides resolve the same way.
+ */
+export function asNeededKey(
+  name: string | null | undefined,
+  dosage: string | null | undefined,
+  eventId?: string | null
+): string {
+  if (eventId) return `id:${eventId}`;
   const normalise = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, '').toLowerCase();
   return `${normalise(name)}|${normalise(dosage)}`;
 }
@@ -58,7 +69,7 @@ export function computeAsNeededPrior(
   const counts: Record<string, number> = {};
   const labels: Record<string, { name: string; dosage: string | null }> = {};
   for (const med of wide.as_needed?.medications ?? []) {
-    const key = asNeededKey(med.medication_name, med.medication_dosage);
+    const key = asNeededKey(med.medication_name, med.medication_dosage, med.event_id);
     for (const dose of med.doses ?? []) {
       const at = new Date(dose.given_at);
       if (Number.isNaN(at.getTime())) continue;

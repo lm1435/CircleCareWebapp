@@ -183,7 +183,11 @@ export default function MembersPage(): ReactElement {
       {isOwner && circle?.can_edit !== false && members.length === 1 && liveInvites.length === 0 ? (
         <Card padding="lg" className="mx-5 mt-6 text-center">
           <h2 className="m-0 text-lg font-semibold text-ink">{t('list.soloTitle')}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">{t('list.soloBody')}</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-ink-2" data-testid="care-team-solo-body">
+            {team.isCurrentUserRecipient
+              ? t('list.soloBodySelfCare')
+              : t('list.soloBody', { name: circle?.recipient_name ?? '' })}
+          </p>
           <Button className="mt-6" onClick={team.openInvite} offlineKind="change">
             {t('list.soloCta')}
           </Button>

@@ -13,7 +13,7 @@ export const doc = {
   ogLocale: 'pt_BR',
   title: 'CircleCare — Cuidem juntos',
   description:
-    'O CircleCare reúne a família para coordenar o cuidado: um calendário compartilhado, medicamentos que todos podem confirmar e quem está fazendo o quê. Para que ninguém carregue tudo sozinho.',
+    'O CircleCare reúne a família para coordenar o cuidado: um calendário compartilhado, medicamentos que todos podem confirmar e quem está fazendo o quê. Cuidem juntos de quem vocês amam.',
   imageAlt:
     'Você recebeu um convite para um círculo de cuidado: grátis para você, sem precisar baixar nada. O histórico de atividades do CircleCare em um celular.',
   invitePreviewImage: 'og-invite-pt.jpg',

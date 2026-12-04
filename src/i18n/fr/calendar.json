@@ -255,13 +255,13 @@
       "endTimeRequired": "Ajoutez une heure de fin.",
       "endTimeAfterStart": "L’heure de fin doit être après l’heure de début.",
       "invalid": "Vérifiez cette valeur.",
-      "titleTooLong": "Le titre ne doit pas dépasser 150 caractères.",
-      "medicationNameTooLong": "Le nom du médicament ne doit pas dépasser 150 caractères.",
-      "dosageTooLong": "La posologie ne doit pas dépasser 100 caractères.",
-      "locationTooLong": "Le lieu ne doit pas dépasser 250 caractères.",
-      "descriptionTooLong": "Les détails ne doivent pas dépasser 850 caractères.",
+      "titleTooLong": "Le titre ne doit pas dépasser {{max}} caractères.",
+      "medicationNameTooLong": "Le nom du médicament ne doit pas dépasser {{max}} caractères.",
+      "dosageTooLong": "La posologie ne doit pas dépasser {{max}} caractères.",
+      "locationTooLong": "Le lieu ne doit pas dépasser {{max}} caractères.",
+      "descriptionTooLong": "Les détails ne doivent pas dépasser {{max}} caractères.",
       "invalidRecurrenceRule": "Cette option de répétition n’est pas valide.",
-      "reasonTooLong": "Le motif ne doit pas dépasser 100 caractères.",
+      "reasonTooLong": "Le motif ne doit pas dépasser {{max}} caractères.",
       "alertDaysRange": "Saisissez un nombre de 1 à 90."
     },
     "alerts": {
@@ -422,6 +422,7 @@
     "scopeFuture": "Cette dose et toutes les suivantes",
     "deleted": "Médicament supprimé",
     "wholeMessage": "Supprimer « {{title}} » ? Il sera retiré de votre liste de médicaments et ses rappels s’arrêteront. Les doses déjà enregistrées restent dans les rapports d’observance. Cette action est irréversible.",
+    "singleTimeMessage": "Supprimer {{name}} ({{time}}) ? Il sera retiré de votre liste de médicaments et ses rappels s’arrêteront. Les doses déjà enregistrées restent dans les rapports d’observance. Cette action est irréversible.",
     "discontinueHint": "Pour le garder dans votre liste Inactifs et pouvoir le réactiver plus tard, utilisez plutôt Arrêter."
   },
   "deleteTask": {
@@ -443,8 +444,10 @@
     "title": "Arrêter le médicament",
     "reactivateTitle": "Réactiver le médicament",
     "close": "Fermer la boîte de statut du médicament",
-    "confirmMessage": "Arrêter « {{title}} » ? Le médicament entier est arrêté dès maintenant : toutes les prochaines doses quittent le calendrier et il passe dans Inactifs. L’historique est conservé. Vous pouvez le réactiver à tout moment.",
-    "reactivateMessage": "Réactiver « {{title}} » ? Les rappels reprendront.",
+    "confirmMessage": "Arrêter {{name}} ? Cela s’applique à l’ensemble du médicament. Toutes les prochaines doses disparaissent du calendrier et il passe en inactif. L’historique est conservé. Vous pouvez le réactiver à tout moment.",
+    "reactivateMessage": "Réactiver les rappels pour {{name}} ?",
+    "confirmSingleTimeMessage": "Arrêter {{name}} ({{time}}) ? Toutes les prochaines doses disparaissent du calendrier et il passe en inactif. L’historique est conservé. Vous pouvez le réactiver à tout moment.",
+    "reactivateSingleTimeMessage": "Réactiver les rappels pour {{name}} ({{time}}) ?",
     "discontinue": "Arrêter",
     "reactivate": "Réactiver",
     "working": "Enregistrement…",
@@ -500,5 +503,28 @@
       "week": "Rien de prévu cette semaine",
       "month": "Rien de prévu ce mois-ci"
     }
+  },
+  "linkedEdit": {
+    "titleBoth": "Modifier les deux horaires ?",
+    "titleAll": "Modifier les {{total}} horaires ?",
+    "message": "{{name}} se prend aussi à : {{times}}.",
+    "both": "Les deux horaires",
+    "all": "Les {{total}} horaires",
+    "only": "Seulement {{time}}",
+    "someFailed": "Enregistré, sauf {{times}}. Ces horaires n’ont pas changé."
+  },
+  "linkedAction": {
+    "discontinueTitleBoth": "Arrêter les deux horaires ?",
+    "discontinueTitleAll": "Arrêter les {{total}} horaires ?",
+    "reactivateTitleBoth": "Réactiver les deux horaires ?",
+    "reactivateTitleAll": "Réactiver les {{total}} horaires ?",
+    "deleteTitleBoth": "Supprimer les deux horaires ?",
+    "deleteTitleAll": "Supprimer les {{total}} horaires ?",
+    "discontinueNote": "Les prochaines doses quittent le calendrier et passent dans Inactifs. L’historique est conservé.",
+    "deleteNote": "Les doses déjà enregistrées restent dans les rapports de suivi. Cette action est irréversible.",
+    "mainKept": "{{time}} passe dans Inactifs au lieu d’être supprimé, pour que les horaires qui y sont liés continuent de fonctionner.",
+    "someFailed": "Terminé, sauf {{times}}. Ces horaires n’ont pas changé.",
+    "rosterFailed": "Impossible de vérifier les autres horaires de ce médicament. Fermez et réessayez.",
+    "mainKeptIfOnly": "Si vous choisissez Seulement {{time}}, il passe dans Inactifs au lieu d’être supprimé, pour que les horaires qui y sont liés continuent de fonctionner."
   }
 }

@@ -77,7 +77,8 @@
     "errorBody": "Controlla la connessione e riprova.",
     "empty": "Ancora nessun membro in questa cerchia.",
     "soloTitle": "Insieme è più facile prendersi cura",
-    "soloBody": "Invita un familiare o un caregiver ad aiutarti a coordinare la cura della tua persona cara: condividete incarichi, appuntamenti e aggiornamenti, così nessuno porta il peso da solo.",
+    "soloBody": "Invita un familiare o un caregiver ad aiutarti a coordinare la cura di {{name}}. Condividete incarichi, appuntamenti e aggiornamenti e prendetevene cura insieme.",
+    "soloBodySelfCare": "Invita un familiare o un caregiver ad aiutarti. Condividi incarichi, appuntamenti e aggiornamenti con le persone che ti vogliono bene.",
     "soloCta": "Invita il tuo primo caregiver"
   },
   "errors": {

@@ -162,8 +162,10 @@ test.describe('Meds page card → Delete (audit #1)', () => {
       await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
       // PK3 copy: the med leaves the list and its reminders stop, but doses already recorded stay in
       // the adherence reports; Discontinue is the way to keep it in the Inactive list.
+      // Since 2026-12-02 the confirmation names the medication's dose and time ("... 10mg at 8:00 AM?"): one
+      // medication = the times added together, and this one has a single time.
       await expect(dialog).toContainText(
-        `Delete "${s.name}"? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.`
+        `Delete ${s.name} 10mg at 8:00 AM? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.`
       );
       await expect(dialog).toContainText(
         'To keep it in your Inactive list so you can turn it back on later, use Discontinue instead.'
@@ -182,7 +184,7 @@ test.describe('Meds page card → Delete (audit #1)', () => {
     }
   });
 
-  test('card Delete sends ONE whole-medication DELETE (series id, no scope, no date) — mobile parity', async ({
+  test('card Delete sends ONE plain DELETE (series id, no scope, no date) — mobile parity', async ({
     page,
     request,
     circleId,
@@ -191,7 +193,8 @@ test.describe('Meds page card → Delete (audit #1)', () => {
     // Mobile's card sends `DELETE /events/<series id>` with NO scope and NO
     // date (useMedicationActions.ts `runDelete(med)`, "Never
     // `med.scheduled_date` here"); web's DeleteEventDialog `doseScoped={false}`
-    // branch does the same.
+    // branch does the same. Since 2026-12-03 the app ASKS which linked times (none here: one time, no question)
+    // and sends one plain DELETE per chosen time.
     test.slow();
     const s = await seedMedWithTakenHistory(request, account, circleId);
     try {
@@ -211,7 +214,7 @@ test.describe('Meds page card → Delete (audit #1)', () => {
       expect(deleteRequests, 'exactly one DELETE').toHaveLength(1);
       const url = new URL(deleteRequests[0].url());
       expect(url.pathname.endsWith(`/events/${s.rootId}`)).toBe(true);
-      expect(url.searchParams.get('deleteScope'), 'no dose scope from a card').toBeNull();
+      expect(url.searchParams.get('deleteScope'), 'a plain delete of the series: no scope any more').toBeNull();
       expect(url.searchParams.get('scheduledDate'), 'no unseen date from a card').toBeNull();
 
       // DB: exactly what the confirm said (PK3) — the medication is gone from the app (soft

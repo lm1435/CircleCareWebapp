@@ -557,7 +557,7 @@ export type MedicationLifecycleSurface = 'calendar' | 'meds_tab' | 'care_profile
  *  - 'series'  — the unscoped DELETE a NON-recurring medication gets (no scope
  *                picker is shown; the whole record goes).
  */
-export type MedicationDeleteScope = 'single' | 'future' | 'series';
+export type MedicationDeleteScope = 'single' | 'future' | 'series' | 'medication';
 
 /**
  * How this browser first saw the user reach "onboarded" (has >= 1 circle):
@@ -1841,6 +1841,8 @@ export const Analytics = {
       circle_id: circleId,
       surface: opts.surface,
       series_count: opts.seriesCount,
+      // A medication with several linked dose times (one request stopped them all).
+      multi_time: opts.seriesCount > 1,
       days_active: opts.daysActive,
       had_confirmations: opts.hadConfirmations,
     }),
@@ -1860,6 +1862,7 @@ export const Analytics = {
       circle_id: circleId,
       surface: opts.surface,
       series_count: opts.seriesCount,
+      multi_time: opts.seriesCount > 1,
     }),
 
   /**
@@ -1876,6 +1879,13 @@ export const Analytics = {
       scope: MedicationDeleteScope;
       /** PK3: the whole-medication delete kept its recorded doses (soft delete). */
       historyKept?: boolean;
+      /**
+       * How many dose-time series the delete removed: the SERVER's
+       * `series_count`, never a client count (it sees linked times this client
+       * never loaded). Omitted when the server sent none (an older backend, or a
+       * single-dose / "this and future" delete), and then neither property is sent.
+       */
+      seriesCount?: number;
     }
   ) =>
     capture('medication_deleted', {
@@ -1883,7 +1893,32 @@ export const Analytics = {
       surface: opts.surface,
       scope: opts.scope,
       ...(opts.historyKept !== undefined ? { history_kept: opts.historyKept } : {}),
+      ...(typeof opts.seriesCount === 'number'
+        ? { series_count: opts.seriesCount, multi_time: opts.seriesCount > 1 }
+        : {}),
     }),
+
+  /**
+   * The first create of a multi-time medication answered without an id, so the
+   * form looked the row up before sending the extra dose times (they are never
+   * saved unlinked). `recovered: false` = the row could not be named with
+   * certainty: the extra times were NOT sent and the partial-save warning was
+   * raised. A boolean only. Same event as mobile.
+   */
+  medicationLinkRecovery: (opts: { recovered: boolean }) =>
+    capture('medication_link_recovery', { recovered: opts.recovered === true }),
+
+  /** The "change both times?" question was answered (enum + count only). */
+  medicationLinkedChoice: (opts: {
+    action: 'edit' | 'stop' | 'restart' | 'delete';
+    choice: 'all' | 'one' | 'dismissed';
+    total: number;
+  }) =>
+    capture('medication_linked_choice', { action: opts.action, choice: opts.choice, times_total: opts.total }),
+
+  /** "All times" saved the opened time but some of the others failed (counts only). */
+  medicationLinkedEditFailed: (opts: { failed: number; total: number }) =>
+    capture('medication_linked_edit_failed', { times_failed: opts.failed, times_total: opts.total }),
 
   // --- Medication creation funnel (first-run wizard) ---
   //
@@ -3219,6 +3254,16 @@ export const Analytics = {
   circleListUnreadShown: (props: { circlesWithUnread: number }) =>
     capture('circle_list_unread_shown', {
       circles_with_unread: Math.min(10, Math.max(0, Math.floor(props.circlesWithUnread))),
+    }),
+
+  /**
+   * A link to a circle this account is not in landed on the circle list with the
+   * "that link is for a circle this account isn't in" notice. Once per link.
+   * `source`: 'email_link' (the URL carried `?src=`) or 'deep_link'. Never the circle id.
+   */
+  circleLinkNotMember: (props: { source: 'email_link' | 'deep_link' }) =>
+    capture('circle_link_not_member', {
+      source: props.source === 'email_link' ? 'email_link' : 'deep_link',
     }),
 
   /** A row was opened. `type` is the push type enum ('other' for an unknown one). */

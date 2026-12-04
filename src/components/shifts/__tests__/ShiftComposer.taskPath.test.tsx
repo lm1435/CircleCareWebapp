@@ -49,6 +49,8 @@ vi.mock('@/hooks/useProviders', () => ({ useProviders: () => ({ providers: [], i
 vi.mock('@/hooks/useCalendarEvents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/useCalendarEvents')>()),
   useCachedCircleEvents: () => [],
+  // The complete roster the edit form's linked note reads (same rows as the cache here).
+  useMedicationRoster: () => ({ data: [], events: [], fetchStatus: 'idle' }),
 }));
 vi.mock('@/hooks/useSeriesRoot', () => ({ useSeriesRoot: (_c: string, e: unknown) => ({ root: e ?? null }) }));
 vi.mock('@/store/authStore', () => {

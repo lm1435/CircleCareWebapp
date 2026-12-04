@@ -219,6 +219,9 @@
     "notFoundBody": "Dieser Kreis wurde gelöscht oder existiert nicht mehr.",
     "returnToCircles": "Zurück zu den Kreisen"
   },
+  "linkNotMember": {
+    "body": "Dieser Link gehört zu einem Kreis, in dem dieses Konto nicht Mitglied ist. Melden Sie sich mit dem Konto an, das die E-Mail erhalten hat."
+  },
   "timezone": {
     "label": "Zeitzone",
     "sourceCircle": "Von Ihnen festgelegt",

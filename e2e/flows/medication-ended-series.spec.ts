@@ -186,7 +186,7 @@ test.describe('Meds roster: an ENDED series is Inactive ("Ended <date>")', () =>
     }
   });
 
-  test('a two-series med with ONE series ended stays Active', async ({
+  test('a two-time med (times added together) with ONE time ended stays ONE Active medication', async ({
     page,
     request,
     circleId,
@@ -196,9 +196,9 @@ test.describe('Meds roster: an ENDED series is Inactive ("Ended <date>")', () =>
     const tz = await circleTimezone(session, circleId);
     const name = `${prefix()}TWO_${uniqueSuffix()}`;
     const start = dateInTz(tz, -30);
-    // Same name + dose = ONE medication card, two series (8am + 8pm).
+    // Added together = ONE medication, two times (8am owns the link, 8pm points at it).
     const amId = await createDailyMedication(session, circleId, name, start, { time: '08:00' });
-    const pmId = await createDailyMedication(session, circleId, name, start, { time: '20:00' });
+    const pmId = await createDailyMedication(session, circleId, name, start, { time: '20:00', refillGroupId: amId });
     try {
       endSeriesInDb(amId, dateInTz(tz, -20));
 
@@ -213,6 +213,41 @@ test.describe('Meds roster: an ENDED series is Inactive ("Ended <date>")', () =>
       await activeCard.getByRole('button', { name: `More actions for ${name}` }).click();
       await expect(page.getByRole('menuitem', { name: 'Discontinue', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
+    } finally {
+      await deleteSeries(session, circleId, amId);
+      await deleteSeries(session, circleId, pmId);
+    }
+  });
+
+  // NO name + dose rule (owner decision 2026-12-02): added SEPARATELY, the ended one is its own
+  // medication. It is listed under Inactive even though an active one shares its name + dose.
+  test('NEGATIVE: two SEPARATELY added same-name meds, one ended: two entries, the ended one under Inactive', async ({
+    page,
+    request,
+    circleId,
+    account,
+  }) => {
+    const session = await apiSession(request, account);
+    const tz = await circleTimezone(session, circleId);
+    const name = `${prefix()}SEP_${uniqueSuffix()}`;
+    const start = dateInTz(tz, -30);
+    const amId = await createDailyMedication(session, circleId, name, start, { time: '08:00' });
+    const pmId = await createDailyMedication(session, circleId, name, start, { time: '20:00' });
+    try {
+      const ended = dateInTz(tz, -20);
+      endSeriesInDb(amId, ended);
+
+      await gotoMedsRoster(page, circleId);
+      const activeCard = page.getByTestId('med-time-row').filter({ hasText: name });
+      await expect(activeCard).toHaveCount(1, { timeout: 20_000 });
+      await expect(activeCard).toContainText('8:00 PM');
+      await expect(activeCard.getByTestId('med-row-also')).toHaveCount(0);
+      const inactiveCard = page
+        .getByRole('region', { name: INACTIVE, exact: true })
+        .locator('li')
+        .filter({ hasText: name });
+      await expect(inactiveCard, 'the ended one is listed, not hidden by its active twin').toHaveCount(1);
+      await expect(inactiveCard).toContainText(`Ended ${shortDate(ended)}`);
     } finally {
       await deleteSeries(session, circleId, amId);
       await deleteSeries(session, circleId, pmId);

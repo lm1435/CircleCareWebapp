@@ -12,7 +12,7 @@ export const doc = {
   ogLocale: 'it_IT',
   title: 'CircleCare — Prendetevi cura insieme',
   description:
-    'CircleCare riunisce la famiglia per coordinare la cura: un calendario condiviso, farmaci che tutti possono confermare e chi si occupa di cosa. Così nessuno porta il peso da solo.',
+    'CircleCare riunisce la famiglia per coordinare la cura: un calendario condiviso, farmaci che tutti possono confermare e chi si occupa di cosa. Prendetevi cura insieme.',
   imageAlt:
     "Hai ricevuto un invito in una cerchia di cura: gratis per te, senza scaricare nulla. La cronologia delle attività di CircleCare su un telefono.",
   invitePreviewImage: 'og-invite-it.jpg',

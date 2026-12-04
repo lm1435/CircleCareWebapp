@@ -14,6 +14,13 @@ import type {
 import { PDF_PALETTE as CC } from './palette';
 import { isMedicationSeriesEnded } from './medicationSelection';
 import {
+  indexMedicationDosages,
+  indexMedicationRoots,
+  medicationLineKey,
+  pdfMedicationGroupId,
+  pdfSeriesDosage,
+} from './medicationLink';
+import {
   getSharedPdfStyles,
   displayValue,
   computeAge,
@@ -69,6 +76,9 @@ export interface MedicationGroup {
   /** An as-needed (PRN) medication. Never merged with a scheduled entry of the
    *  same name + dose (two entries, two rows) and printed with a blank Time. */
   asNeeded: boolean;
+  /** The medication's link group (`pdfMedicationGroupId`); null when the input
+   *  rows carried no id and the group fell back to name + dose. */
+  groupId: string | null;
 }
 
 /**
@@ -99,12 +109,17 @@ function isStoppedMedication(m: PdfCalendarEvent, recipientToday: string): boole
 }
 
 /**
- * Group medications by name + dosage: same name at the same dose, scheduled
- * at several times a day, is ONE row — a caregiver reads "Metformin 500mg"
- * once with every time listed, not the same medication three times over.
- * Same name at a DIFFERENT dose stays a separate row, and so does the same
- * dose after it was STOPPED — a re-added medication must not fold into the
- * stopped row (or vice versa) and lose its status.
+ * Group medication rows into MEDICATIONS, by LINK (owner decision 2026-12-02):
+ * the dose times added together in one form are ONE row — a caregiver reads
+ * "Metformin 500mg" once with every time listed, not the same medication three
+ * times over. A medication added SEPARATELY is its own row even at the same
+ * name and dose (its Time column tells the two apart), and so is the same
+ * medication after it was STOPPED — a stopped dose time must not fold into the
+ * current row (or vice versa) and lose its status.
+ *
+ * Linked times with DIFFERENT doses print as separate rows (`medicationLineKey`).
+ * The link is `pdfMedicationGroupId` (medicationLink.ts). Rows that carry no id
+ * at all (a caller that predates the field) fall back to name + dose.
  */
 export function groupMedications(
   medications: PdfCalendarEvent[],
@@ -112,17 +127,21 @@ export function groupMedications(
 ): MedicationGroup[] {
   const order: string[] = [];
   const groups = new Map<string, MedicationGroup>();
+  const roots = indexMedicationRoots(medications);
+  const dosages = indexMedicationDosages(medications);
 
   for (const m of medications) {
     const name = m.medication_name || m.title;
-    const dosage = m.medication_dosage || null;
+    const dosage = pdfSeriesDosage(m, dosages);
     const stopped = isStoppedMedication(m, recipientToday);
     const asNeeded = Boolean(m.as_needed);
-    const key = `${stopped ? 'stopped' : 'active'} ${asNeeded ? 'prn' : 'sched'} ${name} ${dosage ?? ''}`;
+    const groupId = pdfMedicationGroupId(m, roots);
+    const identity = groupId !== null ? `link ${medicationLineKey(groupId, dosage)}` : `name ${name} ${dosage ?? ''}`;
+    const key = `${stopped ? 'stopped' : 'active'} ${asNeeded ? 'prn' : 'sched'} ${identity}`;
 
     let group = groups.get(key);
     if (!group) {
-      group = { name, dosage, times: [], recurrenceSources: [], firstEvent: m, stopped, asNeeded };
+      group = { name, dosage, times: [], recurrenceSources: [], firstEvent: m, stopped, asNeeded, groupId };
       groups.set(key, group);
       order.push(key);
     }

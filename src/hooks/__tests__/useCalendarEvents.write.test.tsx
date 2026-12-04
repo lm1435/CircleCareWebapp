@@ -43,9 +43,7 @@ import {
   updateEvent,
   deleteEvent,
   completeEvent,
-  setMedicationStatus,
   type CalendarEvent,
-  type MedicationStatusResult,
 } from '@/api/calendarEvents';
 import { queryKeys } from '@/lib/queryKeys';
 import { Analytics } from '@/lib/analytics';
@@ -54,7 +52,6 @@ import {
   useUpdateEvent,
   useDeleteEvent,
   useCompleteEvent,
-  useMedicationStatus,
 } from '@/hooks/useCalendarEvents';
 
 const CIRCLE_ID = 'circle-1';
@@ -64,7 +61,6 @@ const mockCreate = vi.mocked(createEvent);
 const mockUpdate = vi.mocked(updateEvent);
 const mockDelete = vi.mocked(deleteEvent);
 const mockComplete = vi.mocked(completeEvent);
-const mockSetStatus = vi.mocked(setMedicationStatus);
 
 function makeEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
@@ -129,7 +125,7 @@ describe('useCreateEvent', () => {
     expect(mockCreate).toHaveBeenCalledWith(CIRCLE_ID, body);
 
     expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvents(CIRCLE_ID))).toBe(true);
-    expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvent(CIRCLE_ID, EVENT_ID))).toBe(true);
+    expect(invalidatedWith(invalidateSpy, ['calendarEvent', CIRCLE_ID])).toBe(true);
     expect(invalidatedWith(invalidateSpy, queryKeys.tasks(CIRCLE_ID))).toBe(true);
     expect(invalidatedWith(invalidateSpy, queryKeys.activityFeed(CIRCLE_ID))).toBe(true);
   });
@@ -205,10 +201,25 @@ describe('useUpdateEvent', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockUpdate).toHaveBeenCalledWith(CIRCLE_ID, 'parent-1', { title: 'New title' });
 
-    expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvent(CIRCLE_ID, 'parent-1'))).toBe(
-      true
-    );
+    // Review fix 2026-12-02: EVERY per-event read of the circle (the key prefix), since the server also
+    // changes the series linked to this one; a linked time cached under its own id would PATCH the old name back.
+    expect(invalidatedWith(invalidateSpy, ['calendarEvent', CIRCLE_ID])).toBe(true);
     expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvents(CIRCLE_ID))).toBe(true);
+  });
+
+  it('P a linked sibling cached under its OWN id goes stale after the update; N another circle\'s event does not', async () => {
+    const { wrapper, queryClient } = setup();
+    mockUpdate.mockResolvedValue(makeEvent());
+    queryClient.setQueryData(queryKeys.calendarEvent(CIRCLE_ID, 'sibling-2'), makeEvent({ id: 'sibling-2' }));
+    queryClient.setQueryData(queryKeys.calendarEvent('other-circle', 'x-1'), makeEvent({ id: 'x-1' }));
+
+    const { result } = renderHook(() => useUpdateEvent(CIRCLE_ID), { wrapper });
+    result.current.mutate({ eventId: 'parent-1', data: { medication_name: 'Renamed' } });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated;
+    expect(stale(queryKeys.calendarEvent(CIRCLE_ID, 'sibling-2'))).toBe(true);
+    expect(stale(queryKeys.calendarEvent('other-circle', 'x-1'))).toBe(false);
   });
 });
 
@@ -261,7 +272,7 @@ describe('useCompleteEvent', () => {
     // request every shipped client makes.
     expect(mockComplete).toHaveBeenCalledWith(CIRCLE_ID, EVENT_ID, undefined);
     expect(invalidatedWith(invalidateSpy, queryKeys.tasks(CIRCLE_ID))).toBe(true);
-    expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvent(CIRCLE_ID, EVENT_ID))).toBe(true);
+    expect(invalidatedWith(invalidateSpy, ['calendarEvent', CIRCLE_ID])).toBe(true);
   });
 
   // WHICH OCCURRENCE. A recurring series is addressed by its ROOT, so the date
@@ -276,7 +287,7 @@ describe('useCompleteEvent', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockComplete).toHaveBeenCalledWith(CIRCLE_ID, 'parent-1', '2026-08-06');
     // The invalidation follows the id that was POSTed, not the response row.
-    expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvent(CIRCLE_ID, 'parent-1'))).toBe(
+    expect(invalidatedWith(invalidateSpy, ['calendarEvent', CIRCLE_ID])).toBe(
       true
     );
   });
@@ -294,173 +305,6 @@ describe('useCompleteEvent', () => {
   });
 });
 
-describe('useMedicationStatus', () => {
-  // A discontinue/reactivate cannot be patched into the cache — which
-  // occurrences it adds or removes is decided server-side and the response
-  // carries counts, not rows. So the caller WAITS for the calendar refetch
-  // before announcing success, and that wait is capped.
-
-  const STATUS_RESULT: MedicationStatusResult = {
-    event: { id: EVENT_ID, parent_event_id: null, discontinued_at: null },
-    discontinued: false,
-    affected_count: 3,
-    series_count: 1,
-  };
-
-  /**
-   * Make the calendar-events invalidation controllable; every other family
-   * resolves immediately, exactly as fire-and-forget invalidation behaves.
-   */
-  function deferCalendarInvalidation(invalidateSpy: ReturnType<typeof setup>['invalidateSpy']) {
-    let release!: () => void;
-    const calendarRefetched = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    invalidateSpy.mockImplementation((filters?: InvalidateArg) =>
-      JSON.stringify(filters?.queryKey) === JSON.stringify(queryKeys.calendarEvents(CIRCLE_ID))
-        ? calendarRefetched
-        : Promise.resolve()
-    );
-    return { release };
-  }
-
-  const VARIABLES = { eventId: EVENT_ID, discontinued: false, scope: 'medication' as const };
-
-  it('holds mutateAsync open until the calendar refetch lands', async () => {
-    const { invalidateSpy, wrapper } = setup();
-    mockSetStatus.mockResolvedValue(STATUS_RESULT);
-    const { release } = deferCalendarInvalidation(invalidateSpy);
-
-    const { result } = renderHook(() => useMedicationStatus(CIRCLE_ID), { wrapper });
-    let settled = false;
-    const pending = result.current.mutateAsync(VARIABLES).then(() => {
-      settled = true;
-    });
-
-    await waitFor(() => expect(mockSetStatus).toHaveBeenCalledWith(CIRCLE_ID, EVENT_ID, false, 'medication'));
-    // The PATCH has returned, but the caller must NOT be told yet: the toast
-    // would land over a roster still showing the med in its old section.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(settled).toBe(false);
-
-    release();
-    await pending;
-    expect(settled).toBe(true);
-  });
-
-  it('gives up waiting at the cap when the refetch never settles (paused while offline)', async () => {
-    vi.useFakeTimers();
-    try {
-      const { invalidateSpy, wrapper } = setup();
-      mockSetStatus.mockResolvedValue(STATUS_RESULT);
-      // Never released — `networkMode: 'online'` PAUSES a refetch attempted
-      // offline, and a paused refetch's promise does not settle until
-      // connectivity returns. Without the cap the confirmation is swallowed
-      // entirely and the caregiver re-runs an action that already worked.
-      deferCalendarInvalidation(invalidateSpy);
-
-      const { result } = renderHook(() => useMedicationStatus(CIRCLE_ID), { wrapper });
-      let settled = false;
-      const pending = result.current.mutateAsync(VARIABLES).then(() => {
-        settled = true;
-      });
-
-      await vi.advanceTimersByTimeAsync(0);
-      expect(settled).toBe(false);
-
-      await vi.advanceTimersByTimeAsync(2500);
-      await pending;
-      expect(settled).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('clears the cap timer when the refetch wins the race', async () => {
-    // Capture the id the CAP timer was given, so the assertion below names it.
-    //
-    // `expect(clearTimeoutSpy).toHaveBeenCalled()` alone could not fail:
-    // `waitFor` unconditionally clears its OWN overall-timeout timer, so the
-    // spy always had a call. Deleting the `.finally(() => clearTimeout(...))`
-    // under test left this green.
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
-    try {
-      const { invalidateSpy, wrapper } = setup();
-      mockSetStatus.mockResolvedValue(STATUS_RESULT);
-      const { release } = deferCalendarInvalidation(invalidateSpy);
-
-      const { result } = renderHook(() => useMedicationStatus(CIRCLE_ID), { wrapper });
-      const pending = result.current.mutateAsync(VARIABLES);
-      await waitFor(() => expect(mockSetStatus).toHaveBeenCalled());
-      release();
-      await pending;
-
-      // A stray 2.5s timer per mutation keeps the event loop awake for nothing
-      // (and holds the test process open).
-      //
-      // The CAP timer is the 2500ms one; find the id it was assigned and assert
-      // THAT id was cleared. Any other timer the test framework happens to
-      // create is irrelevant.
-      const capCall = setTimeoutSpy.mock.results.find(
-        (_r, i) => setTimeoutSpy.mock.calls[i]?.[1] === 2500
-      );
-      expect(capCall, 'no 2500ms cap timer was scheduled').toBeDefined();
-      expect(clearTimeoutSpy).toHaveBeenCalledWith(capCall!.value);
-    } finally {
-      clearTimeoutSpy.mockRestore();
-      setTimeoutSpy.mockRestore();
-    }
-  });
-
-  it('still invalidates the other families, fire-and-forget', async () => {
-    const { invalidateSpy, wrapper } = setup();
-    mockSetStatus.mockResolvedValue(STATUS_RESULT);
-
-    const { result } = renderHook(() => useMedicationStatus(CIRCLE_ID), { wrapper });
-    await result.current.mutateAsync(VARIABLES);
-
-    expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvents(CIRCLE_ID))).toBe(true);
-    expect(invalidatedWith(invalidateSpy, queryKeys.calendarEvent(CIRCLE_ID, EVENT_ID))).toBe(true);
-    expect(invalidatedWith(invalidateSpy, queryKeys.medicationTodaySummary(CIRCLE_ID))).toBe(true);
-    expect(invalidatedWith(invalidateSpy, queryKeys.activityFeed(CIRCLE_ID))).toBe(true);
-  });
-
-  it('surfaces a 403 through the shared event onError (no wait involved)', async () => {
-    const { invalidateSpy, wrapper } = setup();
-    mockSetStatus.mockRejectedValue(PERMISSION_ENVELOPE);
-
-    const { result } = renderHook(() => useMedicationStatus(CIRCLE_ID), { wrapper });
-    result.current.mutate(VARIABLES);
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(showToast).toHaveBeenCalledWith('errors.permissionDenied', 'error');
-    expect(invalidatedWith(invalidateSpy, queryKeys.circles)).toBe(true);
-  });
-});
-
-// ────────────────────────────────────────────────────────────────────────────
-// THE TWO REACHABLE CODES THAT HAD NO BRANCH.
-//
-// `useEventMutationOnError` mapped 402, 403 and 409 DOSE_ALREADY_LOGGED, and
-// sent everything else to "Couldn't save your changes. Please try again." —
-// retry copy, on two requests that cannot succeed no matter how many times they
-// are retried:
-//
-//   INVALID_OCCURRENCE_DATE (400, backend/src/routes/calendarEvents.ts:4887)
-//     The posted `scheduled_date` is not an occurrence of the series. REACHABLE
-//     without anyone doing anything wrong: another member shortens
-//     `recurrence_end_date` (or edits the pattern) while this tab holds a
-//     60s-stale calendar, and the virtual instance still on screen is now
-//     off-pattern. Retrying re-posts the same off-pattern date forever.
-//
-//   NOT_FOUND (404, same route)
-//     The row was deleted by someone else between render and press.
-//
-// Both are stale-snapshot conditions, so both must ALSO refetch the calendar —
-// telling the user why without correcting what they are looking at leaves the
-// same dead row on screen for the next press.
-// ────────────────────────────────────────────────────────────────────────────
 describe('useCompleteEvent — stale-snapshot rejections get their own copy', () => {
   it('INVALID_OCCURRENCE_DATE says the day is no longer part of the series, and refetches', async () => {
     const { invalidateSpy, wrapper } = setup();

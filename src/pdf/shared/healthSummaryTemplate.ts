@@ -28,6 +28,7 @@ import { renderVitalTrendSvg } from './vitalsTrend';
 import { DAY_PART_RANGES, computeDayPartBuckets, type DayPartKey } from './dayParts';
 import { computePatternLines, type PatternLine } from './patternRules';
 import { asNeededKey, type AsNeededPrior } from './asNeededPrior';
+import { byMedicationName, mergeByMedication, timesByMedicationGroup } from './medicationLink';
 
 /**
  * THE HEALTH SUMMARY: one document that replaces the care summary and the adherence report.
@@ -654,23 +655,15 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
       s.skipped
     )}</div><div class="note" style="margin-top:4px">${esc(t('report.pdf.statNote'))}</div></div>`;
 
-    // By medication: backend rows are per dose-time series; merge name + dose, recompute the rate.
-    const merged: { name: string; dosage: string | null; taken: number; not_marked: number; skipped: number; total: number }[] = [];
-    const byKey = new Map<string, (typeof merged)[number]>();
-    for (const row of report.by_medication ?? []) {
-      const key = asNeededKey(row.name, row.dosage);
-      const existing = byKey.get(key);
-      if (existing) {
-        existing.taken += row.taken;
-        existing.not_marked += row.not_marked;
-        existing.skipped += row.skipped;
-        existing.total += row.total;
-      } else {
-        const copy = { name: row.name, dosage: row.dosage, taken: row.taken, not_marked: row.not_marked, skipped: row.skipped, total: row.total };
-        byKey.set(key, copy);
-        merged.push(copy);
-      }
-    }
+    // By medication: backend rows are per dose-time series; merge the series of ONE medication (its
+    // link group, medicationLink.ts) and recompute the rate. Two medications added separately stay two
+    // rows even at the same name and dose, told apart by their times (read off the medication list).
+    const merged = mergeByMedication(report.by_medication ?? [], timesByMedicationGroup(medicationList));
+    const byMedName = (m: (typeof merged)[number]): string =>
+      byMedicationName(m, (time) => {
+        const [h, min] = time.split(':').map((n) => parseInt(n, 10));
+        return Number.isNaN(h) || Number.isNaN(min) ? time : env.formatTimeOfDay(h, min, tz);
+      });
     const pct = (taken: number, total: number): number => (total > 0 ? Math.round((taken / total) * 100) : 0);
     const numTh = (label: string): string => `<th class="n">${esc(label)}</th>`;
     const byMedHtml = merged.length
@@ -683,7 +676,7 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
           )}${numTh(t('medicationHistory.export.skipped'))}${numTh(t('report.pdf.takenPct'))}</tr></thead><tbody>${merged
             .map(
               (m) =>
-                `<tr><td>${esc(m.name)}</td><td>${esc(displayValue(m.dosage))}</td><td class="n">${m.total}</td><td class="n">${m.taken}</td><td class="n">${m.not_marked}</td><td class="n">${m.skipped}</td><td class="n">${pct(m.taken, m.total)}%</td></tr>`
+                `<tr><td>${esc(byMedName(m))}</td><td>${esc(displayValue(m.dosage))}</td><td class="n">${m.total}</td><td class="n">${m.taken}</td><td class="n">${m.not_marked}</td><td class="n">${m.skipped}</td><td class="n">${pct(m.taken, m.total)}%</td></tr>`
             )
             .join('')}</tbody></table>`,
           merged.length <= 12,
@@ -721,7 +714,7 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
     for (const m of report.as_needed?.medications ?? []) {
       const given = m.doses_given > 0 ? m.doses_given : m.doses?.length ?? 0;
       if (given <= 0) continue;
-      const key = asNeededKey(m.medication_name, m.medication_dosage);
+      const key = asNeededKey(m.medication_name, m.medication_dosage, m.event_id);
       const row = rowsByKey.get(key);
       if (row) row.current += given;
       else rowsByKey.set(key, { name: m.medication_name, dosage: m.medication_dosage ?? null, current: given });

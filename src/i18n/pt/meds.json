@@ -67,6 +67,7 @@
     "inactive": "Inativos / Medicamentos anteriores",
     "inactiveHint": "Mantido para consulta. Os lembretes estão desativados.",
     "noTime": "Sem horário agendado",
+    "alsoTimes": "também {{times}}",
     "stock": {
       "lowStock": "Estoque baixo",
       "daysLeft_one": "Dias restantes: {{count}}",

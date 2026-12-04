@@ -67,6 +67,7 @@
     "inactive": "Inaktive / frühere Medikamente",
     "inactiveHint": "Zur Ansicht aufbewahrt. Erinnerungen sind aus.",
     "noTime": "Keine geplante Uhrzeit",
+    "alsoTimes": "auch {{times}}",
     "stock": {
       "lowStock": "Vorrat knapp",
       "daysLeft_one": "Noch {{count}} Tag",

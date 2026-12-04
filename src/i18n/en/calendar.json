@@ -255,13 +255,13 @@
       "endTimeRequired": "Please add an end time.",
       "endTimeAfterStart": "End time must be after the start time.",
       "invalid": "Please check this value.",
-      "titleTooLong": "Title must be 150 characters or fewer.",
-      "medicationNameTooLong": "Medication name must be 150 characters or fewer.",
-      "dosageTooLong": "Dosage must be 100 characters or fewer.",
-      "locationTooLong": "Location must be 250 characters or fewer.",
-      "descriptionTooLong": "Details must be 850 characters or fewer.",
+      "titleTooLong": "Title must be {{max}} characters or fewer.",
+      "medicationNameTooLong": "Medication name must be {{max}} characters or fewer.",
+      "dosageTooLong": "Dosage must be {{max}} characters or fewer.",
+      "locationTooLong": "Location must be {{max}} characters or fewer.",
+      "descriptionTooLong": "Details must be {{max}} characters or fewer.",
       "invalidRecurrenceRule": "That repeat option isn't valid.",
-      "reasonTooLong": "What it is for must be 100 characters or fewer.",
+      "reasonTooLong": "What it is for must be {{max}} characters or fewer.",
       "alertDaysRange": "Enter a number from 1 to 90."
     },
     "alerts": {
@@ -422,6 +422,7 @@
     "scopeFuture": "This and all future doses",
     "deleted": "Medication deleted",
     "wholeMessage": "Delete \"{{title}}\"? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.",
+    "singleTimeMessage": "Delete {{name}} at {{time}}? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.",
     "discontinueHint": "To keep it in your Inactive list so you can turn it back on later, use Discontinue instead."
   },
   "deleteTask": {
@@ -443,8 +444,10 @@
     "title": "Discontinue medication",
     "reactivateTitle": "Reactivate medication",
     "close": "Close medication status dialog",
-    "confirmMessage": "Discontinue \"{{title}}\"? This stops the whole medication now — all upcoming doses leave the calendar and it moves to Inactive. Past history is kept. You can reactivate it anytime.",
-    "reactivateMessage": "Reactivate \"{{title}}\"? Reminders will resume.",
+    "confirmMessage": "Discontinue {{name}}? This applies to the whole medication. All upcoming doses leave the calendar and it moves to inactive. Past history is kept. You can reactivate it anytime.",
+    "reactivateMessage": "Turn reminders back on for {{name}}?",
+    "confirmSingleTimeMessage": "Discontinue {{name}} at {{time}}? All upcoming doses leave the calendar and it moves to inactive. Past history is kept. You can reactivate it anytime.",
+    "reactivateSingleTimeMessage": "Turn reminders back on for {{name}} at {{time}}?",
     "discontinue": "Discontinue",
     "reactivate": "Reactivate",
     "working": "Saving…",
@@ -500,5 +503,28 @@
       "week": "Nothing scheduled this week",
       "month": "Nothing scheduled this month"
     }
+  },
+  "linkedEdit": {
+    "titleBoth": "Change both times?",
+    "titleAll": "Change all {{total}} times?",
+    "message": "{{name}} is also taken at {{times}}.",
+    "both": "Both times",
+    "all": "All {{total}} times",
+    "only": "Only {{time}}",
+    "someFailed": "Saved, except for {{times}}. Those times did not change."
+  },
+  "linkedAction": {
+    "discontinueTitleBoth": "Discontinue both times?",
+    "discontinueTitleAll": "Discontinue all {{total}} times?",
+    "reactivateTitleBoth": "Reactivate both times?",
+    "reactivateTitleAll": "Reactivate all {{total}} times?",
+    "deleteTitleBoth": "Delete both times?",
+    "deleteTitleAll": "Delete all {{total}} times?",
+    "discontinueNote": "Upcoming doses leave the calendar and move to Inactive. Past history is kept.",
+    "deleteNote": "Doses already recorded stay in adherence reports. This can't be undone.",
+    "mainKept": "{{time}} moves to Inactive instead of being deleted, so the times linked to it keep working.",
+    "someFailed": "Done, except for {{times}}. Those times did not change.",
+    "rosterFailed": "Couldn't check this medication's other times. Close this and try again.",
+    "mainKeptIfOnly": "If you choose Only {{time}}, it moves to Inactive instead of being deleted, so the times linked to it keep working."
   }
 }

@@ -124,11 +124,14 @@ async function switchFlow(
 
   // 5b. B opening A's circle URL directly: pin what B sees.
   await page.goto(`/circles/${aCircle}/notes`);
-  // Pinned (observed): the access-lost screen ("Access removed", AppLayout / CircleAccessLost,
-  // 2026-09-30; it was a "Couldn't load notes" error state before), not A's data.
-  await expect(page.getByRole('heading', { level: 1, name: 'Access removed' })).toBeVisible({
-    timeout: 20_000,
-  });
+  // B is not in A's circle, so B lands on the circle list with the "not in this circle" notice
+  // (flows/circle-link-not-member), never A's data.
+  await expect(
+    page.getByText(
+      "That link is for a circle this account isn't in. Sign in with the account that got the email."
+    )
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(/\/circles$/);
   await assertClean('B on A circle notes');
 
   // 6. Nothing of A survives in browser storage either.

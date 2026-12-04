@@ -16,6 +16,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
+import { MEDICATION_FIELD_LIMITS } from '@/constants/eventFieldLimits';
 import { VITAL_DISPLAY_RANGES, vitalFormSchema } from '@/lib/vitals';
 import contract from '../fixtures/clientLimits.contract.json';
 
@@ -81,9 +82,11 @@ describe('client limits contract (web)', () => {
     const usages = [...text.matchAll(/<DrugAutocomplete\b([\s\S]*?)\/>/g)].map((m) => m[1]);
     expect(usages.length).toBeGreaterThanOrEqual(1);
     for (const props of usages) {
-      const cap = props.match(/maxLength=\{(\d+)\}/);
+      const cap = props.match(/maxLength=\{(\d+|MEDICATION_FIELD_LIMITS\.name)\}/);
       expect(cap).not.toBeNull();
-      expect(Number(cap![1])).toBeLessThanOrEqual(contract.event.medication_name.max);
+      // The cap is either a literal or the shared constant; resolve it to a number and compare to the server's.
+      const value = cap![1] === 'MEDICATION_FIELD_LIMITS.name' ? MEDICATION_FIELD_LIMITS.name : Number(cap![1]);
+      expect(value).toBeLessThanOrEqual(contract.event.medication_name.max);
     }
   });
 });

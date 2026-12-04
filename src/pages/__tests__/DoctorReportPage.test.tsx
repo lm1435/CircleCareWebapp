@@ -758,10 +758,24 @@ describe('DoctorReportPage: row states and counts (B2, B3, B8)', () => {
   it('P/N: the medications count is the rows the table prints: a med at two times is ONE row, recently stopped are not counted', async () => {
     setMeds(3, 1, 2);
     const base = mockMeds();
-    mockMeds.mockReturnValue({ ...base, forExport: [...base.forExport, med(0, { id: 'again', scheduled_time: '20:00' })] });
+    // The second time was added in the SAME form: it points at the first (`refill_group_id`). That link is the
+    // medication (owner decision 2026-12-02).
+    mockMeds.mockReturnValue({
+      ...base,
+      forExport: [...base.forExport, med(0, { id: 'again', scheduled_time: '20:00', refill_group_id: 'm0' })],
+    });
     renderPage();
     await screen.findByTestId('doctor-report-page');
     expect(row('medications').getByText('4 medications')).toBeInTheDocument();
+  });
+
+  it('N: a medication added SEPARATELY at the same name and dose is its own row, so it is counted', async () => {
+    setMeds(3, 1, 2);
+    const base = mockMeds();
+    mockMeds.mockReturnValue({ ...base, forExport: [...base.forExport, med(0, { id: 'again', scheduled_time: '20:00' })] });
+    renderPage();
+    await screen.findByTestId('doctor-report-page');
+    expect(row('medications').getByText('5 medications')).toBeInTheDocument();
   });
 
   it('N: while the counts load there is NO count line (the description stays; the label is never repeated as a hint)', async () => {

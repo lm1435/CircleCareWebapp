@@ -255,13 +255,13 @@
       "endTimeRequired": "Adicione uma hora de término.",
       "endTimeAfterStart": "O horário de término deve ser depois do horário de início.",
       "invalid": "Verifique este valor.",
-      "titleTooLong": "O título deve ter no máximo 150 caracteres.",
-      "medicationNameTooLong": "O nome do medicamento deve ter no máximo 150 caracteres.",
-      "dosageTooLong": "A dosagem deve ter no máximo 100 caracteres.",
-      "locationTooLong": "O local deve ter no máximo 250 caracteres.",
-      "descriptionTooLong": "Os detalhes devem ter no máximo 850 caracteres.",
+      "titleTooLong": "O título deve ter no máximo {{max}} caracteres.",
+      "medicationNameTooLong": "O nome do medicamento deve ter no máximo {{max}} caracteres.",
+      "dosageTooLong": "A dosagem deve ter no máximo {{max}} caracteres.",
+      "locationTooLong": "O local deve ter no máximo {{max}} caracteres.",
+      "descriptionTooLong": "Os detalhes devem ter no máximo {{max}} caracteres.",
       "invalidRecurrenceRule": "Essa opção de repetição não é válida.",
-      "reasonTooLong": "O motivo de uso deve ter no máximo 100 caracteres.",
+      "reasonTooLong": "O motivo de uso deve ter no máximo {{max}} caracteres.",
       "alertDaysRange": "Digite um número de 1 a 90."
     },
     "alerts": {
@@ -422,6 +422,7 @@
     "scopeFuture": "Esta e todas as próximas doses",
     "deleted": "Medicamento excluído",
     "wholeMessage": "Excluir \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+    "singleTimeMessage": "Excluir {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
     "discontinueHint": "Para mantê-lo na lista de Inativos e poder reativá-lo depois, use Suspender."
   },
   "deleteTask": {
@@ -443,8 +444,10 @@
     "title": "Suspender medicamento",
     "reactivateTitle": "Reativar medicamento",
     "close": "Fechar caixa de status do medicamento",
-    "confirmMessage": "Suspender \"{{title}}\"? Isso interrompe o medicamento inteiro agora: todas as próximas doses saem do calendário e ele passa para Inativos. O histórico anterior é mantido. Você pode reativá-lo quando quiser.",
-    "reactivateMessage": "Reativar \"{{title}}\"? Os lembretes voltarão.",
+    "confirmMessage": "Suspender {{name}}? Isso vale para o medicamento inteiro. Todas as próximas doses saem do calendário e ele passa para inativos. O histórico anterior é mantido. Você pode reativá-lo quando quiser.",
+    "reactivateMessage": "Reativar os lembretes de {{name}}?",
+    "confirmSingleTimeMessage": "Suspender {{name}} ({{time}})? Todas as próximas doses saem do calendário e ele passa para inativos. O histórico anterior é mantido. Você pode reativá-lo quando quiser.",
+    "reactivateSingleTimeMessage": "Reativar os lembretes de {{name}} ({{time}})?",
     "discontinue": "Suspender",
     "reactivate": "Reativar",
     "working": "Salvando…",
@@ -500,5 +503,28 @@
       "week": "Nada agendado esta semana",
       "month": "Nada agendado este mês"
     }
+  },
+  "linkedEdit": {
+    "titleBoth": "Mudar os dois horários?",
+    "titleAll": "Mudar todos os {{total}} horários?",
+    "message": "{{name}} também é tomado neste horário: {{times}}.",
+    "both": "Os dois horários",
+    "all": "Todos os {{total}} horários",
+    "only": "Só {{time}}",
+    "someFailed": "Salvo, exceto {{times}}. Esses horários não mudaram."
+  },
+  "linkedAction": {
+    "discontinueTitleBoth": "Suspender os dois horários?",
+    "discontinueTitleAll": "Suspender todos os {{total}} horários?",
+    "reactivateTitleBoth": "Reativar os dois horários?",
+    "reactivateTitleAll": "Reativar todos os {{total}} horários?",
+    "deleteTitleBoth": "Excluir os dois horários?",
+    "deleteTitleAll": "Excluir todos os {{total}} horários?",
+    "discontinueNote": "As próximas doses saem do calendário e vão para Inativos. O histórico é mantido.",
+    "deleteNote": "As doses já registradas continuam nos relatórios de adesão. Isso não pode ser desfeito.",
+    "mainKept": "{{time}} vai para Inativos em vez de ser excluído, para que os horários ligados a ele continuem funcionando.",
+    "someFailed": "Pronto, exceto {{times}}. Esses horários não mudaram.",
+    "rosterFailed": "Não foi possível verificar os outros horários deste medicamento. Feche e tente de novo.",
+    "mainKeptIfOnly": "Se você escolher Só {{time}}, ele vai para Inativos em vez de ser excluído, para que os horários ligados a ele continuem funcionando."
   }
 }

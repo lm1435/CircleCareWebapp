@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { BootScreen } from '@/components/BootScreen';
 import { useCircles } from '@/hooks/useCircles';
 import { Analytics } from '@/lib/analytics';
+import { openLinkNotMemberState } from '@/lib/circleLinkNotMember';
 import { parseOpenLink, resolveOpenLink, type ParsedOpenLink } from '@/lib/openLink';
 
 /**
@@ -15,6 +16,8 @@ import { parseOpenLink, resolveOpenLink, type ParsedOpenLink } from '@/lib/openL
  *   1. `open_link_resolved { target, src }` fires ONCE per link (target an enum, `src` a sanitised token);
  *   2. `c` is checked against the viewer's own circle list: not in it, malformed or missing -> the circle
  *      list, NEVER another circle's data (the destination also enforces access; this is the first gate);
+ *      a well-formed `c` that a successfully read list does not hold also says why there (the notice,
+ *      lib/circleLinkNotMember.ts);
  *   3. the viewer is replaced onto the matching page. The destination URL never carries `src`, so no page
  *      reports the same link twice and the tag is never forwarded anywhere.
  */
@@ -61,7 +64,18 @@ export default function OpenLinkPage(): ReactElement {
     }
     // Positive only: a list that could not be read (or is still empty) is NOT membership.
     const member = (circles.data ?? []).some((c) => c.id === route.circleId);
-    navigate(member ? route.path : '/circles', { replace: true });
+    if (member) {
+      navigate(route.path, { replace: true });
+      return;
+    }
+    const state = openLinkNotMemberState({
+      target: link.target,
+      circleId: link.circleId,
+      src: link.src,
+      online: navigator.onLine !== false,
+      ids: circles.isError ? undefined : circles.data?.map((c) => c.id),
+    });
+    navigate('/circles', { replace: true, state });
     // `route` is derived from `link`, `circles.data` is the other input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listReady, circles.data, link.target, link.circleId]);

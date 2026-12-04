@@ -62,21 +62,20 @@ test.describe('email link landing: removed state', () => {
     });
   });
 
-  test('a circle the user cannot open: "You no longer have access", "See your circles" goes to the list', async ({
+  test('a circle this account is not in: the circle list opens with the "not in this circle" notice', async ({
     page,
   }) => {
     await page.goto(`/circles/${NO_CIRCLE}/calendar?src=weekly_digest`, {
       waitUntil: 'domcontentloaded',
     });
-    const removed = page.getByTestId('removed-state');
-    await expect(removed).toBeVisible({ timeout: 20_000 });
-    await expect(removed.getByRole('heading', { level: 1, name: 'This was removed' })).toBeVisible();
-    await expect(removed.getByText('You no longer have access to this circle.')).toBeVisible();
-    await expect(removed.getByTestId('removed-state-context')).toHaveText('From your email');
-    await expect(removed.getByRole('button', { name: 'OK' })).toHaveCount(0);
-
-    await removed.getByRole('link', { name: 'See your circles' }).click();
-    await expect(page).toHaveURL(/\/circles(\?.*)?$/);
+    await expect(page).toHaveURL(/\/circles$/, { timeout: 30_000 });
+    await expect(
+      page.getByRole('status').filter({
+        hasText:
+          "That link is for a circle this account isn't in. Sign in with the account that got the email.",
+      })
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('removed-state')).toHaveCount(0);
   });
 });
 

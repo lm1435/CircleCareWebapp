@@ -7,14 +7,15 @@
 import type { PdfEnv } from './env';
 import type {
   PdfAdherenceReport,
-  PdfAdherenceReportByMedication,
   PdfAdherenceReportDaily,
   PdfAsNeededMedication,
+  PdfCalendarEvent,
   PdfCareNoteMood,
   PdfMoodSummary,
   PdfVitalsSummary,
 } from './types';
 import { PDF_PALETTE as CC } from './palette';
+import { byMedicationName, mergeByMedication, timesByMedicationGroup } from './medicationLink';
 import { renderVitalTrendSvg } from './vitalsTrend';
 import { getSharedPdfStyles, displayValue, computeAge, escapeHtml } from './pdfBranding';
 
@@ -181,28 +182,6 @@ function getTrendColor(trend: string): string {
  * arrive on the {@link PdfEnv} with every other platform concern, so this
  * shape is the same object on mobile and web.
  */
-/** Merge `by_medication` rows that share a normalised name + dosage. */
-function mergeByMedication(rows: PdfAdherenceReportByMedication[]): PdfAdherenceReportByMedication[] {
-  const normalise = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, '').toLowerCase();
-  const order: string[] = [];
-  const merged = new Map<string, PdfAdherenceReportByMedication>();
-  for (const row of rows) {
-    const key = `${normalise(row.name)}|${normalise(row.dosage)}`;
-    const existing = merged.get(key);
-    if (!existing) {
-      merged.set(key, { ...row });
-      order.push(key);
-      continue;
-    }
-    existing.taken += row.taken;
-    existing.not_marked += row.not_marked;
-    existing.skipped += row.skipped;
-    existing.total += row.total;
-    existing.adherence_rate = existing.total > 0 ? Math.round((existing.taken / existing.total) * 100) : 0;
-  }
-  return order.map((key) => merged.get(key)!);
-}
-
 export interface AdherenceReportTemplateOptions {
   report: PdfAdherenceReport;
   careRecipientName: string;
@@ -219,6 +198,17 @@ export interface AdherenceReportTemplateOptions {
   /** Display name of the person who generated the export, for the header's
    *  "Prepared by" line. Omitted (not printed) when unavailable. */
   preparedBy?: string;
+  /** Optional medication rows (any that carry `medication_group_id` and a time).
+   *  Only read to tell two same-name medications apart in the by-medication
+   *  table by their dose times; omitted, such rows print with the bare name. */
+  medications?: PdfCalendarEvent[];
+}
+
+/** A stored `HH:MM[:SS]` on the recipient's clock, formatted by the platform. */
+function formatClockForPdf(time: string, timezone: string, env: PdfEnv): string {
+  const [h, m] = time.split(':').map((n) => parseInt(n, 10));
+  if (Number.isNaN(h) || Number.isNaN(m)) return time;
+  return env.formatTimeOfDay(h, m, timezone);
 }
 
 export function renderAdherenceReportHtml(options: AdherenceReportTemplateOptions, env: PdfEnv): string {
@@ -271,15 +261,20 @@ export function renderAdherenceReportHtml(options: AdherenceReportTemplateOption
   // By medication rows
   // One row per MEDICATION, not per dose-time series. The backend reports
   // `by_medication` per series, so "Metformin 500mg" at 8 AM and 8 PM arrived
-  // as two identical-looking rows with half the doses each. Same name + same
-  // dose (whitespace/case-insensitive, as the roster groups them) is merged and
-  // its rate recomputed from the summed counts.
-  const mergedByMedication = mergeByMedication(by_medication);
+  // as two identical-looking rows with half the doses each. The series of ONE
+  // medication (its link group: the times added together, medicationLink.ts)
+  // are merged and the rate recomputed from the summed counts. A medication
+  // added separately stays its own row even at the same name and dose, and the
+  // two are then told apart by their times when those are known.
+  const mergedByMedication = mergeByMedication(
+    by_medication,
+    options.medications ? timesByMedicationGroup(options.medications) : undefined
+  );
   const medRows = mergedByMedication
     .map(
       (med) => `
       <tr>
-        <td>${escapeHtml(med.name)}</td>
+        <td>${escapeHtml(byMedicationName(med, (time) => formatClockForPdf(time, careRecipientTimezone, env)))}</td>
         <td>${escapeHtml(displayValue(med.dosage))}</td>
         <td style="text-align:center">${med.taken}</td>
         <td style="text-align:center">${med.not_marked}</td>

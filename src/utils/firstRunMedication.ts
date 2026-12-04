@@ -49,14 +49,21 @@ export function siblingDosePayload(
     recurrenceEndDate?: string;
     /**
      * The primary row's id — known only AFTER it is created, which is why this
-     * is an override rather than something read off `primary`. Omitted when the
-     * create returned no id: the key is then ABSENT rather than null, because
-     * the backend reads an absent key as "leave alone" while an explicit null
-     * would detach a row that never had a bottle.
+     * is an override rather than something read off `primary`.
+     *
+     * REQUIRED (owner decision 2026-12-02). The pointer is also what makes the
+     * dose times ONE medication: Delete, rename and Discontinue follow it. It
+     * used to be omitted when the primary create returned no id, and the extra
+     * time was then saved as a separate medication for ever. An extra time is
+     * never built without it: this THROWS, and the caller (AddEventModal
+     * `persist`) recovers the id first or raises the partial-save warning.
      */
-    refillGroupId?: string;
+    refillGroupId: string;
   }
 ): CreateEventRequest {
+  if (typeof overrides.refillGroupId !== 'string' || overrides.refillGroupId.trim() === '') {
+    throw new Error('siblingDosePayload: an extra dose time needs the primary row id');
+  }
   return {
     ...primary,
     track_refills: false,
@@ -68,6 +75,6 @@ export function siblingDosePayload(
     scheduled_time: overrides.scheduledTime,
     scheduled_date: overrides.scheduledDate,
     recurrence_end_date: overrides.recurrenceEndDate,
-    ...(overrides.refillGroupId ? { refill_group_id: overrides.refillGroupId } : {}),
+    refill_group_id: overrides.refillGroupId,
   };
 }

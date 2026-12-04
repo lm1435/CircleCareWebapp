@@ -114,7 +114,7 @@ describe('ConfirmMedDialog — 409 MEDICATION_DISCONTINUED', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(
-      "This dose wasn't due before the medication was stopped, so it can't be logged. " +
+      "This dose wasn't due before the medication was discontinued, so it can't be logged. " +
         'Reactivate the medication to log doses again.'
     );
     // NOT the generic retry copy.

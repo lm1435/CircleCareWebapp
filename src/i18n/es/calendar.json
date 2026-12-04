@@ -255,13 +255,13 @@
       "endTimeRequired": "Agrega una hora de fin.",
       "endTimeAfterStart": "La hora de fin debe ser posterior a la de inicio.",
       "invalid": "Revisa este valor.",
-      "titleTooLong": "El título debe tener 150 caracteres o menos.",
-      "medicationNameTooLong": "El nombre del medicamento debe tener 150 caracteres o menos.",
-      "dosageTooLong": "La dosis debe tener 100 caracteres o menos.",
-      "locationTooLong": "El lugar debe tener 250 caracteres o menos.",
-      "descriptionTooLong": "Los detalles deben tener 850 caracteres o menos.",
+      "titleTooLong": "El título debe tener {{max}} caracteres o menos.",
+      "medicationNameTooLong": "El nombre del medicamento debe tener {{max}} caracteres o menos.",
+      "dosageTooLong": "La dosis debe tener {{max}} caracteres o menos.",
+      "locationTooLong": "El lugar debe tener {{max}} caracteres o menos.",
+      "descriptionTooLong": "Los detalles deben tener {{max}} caracteres o menos.",
       "invalidRecurrenceRule": "Esa opción de repetición no es válida.",
-      "reasonTooLong": "Para qué es debe tener 100 caracteres o menos.",
+      "reasonTooLong": "Para qué es debe tener {{max}} caracteres o menos.",
       "alertDaysRange": "Escribe un número del 1 al 90."
     },
     "alerts": {
@@ -422,6 +422,7 @@
     "scopeFuture": "Esta y todas las dosis futuras",
     "deleted": "Medicamento eliminado",
     "wholeMessage": "¿Eliminar \"{{title}}\"? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+    "singleTimeMessage": "¿Eliminar {{name}} ({{time}})? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
     "discontinueHint": "Para conservarlo en tu lista de inactivos y poder reactivarlo después, usa «Suspender»."
   },
   "deleteTask": {
@@ -443,8 +444,10 @@
     "title": "Suspender medicamento",
     "reactivateTitle": "Reactivar medicamento",
     "close": "Cerrar el diálogo de estado del medicamento",
-    "confirmMessage": "¿Suspender \"{{title}}\"? Esto detiene todo el medicamento desde ahora: las dosis futuras salen del calendario y pasa a Inactivos. El historial se conserva. Puedes reactivarlo cuando quieras.",
-    "reactivateMessage": "¿Reactivar \"{{title}}\"? Los recordatorios se reanudarán.",
+    "confirmMessage": "¿Suspender {{name}}? Esto aplica a todo el medicamento: las dosis futuras salen del calendario y pasa a la lista de inactivos. El historial se conserva. Puedes reactivarlo cuando quieras.",
+    "reactivateMessage": "¿Volver a activar los recordatorios de {{name}}?",
+    "confirmSingleTimeMessage": "¿Suspender {{name}} ({{time}})? Las dosis futuras salen del calendario y pasa a la lista de inactivos. El historial se conserva. Puedes reactivarlo cuando quieras.",
+    "reactivateSingleTimeMessage": "¿Volver a activar los recordatorios de {{name}} ({{time}})?",
     "discontinue": "Suspender",
     "reactivate": "Reactivar",
     "working": "Guardando…",
@@ -500,5 +503,28 @@
       "week": "Nada programado esta semana",
       "month": "Nada programado este mes"
     }
+  },
+  "linkedEdit": {
+    "titleBoth": "¿Cambiar los dos horarios?",
+    "titleAll": "¿Cambiar los {{total}} horarios?",
+    "message": "{{name}} también se toma a esta hora: {{times}}.",
+    "both": "Los dos horarios",
+    "all": "Los {{total}} horarios",
+    "only": "Solo {{time}}",
+    "someFailed": "Se guardó, excepto {{times}}. Esos horarios no cambiaron."
+  },
+  "linkedAction": {
+    "discontinueTitleBoth": "¿Suspender los dos horarios?",
+    "discontinueTitleAll": "¿Suspender los {{total}} horarios?",
+    "reactivateTitleBoth": "¿Reactivar los dos horarios?",
+    "reactivateTitleAll": "¿Reactivar los {{total}} horarios?",
+    "deleteTitleBoth": "¿Eliminar los dos horarios?",
+    "deleteTitleAll": "¿Eliminar los {{total}} horarios?",
+    "discontinueNote": "Las dosis futuras salen del calendario y pasan a la lista de inactivos. El historial se conserva.",
+    "deleteNote": "Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+    "mainKept": "{{time}} pasa a la lista de inactivos en vez de eliminarse, para que los horarios vinculados sigan funcionando.",
+    "someFailed": "Listo, excepto {{times}}. Esos horarios no cambiaron.",
+    "rosterFailed": "No se pudieron revisar los otros horarios de este medicamento. Cierra esto e inténtalo de nuevo.",
+    "mainKeptIfOnly": "Si eliges Solo {{time}}, pasa a la lista de inactivos en vez de eliminarse, para que los horarios vinculados sigan funcionando."
   }
 }

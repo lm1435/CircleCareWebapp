@@ -551,7 +551,9 @@ describe('ShiftFormModal (defaults, order, hydration)', () => {
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
       expect(mockUpdate.mock.calls[0][1]).toBe('root');
+      // ... plus the opened date (a request parameter, not a field: earlier days keep their name).
       expect(Object.keys(mockUpdate.mock.calls[0][2] as object).sort()).toEqual([
+        'from_date',
         'reminder_lead_minutes',
         'reminder_leads_minutes',
         'title',
@@ -783,6 +785,108 @@ describe('ShiftFormModal (edit)', () => {
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
     expect(mockUpdate.mock.calls[0][1]).toBe('root');
     expect(Analytics.shiftEdited).toHaveBeenCalledWith({ timeChanged: false, scope: 'future', layout: 'simple' });
+  });
+
+  // ── "All upcoming shifts" names the opened date (from_date), so earlier days keep their values ──
+  // The form says "Shifts before <date> stay as they are". Without from_date the server edits the WHOLE
+  // root, days before the opened one included (proven 2026-12-02). With it the series is split at that
+  // date; the answer may be a NEW root (the modal closes and every shift query is re-read).
+  describe('All upcoming shifts sends the opened date (from_date)', () => {
+    const saveFuture = async (user: ReturnType<typeof userEvent.setup>, newName = 'Evening') => {
+      await user.click(screen.getByRole('radio', { name: 'All upcoming shifts' }));
+      fireEvent.change(nameField(), { target: { value: newName } });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    };
+
+    it('POSITIVE: a future-scope save PATCHes the root with from_date = the opened date', async () => {
+      const user = userEvent.setup();
+      shell(<ShiftFormModal circleId="c" shift={occurrence} onClose={vi.fn()} />);
+      await saveFuture(user);
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate.mock.calls[0][1]).toBe('root');
+      const sent = mockUpdate.mock.calls[0][2] as Record<string, unknown>;
+      expect(sent).toMatchObject({ title: 'Evening', from_date: '2026-10-21' });
+      // Never a date or a repeat next to it (the server answers 409 RESCHEDULE_REQUIRED for those).
+      for (const k of ['scheduled_date', 'recurrence_rule', 'recurrence_days', 'recurrence_end_date']) {
+        expect(sent).not.toHaveProperty(k);
+      }
+    });
+
+    it('POSITIVE: the answer is a NEW root: the save completes, the modal closes and the lists are re-read', async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      const onUpdated = vi.fn();
+      mockUpdate.mockResolvedValue(created({ id: 'root-2', scheduled_date: '2026-10-21', title: 'Evening' }));
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const invalidate = vi.spyOn(client, 'invalidateQueries');
+      render(
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <MemoryRouter>
+              <ShiftFormModal circleId="c" shift={occurrence} onClose={onClose} onUpdated={onUpdated} />
+            </MemoryRouter>
+          </ToastProvider>
+        </QueryClientProvider>
+      );
+      await saveFuture(user);
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(onUpdated).toHaveBeenCalledTimes(1);
+      // Nothing keeps the old root's id: every shift / calendar query of the circle is invalidated.
+      expect(invalidate).toHaveBeenCalled();
+      expect(Analytics.shiftEdited).toHaveBeenCalledWith({ timeChanged: false, scope: 'future', layout: 'simple' });
+    });
+
+    it('NEGATIVE: "This shift" of a series never sends from_date', async () => {
+      const user = userEvent.setup();
+      shell(<ShiftFormModal circleId="c" shift={occurrence} onClose={vi.fn()} />);
+      fireEvent.change(nameField(), { target: { value: 'Evening' } });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate.mock.calls[0][1]).toBe('root_2026-10-21');
+      expect(mockUpdate.mock.calls[0][2]).not.toHaveProperty('from_date');
+    });
+
+    it('NEGATIVE: a single (non-repeating) shift never sends from_date', async () => {
+      const user = userEvent.setup();
+      shell(
+        <ShiftFormModal
+          circleId="c"
+          shift={created({ id: 'one', recurrence_rule: null, parent_event_id: null })}
+          onClose={vi.fn()}
+        />
+      );
+      fireEvent.change(nameField(), { target: { value: 'Evening' } });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate.mock.calls[0][1]).toBe('one');
+      expect(mockUpdate.mock.calls[0][2]).not.toHaveProperty('from_date');
+    });
+
+    it('NEGATIVE: 400 SHIFT_INVALID_DATE is the existing "no longer available" failure, never a silent success', async () => {
+      const user = userEvent.setup();
+      const onUpdated = vi.fn();
+      mockUpdate.mockRejectedValue({ success: false, error: { code: 'SHIFT_INVALID_DATE', message: 'x' } });
+      shell(<ShiftFormModal circleId="c" shift={occurrence} onClose={vi.fn()} onUpdated={onUpdated} />);
+      await saveFuture(user);
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(onUpdated).not.toHaveBeenCalled();
+      expect(Analytics.shiftEdited).not.toHaveBeenCalled();
+    });
+
+    it('NEGATIVE: 409 RESCHEDULE_REQUIRED stays open with the existing "changed elsewhere" message', async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      const onUpdated = vi.fn();
+      mockUpdate.mockRejectedValue({ success: false, error: { code: 'RESCHEDULE_REQUIRED', message: 'x' } });
+      shell(<ShiftFormModal circleId="c" shift={occurrence} onClose={onClose} onUpdated={onUpdated} />);
+      await saveFuture(user);
+      expect(
+        await screen.findByText('This schedule was changed elsewhere. Close this and open the shift again.')
+      ).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(onUpdated).not.toHaveBeenCalled();
+      expect(Analytics.shiftEdited).not.toHaveBeenCalled();
+    });
   });
 
   it('a one-off has no scope question and keeps its date editable', async () => {

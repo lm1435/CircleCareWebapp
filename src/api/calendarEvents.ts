@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { apiClient } from '@/lib/api';
 import { isRetryableWriteFailure, newIdempotencyKey, sendIdempotentWrite } from '@/lib/idempotentWrite';
 import { ENTRY_SOURCES, type EntrySource } from '@/utils/entrySource';
+import { EVENT_FIELD_LIMITS, MEDICATION_FIELD_LIMITS } from '@/constants/eventFieldLimits';
 
 // PORT of mobile/src/api/calendarEvents.ts (read-only subset needed by the web
 // calendar). Verified against backend/src/routes/calendarEvents.ts:
@@ -70,6 +71,15 @@ export interface CalendarEvent {
   track_refills?: boolean | null;
   /** The row that owns the bottle when this is a sibling dose time. */
   refill_group_id?: string | null;
+  /**
+   * COMPUTED by the backend (no column): the LINK GROUP of this row's series
+   * root, `COALESCE(root.refill_group_id, root.id)`. One medication = the dose
+   * times added together in one form, and they share this id; medications added
+   * separately never do, even at the same name and dose. Absent on a backend
+   * that predates it: resolve through `getMedicationGroupId`
+   * (utils/medicationGrouping.ts), never read this field directly.
+   */
+  medication_group_id?: string | null;
 
   /**
    * Discontinue / inactivate marker (medications only). `null`/undefined =
@@ -494,9 +504,23 @@ export interface CreateEventRequest {
   reminder_15m?: boolean;
 }
 
-export interface UpdateEventRequest extends Partial<CreateEventRequest> {}
+export interface UpdateEventRequest extends Partial<CreateEventRequest> {
+  /**
+   * CARE SHIFTS ONLY, "All upcoming shifts": the date (`YYYY-MM-DD`, recipient frame) of the occurrence the
+   * edit was opened from. The server splits the series there, so shifts BEFORE it keep what they had, and the
+   * answer's `id` may be a NEW series root. Sent with the ROOT id only: never on a "This shift" edit, never on
+   * a single shift, never with a date / repeat change (that is the reschedule route, which has its own
+   * `from_date`; together they answer 409 RESCHEDULE_REQUIRED). A date the series does not fall on answers
+   * 400 SHIFT_INVALID_DATE. A backend from before 2026-12-02 strips the key and edits the whole root.
+   */
+  from_date?: string;
+}
 
-/** Scope of a recurring-event delete (mobile/web parity). */
+/**
+ * Scope of a delete (mobile/web parity): the recurring picker's choices. No scope = delete that series.
+ * The backend no longer accepts `deleteScope=medication` (owner decision 2026-12-03: the app asks which
+ * linked times, then sends one normal DELETE per time).
+ */
 export type DeleteEventScope = 'single' | 'future';
 
 export interface DeleteEventOptions {
@@ -764,6 +788,12 @@ export async function updateEvent(
 export interface DeleteEventResult {
   /** True when a whole-medication delete kept its recorded doses for the reports. */
   historyKept: boolean;
+  /**
+   * How many dose-time series a medication delete removed (the server's
+   * additive `series_count`). Absent on a backend that predates it and on every
+   * non-medication delete.
+   */
+  seriesCount?: number;
 }
 
 /**
@@ -782,10 +812,14 @@ export async function deleteEvent(
   const qs = params.toString();
   const response = (await apiClient.delete(
     `/circles/${circleId}/events/${eventId}${qs ? `?${qs}` : ''}`
-  )) as unknown as { data?: { history_kept?: boolean } } | undefined;
+  )) as unknown as { data?: { history_kept?: boolean; series_count?: number } } | undefined;
   // PK3: the server answers `data.history_kept: true` when a whole-medication delete kept
   // the recorded doses (soft delete). Absent on an older server and on every other delete.
-  return { historyKept: response?.data?.history_kept === true };
+  const seriesCount = response?.data?.series_count;
+  return {
+    historyKept: response?.data?.history_kept === true,
+    ...(typeof seriesCount === 'number' ? { seriesCount } : {}),
+  };
 }
 
 /**
@@ -826,7 +860,7 @@ export async function completeEvent(
 // Medication discontinue / reactivate (Stage 4 — Web).
 // Verified against backend/src/routes/calendarEvents.ts:
 //   PATCH /api/circles/:circleId/events/:eventId/medication-status
-//     body { discontinued: boolean, scope?: 'series' | 'medication' }
+//     body { discontinued: boolean, scope?: 'series' | 'medication' }  (never 'link': removed 2026-12-03)
 //     (requireAuth + requireCircleEditAccess)
 //     → { success, data: { event: { id, parent_event_id, discontinued_at },
 //                          discontinued, affected_count, series_count } }
@@ -842,18 +876,11 @@ export async function completeEvent(
 /**
  * How wide a medication-status change reaches.
  *
- *  - `series`     — the resolved series root + its physical children only.
- *                   The backend default, and the historical (only) behavior.
- *  - `medication` — EVERY series root in the circle sharing this medication's
- *                   normalized name + dosage (backend `utils/medicationKey.ts`,
- *                   a verbatim port of this repo's `getMedKey`). One drug dosed
- *                   at 08:00 and 20:00 is two roots; whole-medication semantics
- *                   require both to toggle together.
+ *  - `series`     — the resolved series root + its physical children only. What this app sends, once per
+ *                   time the customer chose (owner decision 2026-12-03: the app asks, the customer decides).
+ *  - `medication` — the OLDER name + dose rule, kept server-side for shipped apps. This app never sends it.
  *
- * Web always asks for `medication` on the user-facing discontinue/reactivate
- * paths: resolving the sibling roots CLIENT-side could only ever see the loaded
- * calendar window, so a medication whose other series fell outside that window
- * came back half-reactivated under a success toast. The server has no window.
+ * There is no `link` scope: the backend does not act on linked times by itself.
  */
 export type MedicationStatusScope = 'series' | 'medication';
 
@@ -865,10 +892,7 @@ export interface MedicationStatusResult {
   /** How many rows (root + physical children) were updated. */
   affected_count: number;
   /**
-   * How many SERIES ROOTS were actually mutated — 1 for `scope: 'series'`, and
-   * the full name+dosage match count for `scope: 'medication'`. This is the
-   * only trustworthy `series_count` for analytics: the client cannot count what
-   * its loaded window never held.
+   * How many SERIES ROOTS were actually mutated (1 for `scope: 'series'`).
    */
   /**
   * OPTIONAL: a backend predating this field omits it. Typed as required,
@@ -889,9 +913,7 @@ interface MedicationStatusEnvelope {
  * Targets the series root + all physical children server-side. Pass any
  * instance id (parent or child).
  *
- * `scope` widens that to the whole medication (every root sharing name +
- * dosage). Omitted = the backend's `'series'` default, so the request body is
- * byte-identical to what it was before the field existed.
+ * Omitted scope = the backend's `'series'` default.
  */
 export async function setMedicationStatus(
   circleId: string,
@@ -949,14 +971,14 @@ const recurrenceRuleSchema = z
 // `defaultValue` fallback catches those as a generic localized line.
 export const eventFormSchema = z.object({
   event_type: z.enum(['medication', 'appointment', 'task', 'shift']),
-  title: z.string().min(1, { message: 'titleRequired' }).max(150, { message: 'titleTooLong' }),
+  title: z.string().min(1, { message: 'titleRequired' }).max(EVENT_FIELD_LIMITS.title, { message: 'titleTooLong' }),
   // Clearable fields are `.nullable()`: an EDIT sends null to clear an emptied
   // field (backend PATCH accepts it). A create never sends null (utils/editPatch).
-  description: z.string().max(850, { message: 'descriptionTooLong' }).nullable().optional(),
+  description: z.string().max(EVENT_FIELD_LIMITS.description, { message: 'descriptionTooLong' }).nullable().optional(),
 
   // Medication-specific
-  medication_name: z.string().max(150, { message: 'medicationNameTooLong' }).optional(),
-  medication_dosage: z.string().max(100, { message: 'dosageTooLong' }).nullable().optional(),
+  medication_name: z.string().max(MEDICATION_FIELD_LIMITS.name, { message: 'medicationNameTooLong' }).optional(),
+  medication_dosage: z.string().max(MEDICATION_FIELD_LIMITS.dosage, { message: 'dosageTooLong' }).nullable().optional(),
 
   // Medication enhancements
   medication_photo_url: z.string().max(2048).optional(),
@@ -981,7 +1003,7 @@ export const eventFormSchema = z.object({
   scheduled_date: z.string().max(10),
   scheduled_time: z.string().max(8).nullable().optional(),
   duration_minutes: z.number().nullable().optional(),
-  location: z.string().max(250, { message: 'locationTooLong' }).nullable().optional(),
+  location: z.string().max(EVENT_FIELD_LIMITS.location, { message: 'locationTooLong' }).nullable().optional(),
 
   // Recurrence
   recurrence_rule: recurrenceRuleSchema.nullable().optional(),
@@ -992,7 +1014,7 @@ export const eventFormSchema = z.object({
 
   // As-needed (PRN) medication — mirrors the backend's eventSchema.
   as_needed: z.boolean().optional(),
-  as_needed_reason: z.string().max(100, { message: 'reasonTooLong' }).nullable().optional(),
+  as_needed_reason: z.string().max(MEDICATION_FIELD_LIMITS.asNeededReason, { message: 'reasonTooLong' }).nullable().optional(),
 
   // How the entry was added — mirrors the backend's create schema.
   entry_source: z.enum(ENTRY_SOURCES).optional(),
@@ -1019,10 +1041,10 @@ export const eventFormSchema = z.object({
 
   // OCR scanning fields
   // Nullable like the backend's: an edit sends null to clear an emptied field.
-  prescriber_name: z.string().max(100).nullable().optional(),
-  pharmacy_name: z.string().max(100).nullable().optional(),
-  pharmacy_phone: z.string().max(20).nullable().optional(),
-  rx_number: z.string().max(30).nullable().optional(),
+  prescriber_name: z.string().max(MEDICATION_FIELD_LIMITS.prescriberName).nullable().optional(),
+  pharmacy_name: z.string().max(MEDICATION_FIELD_LIMITS.pharmacyName).nullable().optional(),
+  pharmacy_phone: z.string().max(MEDICATION_FIELD_LIMITS.pharmacyPhone).nullable().optional(),
+  rx_number: z.string().max(MEDICATION_FIELD_LIMITS.rxNumber).nullable().optional(),
   scan_data: z
     .object({
       raw_text: z.string().max(5000),

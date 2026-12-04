@@ -31,6 +31,11 @@ import { ShiftFormModal } from '../ShiftFormModal';
 // lead) a `"reminder_leads_minutes": [X]` was added (`null` -> `null`): 36 bodies, purely additive (the only `-`
 // lines in `git log -p` of the fixture are trailing commas). Every scenario is still compared as JSON text, key
 // order included, so nothing else may drift.
+//
+// DELIBERATE FIXTURE EDIT (2026-12-02, "All upcoming shifts" names the opened date): the TWO "future-*" edits now
+// end with `"from_date": "2027-03-10"` (the opened occurrence's date), so the server splits the series there and
+// the days before it keep their values. Purely additive, last key; no other scenario carries the key (asserted
+// below).
 
 const CAPTURE = process.env.CAPTURE_OLD_SHIFT_FORM === '1';
 const FIXTURE = path.join(__dirname, '__fixtures__', 'shiftFormOldLayoutPayloads.json');
@@ -402,6 +407,23 @@ describe('shift form: request bodies are identical to the old layout', () => {
   it.each(Object.keys(EDITS))('edit: %s sends the old request', async (id) => {
     const actual = await runEdit(EDITS[id].shift, EDITS[id].answers);
     expect(JSON.stringify(actual)).toBe(JSON.stringify(fixture.edits[id]));
+  });
+
+  it('the deliberate 2026-12-02 diff: from_date rides ONLY on the "All upcoming" edits, as the last key', () => {
+    const last = (c: unknown[]) => c[c.length - 1] as Record<string, unknown>;
+    const withKey = Object.entries(fixture.edits)
+      .filter(([, c]) => 'from_date' in last(c))
+      .map(([id]) => id)
+      .sort();
+    expect(withKey).toEqual(['future-reminder', 'future-untouched']);
+    for (const id of withKey) {
+      const body = last(fixture.edits[id]);
+      expect(body.from_date).toBe('2027-03-10');
+      expect(Object.keys(body).pop()).toBe('from_date');
+    }
+    for (const c of [...Object.values(fixture.creates), ...fixture.addNext]) {
+      expect(last(c as unknown[])).not.toHaveProperty('from_date');
+    }
   });
 
   it('the deliberate 1.4.2 diff: every body carries reminder_leads_minutes ([X] or null, never []) WITH its legacy mirror', () => {

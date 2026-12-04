@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -26,6 +26,13 @@ import { ShiftComposer } from '@/components/shifts/ShiftComposer';
 import { ShiftsTeaserDialog } from '@/components/shifts/ShiftsTeaserDialog';
 import { trackCirclesLoaded } from '@/lib/onboardingAnalytics';
 import { observeCircleMembers } from '@/lib/reviewMoments';
+import {
+  circleLinkSource,
+  decideCircleLinkNotMember,
+  markCircleSeen,
+  wasCircleSeen,
+  type CircleLinkNotMemberState,
+} from '@/lib/circleLinkNotMember';
 import { hasEmailLinkItemTarget, reportEmailLinkLanding } from '@/lib/emailLinkLanding';
 
 /**
@@ -86,6 +93,33 @@ export function AppLayout(): ReactElement {
     isError,
   } = useCircle(circleId ?? '');
   const [shiftTeaserFor, setShiftTeaserFor] = useState<string | null>(null);
+
+  // A LINK TO A CIRCLE THIS ACCOUNT IS NOT IN. The circle read was refused, the circle LIST was read
+  // successfully and does not hold it, and this account never saw the circle in this page load (so it
+  // was not lost while in use: that keeps the access-removed state). Go to the list; it shows the notice
+  // (lib/circleLinkNotMember.ts has the exact rules and the negative cases).
+  const circlesQuery = useCircles();
+  const viewerId = useAuthStore((s) => s.user?.id);
+  useEffect(() => {
+    if (circle && circleId) markCircleSeen(viewerId, circleId);
+  }, [circle, circleId, viewerId]);
+  const circlesList = circlesQuery.data;
+  const circleIds = useMemo(
+    () => (Array.isArray(circlesList) ? circlesList.map((c) => c.id) : undefined),
+    [circlesList]
+  );
+  const linkDecision = decideCircleLinkNotMember({
+    circleId,
+    pathname: location.pathname,
+    accessLost,
+    seenThisSession: circleId ? wasCircleSeen(viewerId, circleId) : false,
+    online: typeof navigator === 'undefined' || navigator.onLine !== false,
+    list: {
+      isSuccess: circlesQuery.isSuccess === true,
+      isPending: circlesQuery.isPending === true,
+      ids: circleIds,
+    },
+  });
 
   // Email link landing (`?src=`): the circle itself is the link's target unless
   // the URL also names an item, in which case that page reports once it knows
@@ -330,7 +364,19 @@ export function AppLayout(): ReactElement {
               {/* Removed from / deleted circle: one state for EVERY circle page
                   (mobile twin: CircleDetailScreen's access-removed branch). Only
                   FORBIDDEN / NOT_FOUND; 5xx keeps each page's own retry card. */}
-              {accessLost ? (
+              {linkDecision === 'show' ? (
+                <Navigate
+                  to="/circles"
+                  replace
+                  state={
+                    {
+                      circleLinkNotMember: circleLinkSource(location.search),
+                    } satisfies CircleLinkNotMemberState
+                  }
+                />
+              ) : linkDecision === 'wait' ? (
+                <div aria-busy="true" className="min-h-[40vh]" />
+              ) : accessLost ? (
                 <CircleAccessLost reason={accessLost} />
               ) : (
                 <AddMenuContext.Provider value={addMenuContextValue}>

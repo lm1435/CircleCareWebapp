@@ -33,6 +33,7 @@ describe('siblingDosePayload', () => {
     const sibling = siblingDosePayload(primary, {
       scheduledTime: '20:00',
       scheduledDate: '2026-09-01',
+      refillGroupId: '11111111-1111-4111-8111-111111111111',
     });
     expect(sibling.scheduled_time).toBe('20:00');
     expect(sibling.scheduled_date).toBe('2026-09-01');
@@ -87,15 +88,29 @@ describe('siblingDosePayload', () => {
   });
 
   /**
-   * Absent, NOT null. The backend reads an absent key as "leave alone" while an
-   * explicit null would detach a row that never had a bottle.
+   * NEGATIVE (owner decision 2026-12-02): an extra dose time is NEVER built
+   * without its link. The pointer is what makes the times one medication; the
+   * old "omit the key" path saved the time as a separate medication for ever.
    */
-  it('omits refill_group_id when the primary create returned no id', () => {
+  it('refuses to build an extra dose time without the primary row id', () => {
+    for (const refillGroupId of [undefined, '', '   ']) {
+      expect(() =>
+        siblingDosePayload(primary, {
+          scheduledTime: '20:00',
+          scheduledDate: '2026-09-01',
+          refillGroupId: refillGroupId as unknown as string,
+        })
+      ).toThrow(/primary row id/);
+    }
+  });
+
+  it('always carries refill_group_id when it is built', () => {
     const sibling = siblingDosePayload(primary, {
       scheduledTime: '20:00',
       scheduledDate: '2026-09-01',
+      refillGroupId: '11111111-1111-4111-8111-111111111111',
     });
-    expect('refill_group_id' in sibling).toBe(false);
+    expect(sibling.refill_group_id).toBe('11111111-1111-4111-8111-111111111111');
   });
 
   it('carries the primary’s identity and all six reminder flags', () => {

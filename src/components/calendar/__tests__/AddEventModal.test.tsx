@@ -68,6 +68,8 @@ vi.mock('@/hooks/useCalendarEvents', () => ({
   useCreateEvent: () => ({ mutateAsync: mutateCreate, isPending: false }),
   useUpdateEvent: () => ({ mutateAsync: mutateUpdate, isPending: false }),
   useCachedCircleEvents: () => cachedEventsMock,
+  // The complete roster the edit form's linked note reads (same rows as the cache here).
+  useMedicationRoster: () => ({ data: cachedEventsMock, events: cachedEventsMock, fetchStatus: 'idle' }),
 }));
 
 // Series-root resolution (hooks/useSeriesRoot) runs a React Query fetch, and

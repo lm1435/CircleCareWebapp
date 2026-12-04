@@ -34,7 +34,7 @@
     "successTaken": "Marked as taken",
     "successSkipped": "Marked as skipped",
     "error": "Couldn't save. Please try again.",
-    "errorDiscontinued": "This dose wasn't due before the medication was stopped, so it can't be logged. Reactivate the medication to log doses again.",
+    "errorDiscontinued": "This dose wasn't due before the medication was discontinued, so it can't be logged. Reactivate the medication to log doses again.",
     "errorOccurrenceRemoved": "This dose was removed from the schedule.",
     "alreadyRecordedTaken": "Already marked taken by {{name}} at {{time}}.",
     "alreadyRecordedSkipped": "Already skipped by {{name}} at {{time}}.",
@@ -67,6 +67,7 @@
     "inactive": "Inactive / Past medications",
     "inactiveHint": "Kept for reference. Reminders are off.",
     "noTime": "No scheduled time",
+    "alsoTimes": "also {{times}}",
     "stock": {
       "lowStock": "Low stock",
       "daysLeft_one": "{{count}} day left",

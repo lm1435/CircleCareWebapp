@@ -67,6 +67,7 @@
     "inactive": "Farmaci non attivi / passati",
     "inactiveHint": "Conservati come riferimento. I promemoria sono disattivati.",
     "noTime": "Nessun orario programmato",
+    "alsoTimes": "anche {{times}}",
     "stock": {
       "lowStock": "Scorte in esaurimento",
       "daysLeft_one": "{{count}} giorno rimasto",

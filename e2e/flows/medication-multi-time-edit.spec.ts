@@ -115,7 +115,8 @@ function timeRows(page: Page, name: string): Locator {
 async function openEditForTime(page: Page, circleId: string, name: string, timeLabel: string): Promise<Locator> {
   await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
   await expect(timeRows(page, name)).toHaveCount(2, { timeout: 25_000 });
-  const row = timeRows(page, name).filter({ hasText: timeLabel });
+  // By the row's own time cell: since 2026-12-02 every row also names the OTHER time ("also 8:00 PM").
+  const row = timeRows(page, name).filter({ has: page.getByText(timeLabel, { exact: true }) });
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: `More actions for ${name}` }).click();
   await page.getByRole('menu').getByRole('menuitem', { name: 'Edit', exact: true }).click();
@@ -230,7 +231,7 @@ async function assertOnlyOneTimeMoved(
   // E8: both times still exist — on the Meds page and in the future schedule.
   await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
   await expect(timeRows(page, s.name)).toHaveCount(2, { timeout: 25_000 });
-  for (const label of rowLabels) await expect(timeRows(page, s.name).filter({ hasText: label })).toHaveCount(1);
+  for (const label of rowLabels) await expect(timeRows(page, s.name).filter({ has: page.getByText(label, { exact: true }) })).toHaveCount(1);
   const from = addDays(s.today, 3);
   const to = addDays(s.today, 5);
   expect(await futureTimes(s.api, circleId, edited, from, to)).toEqual([0, 1, 2].map((n) => `${addDays(from, n)} ${newTime}`));

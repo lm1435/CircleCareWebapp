@@ -219,6 +219,9 @@
     "notFoundBody": "This circle has been deleted or no longer exists.",
     "returnToCircles": "Return to circles"
   },
+  "linkNotMember": {
+    "body": "That link is for a circle this account isn't in. Sign in with the account that got the email."
+  },
   "timezone": {
     "label": "Time zone",
     "sourceCircle": "Set by you",

@@ -67,6 +67,7 @@
     "inactive": "Médicaments inactifs ou passés",
     "inactiveHint": "Conservé pour référence. Les rappels sont désactivés.",
     "noTime": "Aucun horaire prévu",
+    "alsoTimes": "aussi {{times}}",
     "stock": {
       "lowStock": "Stock bas",
       "daysLeft_one": "{{count}} jour restant",

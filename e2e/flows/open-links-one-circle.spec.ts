@@ -5,8 +5,9 @@ import { countRequests, dbQuery, sqlStr } from '../unhappy';
 // (persona is per file).
 //
 // Designed behaviour (OpenLinkPage + resolveOpenLink + CirclePickerPage): a link WITHOUT a usable `c` resolves to
-// the circle list, and the list auto-enters a lone circle. So no `c` (or a foreign / malformed `c`) lands on that
-// circle's TODAY, not on the target page: only a `c` naming the circle opens the target itself.
+// the circle list, and the list auto-enters a lone circle. So no `c` (or a malformed `c`) lands on that
+// circle's TODAY, not on the target page: only a `c` naming the circle opens the target itself. A well-formed
+// foreign `c` stays on the list, which says why (flows/circle-link-not-member).
 
 test.use({ persona: 'freeOwner' });
 
@@ -28,7 +29,7 @@ test.describe('open links: one circle', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vitals', { timeout: 25_000 });
   });
 
-  test('N: a foreign c lands in MY circle, never the foreign one', async ({ page, circleId, account }) => {
+  test('N: a foreign c stays on the list with the "not in this circle" notice, never the foreign one', async ({ page, account }) => {
     const [foreign] = dbQuery<{ id: string }>(
       `select c.id::text as id from care_circles c where c.archived_at is null and not exists ` +
         `(select 1 from circle_memberships m where m.circle_id = c.id and m.user_id = ${sqlStr(account.userId)}) ` +
@@ -37,7 +38,12 @@ test.describe('open links: one circle', () => {
     expect(foreign?.id).toBeTruthy();
     const hits = countRequests(page, 'GET', new RegExp(foreign.id));
     await page.goto(`/open/emergency?c=${foreign.id}&src=coach_emergency`, { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
+    await expect(
+      page.getByText(
+        "That link is for a circle this account isn't in. Sign in with the account that got the email."
+      )
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/circles$/);
     expect(page.url()).not.toContain(foreign.id);
     await hits.expectCount(0);
     hits.dispose();

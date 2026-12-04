@@ -219,6 +219,9 @@
     "notFoundBody": "Questa cerchia è stata eliminata o non esiste più.",
     "returnToCircles": "Torna alle cerchie"
   },
+  "linkNotMember": {
+    "body": "Questo link è per una cerchia di cui questo account non fa parte. Accedi con l’account che ha ricevuto l’email."
+  },
   "timezone": {
     "label": "Fuso orario",
     "sourceCircle": "Impostato da te",

@@ -28,7 +28,7 @@ const scriptPath = fileURLToPath(new URL('../build-locale-html.mjs', import.meta
 
 const EN_TITLE = 'CircleCare — Care for them together';
 const EN_DESCRIPTION =
-  "CircleCare brings families together to coordinate care — a shared calendar, medications everyone can confirm, and who's doing what. So no one carries it alone.";
+  "CircleCare brings families together to coordinate care — a shared calendar, medications everyone can confirm, and who's doing what. Care for them together.";
 
 /**
  * A minimal stand-in for the built index.html, carrying every string the

@@ -14,6 +14,15 @@
 
 /** A calendar event as the care summary's medications table reads it. */
 export interface PdfCalendarEvent {
+  /** Row id. Optional: only the link grouping reads it (see medicationLink.ts). */
+  id?: string;
+  /** Series root of an occurrence row; absent/null on a root or one-off. */
+  parent_event_id?: string | null;
+  /** Computed by the backend: the LINK GROUP of the row's series root. One
+   *  medication = the dose times added together; they share this id. */
+  medication_group_id?: string | null;
+  /** The dose-time row this one is linked to (older backends: the only link signal). */
+  refill_group_id?: string | null;
   title: string;
   medication_name?: string | null;
   medication_dosage?: string | null;
@@ -106,6 +115,14 @@ export interface PdfAdherenceReportDaily {
 }
 
 export interface PdfAdherenceReportByMedication {
+  /** The dose-time SERIES this row counts (the backend reports one row per series). */
+  id?: string;
+  /** Link group of that series: rows sharing it are ONE medication. Absent on an older backend. */
+  medication_group_id?: string | null;
+  /** The series its bottle belongs to, when a row carries it: the link on a backend with no `medication_group_id`. */
+  refill_group_id?: string | null;
+  /** The series' dose time, when the backend sends it (`HH:MM[:SS]`, recipient zone). */
+  scheduled_time?: string | null;
   name: string;
   dosage: string | null;
   taken: number;

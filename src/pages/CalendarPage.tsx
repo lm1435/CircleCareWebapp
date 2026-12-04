@@ -1071,9 +1071,10 @@ export default function CalendarPage(): ReactElement {
         <DiscontinueMedDialog
           circleId={circleId}
           event={discontinuingEvent}
-          // Whole-medication semantics: resolve every series of this med (same
-          // name + dose) from the loaded window. Roots outside the window are
-          // covered by the Medications page, the primary discontinue surface.
+          // Whole-medication semantics: the server stops every dose time LINKED to this
+          // one (the times added together), never a same-name medication added
+          // separately. The loaded window is passed for analytics only; the dialog
+          // names the times off the complete roster.
           events={events}
           surface="calendar"
           timezone={timezone ?? undefined}

@@ -14,7 +14,7 @@ export const doc = {
   ogLocale: 'fr_FR',
   title: 'CircleCare — Prenez soin d’eux, ensemble',
   description:
-    'CircleCare réunit la famille pour coordonner les soins : un calendrier partagé, des médicaments que chacun peut confirmer et qui s’occupe de quoi. Pour que personne ne porte tout seul.',
+    'CircleCare réunit la famille pour coordonner les soins : un calendrier partagé, des médicaments que chacun peut confirmer et qui s’occupe de quoi. Prenez soin d’eux, ensemble.',
   imageAlt:
     'Une invitation à rejoindre un cercle de soins — gratuite pour vous, sans rien télécharger. Le fil d’activité de CircleCare sur un téléphone.',
   invitePreviewImage: 'og-invite-fr.jpg',

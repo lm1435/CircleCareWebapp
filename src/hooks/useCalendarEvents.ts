@@ -14,7 +14,6 @@ import {
   getCircleDetail,
   getEvents,
   getEventsPresence,
-  setMedicationStatus,
   updateEvent,
   type CalendarEvent,
   type CircleDetail,
@@ -22,8 +21,6 @@ import {
   type DeleteEventOptions,
   type DeleteEventResult,
   type EventsPresence,
-  type MedicationStatusResult,
-  type MedicationStatusScope,
   type UpdateEventRequest,
 } from '@/api/calendarEvents';
 import { queryKeys } from '@/lib/queryKeys';
@@ -260,7 +257,8 @@ export function useEventsPresence(
  * refreshes the roster too.
  */
 export function useMedicationRoster(
-  circleId: string
+  circleId: string,
+  options?: { enabled?: boolean }
 ): UseQueryResult<CalendarEvent[]> & UseCalendarEventsResult {
   const query = useQuery({
     queryKey: [
@@ -279,7 +277,9 @@ export function useMedicationRoster(
         includeInactiveRoots: true,
         includeAsNeeded: true,
       }),
-    enabled: !!circleId,
+    // `enabled: false` for a dialog that may not need the roster at all (a task
+    // delete): it reads this same entry only when it names medication times.
+    enabled: (options?.enabled ?? true) && !!circleId,
   });
   return { ...query, events: query.data ?? EMPTY_EVENTS };
 }
@@ -356,8 +356,7 @@ export function useCareRecipientTimezone(
  * mobile/src/hooks/useCalendarEvents.ts invalidation set.
  *
  * RETURNS the calendar-events refetch so a caller that must not announce
- * success before the calendar has caught up can await it (see
- * `useMedicationStatus`). Every other family is fire-and-forget, as before —
+ * success before the calendar has caught up can await it. Every other family is fire-and-forget, as before —
  * nothing on screen at that moment is waiting on them. Callers that do not
  * need the wait `void` the result.
  */
@@ -370,7 +369,11 @@ function invalidateEventQueries(
     queryKey: queryKeys.calendarEvents(circleId),
   });
   if (eventId) {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvent(circleId, eventId) });
+    // EVERY per-event read of the circle, not only the named id: a medication write now also changes the
+    // series LINKED to it on the server (name, dose, status, delete). A linked time still cached under its
+    // own id (the edit form, 5 min staleTime) would open on the old name and PATCH it back, and the server
+    // would carry that to every time. The key prefix `['calendarEvent', circleId]` covers them all.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvent(circleId, eventId).slice(0, 2) });
   }
   void queryClient.invalidateQueries({ queryKey: queryKeys.tasks(circleId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.activityFeed(circleId) });
@@ -388,38 +391,6 @@ function invalidateEventQueries(
   void queryClient.invalidateQueries({ queryKey: queryKeys.providers(circleId) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.providerVisits(circleId) });
   return calendarRefreshed;
-}
-
-/**
- * How long a caller may be held waiting for the post-mutation calendar refetch
- * before it announces success anyway.
- *
- * The wait must be bounded: this app runs React Query in `networkMode:
- * 'online'` (lib/queryClient.ts), where a refetch attempted while offline is
- * PAUSED rather than failed, and a paused refetch's promise does not settle
- * until connectivity returns. A connection that drops between the PATCH
- * succeeding and the refetch starting would otherwise swallow the confirmation
- * entirely — the caregiver sees no toast at all and re-runs an action that
- * already worked. Past the cap the toast shows and the refetch finishes in the
- * background; the data still lands, just after the toast.
- */
-const CALENDAR_REFRESH_WAIT_MS = 2500;
-
-/**
- * Resolve when the calendar refetch lands, or at the cap — whichever is first.
- *
- * The timer is ALWAYS cleared, including when the refetch wins the race: a
- * stray 2.5s timer per mutation keeps the event loop awake for nothing (and
- * holds Vitest's process open in tests). Losing the race does NOT cancel the
- * refetch — it keeps running and still updates the cache, the caller simply
- * stops waiting on it.
- */
-function withCalendarRefreshCap(refreshed: Promise<void>): Promise<unknown> {
-  let capTimer: ReturnType<typeof setTimeout>;
-  const capped = new Promise((resolve) => {
-    capTimer = setTimeout(resolve, CALENDAR_REFRESH_WAIT_MS);
-  });
-  return Promise.race([refreshed, capped]).finally(() => clearTimeout(capTimer));
 }
 
 /**
@@ -604,60 +575,6 @@ export function useDeleteEvent(
     onSuccess: (_void, variables) => {
       void invalidateEventQueries(queryClient, circleId, variables.eventId);
     },
-    onError,
-  });
-}
-
-export interface MedicationStatusVariables {
-  /** Any instance id (parent or child) — backend resolves the series root. */
-  eventId: string;
-  /** true = discontinue/inactivate, false = reactivate. */
-  discontinued: boolean;
-  /**
-   * `'medication'` widens the change to EVERY series root sharing this
-   * medication's name + dosage, resolved server-side. Omitted = the backend's
-   * `'series'` default (root + physical children only).
-   */
-  scope?: MedicationStatusScope;
-}
-
-/**
- * PATCH /circles/:circleId/events/:eventId/medication-status — discontinue or
- * reactivate a medication. Invalidates the same query families a delete does
- * (calendar/med/today-summary) because a discontinue drops the med's FUTURE
- * occurrences out of the Calendar GET (the earlier ones stay, refetched with
- * `discontinued_at` set so they render as inactive), and a reactivate brings
- * the full series back.
- *
- * DISCONTINUE / REACTIVATE CANNOT BE PATCHED INTO THE CACHE, SO THE CALLER
- * WAITS FOR THE REFETCH INSTEAD.
- *
- * Which occurrences a stop or a reinstatement adds or removes is decided
- * entirely server-side — the response carries counts, not rows. There is no
- * correct client-side edit to apply, so the calendar and the medication roster
- * can only become right again by refetching.
- *
- * That refetch is therefore AWAITED (returned from `onSuccess`, so
- * `mutateAsync` resolves after it), because every caller announces success the
- * instant it resolves — `MedicationsPage.handleReactivateForEdit`,
- * `DiscontinueMedDialog` and `EventDetailActions` all raise a toast. Without
- * the wait the toast lands over a roster that still shows the med in its old
- * section, and it only moves a round trip later — read as a lag or a stale
- * cache. The wait is the same length either way; this spends it before the
- * confirmation rather than after, while the action is still disabled by
- * `isPending`. Bounded by `CALENDAR_REFRESH_WAIT_MS` — see the note there.
- */
-export function useMedicationStatus(
-  circleId: string
-): UseMutationResult<MedicationStatusResult, unknown, MedicationStatusVariables> {
-  const queryClient = useQueryClient();
-  const onError = useEventMutationOnError(circleId, 'update');
-
-  return useMutation({
-    mutationFn: ({ eventId, discontinued, scope }: MedicationStatusVariables) =>
-      setMedicationStatus(circleId, eventId, discontinued, scope),
-    onSuccess: (_result, variables) =>
-      withCalendarRefreshCap(invalidateEventQueries(queryClient, circleId, variables.eventId)),
     onError,
   });
 }

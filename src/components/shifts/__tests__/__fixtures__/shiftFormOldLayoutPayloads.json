@@ -483,7 +483,8 @@
         "reminder_lead_minutes": 1440,
         "reminder_leads_minutes": [
           1440
-        ]
+        ],
+        "from_date": "2027-03-10"
       }
     ],
     "future-untouched": [
@@ -496,7 +497,8 @@
         "reminder_lead_minutes": 60,
         "reminder_leads_minutes": [
           60
-        ]
+        ],
+        "from_date": "2027-03-10"
       }
     ]
   },

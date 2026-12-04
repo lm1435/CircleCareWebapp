@@ -77,7 +77,8 @@
     "errorBody": "Vérifiez votre connexion et réessayez.",
     "empty": "Aucun membre dans ce cercle pour l’instant.",
     "soloTitle": "Prendre soin est plus simple à plusieurs",
-    "soloBody": "Invitez un proche ou un autre aidant pour coordonner les soins de votre proche : partagez tâches, rendez-vous et nouvelles pour que personne ne porte tout seul.",
+    "soloBody": "Invitez un proche ou un autre aidant pour coordonner les soins pour {{name}}. Partagez tâches, rendez-vous et nouvelles, et prenez soin de votre proche ensemble.",
+    "soloBodySelfCare": "Invitez un proche ou un aidant à vous aider. Partagez tâches, rendez-vous et nouvelles avec les personnes qui tiennent à vous.",
     "soloCta": "Inviter votre premier aidant"
   },
   "errors": {

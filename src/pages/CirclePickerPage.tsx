@@ -31,6 +31,8 @@ import {
 } from '@/lib/firstRunDraft';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
 import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
+import { readCircleLinkNotMember, type CircleLinkSource } from '@/lib/circleLinkNotMember';
+import { CircleLinkNotMemberNotice } from '@/components/circles/CircleLinkNotMemberNotice';
 
 /** Time-of-day greeting key (mirrors mobile's getGreeting). */
 function greetingKey(): 'morning' | 'afternoon' | 'evening' {
@@ -69,6 +71,23 @@ export default function CirclePickerPage(): ReactElement {
     () => (location.state as PickerLocationState | null)?.openCreate === true
   );
   const [showJoin, setShowJoin] = useState(false);
+  // A link to a circle this account is not in (AppLayout) sends the reason in router state. Read
+  // once into local state, then removed from the history entry so a reload or Back never repeats it.
+  const [linkNotice, setLinkNotice] = useState<CircleLinkSource | null>(() =>
+    readCircleLinkNotMember(location.state)
+  );
+  // Held for the life of this mount: the single-circle auto-skip must not swallow the notice.
+  const linkNoticeShownRef = useRef(linkNotice !== null);
+  useEffect(() => {
+    if (readCircleLinkNotMember(location.state) === null) return;
+    const { circleLinkNotMember: _consumed, ...rest } = location.state as Record<string, unknown>;
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: Object.keys(rest).length > 0 ? rest : null,
+    });
+    // Mount-only: consumes the state this landing arrived with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const firstName = user?.first_name?.trim();
   const circleCount = circles?.length ?? 0;
@@ -84,7 +103,9 @@ export default function CirclePickerPage(): ReactElement {
   // A lone circle (not reached via "All circles") auto-skips straight into the
   // circle below, so its card is never really shown.
   const willAutoSkip =
-    circleCount === 1 && !(location.state as PickerLocationState | null)?.fromSwitcher;
+    circleCount === 1 &&
+    !(location.state as PickerLocationState | null)?.fromSwitcher &&
+    !linkNoticeShownRef.current;
   const cardsWithUnread =
     circles && byCircle && !willAutoSkip
       ? circles.filter((c) => (byCircle[c.id] ?? 0) > 0).length
@@ -194,6 +215,7 @@ export default function CirclePickerPage(): ReactElement {
     }
     if (!circles || circles.length !== 1) return;
     if ((location.state as PickerLocationState | null)?.fromSwitcher) return;
+    if (linkNoticeShownRef.current) return;
     autoSkippedRef.current = true;
     navigate(`/circles/${circles[0].id}`, { replace: true });
   }, [circles, isPending, isError, location.state, navigate, showCreate, showJoin]);
@@ -343,6 +365,12 @@ export default function CirclePickerPage(): ReactElement {
 
   return (
     <section className={`mx-auto w-full p-6 md:p-8 ${isEmpty ? 'max-w-[1120px] md:px-12' : 'max-w-[900px]'}`}>
+      {linkNotice && (
+        <CircleLinkNotMemberNotice
+          source={linkNotice}
+          onDismiss={() => setLinkNotice(null)}
+        />
+      )}
       <NeedsCircleSelectionBanner />
       {!isEmpty && !momentLatchRef.current && (
       <header className="flex flex-wrap items-start justify-between gap-4">

@@ -34,9 +34,14 @@ import {
   type MedicationDetailsState,
 } from '@/utils/medicationDetailsForm';
 import { siblingDosePayload } from '@/utils/firstRunMedication';
+import { pickRecoveredPrimaryId, primaryRecoveryWindow } from '@/utils/recoverPrimaryDoseId';
+import { applyToLinkedTimes, linkedEditQuestion, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
+import { formatDoseClock } from '@/utils/medicationLinkCopy';
+import { useMedicationRosterLookup } from '@/hooks/useMedicationRosterLookup';
 import { clearOnEdit, editPatch } from '@/utils/editPatch';
 import { recurrenceForSave } from '@/utils/recurrenceForSave';
 import {
+  getEvents as getEventsRequest,
   deleteEvent as deleteEventRequest,
   updateEvent as updateEventRequest,
   eventFormSchema,
@@ -169,6 +174,7 @@ import {
 } from '@/utils/recipientEventDate';
 import { useHourCycle } from '@/hooks/useHourCycle';
 import { useSeriesRoot } from '@/hooks/useSeriesRoot';
+import { EVENT_FIELD_LIMITS, MEDICATION_FIELD_LIMITS } from '@/constants/eventFieldLimits';
 import { DaysOfWeekPicker } from './DaysOfWeekPicker';
 import {
   clockRangeText as clockRangeTextFor,
@@ -618,6 +624,16 @@ export function withSeriesContent(
  * to the occurrence itself (the hook's documented fallback) rather than
  * locking the user out.
  */
+/** The limit each `*TooLong` message names, read from the shared constants so the text cannot drift. */
+const VALIDATION_LIMITS: Record<string, number> = {
+  titleTooLong: EVENT_FIELD_LIMITS.title,
+  descriptionTooLong: EVENT_FIELD_LIMITS.description,
+  locationTooLong: EVENT_FIELD_LIMITS.location,
+  medicationNameTooLong: MEDICATION_FIELD_LIMITS.name,
+  dosageTooLong: MEDICATION_FIELD_LIMITS.dosage,
+  reasonTooLong: MEDICATION_FIELD_LIMITS.asNeededReason,
+};
+
 export function AddEventModal(props: AddEventModalProps): ReactElement | null {
   const { circleId, event, onClose } = props;
   const { t } = useTranslation(['calendar', 'common']);
@@ -764,6 +780,15 @@ function AddEventForm({
   // History-based title quick-fill source (QP6) — and the first place the
   // series root is looked for, below. Cache read only, no fetching.
   const cachedEvents = useCachedCircleEvents(circleId);
+  // LINKED MEDICATION EDIT (owner decision 2026-12-03): the app asks, the customer decides. On Save, when a name,
+  // dose or reminder change could also apply to other linked times with the same dose, `saveOrAsk` asks
+  // (utils/linkedMedicationEdit). Read off the COMPLETE roster, never the cached calendar windows.
+  const linkedRosterWanted = isEditing && event.event_type === 'medication' && !event.as_needed;
+  const { roster: medicationRoster, pending: medicationRosterPending } = useMedicationRosterLookup(
+    circleId,
+    linkedRosterWanted
+  );
+  const [linkedAsk, setLinkedAsk] = useState<{ data: CreateEventRequest; question: LinkedEditQuestion } | null>(null);
   /**
    * THE ROW THIS FORM EDITS IS THE SERIES ROOT, so its SCHEDULE hydrates from
    * the root — never from the tapped occurrence. The Calendar opens this form
@@ -1783,7 +1808,7 @@ function AddEventForm({
     if (!provider || location.trim() !== '') return;
     // The doctor form's address is multi-line; the location is one line.
     const address = (provider.address ?? '').replace(/\s*\n+\s*/g, ', ').trim();
-    if (!address || address.length > 250) return;
+    if (!address || address.length > EVENT_FIELD_LIMITS.location) return;
     setLocation(address);
     setLocationFilledFrom(provider.name);
     clearError('location');
@@ -1807,7 +1832,10 @@ function AddEventForm({
    * English default ("String must contain at most 150 character(s)").
    */
   function messageFor(key: string): string {
-    return t(`addEvent.validation.${key}`, { defaultValue: t('addEvent.validation.invalid') });
+    return t(`addEvent.validation.${key}`, {
+      defaultValue: t('addEvent.validation.invalid'),
+      max: VALIDATION_LIMITS[key],
+    });
   }
 
   // Takes the RESOLVED recipient timezone as an argument rather than closing
@@ -2065,7 +2093,10 @@ function AddEventForm({
     }
 
     // Final guard: validate against the shared web Zod schema (mirrors backend).
-    const result = validateWithZod(eventFormSchema, data);
+    const result = validateWithZod(
+      eventFormSchema,
+      data
+    );
     if (!result.success) {
       // Zod emits KEY NAMES here — translate before they reach an `error=` prop.
       const mapped: FieldErrors = {};
@@ -2085,12 +2116,14 @@ function AddEventForm({
    * viewer day whose instant falls on the primary's circle day (re-placing it on the primary's VIEWER day moved
    * a dose a whole circle day, BC-1). The repeat-end date is the primary's (same start day, same span). Same
    * helper the first-run wizard uses (mobile's `siblingDosePayload`).
+   *
+   * TWO STEPS, because an extra time is NEVER built without its link (owner decision 2026-12-02):
+   * `extraDoseRows` is what the form holds (clock, day, repeat end; no primary id needed, so the warning
+   * can name the times), and `linkSiblingRequests` turns those into requests once the primary's id is known.
    */
-  function buildSiblingRequests(
-    primary: CreateEventRequest,
-    tz: string,
-    primaryId: string | undefined
-  ): CreateEventRequest[] {
+  function extraDoseRows(
+    tz: string
+  ): Array<{ scheduledTime: string; scheduledDate: string; recurrenceEndDate?: string }> {
     if (isEditing || !isMedication || isAsNeeded) return [];
     const repeatEnd = recurrence !== 'none' && recurrenceEndDate ? recurrenceEndDate : null;
     const primaryDates = eventDatesForApi({
@@ -2126,13 +2159,56 @@ function AddEventForm({
         if (recurrence === 'days_of_week' && selectedDays.length > 0 && selectedDays.length < 7) {
           rowDate = nextDateOnWeekdays(rowDate, selectedDays) ?? rowDate;
         }
-        return siblingDosePayload(primary, {
+        return {
           scheduledTime: dose.scheduledTime,
           scheduledDate: rowDate,
           recurrenceEndDate: primaryDates.recurrenceEndDate ?? undefined,
-          refillGroupId: primaryId,
-        });
+        };
       });
+  }
+
+  /** The extra rows as requests, each pointing at the primary. Pure: Retry reuses it after the form closed. */
+  function linkSiblingRequests(
+    primary: CreateEventRequest,
+    rows: ReturnType<typeof extraDoseRows>,
+    primaryId: string
+  ): CreateEventRequest[] {
+    return rows.map((row) =>
+      saveIntentRef.current.stable(
+        `dose:${row.scheduledTime}`,
+        siblingDosePayload(primary, { ...row, refillGroupId: primaryId })
+      )
+    );
+  }
+
+  /**
+   * THE PRIMARY SAVED BUT ITS ID NEVER CAME BACK: look the row up before any extra time is sent
+   * (utils/recoverPrimaryDoseId: exactly one medication root created by this save that matches it on
+   * name, dose and time). Never throws; `undefined` = it could not be named with certainty.
+   */
+  async function recoverPrimaryId(
+    primary: CreateEventRequest,
+    savedDate: string | null | undefined,
+    saveStartedAtMs: number
+  ): Promise<string | undefined> {
+    const from = savedDate ?? primary.scheduled_date;
+    if (!from) return undefined;
+    try {
+      const rows = await getEventsRequest(circleId, {
+        ...primaryRecoveryWindow(from, addDays),
+        event_type: 'medication',
+      });
+      return (
+        pickRecoveredPrimaryId(rows, {
+          name: primary.medication_name || primary.title || '',
+          dosage: primary.medication_dosage,
+          scheduledTime: primary.scheduled_time,
+          savedAfterMs: saveStartedAtMs,
+        }) ?? undefined
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -2182,14 +2258,27 @@ function AddEventForm({
    */
   function showSaveWarning(
     eventType: CreateEventRequest['event_type'],
-    failed: { siblings: CreateEventRequest[]; photo: 'upload' | 'remove' | null },
+    failed: {
+      siblings: CreateEventRequest[];
+      photo: 'upload' | 'remove' | null;
+      /**
+       * Extra times that were NOT SENT because the primary row could not be named (its create answered
+       * without an id and the lookup found no certain match). `link` looks again and, when it finds the
+       * row, returns the linked requests; `null` = still unknown, so they stay unsent.
+       */
+      unlinked?: { times: string[]; link: () => Promise<CreateEventRequest[] | null> };
+    },
     photoArgs: { eventId: string | undefined; file: File | null; remove: boolean }
   ): void {
+    const missingTimes = [
+      ...failed.siblings.map((x) => x.scheduled_time as string),
+      ...(failed.unlinked?.times ?? []),
+    ];
     const message =
-      failed.siblings.length > 0
+      missingTimes.length > 0
         ? t('addEvent.alerts.someDoseTimesFailed', {
-            count: failed.siblings.length,
-            times: failed.siblings.map((x) => x.scheduled_time as string).join(', '),
+            count: missingTimes.length,
+            times: missingTimes.join(', '),
           })
         : photoFailureMessage(failed.photo as 'upload' | 'remove');
     showToast(message, 'error', {
@@ -2197,7 +2286,18 @@ function AddEventForm({
       onClick: () => {
         void (async () => {
           const stillFailed: CreateEventRequest[] = [];
-          for (const sibling of failed.siblings) {
+          // Look for the primary again first. Found: its times join the ones to send. Not found: they
+          // stay unsent (never created without the link) and the warning comes back.
+          let stillUnlinked = failed.unlinked;
+          let toSend = failed.siblings;
+          if (failed.unlinked) {
+            const linked = await failed.unlinked.link();
+            if (linked) {
+              toSend = [...failed.siblings, ...linked];
+              stillUnlinked = undefined;
+            }
+          }
+          for (const sibling of toSend) {
             try {
               await createEvent.mutateAsync(sibling);
             } catch {
@@ -2208,8 +2308,12 @@ function AddEventForm({
             failed.photo && photoArgs.eventId
               ? await runPhoto(photoArgs.eventId, photoArgs.file, photoArgs.remove)
               : failed.photo;
-          if (stillFailed.length > 0 || photo) {
-            showSaveWarning(eventType, { siblings: stillFailed, photo }, photoArgs);
+          if (stillFailed.length > 0 || photo || stillUnlinked) {
+            showSaveWarning(
+              eventType,
+              { siblings: stillFailed, photo, unlinked: stillUnlinked },
+              photoArgs
+            );
           } else {
             showToast(t(createdToastKey(eventType)), 'success');
           }
@@ -2228,7 +2332,44 @@ function AddEventForm({
   // across Save presses; any edit is a new object, hence a new key (lib/saveIntentKeys.ts).
   const saveIntentRef = useRef(createSaveIntentKeys());
 
-  async function persist(built: CreateEventRequest, withExtraDoses = false): Promise<void> {
+  /** EDIT: asks first when the change could also apply to other linked times; otherwise saves as before. */
+  async function saveOrAsk(data: CreateEventRequest, withExtraDoses = false): Promise<void> {
+    const question =
+      isEditing && event
+        ? linkedEditQuestion(medicationRoster, event, data, getDateInTimezone(timezone ?? 'America/New_York'))
+        : null;
+    if (question) {
+      setLinkedAsk({ data, question });
+      return;
+    }
+    await persist(data, withExtraDoses);
+  }
+
+  /** The opened time is saved: send the change to the other times, and name any that failed, with Retry. */
+  async function saveLinkedTimes(question: LinkedEditQuestion, others = question.others): Promise<boolean> {
+    const failed = await applyToLinkedTimes(others, (rootId) =>
+      updateEventRequest(circleId, rootId, question.patch)
+    );
+    void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+    if (failed.length === 0) return true;
+    const times = failed.map((x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)).join(', ');
+    Analytics.medicationLinkedEditFailed({ failed: failed.length, total: question.others.length + 1 });
+    showToast(t('linkedEdit.someFailed', { times }), 'error', {
+      label: t('common:writeRetry.retry'),
+      onClick: () => {
+        void saveLinkedTimes(question, failed).then((ok) => {
+          if (ok) showToast(t('addEvent.updatedSeries'), 'success');
+        });
+      },
+    });
+    return false;
+  }
+
+  async function persist(
+    built: CreateEventRequest,
+    withExtraDoses = false,
+    linked: LinkedEditQuestion | null = null
+  ): Promise<void> {
     const data = saveIntentRef.current.stable(isEditing ? `edit:${targetEventId}` : 'primary', built);
     let savedInfo: SavedMedicationInfo | undefined;
     let windowItemId: string | null = null;
@@ -2237,6 +2378,7 @@ function AddEventForm({
         await updateEvent.mutateAsync({ eventId: targetEventId, data });
         const photoFailure =
           data.event_type === 'medication' ? await savePhoto(targetEventId) : null;
+        const linkedSaved = linked ? await saveLinkedTimes(linked) : true;
         // Notes by doctor: counted once the save succeeded, enums only (never
         // the doctor). Moving to another doctor is a (re)link; None is an unlink.
         if (data.event_type === 'appointment' && data.provider_id !== storedProviderId) {
@@ -2244,8 +2386,10 @@ function AddEventForm({
           else if (storedProviderId) Analytics.providerUnlinked();
         }
         if (photoFailure) showToast(photoFailureMessage(photoFailure), 'error');
-        else showToast(t(isRecurringEdit ? 'addEvent.updatedSeries' : 'addEvent.updated'), 'success');
+        else if (linkedSaved) showToast(t(isRecurringEdit ? 'addEvent.updatedSeries' : 'addEvent.updated'), 'success');
       } else {
+        // Taken before the primary create is sent: `recoverPrimaryId` only trusts a row created after it.
+        const saveStartedAtMs = Date.now();
         const created = await createEvent.mutateAsync(data);
         // "Add to this shift" (1.4.3): ONE count per saved item, after the write went through (enum only).
         if (windowMode && (data.event_type === 'medication' || data.event_type === 'appointment')) {
@@ -2302,9 +2446,31 @@ function AddEventForm({
             scheduledTime: data.scheduled_time,
           });
         }
-        if (withExtraDoses && data.event_type === 'medication' && timezone) {
-          for (const builtSibling of buildSiblingRequests(data, timezone, created?.id)) {
-            const sibling = saveIntentRef.current.stable(`dose:${builtSibling.scheduled_time}`, builtSibling);
+        // AN EXTRA TIME IS NEVER SAVED WITHOUT ITS LINK (owner decision 2026-12-02). The pointer at the
+        // primary row is what makes the times ONE medication. When the primary create answered with no
+        // id, the row is looked up; found, the extra times are linked to it; not found, NOTHING is sent
+        // and the partial-save warning below is raised, whose Retry looks again.
+        let unlinked: { times: string[]; link: () => Promise<CreateEventRequest[] | null> } | undefined;
+        const extraRows =
+          withExtraDoses && data.event_type === 'medication' && timezone ? extraDoseRows(timezone) : [];
+        if (extraRows.length > 0) {
+          let primaryId: string | undefined = created?.id || undefined;
+          if (!primaryId) {
+            primaryId = await recoverPrimaryId(data, created?.scheduled_date, saveStartedAtMs);
+            Analytics.medicationLinkRecovery({ recovered: !!primaryId });
+          }
+          if (!primaryId) {
+            failedDoseTimes.push(...extraRows.map((row) => row.scheduledTime));
+            unlinked = {
+              times: extraRows.map((row) => row.scheduledTime),
+              link: async () => {
+                const found = await recoverPrimaryId(data, created?.scheduled_date, saveStartedAtMs);
+                Analytics.medicationLinkRecovery({ recovered: !!found });
+                return found ? linkSiblingRequests(data, extraRows, found) : null;
+              },
+            };
+          }
+          for (const sibling of primaryId ? linkSiblingRequests(data, extraRows, primaryId) : []) {
             try {
               await createEvent.mutateAsync(sibling);
               savedDoses.push({
@@ -2399,7 +2565,7 @@ function AddEventForm({
           }
           showSaveWarning(
             eventType,
-            { siblings: failedSiblings, photo: photoFailure },
+            { siblings: failedSiblings, photo: photoFailure, unlinked },
             { eventId: created?.id, file: photoFile, remove: !photoFile && photoRemoved && isEditing }
           );
         } else {
@@ -2731,7 +2897,7 @@ function AddEventForm({
       return;
     }
 
-    await persist(built.data, extraTimes.length > 0);
+    await saveOrAsk(built.data, extraTimes.length > 0);
   }
 
   // THE SYNCHRONOUS DOUBLE-SUBMIT GUARD. `isPending` above is React Query
@@ -2871,7 +3037,9 @@ function AddEventForm({
   // Save cannot do anything yet: the recipient's zone (every date is converted
   // into it) or the series root (an edit PATCHes it) is still loading. There
   // is nothing to point the user at, so this one is a real `disabled`.
-  const setupBlocked = !timezone || seriesRootPending;
+  const setupBlocked = !timezone || seriesRootPending
+    // The linked-times question needs the complete roster: wait for it, never save past it.
+    || (linkedRosterWanted && medicationRosterPending);
 
   // Save pressed with a required field missing: show that field's error and
   // scroll to AND focus it. Ids match the inputs (`title` / `medication_name`,
@@ -2924,7 +3092,7 @@ function AddEventForm({
             // No "(optional)" fragment: required fields carry the red asterisk instead (owner 2026-11-07).
             label={t('addEvent.asNeeded.reason')}
             value={asNeededReason}
-            maxLength={100}
+            maxLength={MEDICATION_FIELD_LIMITS.asNeededReason}
             error={errors.as_needed_reason}
             placeholder={t('addEvent.asNeeded.reasonPlaceholder')}
             hint={t('addEvent.asNeeded.repeatHint')}
@@ -4004,7 +4172,7 @@ function AddEventForm({
       label={isMedication ? t('addEvent.fields.instructions') : t('addEvent.fields.details')}
       value={description}
       rows={3}
-      maxLength={850}
+      maxLength={EVENT_FIELD_LIMITS.description}
       error={errors.description}
       placeholder={
         isMedication ? t('addEvent.placeholders.instructions') : t('addEvent.placeholders.details')
@@ -4154,7 +4322,7 @@ function AddEventForm({
           label={t('addEvent.fields.medicationName')}
           required
           value={title}
-          maxLength={150}
+          maxLength={MEDICATION_FIELD_LIMITS.name}
           error={errors[titleFieldId] ?? errors.title ?? missingErrorFor('title')}
           placeholder={t('addEvent.placeholders.medicationName')}
           selectedDrug={selectedDrug}
@@ -4177,7 +4345,7 @@ function AddEventForm({
           id="medication_dosage"
           label={t('addEvent.fields.dosage')}
           value={dosage}
-          maxLength={100}
+          maxLength={MEDICATION_FIELD_LIMITS.dosage}
           error={errors.medication_dosage}
           placeholder={t('addEvent.placeholders.dosage')}
           onChange={(e) => {
@@ -4372,7 +4540,7 @@ function AddEventForm({
           label={t('addEvent.fields.title')}
           required
           value={title}
-          maxLength={150}
+          maxLength={EVENT_FIELD_LIMITS.title}
           error={errors[titleFieldId] ?? errors.title ?? missingErrorFor('title')}
           placeholder={t('addEvent.placeholders.appointmentTitle')}
           onChange={(e) => {
@@ -4463,7 +4631,7 @@ function AddEventForm({
           id="location"
           label={t('addEvent.fields.location')}
           value={location}
-          maxLength={250}
+          maxLength={EVENT_FIELD_LIMITS.location}
           error={errors.location}
           hint={
             locationFilledFrom
@@ -4519,7 +4687,7 @@ function AddEventForm({
           label={t('addEvent.fields.title')}
           required
           value={title}
-          maxLength={150}
+          maxLength={EVENT_FIELD_LIMITS.title}
           error={errors[titleFieldId] ?? errors.title ?? missingErrorFor('title')}
           placeholder={t('addEvent.placeholders.taskTitle')}
           onChange={(e) => {
@@ -4684,7 +4852,7 @@ function AddEventForm({
             label={t('addEvent.fields.title')}
             required
             value={title}
-            maxLength={150}
+            maxLength={EVENT_FIELD_LIMITS.title}
             error={errors[titleFieldId] ?? errors.title ?? missingErrorFor('title')}
             placeholder={t('addEvent.placeholders.taskTitle')}
             onChange={(e) => {
@@ -4996,6 +5164,56 @@ function AddEventForm({
       />
     )}
 
+    {/* "Ibuprofen is also taken at 12:00 PM": both / only this one. Closing it goes back to the form, unsaved. */}
+    {linkedAsk && (
+      <ConfirmDialog
+        offlineKind="save"
+        title={
+          linkedAsk.question.others.length === 1
+            ? t('linkedEdit.titleBoth')
+            : t('linkedEdit.titleAll', { total: linkedAsk.question.others.length + 1 })
+        }
+        message={t('linkedEdit.message', {
+          name: linkedAsk.question.name,
+          times: linkedAsk.question.others
+            .map((x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name))
+            .join(', '),
+        })}
+        confirmLabel={
+          linkedAsk.question.others.length === 1
+            ? t('linkedEdit.both')
+            : t('linkedEdit.all', { total: linkedAsk.question.others.length + 1 })
+        }
+        cancelLabel={t('linkedEdit.only', {
+          time: linkedAsk.question.own.time
+            ? formatDoseClock(linkedAsk.question.own.time, hourCycle)
+            : linkedAsk.question.name,
+        })}
+        closeLabel={t('common:cancel')}
+        loading={isPending}
+        onConfirm={() => {
+          const { data, question } = linkedAsk;
+          setLinkedAsk(null);
+          Analytics.medicationLinkedChoice({ action: 'edit', choice: 'all', total: question.others.length + 1 });
+          return persist(data, false, question);
+        }}
+        onCancel={() => {
+          const { data, question } = linkedAsk;
+          setLinkedAsk(null);
+          Analytics.medicationLinkedChoice({ action: 'edit', choice: 'one', total: question.others.length + 1 });
+          void persist(data);
+        }}
+        onDismiss={() => {
+          Analytics.medicationLinkedChoice({
+            action: 'edit',
+            choice: 'dismissed',
+            total: linkedAsk.question.others.length + 1,
+          });
+          setLinkedAsk(null);
+        }}
+      />
+    )}
+
     {/* Past-time notice — non-blocking: Continue saves anyway (parity with
         mobile's lightweight confirm), Cancel returns to the form. */}
     {pendingPastTime && (
@@ -5020,7 +5238,7 @@ function AddEventForm({
           // `guardedSubmit`). No rejection risk to hand upwards: `persist`
           // wraps its whole body in `try`/`catch` because the mutation hooks
           // raise their own toasts, so it resolves on every path.
-          return persist(data);
+          return saveOrAsk(data);
         }}
         onCancel={() => {
           // A cancel, not a failure (mobile parity): the user chose not to save.

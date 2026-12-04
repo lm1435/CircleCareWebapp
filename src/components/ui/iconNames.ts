@@ -60,7 +60,6 @@ import iconWaterOutline from '../../../node_modules/ionicons/dist/svg/water-outl
 import iconScaleOutline from '../../../node_modules/ionicons/dist/svg/scale-outline.svg?raw';
 import iconTimeOutline from '../../../node_modules/ionicons/dist/svg/time-outline.svg?raw';
 import iconLocationOutline from '../../../node_modules/ionicons/dist/svg/location-outline.svg?raw';
-import iconRepeatOutline from '../../../node_modules/ionicons/dist/svg/repeat-outline.svg?raw';
 import iconHelpCircleOutline from '../../../node_modules/ionicons/dist/svg/help-circle-outline.svg?raw';
 import iconCloudOfflineOutline from '../../../node_modules/ionicons/dist/svg/cloud-offline-outline.svg?raw';
 import iconLogoApple from '../../../node_modules/ionicons/dist/svg/logo-apple.svg?raw';
@@ -137,7 +136,6 @@ export const ICON_NAMES = [
   'scale-outline',
   'time-outline',
   'location-outline',
-  'repeat-outline',
   'help-circle-outline',
   'cloud-offline-outline',
   'logo-apple',
@@ -215,7 +213,6 @@ export const ICON_FILES: Record<IconName, string> = {
   'scale-outline': iconScaleOutline,
   'time-outline': iconTimeOutline,
   'location-outline': iconLocationOutline,
-  'repeat-outline': iconRepeatOutline,
   'help-circle-outline': iconHelpCircleOutline,
   'cloud-offline-outline': iconCloudOfflineOutline,
   'logo-apple': iconLogoApple,

@@ -7,7 +7,7 @@
 
 export const EN_TITLE = 'CircleCare — Care for them together';
 export const EN_DESCRIPTION =
-  "CircleCare brings families together to coordinate care — a shared calendar, medications everyone can confirm, and who's doing what. So no one carries it alone.";
+  "CircleCare brings families together to coordinate care — a shared calendar, medications everyone can confirm, and who's doing what. Care for them together.";
 const EN_IMAGE = 'https://my.circlecare.app/og-invite-en.jpg';
 const EN_IMAGE_ALT =
   'Invitation to a care circle — free for you, no download needed. The CircleCare activity feed shown on a phone.';

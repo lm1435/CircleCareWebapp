@@ -1,5 +1,7 @@
-import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { ReactElement } from 'react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { useCircles } from '@/hooks/useCircles';
 import '@/i18n';
 import i18n from '@/i18n';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -57,9 +59,15 @@ function renderAt(path: string): void {
           <Route path="meds" element={<div>Meds page stub</div>} />
           <Route path="notes" element={<div>Notes page stub</div>} />
         </Route>
+        <Route path="/circles" element={<ListProbe />} />
       </Routes>
     </MemoryRouter>
   );
+}
+
+function ListProbe(): ReactElement {
+  const loc = useLocation();
+  return <div data-testid="circle-list">{JSON.stringify(loc.state)}</div>;
 }
 
 afterEach(async () => {
@@ -165,5 +173,93 @@ describe('AppLayout access-removed state', () => {
     renderAt('/circles/c1/meds');
     expect(screen.getByText('Meds page stub')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: /Access removed|Circle not found/ })).toBeNull();
+  });
+});
+
+describe('AppLayout: link to a circle this account is not in', () => {
+  const UUID = '3f2b8c1e-9a4d-4e6b-8f10-2c7d5a9b0e44';
+  const listOf = (ids: string[], over: Record<string, unknown> = {}) =>
+    vi.mocked(useCircles).mockReturnValue({
+      data: ids.map((id) => ({ id })),
+      isSuccess: true,
+      isPending: false,
+      isError: false,
+      refetch: vi.fn(),
+      ...over,
+    } as unknown as ReturnType<typeof useCircles>);
+  afterEach(() => {
+    vi.mocked(useCircles).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useCircles>);
+  });
+
+  it('POSITIVE: refused + list read OK without the circle -> list with email_link reason (?src=)', () => {
+    listOf(['other']);
+    setCircle({ accessLost: 'FORBIDDEN' });
+    renderAt(`/circles/${UUID}/meds?src=weekly_digest`);
+    expect(screen.getByTestId('circle-list')).toHaveTextContent('{"circleLinkNotMember":"email_link"}');
+  });
+
+  it('POSITIVE: no ?src= -> deep_link reason; the circle id is not in the state', () => {
+    listOf([]);
+    setCircle({ accessLost: 'NOT_FOUND' });
+    renderAt(`/circles/${UUID}/meds`);
+    const text = screen.getByTestId('circle-list').textContent ?? '';
+    expect(text).toBe('{"circleLinkNotMember":"deep_link"}');
+    expect(text).not.toContain(UUID);
+  });
+
+  it('NEGATIVE: the circle IS in the list -> the access-removed state, no redirect', () => {
+    listOf([UUID]);
+    setCircle({ accessLost: 'FORBIDDEN' });
+    renderAt(`/circles/${UUID}/meds`);
+    expect(screen.queryByTestId('circle-list')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Access removed' })).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: list read failed -> no redirect', () => {
+    listOf([], { isSuccess: false, isError: true, data: undefined });
+    setCircle({ accessLost: 'FORBIDDEN' });
+    renderAt(`/circles/${UUID}/meds`);
+    expect(screen.queryByTestId('circle-list')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Access removed' })).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: list still loading -> waits, no redirect and no access-removed flash', () => {
+    listOf([], { isSuccess: false, isPending: true, data: undefined });
+    setCircle({ accessLost: 'FORBIDDEN' });
+    renderAt(`/circles/${UUID}/meds`);
+    expect(screen.queryByTestId('circle-list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Access removed' })).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVE: malformed (non-UUID) circle id -> no redirect', () => {
+    listOf([]);
+    setCircle({ accessLost: 'FORBIDDEN' });
+    renderAt('/circles/c1/meds');
+    expect(screen.queryByTestId('circle-list')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVE: a circle seen earlier, then lost after leaving the layout -> access-removed, no redirect', () => {
+    const SEEN = '9a1f0c2d-1111-4222-8333-444455556666';
+    listOf([SEEN]);
+    setCircle({ circle: { id: SEEN }, isError: false });
+    renderAt(`/circles/${SEEN}/meds`);
+    cleanup();
+    listOf([]);
+    setCircle({ accessLost: 'FORBIDDEN' });
+    renderAt(`/circles/${SEEN}/meds`);
+    expect(screen.queryByTestId('circle-list')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Access removed' })).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: the circle loads normally -> its page renders', () => {
+    listOf([UUID]);
+    setCircle({ circle: { id: UUID }, isError: false });
+    renderAt(`/circles/${UUID}/meds`);
+    expect(screen.getByText('Meds page stub')).toBeInTheDocument();
   });
 });

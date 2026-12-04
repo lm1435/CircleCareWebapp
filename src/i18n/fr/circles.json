@@ -219,6 +219,9 @@
     "notFoundBody": "Ce cercle a été supprimé ou n’existe plus.",
     "returnToCircles": "Retour aux cercles"
   },
+  "linkNotMember": {
+    "body": "Ce lien concerne un cercle dont ce compte ne fait pas partie. Connectez-vous avec le compte qui a reçu l’e-mail."
+  },
   "timezone": {
     "label": "Fuseau horaire",
     "sourceCircle": "Défini par vous",

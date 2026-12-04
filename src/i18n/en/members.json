@@ -77,7 +77,8 @@
     "errorBody": "Please check your connection and try again.",
     "empty": "No members in this circle yet.",
     "soloTitle": "Care is easier together",
-    "soloBody": "Invite a family member or caregiver to help coordinate your loved one's care — share tasks, appointments, and updates so no one carries it alone.",
+    "soloBody": "Invite a family member or caregiver to help coordinate {{name}}'s care. Share tasks, appointments, and updates, and care for them together.",
+    "soloBodySelfCare": "Invite a family member or caregiver to help. Share tasks, appointments, and updates with the people who care about you.",
     "soloCta": "Invite your first caregiver"
   },
   "errors": {

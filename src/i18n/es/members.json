@@ -77,7 +77,8 @@
     "errorBody": "Revisa tu conexión e intenta de nuevo.",
     "empty": "Aún no hay miembros en este círculo.",
     "soloTitle": "Cuidar es más fácil en equipo",
-    "soloBody": "Invita a un familiar o cuidador a ayudar a coordinar el cuidado de tu ser querido: compartan tareas, citas y novedades para que nadie lo lleve solo.",
+    "soloBody": "Invita a un familiar o cuidador para ayudar a coordinar el cuidado de {{name}}. Compartan tareas, citas y novedades para cuidar juntos.",
+    "soloBodySelfCare": "Invita a un familiar o cuidador para que te ayude. Comparte tareas, citas y novedades con las personas que te cuidan.",
     "soloCta": "Invita a tu primer cuidador"
   },
   "errors": {

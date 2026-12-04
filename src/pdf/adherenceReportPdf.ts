@@ -8,6 +8,7 @@
  * cast) and supplies the {@link PdfEnv} from `./pdfEnv`.
  */
 import type { AdherenceReport } from '@/api/medicationConfirmations';
+import type { CalendarEvent } from '@/api/calendarEvents';
 import type { PdfMoodSummary, PdfVitalsSummary } from './shared/types';
 import type { AdherenceReportTemplateOptions } from './shared/adherenceReportTemplate';
 import { renderAdherenceReportHtml } from './shared/adherenceReportTemplate';
@@ -29,6 +30,12 @@ export interface WebAdherenceReportOptions {
   /** Display name of the person who generated the export, for the header's
    *  "Prepared by" line. Omitted (not printed) when unavailable. */
   preparedBy?: string;
+  /**
+   * The circle's medication rows (optional). Only read to tell two medications
+   * added separately at the same name + dose apart in the by-medication table,
+   * by their dose times; omitted, such rows print with the bare name.
+   */
+  medications?: CalendarEvent[];
 }
 
 export function generateAdherenceReportHtml(options: WebAdherenceReportOptions): string {

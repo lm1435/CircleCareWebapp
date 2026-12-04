@@ -23,6 +23,8 @@ interface World {
   hasMed: boolean;
   /** How many DISTINCT medications the list read returns: default 2 with a medication, 0 without; null = not known. */
   medCount?: number | null;
+  /** The medication rows of the count read, verbatim (overrides `medCount`). */
+  medRows?: Array<Record<string, unknown>>;
   hasAppt?: boolean;
   hasTask?: boolean;
   /** presence still loading */
@@ -71,7 +73,9 @@ function apply(): void {
   const distinct = world.medCount === undefined ? (world.hasMed ? 2 : 0) : world.medCount;
   vi.mocked(useCalendarEvents).mockReturnValue({
     data:
-      distinct === null
+      world.medRows !== undefined
+        ? world.medRows
+        : distinct === null
         ? undefined
         : Array.from({ length: distinct }, (_, i) => ({ id: `m${i}`, event_type: 'medication', parent_event_id: null })),
   } as unknown as ReturnType<typeof useCalendarEvents>);
@@ -382,6 +386,40 @@ describe('useNextStep', () => {
       world.hasAppt = true;
       apply();
       expect((await mount()).result.current).toMatchObject({ step: 'more_meds', medCount: 0 });
+    });
+
+    // ONE MEDICATION = THE DOSE TIMES ADDED TOGETHER (owner decision 2026-12-02): a twice-daily medication is two
+    // series, and counted as two it ticked "more meds" off on the very first medication.
+    it('N: ONE linked twice-daily medication is ONE medication -> more meds still asks (count 1)', async () => {
+      world.hasMed = true;
+      world.medRows = [
+        { id: 'am', event_type: 'medication', parent_event_id: null, medication_group_id: 'am' },
+        { id: 'pm', event_type: 'medication', parent_event_id: null, medication_group_id: 'am' },
+        { id: 'pm_2026-12-03', event_type: 'medication', parent_event_id: 'pm', medication_group_id: 'am' },
+      ];
+      apply();
+      expect((await mount()).result.current).toMatchObject({ status: 'step', step: 'more_meds', medCount: 1 });
+    });
+
+    it('N: the same on a backend without medication_group_id (linked through refill_group_id)', async () => {
+      world.hasMed = true;
+      world.medRows = [
+        { id: 'pm_2026-12-03', event_type: 'medication', parent_event_id: 'pm' },
+        { id: 'am', event_type: 'medication', parent_event_id: null },
+        { id: 'pm', event_type: 'medication', parent_event_id: null, refill_group_id: 'am' },
+      ];
+      apply();
+      expect((await mount()).result.current).toMatchObject({ step: 'more_meds', medCount: 1 });
+    });
+
+    it('P: two medications added SEPARATELY at the same name and dose are two -> done', async () => {
+      world.hasMed = true;
+      world.medRows = [
+        { id: 'a', event_type: 'medication', parent_event_id: null, medication_group_id: 'a' },
+        { id: 'b', event_type: 'medication', parent_event_id: null, medication_group_id: 'b' },
+      ];
+      apply();
+      expect((await mount()).result.current).toMatchObject({ step: 'invite' });
     });
 
     it('P: two medications -> done on its own', async () => {

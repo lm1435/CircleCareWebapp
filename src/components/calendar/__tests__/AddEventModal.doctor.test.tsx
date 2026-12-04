@@ -4,6 +4,7 @@ import '@/i18n';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import type { Provider } from '@/api/providers';
 import { Analytics } from '@/lib/analytics';
+import { EVENT_FIELD_LIMITS } from '@/constants/eventFieldLimits';
 import { AddEventModal } from '../AddEventModal';
 
 // The appointment form's optional Doctor row (docs/plans/notes-by-doctor.md, flow 3):
@@ -20,6 +21,8 @@ vi.mock('@/hooks/useCalendarEvents', () => ({
   useCreateEvent: () => ({ mutateAsync: mutateCreate, isPending: false }),
   useUpdateEvent: () => ({ mutateAsync: mutateUpdate, isPending: false }),
   useCachedCircleEvents: () => [],
+  // The complete roster the edit form's linked note reads (same rows as the cache here).
+  useMedicationRoster: () => ({ data: [], events: [], fetchStatus: 'idle' }),
 }));
 vi.mock('../DoseQuietHoursNote', () => ({ DoseQuietHoursNote: () => null }));
 vi.mock('@/api/drugs', async (importOriginal) => ({
@@ -244,11 +247,20 @@ describe('Doctor field: location prefill', () => {
   });
 
   it('skips an address longer than the field instead of cutting it mid-word', async () => {
-    providersMock = [doctor({ id: '55555555-5555-4555-8555-555555555555', name: 'Dr. Long', address: 'x'.repeat(251) })];
+    providersMock = [doctor({ id: '55555555-5555-4555-8555-555555555555', name: 'Dr. Long', address: 'x'.repeat(EVENT_FIELD_LIMITS.location + 1) })];
     const user = userEvent.setup();
     render(<AddEventModal circleId={CIRCLE_ID} initialType="appointment" onClose={vi.fn()} />);
     await user.selectOptions(doctorSelect(), '55555555-5555-4555-8555-555555555555');
     expect(locationInput()).toHaveValue('');
+  });
+
+  it('fills an address exactly at the field limit', async () => {
+    const atLimit = 'x'.repeat(EVENT_FIELD_LIMITS.location);
+    providersMock = [doctor({ id: '55555555-5555-4555-8555-555555555555', name: 'Dr. Edge', address: atLimit })];
+    const user = userEvent.setup();
+    render(<AddEventModal circleId={CIRCLE_ID} initialType="appointment" onClose={vi.fn()} />);
+    await user.selectOptions(doctorSelect(), '55555555-5555-4555-8555-555555555555');
+    expect(locationInput()).toHaveValue(atLimit);
   });
 
   it('a doctor preselected by the caller (Visits page) is picked and fills the location', async () => {

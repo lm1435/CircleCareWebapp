@@ -2,9 +2,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clickTwice, neverSettles } from '@/test/doubleSubmit';
 import i18n from '@/i18n';
-import { Analytics } from '@/lib/analytics';
 import type { CalendarEvent } from '@/api/calendarEvents';
-import { DeleteEventDialog } from '../DeleteEventDialog';
+import {
+  DeleteEventDialog as RawDeleteEventDialog,
+  type DeleteEventDialogProps,
+} from '../DeleteEventDialog';
 
 const CIRCLE_ID = 'circle-1';
 /**
@@ -18,9 +20,45 @@ const mutateDelete = vi.fn();
 // the ConfirmDialog `loading` prop only cares about this flag, not about
 // mutateAsync's actual settlement.
 let deleteIsPending = false;
+// THE COMPLETE ROSTER the whole-medication confirm names dose times from
+// (`useMedicationRoster`, through `useMedicationRosterLookup`). It is NOT the
+// `events` prop. `rosterEnabledCalls` records whether the dialog asked for it.
+interface RosterState {
+  data?: CalendarEvent[];
+  isError?: boolean;
+  isFetching?: boolean;
+  fetchStatus?: 'idle' | 'fetching' | 'paused';
+}
+let rosterState: RosterState = {};
+/** Set by a test that wants the roster to DIFFER from the `events` prop. */
+let rosterOverride: RosterState | null = null;
+const rosterEnabledCalls: boolean[] = [];
+
 vi.mock('@/hooks/useCalendarEvents', () => ({
   useDeleteEvent: () => ({ mutateAsync: mutateDelete, isPending: deleteIsPending }),
+  useMedicationRoster: (_circleId: string, options?: { enabled?: boolean }) => {
+    rosterEnabledCalls.push(options?.enabled ?? true);
+    return { ...rosterState, events: rosterState.data ?? [] };
+  },
 }));
+
+/**
+ * Renders the real dialog. Unless a test set `rosterOverride`, the roster the
+ * query answers is the pool the test passed as `events`, else the event itself
+ * (on the Medications page they are the same rows).
+ */
+function DeleteEventDialog(props: DeleteEventDialogProps) {
+  rosterState = rosterOverride ?? {
+    data: props.events ? [...props.events] : [props.event],
+    fetchStatus: 'idle',
+  };
+  return <RawDeleteEventDialog {...props} />;
+}
+
+// The viewer's 12h/24h clock: pinned so the dose times a confirmation names are
+// deterministic and the dialog needs no QueryClientProvider.
+let hourCycle: '12h' | '24h' = '12h';
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => hourCycle }));
 
 const showToast = vi.fn();
 vi.mock('@/components/ui', async (importOriginal) => {
@@ -47,6 +85,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mutateDelete.mockResolvedValue(undefined);
   deleteIsPending = false;
+  hourCycle = '12h';
+  rosterState = {};
+  rosterOverride = null;
+  rosterEnabledCalls.length = 0;
 });
 
 describe('DeleteEventDialog', () => {
@@ -566,92 +608,6 @@ describe('DeleteEventDialog', () => {
       if (i18n.language !== 'en') await i18n.changeLanguage('en');
     });
 
-    it('a recurring root: no scope picker, whole-med copy + Discontinue hint, ONE scope-less DELETE of the root', async () => {
-      const user = userEvent.setup();
-      const spy = vi.spyOn(Analytics, 'medicationDeleted');
-      const onClose = vi.fn();
-      render(
-        <DeleteEventDialog
-          circleId={CIRCLE_ID}
-          event={cardRoot()}
-          surface="meds_tab"
-          doseScoped={false}
-          onClose={onClose}
-        />
-      );
-
-      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-      expect(screen.queryAllByRole('radio')).toHaveLength(0);
-      expect(screen.getByRole('heading', { name: 'Delete medication' })).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          'Delete "Metformin"? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can\'t be undone.'
-        )
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          'To keep it in your Inactive list so you can turn it back on later, use Discontinue instead.'
-        )
-      ).toBeInTheDocument();
-
-      await user.click(screen.getByRole('button', { name: 'Delete' }));
-      await waitFor(() => expect(mutateDelete).toHaveBeenCalledTimes(1));
-      // EXACT shape: the series id alone — no deleteScope, no scheduledDate.
-      expect(mutateDelete.mock.calls[0]).toEqual([{ eventId: 'root-7' }]);
-      expect(spy).toHaveBeenCalledWith(CIRCLE_ID, { surface: 'meds_tab', scope: 'series' });
-      expect(onClose).toHaveBeenCalled();
-      spy.mockRestore();
-    });
-
-    // PK3: a whole-med delete that kept recorded doses answers history_kept; the client
-    // reports it to analytics, says the normal "deleted" toast, and closes (the med is gone
-    // from every list server-side; no extra UI).
-    it('reports history_kept to analytics when the server kept the recorded doses', async () => {
-      const user = userEvent.setup();
-      const spy = vi.spyOn(Analytics, 'medicationDeleted');
-      mutateDelete.mockResolvedValueOnce({ historyKept: true });
-      const onClose = vi.fn();
-      render(
-        <DeleteEventDialog
-          circleId={CIRCLE_ID}
-          event={cardRoot()}
-          surface="meds_tab"
-          doseScoped={false}
-          onClose={onClose}
-        />
-      );
-      await user.click(screen.getByRole('button', { name: 'Delete' }));
-      await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(spy).toHaveBeenCalledWith(CIRCLE_ID, {
-        surface: 'meds_tab',
-        scope: 'series',
-        historyKept: true,
-      });
-      spy.mockRestore();
-    });
-
-    it('a child/instance row resolves to its series root (parent_event_id), still with no date', async () => {
-      const user = userEvent.setup();
-      render(
-        <DeleteEventDialog
-          circleId={CIRCLE_ID}
-          event={makeEvent({
-            id: 'child-3',
-            parent_event_id: 'root-7',
-            recurrence_rule: 'daily',
-            scheduled_date: '2026-06-20',
-          })}
-          surface="meds_tab"
-          doseScoped={false}
-          onClose={vi.fn()}
-        />
-      );
-      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Delete' }));
-      await waitFor(() => expect(mutateDelete).toHaveBeenCalledTimes(1));
-      expect(mutateDelete.mock.calls[0]).toEqual([{ eventId: 'root-7' }]);
-    });
-
     it('Spanish: whole-med copy + hint naming web\'s «Suspender» action', async () => {
       await i18n.changeLanguage('es');
       render(
@@ -664,11 +620,10 @@ describe('DeleteEventDialog', () => {
         />
       );
       expect(screen.getByRole('heading', { name: 'Eliminar medicamento' })).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          '¿Eliminar "Metformin"? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.'
-        )
-      ).toBeInTheDocument();
+      // The time is written by the page's own formatter in the viewer's language ("8:00 a. m.").
+      expect(screen.getByTestId('delete-whole-message')).toHaveTextContent(
+        '¿Eliminar Metformin (8:00 a. m.)? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.'
+      );
       expect(
         screen.getByText(
           'Para conservarlo en tu lista de inactivos y poder reactivarlo después, usa «Suspender».'
@@ -692,6 +647,43 @@ describe('DeleteEventDialog', () => {
           'To keep it in your Inactive list so you can turn it back on later, use Discontinue instead.'
         )
       ).not.toBeInTheDocument();
+    });
+  });
+
+  // The question ("All times / Only this time") and every request it sends are in LinkedMedicationActions.test.tsx.
+  describe('the roster is read only where a medication linked times matter', () => {
+    it('NEGATIVE a task, and an appointment, never ask for the roster', () => {
+      const { unmount } = render(
+        <DeleteEventDialog
+          circleId={CIRCLE_ID}
+          event={makeEvent({ event_type: 'task', title: 'Laundry', recurrence_rule: 'daily' })}
+          surface={null}
+          onClose={vi.fn()}
+        />
+      );
+      unmount();
+      render(
+        <DeleteEventDialog
+          circleId={CIRCLE_ID}
+          event={makeEvent({ event_type: 'appointment', title: 'Dentist' })}
+          surface={null}
+          onClose={vi.fn()}
+        />
+      );
+      expect(rosterEnabledCalls.length).toBeGreaterThan(0);
+      expect(rosterEnabledCalls.every((enabled) => enabled === false)).toBe(true);
+    });
+
+    it('POSITIVE a recurring medication dose asks for it (its main time may be about to be deleted)', () => {
+      render(
+        <DeleteEventDialog
+          circleId={CIRCLE_ID}
+          event={makeEvent({ recurrence_rule: 'daily' })}
+          surface="calendar"
+          onClose={vi.fn()}
+        />
+      );
+      expect(rosterEnabledCalls).toContain(true);
     });
   });
 });

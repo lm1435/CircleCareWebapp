@@ -524,7 +524,12 @@ function ShiftFormBody({
         try {
           await updateShift.mutateAsync({
             eventId,
-            data: { title: name.trim(), ...shiftReminderBody(reminders) },
+            data: {
+              title: name.trim(),
+              ...shiftReminderBody(reminders),
+              // "All upcoming": shifts before the opened date stay as they are (the server splits there).
+              ...(futureEdit ? { from_date: shift.scheduled_date } : {}),
+            },
           });
           Analytics.shiftEdited({
             timeChanged: false,
@@ -599,6 +604,11 @@ function ShiftFormBody({
         data.scheduled_date = date;
       }
       if (assignee !== (shift.assigned_to ?? null)) data.assigned_to = assignee;
+      // "All upcoming shifts" says "Shifts before <date> stay as they are": tell the server which date this was
+      // opened from, so it splits the series there instead of editing the earlier days too. Never on "This
+      // shift" or a single shift; the reschedule route above carries its own from_date. The answer may be a
+      // NEW root: the modal closes and every shift query is re-read (useUpdateShift), like a reschedule.
+      if (futureEdit) data.from_date = shift.scheduled_date;
       // A virtual / physical id edits ONLY that occurrence; the root id edits the
       // series (today and future).
       const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shift.id;
@@ -612,7 +622,9 @@ function ShiftFormBody({
         onUpdated?.();
         onClose();
       } catch (err) {
-        failSave(err, 'edit');
+        // 409: the series' schedule changed under this form (the same answer and words as the reschedule path).
+        if (isShiftRescheduleRequiredError(err)) setSaveError(t('shifts:form.rescheduleRequired'));
+        else failSave(err, 'edit');
       }
       return;
     }

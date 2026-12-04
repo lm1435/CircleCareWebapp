@@ -77,7 +77,8 @@
     "errorBody": "Verifique sua conexão e tente novamente.",
     "empty": "Ainda não há membros neste círculo.",
     "soloTitle": "O cuidado é mais fácil em conjunto",
-    "soloBody": "Convide um familiar ou cuidador para ajudar a coordenar o cuidado do seu ente querido — compartilhe tarefas, consultas e atualizações para que ninguém carregue isso sozinho.",
+    "soloBody": "Convide um familiar ou cuidador para ajudar a coordenar o cuidado de {{name}}. Compartilhem tarefas, consultas e atualizações e cuidem juntos.",
+    "soloBodySelfCare": "Convide um familiar ou cuidador para ajudar. Compartilhe tarefas, consultas e atualizações com as pessoas que se importam com você.",
     "soloCta": "Convidar seu primeiro cuidador"
   },
   "errors": {

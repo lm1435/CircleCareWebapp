@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api';
+import { EVENT_FIELD_LIMITS } from '@/constants/eventFieldLimits';
 import {
   createEvent,
   updateEvent,
@@ -181,13 +182,15 @@ describe('eventFormSchema (mirrors backend eventSchema)', () => {
     expect(eventFormSchema.safeParse(base).success).toBe(true);
   });
 
-  it('rejects title over 150 chars and empty title', () => {
-    expect(eventFormSchema.safeParse({ ...base, title: 'a'.repeat(151) }).success).toBe(false);
+  it('rejects title over the 250-char limit, accepts exactly 250, rejects empty title', () => {
+    expect(eventFormSchema.safeParse({ ...base, title: 'a'.repeat(EVENT_FIELD_LIMITS.title + 1) }).success).toBe(false);
+    expect(eventFormSchema.safeParse({ ...base, title: 'a'.repeat(EVENT_FIELD_LIMITS.title) }).success).toBe(true);
     expect(eventFormSchema.safeParse({ ...base, title: '' }).success).toBe(false);
   });
 
-  it('rejects description over 850 chars', () => {
-    expect(eventFormSchema.safeParse({ ...base, description: 'a'.repeat(851) }).success).toBe(false);
+  it('rejects description over the 2000-char limit, accepts exactly 2000', () => {
+    expect(eventFormSchema.safeParse({ ...base, description: 'a'.repeat(EVENT_FIELD_LIMITS.description + 1) }).success).toBe(false);
+    expect(eventFormSchema.safeParse({ ...base, description: 'a'.repeat(EVENT_FIELD_LIMITS.description) }).success).toBe(true);
   });
 
   it('rejects an invalid event_type', () => {

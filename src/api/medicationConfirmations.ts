@@ -313,6 +313,11 @@ export interface AdherenceReportDaily {
 
 export interface AdherenceReportByMedication {
   id: string;
+  /**
+   * Link group of this dose-time series (computed by the backend): rows sharing
+   * it are ONE medication (the times added together). Absent on an older backend.
+   */
+  medication_group_id?: string;
   name: string;
   dosage: string | null;
   taken: number;

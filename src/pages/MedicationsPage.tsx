@@ -8,7 +8,6 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import {
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
   Icon,
   MoreMenu,
@@ -16,7 +15,6 @@ import {
   SegmentedControl,
   Skeleton,
   Text,
-  useToast,
   careCardBadgeRow,
   careCardListGap,
   careCardMeta,
@@ -39,13 +37,18 @@ import { dayPartLabel } from '@/components/calendar/TimeChips';
 import { DeleteEventDialog } from '@/components/calendar/DeleteEventDialog';
 import { DiscontinueMedDialog } from '@/components/calendar/DiscontinueMedDialog';
 import { formatRecurrenceLabel } from '@/components/calendar/recurrenceLabel';
-import { useMedicationRoster, useMedicationStatus } from '@/hooks/useCalendarEvents';
+import { useMedicationRoster } from '@/hooks/useCalendarEvents';
+import { LinkedMedicationActionDialog } from '@/components/calendar/LinkedMedicationActionDialog';
 import { useCircle } from '@/hooks/useCircle';
 import {
+  distinctDosages,
+  medicationListKey,
+  getRosterDosage,
   getRosterDoseTime,
-  getRosterMedKey,
   getSeriesRoot,
   indexSeriesContent,
+  otherDoseTimes,
+  sameDosage,
 } from '@/utils/medicationGrouping';
 // THE shared "ended" definition (synced from mobile/src/pdf/shared): the Care
 // Summary PDF uses the same helper, so the roster and the printout can never
@@ -87,24 +90,28 @@ import { Analytics } from '@/lib/analytics';
 // The Medications page (spec §6.4), mirroring mobile's MedicationHistoryScreen:
 // a masthead, then MEDICATIONS · HISTORY under it.
 //
-// MEDICATIONS is the roster — ONE card per medication (normalized name +
-// dosage, see getMedKey), split into Active and "Inactive / Past medications".
+// MEDICATIONS is the roster — ONE entry per medication, split into Active and
+// "Inactive / Past medications". One medication = the dose times added together
+// in one form (its LINK GROUP, see getMedicationGroupId; owner decision
+// 2026-12-02). Medications added separately are separate entries, even at the
+// same name and dose.
 // This page is the primary surface where INACTIVE meds are reachable on web:
 // the calendar GET excludes them by default, so reactivation lives here.
 //
 // HISTORY is what was actually taken: the 30-day adherence hero, a filter row,
 // and the confirmation record grouped by day.
 //
-// Action parity (Meds page ↔ calendar detail): Edit, Discontinue/Reactivate
-// (whole-medication — every series of the same name + dose), Delete. Editing
+// Action parity (Meds page ↔ calendar detail): Edit, Discontinue/Reactivate and
+// Delete (whole-medication — every dose time LINKED to the one clicked). Editing
 // an INACTIVE med is guarded by a reactivate-first prompt (mobile parity).
 
 const SKELETON_ROWS = [0, 1, 2];
 
 type Tab = 'medications' | 'history';
 
-/** One medication card's grouped data (all series sharing a med key). */
+/** One medication's grouped data (all dose-time series sharing a link group). */
 interface MedGroup {
+  /** The link group id (`getMedicationGroupId`), `|as_needed`-suffixed for a PRN row. */
   key: string;
   /** Representative event — a series-root row when one is loaded. */
   event: CalendarEvent;
@@ -163,6 +170,23 @@ interface MedGroup {
    * is whichever series won the card). Delete stays whole-med via `event`.
    */
   timeEvents: Map<string, CalendarEvent>;
+  /**
+   * Per dose time (HH:MM), that time's OWN current name (owner decision 2026-12-03): a time renamed on its own
+   * ("Only 6:00 PM") stays in the entry and shows its new name; the entry's `name` is the representative's.
+   */
+  nameByTime: Map<string, string>;
+  /**
+   * Per dose time (HH:MM, '' = no time), that time's OWN current dose(s): of the
+   * live series, or of all of them on an inactive group. Linked times may have
+   * different doses, so a row never prints `dosage` when its time is known here.
+   */
+  doseByTime: Map<string, Array<string | null>>;
+}
+
+/** The dose of the group's row at `time`: that time's own, blank when it has none. */
+function dosageAt(group: MedGroup, time: string): string | null {
+  const own = group.doseByTime.get(time);
+  return own ? distinctDosages(own).join(', ') || null : group.dosage;
 }
 
 /**
@@ -225,10 +249,16 @@ function representativeScore(e: CalendarEvent, isActive: boolean): number {
 }
 
 /**
- * Group the roster's medication events into one entry per med key, split into
- * Active and Inactive. Mirrors mobile's MedicationHistoryScreen split: a key
- * with ANY active event is Active; an inactive entry is suppressed when an
- * active med of the SAME key exists (e.g. re-added at the same dose).
+ * Group the roster's medication events into one entry per LINK GROUP (the dose
+ * times added together in one form), split into Active and Inactive. Mirrors
+ * mobile's MedicationHistoryScreen split: a group with ANY live series is
+ * Active. Two medications added separately are two entries, even at the same
+ * name and dose.
+ *
+ * NOTHING groups or hides by name + dose (owner decision 2026-12-02): a
+ * discontinued or ended medication is ALWAYS listed under Inactive, even while
+ * a separately added medication of the same name and dose is Active, so it
+ * stays reachable (details, Reactivate, Delete).
  */
 function groupMedications(
   events: CalendarEvent[],
@@ -239,6 +269,13 @@ function groupMedications(
   inactive: MedGroup[];
 } {
   const groups = new Map<string, MedGroup>();
+  // Every series' doses per time, stopped ones included: what an INACTIVE group shows.
+  const allDoses = new Map<string, Map<string, Array<string | null>>>();
+  const everyDose = (key: string): Map<string, Array<string | null>> => {
+    const known = allDoses.get(key) ?? new Map<string, Array<string | null>>();
+    allDoses.set(key, known);
+    return known;
+  };
   const seriesContent = indexSeriesContent(events);
   // A row is LIVE when it is not discontinued AND its series has not ended.
   // "Ended" is read off the series' CURRENT content (root, or a virtual
@@ -275,9 +312,14 @@ function groupMedications(
     // outside the window) — materialized children keep point-in-time values
     // after an edit (see indexSeriesContent).
     const source = seriesContent.get(getSeriesRoot(e)) ?? e;
-    // An as-needed row has no series (no parent, no virtual instances): its key
-    // is its own, suffixed so it never merges into a scheduled card.
-    const key = getRosterMedKey(e, seriesContent) + (e.as_needed === true ? '|as_needed' : '');
+    // The medication is its LINK GROUP: never name + dose, so two medications
+    // added separately stay two entries. A child or virtual instance resolves
+    // through its series (see getMedicationGroupId), so one that arrives before
+    // its root cannot open a second entry. An as-needed row is suffixed so it
+    // never merges into a scheduled entry.
+    const suffix = e.as_needed === true ? '|as_needed' : '';
+    // AND its dose (owner decision 2026-12-03): a linked time with a different dose is its own entry.
+    const key = medicationListKey(e, seriesContent) + suffix;
     let group = groups.get(key);
     if (!group) {
       group = {
@@ -296,6 +338,8 @@ function groupMedications(
         reason: e.as_needed === true ? (e.as_needed_reason ?? null) : null,
         ids: new Set<string>(),
         timeEvents: new Map<string, CalendarEvent>(),
+        nameByTime: new Map<string, string>(),
+        doseByTime: new Map<string, Array<string | null>>(),
       };
       groups.set(key, group);
     }
@@ -334,6 +378,20 @@ function groupMedications(
         if (!current || representativeScore(e, true) > representativeScore(current, true)) {
           group.timeEvents.set(hhmm, e);
         }
+        const series = seriesContent.get(getSeriesRoot(e));
+        if (series && (series.medication_name || series.title)) {
+          group.nameByTime.set(hhmm, series.medication_name || series.title || '');
+        }
+      }
+    }
+    // Only a row whose series' current content is loaded speaks for a dose: a lone
+    // logged child keeps the dose it was given at.
+    if (seriesContent.has(getSeriesRoot(e))) {
+      const at = rowTime ? rowTime.slice(0, 5) : '';
+      for (const map of live ? [group.doseByTime, everyDose(key)] : [everyDose(key)]) {
+        const doses = map.get(at) ?? [];
+        doses.push(getRosterDosage(e, seriesContent));
+        map.set(at, doses);
       }
     }
     // Any LIVE event of this key makes the whole med Active — a multi-series
@@ -368,12 +426,10 @@ function groupMedications(
     // DISCONTINUED ROWS ARE EXCLUDED, per row and not just per group. A stopped
     // series' counter froze at whatever was left the day it stopped — nothing
     // decrements it again — so it is a fact about a bottle that is no longer in
-    // use. The card's own `!group.inactive` guard cannot catch this: `getMedKey`
-    // keys on name + dosage, so a medication re-added at the same dose shares a
-    // group with the stopped one, and a single live row makes that group Active.
-    // The minimum then came off the DEAD row: a fresh 90-count bottle read
-    // "Low stock · 4 days left" forever, on the card that says a stopped
-    // medication is never low.
+    // use. The card's own `!group.inactive` guard cannot catch this: a
+    // medication with one dose time stopped and another still running is one
+    // Active group, and the minimum must not come off the DEAD row (a fresh
+    // 90-count bottle read "Low stock · 4 days left" forever).
     //
     // ENDED series are excluded the same way, for the same reason: nothing
     // decrements a counter once its series stops producing doses.
@@ -391,6 +447,17 @@ function groupMedications(
   for (const group of groups.values()) {
     group.times.sort();
     group.liveTimes.sort();
+    if (group.inactive) group.doseByTime = everyDose(group.key);
+    // The whole-medication line: every distinct dose, in clock order. One dose
+    // (however many times) reads exactly as it did.
+    if (group.doseByTime.size > 0) {
+      const doses = distinctDosages(
+        [...group.doseByTime.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([, d]) => d)
+      );
+      if (doses.length !== 1 || !sameDosage(doses[0], group.dosage)) {
+        group.dosage = doses.join(', ') || null;
+      }
+    }
     // "Ended <date>" only when the med is inactive AND nothing of it was
     // discontinued: a discontinued series keeps the "Inactive" badge and its
     // Reactivate action, which does something for it.
@@ -444,8 +511,20 @@ function formatSchedule(
 
 interface MedTimeRowProps {
   group: MedGroup;
+  /** This time's own name (a time renamed on its own shows its name). Defaults to the entry's. */
+  rowName?: string;
   /** The dose time, already formatted in the RECIPIENT's clock ('' = none scheduled). */
   timeLabel: string;
+  /**
+   * The OTHER dose times of this row's medication (its link group only), already
+   * formatted, in clock order: "also 2:00 PM, 8:00 PM". Empty for a medication
+   * with one time, so a stand-alone row shows nothing extra.
+   */
+  otherTimeLabels?: readonly string[];
+  /** This time's own dose; the group's when the row has no time. */
+  dosage?: string | null;
+  /** Beside `otherTimeLabels`: that time's dose when it DIFFERS from this row's, else null. */
+  otherTimeDosages?: ReadonlyArray<string | null>;
   language: string;
   canEdit: boolean;
   /** Large text: the row stacks (time, then name, then actions). */
@@ -456,15 +535,23 @@ interface MedTimeRowProps {
   onViewDetails: (group: MedGroup) => void;
 }
 
+/** A dose time that never wraps inside itself ("2:00 PM" stays one unit). */
+const unbreakableTime = (label: string): string => label.replace(/ /g, '\u00A0');
+
 /**
  * ONE dose time of ONE medication on the Medications page (simple UI 1.3.1):
- * "8:00 AM  Lisinopril / 10mg · Daily". A medication with two times is two rows.
+ * "8:00 AM  Lisinopril / 10mg · Daily". A medication with two times is two rows,
+ * and each says when the others are: "10mg · Daily · also 8:00 PM".
  * The time is the recipient's own clock: the page header says so when it differs
  * from the viewer's, so no zone suffix is repeated here.
  */
 function MedTimeRow({
   group,
+  rowName = group.name,
   timeLabel,
+  dosage = group.dosage,
+  otherTimeLabels = [],
+  otherTimeDosages = [],
   language,
   canEdit,
   stacked,
@@ -480,7 +567,7 @@ function MedTimeRow({
   const lowStockDays =
     group.daysLeft !== null && group.daysLeft < LOW_STOCK_DAYS ? group.daysLeft : null;
   const detail = [
-    group.dosage,
+    dosage,
     recurrenceLabel,
     lowStockDays !== null
       ? `${t('meds:page.stock.lowStock')} · ${t('meds:page.stock.daysLeft', { count: lowStockDays })}`
@@ -488,6 +575,25 @@ function MedTimeRow({
   ]
     .filter(Boolean)
     .join(' · ');
+  // A LINKED multi-time medication says, on each of its rows, when its other
+  // doses are: on ITS OWN LINE under "dose · frequency" (owner decision
+  // 2026-12-02), in the same meta text style. It is the line that may WRAP:
+  // each time is one unbreakable unit, so a break falls between times, never
+  // inside "2:00 PM". The spoken label keeps the times as the formatter wrote them.
+  // Another time with a DIFFERENT dose says it: "also 8:00 PM (20mg)".
+  const withDosage = (label: string, i: number): string =>
+    otherTimeDosages[i] ? `${label} (${otherTimeDosages[i]})` : label;
+  const alsoTimes =
+    otherTimeLabels.length > 0
+      ? t('meds:page.alsoTimes', {
+          times: otherTimeLabels.map((label, i) => withDosage(unbreakableTime(label), i)).join(', '),
+        })
+      : null;
+  const alsoTimesSpoken =
+    otherTimeLabels.length > 0
+      ? t('meds:page.alsoTimes', { times: otherTimeLabels.map(withDosage).join(', ') })
+      : null;
+  const viewLabel = t('meds:page.detail.viewLabel', { name: rowName });
   const menuItems: MoreMenuEntry[] = [
     { id: 'edit', label: t('meds:page.actions.edit'), onSelect: () => onEdit(group) },
     {
@@ -519,17 +625,32 @@ function MedTimeRow({
         <button
           type="button"
           onClick={() => onViewDetails(group)}
-          aria-label={t('meds:page.detail.viewLabel', { name: group.name })}
+          aria-label={alsoTimesSpoken ? `${viewLabel}, ${alsoTimesSpoken}` : viewLabel}
           className="m-0 flex min-h-[44px] w-full items-center border-0 bg-transparent p-0 text-left text-md font-semibold text-ink underline-offset-2 hover:underline"
         >
-          {group.name}
+          {rowName}
         </button>
-        {detail && <p className="m-0 -mt-1 text-sm text-ink-2">{detail}</p>}
+        {detail && (
+          <p className="m-0 -mt-1 text-sm text-ink-2" data-testid="med-row-detail">
+            {detail}
+          </p>
+        )}
+        {alsoTimes && (
+          // Spoken once: the row button's name already carries these times, so the visible line is
+          // hidden from the accessibility tree (it was announced twice).
+          <p
+            aria-hidden="true"
+            className={`m-0 text-sm text-ink-2 ${detail ? '' : '-mt-1'}`}
+            data-testid="med-row-also"
+          >
+            {alsoTimes}
+          </p>
+        )}
       </div>
       {canEdit && (
         <MoreMenu
           items={menuItems}
-          label={t('meds:page.actions.more', { name: group.name })}
+          label={t('meds:page.actions.more', { name: rowName })}
           className={`shrink-0 ${stacked ? 'self-end' : '-mr-2.5 self-center'}`}
         />
       )}
@@ -749,7 +870,6 @@ function PartHeading({ id, part }: { id: string; part: MedDayPart }): ReactEleme
 export default function MedicationsPage(): ReactElement {
   const { circleId = '' } = useParams<{ circleId: string }>();
   const { t, i18n } = useTranslation(['meds', 'calendar', 'common']);
-  const { showToast } = useToast();
 
   const {
     circle,
@@ -765,7 +885,6 @@ export default function MedicationsPage(): ReactElement {
   const hourCycle = useHourCycle();
   const rosterQuery = useMedicationRoster(circleId);
   const { events } = rosterQuery;
-  const medicationStatus = useMedicationStatus(circleId);
 
   // THE TAB LIVES IN THE URL. A caregiver who reloads (or shares) a history
   // link must land back on History; component state alone silently dropped
@@ -815,6 +934,8 @@ export default function MedicationsPage(): ReactElement {
     if (!pendingMedication || medicationLinkHandled.current) return;
     if (rosterQuery.isLoading || timezone === null) return;
     medicationLinkHandled.current = true;
+    // A link to a dose of a stopped medication opens THAT medication's entry
+    // (always listed under Inactive), never a separately added twin.
     const match = [...active, ...inactive].find((g) => g.ids.has(pendingMedication));
     if (match) setDetailGroup(match);
     else setMedicationLinkGone(true);
@@ -983,34 +1104,6 @@ export default function MedicationsPage(): ReactElement {
     setEditingEvent(target ?? group.event);
   }
 
-  async function handleReactivateForEdit(): Promise<void> {
-    if (!inactiveEditGroup) return;
-    try {
-      // Reactivate EVERY series of this medication (same name + dose) in ONE
-      // request — the server resolves the matching roots, so this no longer
-      // depends on the roster it happens to have loaded.
-      const result = await medicationStatus.mutateAsync({
-        eventId: getSeriesRoot(inactiveEditGroup.event),
-        discontinued: false,
-        scope: 'medication',
-      });
-      // CONFIRMED SUCCESS only — the reactivate-to-edit path. Same mutation as
-      // the explicit Reactivate action, reached from a different intent, so it
-      // reports the same event. `series_count` is the server's count of roots
-      // actually mutated. `capture` is non-throwing, so it cannot divert into
-      // the catch below and report a success as a failure.
-      Analytics.medicationReactivated(circleId, {
-        surface: 'meds_tab',
-        seriesCount: result.series_count ?? 0,
-      });
-      showToast(t('calendar:discontinueMed.reactivatedToast'), 'success');
-    } catch {
-      // useMedicationStatus surfaces its own permission/subscription/save toasts.
-    } finally {
-      setInactiveEditGroup(null);
-    }
-  }
-
   // "{{name}}'s meds" (self-care: "My meds"); the plain title until the circle answers.
   const recipientName = circle?.recipient_name?.trim() || '';
   const pageTitle = circle?.is_self_care
@@ -1139,17 +1232,32 @@ export default function MedicationsPage(): ReactElement {
             <ul className={`m-0 list-none divide-y divide-line-2 p-0 ${careCardSurface}`}>
               {rows.map(({ time, item }) => {
                 const [h, m] = time.split(':').map(Number);
+                const dosage = dosageAt(item, time);
+                const others = otherDoseTimes(item.liveTimes, time);
                 return (
                   <MedTimeRow
                     key={`${item.key}|${time}`}
                     group={item}
+                    rowName={item.nameByTime.get(time) ?? item.name}
                     timeLabel={formatTimeOfDay(h, m, hourCycle)}
+                    // The medication's OTHER live times (its link group only),
+                    // on the same clock as the row's own time.
+                    otherTimeLabels={others.map((other) => {
+                      const [oh, om] = other.split(':').map(Number);
+                      return formatTimeOfDay(oh, om, hourCycle);
+                    })}
+                    dosage={dosage}
+                    otherTimeDosages={others.map((other) => {
+                      const otherDosage = dosageAt(item, other);
+                      return sameDosage(otherDosage, dosage) ? null : otherDosage;
+                    })}
                     language={i18n.language}
                     canEdit={canEdit}
                     stacked={largeText}
                     onEdit={(g) => handleEdit(g, g.timeEvents.get(time))}
-                    onToggleStatus={setStatusGroup}
-                    onDelete={(g) => setDeletingEvent(g.event)}
+                    // A time row acts on THAT time: the question says "Only 2:00 PM" for the row tapped.
+                    onToggleStatus={(g) => setStatusGroup({ ...g, event: g.timeEvents.get(time) ?? g.event })}
+                    onDelete={(g) => setDeletingEvent(g.timeEvents.get(time) ?? g.event)}
                     onViewDetails={openMedDetail}
                   />
                 );
@@ -1518,6 +1626,10 @@ export default function MedicationsPage(): ReactElement {
           // audit #1). Whole-medication confirm + Discontinue hint instead,
           // exactly like mobile's card (`doseScoped` false).
           doseScoped={false}
+          // COPY ONLY: the dose times the confirmation names. The request is
+          // `deleteScope=medication`; the server resolves the link group.
+          events={events}
+          timezone={timezone ?? undefined}
           onClose={() => setDeletingEvent(null)}
         />
       )}
@@ -1544,22 +1656,21 @@ export default function MedicationsPage(): ReactElement {
       )}
 
       {inactiveEditGroup && (
-        <ConfirmDialog
-          offlineKind="change"
-          icon="repeat-outline"
-          iconTone="moss"
-          title={t('calendar:discontinueMed.editInactiveTitle')}
-          message={t('calendar:discontinueMed.editInactiveMessage')}
-          confirmLabel={
-            medicationStatus.isPending
-              ? t('calendar:discontinueMed.working')
-              : t('calendar:discontinueMed.reactivate')
-          }
-          cancelLabel={t('common:cancel')}
-          closeLabel={t('calendar:discontinueMed.close')}
-          confirmDisabled={medicationStatus.isPending}
-          onConfirm={() => void handleReactivateForEdit()}
-          onCancel={() => setInactiveEditGroup(null)}
+        // Editing a stopped medication starts with bringing it back: the same question as Reactivate
+        // (All times / Only this time) when other linked times have the same dose.
+        <LinkedMedicationActionDialog
+          circleId={circleId}
+          event={inactiveEditGroup.event}
+          action="reactivate"
+          surface="meds_tab"
+          events={events}
+          timezone={timezone ?? undefined}
+          single={{
+            title: t('calendar:discontinueMed.editInactiveTitle'),
+            message: t('calendar:discontinueMed.editInactiveMessage'),
+            confirmLabel: t('calendar:discontinueMed.reactivate'),
+          }}
+          onClose={() => setInactiveEditGroup(null)}
         />
       )}
     </div>

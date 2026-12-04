@@ -255,13 +255,13 @@
       "endTimeRequired": "Aggiungi un orario di fine.",
       "endTimeAfterStart": "L'orario di fine deve essere successivo a quello di inizio.",
       "invalid": "Controlla questo valore.",
-      "titleTooLong": "Il titolo può contenere al massimo 150 caratteri.",
-      "medicationNameTooLong": "Il nome del farmaco può contenere al massimo 150 caratteri.",
-      "dosageTooLong": "Il dosaggio può contenere al massimo 100 caratteri.",
-      "locationTooLong": "Il luogo può contenere al massimo 250 caratteri.",
-      "descriptionTooLong": "I dettagli possono contenere al massimo 850 caratteri.",
+      "titleTooLong": "Il titolo può contenere al massimo {{max}} caratteri.",
+      "medicationNameTooLong": "Il nome del farmaco può contenere al massimo {{max}} caratteri.",
+      "dosageTooLong": "Il dosaggio può contenere al massimo {{max}} caratteri.",
+      "locationTooLong": "Il luogo può contenere al massimo {{max}} caratteri.",
+      "descriptionTooLong": "I dettagli possono contenere al massimo {{max}} caratteri.",
       "invalidRecurrenceRule": "Questa opzione di ripetizione non è valida.",
-      "reasonTooLong": "Il campo \"A cosa serve\" può contenere al massimo 100 caratteri.",
+      "reasonTooLong": "Il campo \"A cosa serve\" può contenere al massimo {{max}} caratteri.",
       "alertDaysRange": "Inserisci un numero da 1 a 90."
     },
     "alerts": {
@@ -421,7 +421,8 @@
     "scopeSingle": "Solo questa dose",
     "scopeFuture": "Questa e tutte le prossime dosi",
     "deleted": "Farmaco eliminato",
-    "wholeMessage": "Vuoi eliminare \"{{title}}\"? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. Le dosi già registrate restano nei report sull'aderenza. L'azione non può essere annullata.",
+    "wholeMessage": "Eliminare \"{{title}}\"? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. Le dosi già registrate restano nei report sull'aderenza. Non si può annullare.",
+    "singleTimeMessage": "Eliminare {{name}} ({{time}})? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. Le dosi già registrate restano nei report sull'aderenza. Non si può annullare.",
     "discontinueHint": "Per tenerlo nell'elenco dei farmaci non attivi e poterlo riattivare in seguito, usa invece Interrompi."
   },
   "deleteTask": {
@@ -443,8 +444,10 @@
     "title": "Interrompi farmaco",
     "reactivateTitle": "Riattiva farmaco",
     "close": "Chiudi la finestra sullo stato del farmaco",
-    "confirmMessage": "Vuoi interrompere \"{{title}}\"? Il farmaco si ferma subito per intero: tutte le prossime dosi escono dal calendario e passa tra i non attivi. La cronologia passata viene conservata. Puoi riattivarlo quando vuoi.",
-    "reactivateMessage": "Vuoi riattivare \"{{title}}\"? I promemoria ripartiranno.",
+    "confirmMessage": "Interrompere {{name}}? Vale per l'intero farmaco. Tutte le dosi future escono dal calendario e il farmaco passa tra gli inattivi. La cronologia passata resta. Puoi riattivarlo in qualsiasi momento.",
+    "reactivateMessage": "Vuoi riattivare i promemoria per {{name}}?",
+    "confirmSingleTimeMessage": "Interrompere {{name}} ({{time}})? Tutte le dosi future escono dal calendario e il farmaco passa tra gli inattivi. La cronologia passata resta. Puoi riattivarlo in qualsiasi momento.",
+    "reactivateSingleTimeMessage": "Vuoi riattivare i promemoria per {{name}} ({{time}})?",
     "discontinue": "Interrompi",
     "reactivate": "Riattiva",
     "working": "Salvataggio…",
@@ -500,5 +503,28 @@
       "week": "Niente in programma questa settimana",
       "month": "Niente in programma questo mese"
     }
+  },
+  "linkedEdit": {
+    "titleBoth": "Modificare entrambi gli orari?",
+    "titleAll": "Modificare tutti i {{total}} orari?",
+    "message": "{{name}} si prende anche a quest'ora: {{times}}.",
+    "both": "Entrambi gli orari",
+    "all": "Tutti i {{total}} orari",
+    "only": "Solo {{time}}",
+    "someFailed": "Salvato, tranne {{times}}. Questi orari non sono cambiati."
+  },
+  "linkedAction": {
+    "discontinueTitleBoth": "Interrompere entrambi gli orari?",
+    "discontinueTitleAll": "Interrompere tutti i {{total}} orari?",
+    "reactivateTitleBoth": "Riattivare entrambi gli orari?",
+    "reactivateTitleAll": "Riattivare tutti i {{total}} orari?",
+    "deleteTitleBoth": "Eliminare entrambi gli orari?",
+    "deleteTitleAll": "Eliminare tutti i {{total}} orari?",
+    "discontinueNote": "Le prossime dosi escono dal calendario e passano tra gli inattivi. La cronologia resta.",
+    "deleteNote": "Le dosi già registrate restano nei report di aderenza. L'operazione non si può annullare.",
+    "mainKept": "{{time}} passa tra gli inattivi invece di essere eliminato, così gli orari collegati continuano a funzionare.",
+    "someFailed": "Fatto, tranne {{times}}. Questi orari non sono cambiati.",
+    "rosterFailed": "Impossibile controllare gli altri orari di questo farmaco. Chiudi e riprova.",
+    "mainKeptIfOnly": "Se scegli Solo {{time}}, passa tra gli inattivi invece di essere eliminato, così gli orari collegati continuano a funzionare."
   }
 }

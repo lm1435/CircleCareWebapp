@@ -35,6 +35,9 @@ function Where() {
       {l.search}
       {st?.from ? ` from=${st.from.pathname}${st.from.search ?? ''}` : ''}
       {st?.openCreate ? ' openCreate' : ''}
+      {(l.state as { circleLinkNotMember?: string } | null)?.circleLinkNotMember
+        ? ` notMember=${(l.state as { circleLinkNotMember: string }).circleLinkNotMember}`
+        : ''}
     </p>
   );
 }
@@ -230,5 +233,34 @@ describe('OpenLinkPage: signed out', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByTestId('where')).not.toBeInTheDocument();
     expect(mockTarget).not.toHaveBeenCalled();
+  });
+});
+
+describe('OpenLinkPage: the "not in this circle" reason', () => {
+  const FOREIGN = '3f2b8c1e-9a4d-4e6b-8f10-2c7d5a9b0e44';
+
+  it('P: a well-formed c that is not mine goes to the list with the reason (email_link with src)', async () => {
+    renderAt(`/open/meds?c=${FOREIGN}&src=coach_meds`);
+    expect(await where()).toBe('/circles notMember=email_link');
+  });
+
+  it('P: without src the reason is deep_link', async () => {
+    renderAt(`/open/meds?c=${FOREIGN}`);
+    expect(await where()).toBe('/circles notMember=deep_link');
+  });
+
+  it('N: list read failed -> the list with no reason', async () => {
+    setCircles('error');
+    renderAt(`/open/meds?c=${FOREIGN}&src=coach_meds`);
+    expect(await where()).toBe('/circles');
+  });
+
+  it('N: malformed c or no c -> no reason', async () => {
+    for (const url of ['/open/meds?c=nope&src=x', '/open/meds?src=x', '/open/nonsense?c=nope']) {
+      const view = renderAt(url);
+      expect(await where()).toBe('/circles');
+      view.unmount();
+      __resetOpenLinkReportedForTests();
+    }
   });
 });

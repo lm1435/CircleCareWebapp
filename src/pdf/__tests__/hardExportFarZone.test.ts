@@ -43,9 +43,10 @@ function ev(id: string, name: string, dosage: string, time: string, extra: Parti
 const events: CalendarEvent[] = [
   ev('met-am', 'Metformin', '500mg', '08:00:00'),
   ev('met-am-c1', 'Metformin', '500mg', '08:00:00', { parent_event_id: 'met-am', scheduled_date: '2026-09-28' }),
-  ev('met-pm', 'Metformin', '500mg', '20:00:00'),
+  // The evening times were added in the same form as the morning ones: LINKED (one medication).
+  ev('met-pm', 'Metformin', '500mg', '20:00:00', { refill_group_id: 'met-am' }),
   ev('lis-am', 'Lisinopril', '10mg', '09:00:00', { scheduled_date: '2026-09-25' }),
-  ev('lis-pm', 'Lisinopril', '10mg', '21:00:00', { scheduled_date: '2026-09-25' }),
+  ev('lis-pm', 'Lisinopril', '10mg', '21:00:00', { scheduled_date: '2026-09-25', refill_group_id: 'lis-am' }),
   ev('ato', 'Atorvastatin', '20mg', '22:00:00', { scheduled_date: '2026-09-19', recurrence_end_date: '2026-09-27' }),
   ev('war', 'Warfarin', '5mg', '18:00:00', { scheduled_date: '2026-09-22', discontinued_at: STOP }),
   ev('war-c1', 'Warfarin', '5mg', '18:00:00', { parent_event_id: 'war', scheduled_date: '2026-09-26', discontinued_at: STOP }),

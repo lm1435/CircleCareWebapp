@@ -255,13 +255,13 @@
       "endTimeRequired": "Geben Sie eine Endzeit an.",
       "endTimeAfterStart": "Die Endzeit muss nach der Startzeit liegen.",
       "invalid": "Prüfen Sie diesen Wert.",
-      "titleTooLong": "Der Titel darf höchstens 150 Zeichen lang sein.",
-      "medicationNameTooLong": "Der Name des Medikaments darf höchstens 150 Zeichen lang sein.",
-      "dosageTooLong": "Die Dosierung darf höchstens 100 Zeichen lang sein.",
-      "locationTooLong": "Der Ort darf höchstens 250 Zeichen lang sein.",
-      "descriptionTooLong": "Die Details dürfen höchstens 850 Zeichen lang sein.",
+      "titleTooLong": "Der Titel darf höchstens {{max}} Zeichen lang sein.",
+      "medicationNameTooLong": "Der Name des Medikaments darf höchstens {{max}} Zeichen lang sein.",
+      "dosageTooLong": "Die Dosierung darf höchstens {{max}} Zeichen lang sein.",
+      "locationTooLong": "Der Ort darf höchstens {{max}} Zeichen lang sein.",
+      "descriptionTooLong": "Die Details dürfen höchstens {{max}} Zeichen lang sein.",
       "invalidRecurrenceRule": "Diese Wiederholungsoption ist nicht gültig.",
-      "reasonTooLong": "Die Angabe, wofür es ist, darf höchstens 100 Zeichen lang sein.",
+      "reasonTooLong": "Die Angabe, wofür es ist, darf höchstens {{max}} Zeichen lang sein.",
       "alertDaysRange": "Geben Sie eine Zahl von 1 bis 90 ein."
     },
     "alerts": {
@@ -421,8 +421,9 @@
     "scopeSingle": "Nur diese Dosis",
     "scopeFuture": "Diese und alle künftigen Dosen",
     "deleted": "Medikament gelöscht",
-    "wholeMessage": "„{{title}}“ löschen? Es wird aus Ihrer Medikamentenliste entfernt und die Erinnerungen enden. Bereits eingetragene Dosen bleiben in den Berichten zur Einnahmetreue erhalten. Das kann nicht rückgängig gemacht werden.",
-    "discontinueHint": "Wenn es in Ihrer Liste „Inaktiv“ bleiben soll, damit Sie es später wieder aktivieren können, wählen Sie stattdessen „Absetzen“."
+    "wholeMessage": "„{{title}}“ löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Bereits eingetragene Dosen bleiben in den Berichten zur Einnahmetreue enthalten. Das kann nicht rückgängig gemacht werden.",
+    "singleTimeMessage": "{{name}} ({{time}}) löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Bereits eingetragene Dosen bleiben in den Berichten zur Einnahmetreue enthalten. Das kann nicht rückgängig gemacht werden.",
+    "discontinueHint": "Wenn Sie es in der Liste der inaktiven Medikamente behalten möchten, um es später wieder einzuschalten, wählen Sie stattdessen „Absetzen“."
   },
   "deleteTask": {
     "title": "Aufgabe löschen",
@@ -441,20 +442,22 @@
   },
   "discontinueMed": {
     "title": "Medikament absetzen",
-    "reactivateTitle": "Medikament wieder aktivieren",
+    "reactivateTitle": "Medikament reaktivieren",
     "close": "Dialog zum Medikamentenstatus schließen",
-    "confirmMessage": "„{{title}}“ absetzen? Damit wird das gesamte Medikament ab sofort beendet – alle künftigen Dosen verschwinden aus dem Kalender und es wird zu „Inaktiv“ verschoben. Der bisherige Verlauf bleibt erhalten. Sie können es jederzeit wieder aktivieren.",
-    "reactivateMessage": "„{{title}}“ wieder aktivieren? Die Erinnerungen werden fortgesetzt.",
+    "confirmMessage": "{{name}} absetzen? Das gilt für das gesamte Medikament. Alle anstehenden Dosen verschwinden aus dem Kalender, und das Medikament wird inaktiv. Der bisherige Verlauf bleibt erhalten. Sie können es jederzeit reaktivieren.",
+    "reactivateMessage": "Erinnerungen für {{name}} wieder einschalten?",
+    "confirmSingleTimeMessage": "{{name}} ({{time}}) absetzen? Alle anstehenden Dosen verschwinden aus dem Kalender, und das Medikament wird inaktiv. Der bisherige Verlauf bleibt erhalten. Sie können es jederzeit reaktivieren.",
+    "reactivateSingleTimeMessage": "Erinnerungen für {{name}} ({{time}}) wieder einschalten?",
     "discontinue": "Absetzen",
-    "reactivate": "Wieder aktivieren",
+    "reactivate": "Reaktivieren",
     "working": "Wird gespeichert …",
     "discontinuedToast": "Medikament abgesetzt",
-    "reactivatedToast": "Medikament wieder aktiviert",
+    "reactivatedToast": "Medikament reaktiviert",
     "inactiveBadge": "Inaktiv",
     "endedOn": "Beendet: {{date}}",
     "inactiveCalendarNote": "Dieses Medikament ist inaktiv. Dosen aus der Zeit vor dem Absetzen bleiben im Kalender, und Sie können weiterhin eine als eingenommen oder ausgelassen eintragen – eine tatsächlich gegebene Dosis sollte erfasst werden. Aktivieren Sie das Medikament wieder, um Details zu ändern oder Erinnerungen fortzusetzen.",
     "editInactiveTitle": "Medikament ist inaktiv",
-    "editInactiveMessage": "Dieses Medikament ist inaktiv. Aktivieren Sie es wieder, um Änderungen vorzunehmen."
+    "editInactiveMessage": "Dieses Medikament ist inaktiv. Reaktivieren Sie es, um Änderungen vorzunehmen."
   },
   "notes": {
     "title": "Notizen",
@@ -500,5 +503,28 @@
       "week": "Diese Woche ist nichts geplant",
       "month": "Diesen Monat ist nichts geplant"
     }
+  },
+  "linkedEdit": {
+    "titleBoth": "Beide Zeiten ändern?",
+    "titleAll": "Alle {{total}} Zeiten ändern?",
+    "message": "{{name}} wird auch zu dieser Zeit genommen: {{times}}.",
+    "both": "Beide Zeiten",
+    "all": "Alle {{total}} Zeiten",
+    "only": "Nur {{time}}",
+    "someFailed": "Gespeichert, außer {{times}}. Diese Zeiten wurden nicht geändert."
+  },
+  "linkedAction": {
+    "discontinueTitleBoth": "Beide Zeiten absetzen?",
+    "discontinueTitleAll": "Alle {{total}} Zeiten absetzen?",
+    "reactivateTitleBoth": "Beide Zeiten reaktivieren?",
+    "reactivateTitleAll": "Alle {{total}} Zeiten reaktivieren?",
+    "deleteTitleBoth": "Beide Zeiten löschen?",
+    "deleteTitleAll": "Alle {{total}} Zeiten löschen?",
+    "discontinueNote": "Kommende Dosen verschwinden aus dem Kalender und werden inaktiv. Der Verlauf bleibt erhalten.",
+    "deleteNote": "Bereits erfasste Dosen bleiben in den Einnahmeberichten. Das kann nicht rückgängig gemacht werden.",
+    "mainKept": "{{time}} wird inaktiv statt gelöscht, damit die damit verknüpften Zeiten weiter funktionieren.",
+    "someFailed": "Erledigt, außer {{times}}. Diese Zeiten wurden nicht geändert.",
+    "rosterFailed": "Die anderen Zeiten dieses Medikaments konnten nicht geprüft werden. Schließe dies und versuche es erneut.",
+    "mainKeptIfOnly": "Wenn Sie Nur {{time}} wählen, wird es inaktiv statt gelöscht, damit die damit verknüpften Zeiten weiter funktionieren."
   }
 }

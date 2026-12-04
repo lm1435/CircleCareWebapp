@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CalendarEvent } from '@/api/calendarEvents';
-import { Button, ConfirmDialog, useToast } from '@/components/ui';
-import { useCompleteEvent, useMedicationStatus } from '@/hooks/useCalendarEvents';
+import { Button, useToast } from '@/components/ui';
+import { useCompleteEvent } from '@/hooks/useCalendarEvents';
+import { LinkedMedicationActionDialog } from './LinkedMedicationActionDialog';
 import { useGuardedSubmit } from '@/hooks/useGuardedSubmit';
-import { getSeriesRoot } from '@/utils/medicationGrouping';
 import { isDoseConfirmable } from '@/utils/timezone';
 import { doseNeedsAnswer } from '@/utils/medicationDose';
 import { Analytics } from '@/lib/analytics';
@@ -135,7 +135,6 @@ export function EventDetailActions({
   const { showToast } = useToast();
   const completeEvent = useCompleteEvent(circleId);
   const queryClient = useQueryClient();
-  const medicationStatus = useMedicationStatus(circleId);
   const [showInactiveEditPrompt, setShowInactiveEditPrompt] = useState(false);
   // WA6: `event` is a snapshot the parent may not refresh in place (it's set
   // once when the detail modal opens). Once THIS component has successfully
@@ -425,43 +424,6 @@ export function EventDetailActions({
   // request is in flight.
   const guardedComplete = useGuardedSubmit(handleComplete);
 
-  async function handleReactivateForEdit(): Promise<void> {
-    try {
-      // WHOLE-MEDICATION semantics in ONE request. Every discontinue path stops
-      // EVERY series sharing normalized name + dosage — one drug at 08:00 and
-      // 20:00 is two parent rows — so the reactivate that answers Edit has to
-      // bring all of them back. This used to fan out one PATCH per root
-      // enumerated from the loaded calendar WINDOW, which could not see a
-      // sibling series scheduled outside it: the medication came back
-      // half-reactivated under a success toast. `scope: 'medication'` hands the
-      // resolution to the server, which matches on the same name+dosage key
-      // with no window at all. Passing any instance id is safe (the backend
-      // resolves the root), but the root is what we mean.
-      const result = await medicationStatus.mutateAsync({
-        eventId: getSeriesRoot(event),
-        discontinued: false,
-        scope: 'medication',
-      });
-      // CONFIRMED SUCCESS only, and fired exactly ONCE for the whole action.
-      // `series_count` is the SERVER's count of roots actually mutated — the
-      // client has no trustworthy number of its own. `capture` is non-throwing,
-      // so it cannot divert into the catch below.
-      Analytics.medicationReactivated(circleId, {
-        surface: 'calendar',
-        seriesCount: result.series_count ?? 0,
-      });
-      // Plainly true now: the whole medication is back, every series of it, so
-      // the toast no longer has to hedge about schedules outside the window.
-      showToast(t('discontinueMed.reactivatedToast'), 'success');
-      setLocallyReactivated(true);
-      onReactivated?.();
-    } catch {
-      // useMedicationStatus surfaces its own permission/subscription/save toasts.
-    } finally {
-      setShowInactiveEditPrompt(false);
-    }
-  }
-
   function handleEditClick(): void {
     // Inactive meds prompt to reactivate instead of opening the editor.
     if (isMedication && isDiscontinued) {
@@ -532,22 +494,24 @@ export function EventDetailActions({
       )}
 
       {showInactiveEditPrompt && (
-        <ConfirmDialog
-          offlineKind="change"
-          icon="repeat-outline"
-          iconTone="moss"
-          title={t('discontinueMed.editInactiveTitle')}
-          message={t('discontinueMed.editInactiveMessage')}
-          confirmLabel={
-            medicationStatus.isPending
-              ? t('discontinueMed.working')
-              : t('discontinueMed.reactivate')
-          }
-          cancelLabel={t('common:cancel')}
-          closeLabel={t('discontinueMed.close')}
-          confirmDisabled={medicationStatus.isPending}
-          onConfirm={() => void handleReactivateForEdit()}
-          onCancel={() => setShowInactiveEditPrompt(false)}
+        // Editing a stopped medication starts with bringing it back. The app ASKS which times when other linked
+        // times have the same dose ("Only" never breaks the link); one time keeps the original prompt.
+        <LinkedMedicationActionDialog
+          circleId={circleId}
+          event={event}
+          action="reactivate"
+          surface="calendar"
+          timezone={careRecipientTimezone}
+          single={{
+            title: t('discontinueMed.editInactiveTitle'),
+            message: t('discontinueMed.editInactiveMessage'),
+            confirmLabel: t('discontinueMed.reactivate'),
+          }}
+          onChanged={() => {
+            setLocallyReactivated(true);
+            onReactivated?.();
+          }}
+          onClose={() => setShowInactiveEditPrompt(false)}
         />
       )}
     </div>

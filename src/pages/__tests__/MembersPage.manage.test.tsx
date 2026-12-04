@@ -224,6 +224,33 @@ describe('MembersPage — owner management', () => {
     expect(screen.queryByText('Care is easier together')).not.toBeInTheDocument();
   });
 
+  // Brand 2026-12-02: "Care for them together." Any "alone" framing is retired.
+  it('P: the solo-owner prompt names the care recipient and ends on "care for them together"', () => {
+    setCircle([makeMember({ id: 'u-owner', role: 'owner' })]);
+    renderPage();
+    expect(screen.getByTestId('care-team-solo-body')).toHaveTextContent(
+      "Invite a family member or caregiver to help coordinate Rose's care. Share tasks, appointments, and updates, and care for them together."
+    );
+  });
+
+  it('P: an owner who is the care recipient gets the self-care wording, never "them"', () => {
+    setCircle([makeMember({ id: 'u-owner', role: 'owner', is_care_recipient: true })]);
+    renderPage();
+    const body = screen.getByTestId('care-team-solo-body');
+    expect(body).toHaveTextContent(
+      'Invite a family member or caregiver to help. Share tasks, appointments, and updates with the people who care about you.'
+    );
+    expect(body).not.toHaveTextContent('Rose');
+  });
+
+  it('N: the solo-owner prompt never says "alone" and never leaks a raw {{name}}', () => {
+    setCircle([makeMember({ id: 'u-owner', role: 'owner' })]);
+    renderPage();
+    const body = screen.getByTestId('care-team-solo-body');
+    expect(body.textContent).not.toMatch(/alone/i);
+    expect(body.textContent).not.toMatch(/\{\{|your loved one/);
+  });
+
   it('opens the invite modal when the owner clicks Invite member', async () => {
     const user = userEvent.setup();
     setCircle([makeMember({ id: 'u-owner', role: 'owner' })]);

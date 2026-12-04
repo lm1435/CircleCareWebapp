@@ -77,7 +77,8 @@
     "errorBody": "Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     "empty": "In diesem Kreis gibt es noch keine Mitglieder.",
     "soloTitle": "Gemeinsam ist Pflege leichter",
-    "soloBody": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, die Pflege Ihrer Angehörigen mitzukoordinieren – teilen Sie Aufgaben, Termine und Neuigkeiten, damit niemand alles allein tragen muss.",
+    "soloBody": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, die Pflege von {{name}} mitzukoordinieren. Teilen Sie Aufgaben, Termine und Neuigkeiten und kümmern Sie sich gemeinsam.",
+    "soloBodySelfCare": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, Sie zu unterstützen. Teilen Sie Aufgaben, Termine und Neuigkeiten mit den Menschen, denen Sie am Herzen liegen.",
     "soloCta": "Erste Pflegeperson einladen"
   },
   "errors": {

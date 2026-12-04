@@ -6,28 +6,20 @@ import { getDateInTimezone } from '@/utils/timezone';
 // exact keys so mobile and web always agree on what "one medication" is.
 
 /**
- * Composite grouping key for a medication: name + dosage, normalized.
+ * WHAT IS ONE MEDICATION (owner decision 2026-12-02): THE LINK, not the name.
  *
- * Same name + same dosage (at any number of scheduled times / series) is ONE
- * medication. Same name + a DIFFERENT dosage is a separate medication. This is
- * the key the Medications page groups/dedups by, and the key discontinue/
- * reactivate act on so all series of one medication toggle together.
+ * One medication = the dose times added TOGETHER in one form. Each time is its
+ * own series root; the extra times point at the first one through
+ * `refill_group_id`, and the backend stamps every row of every such series with
+ * the computed `medication_group_id`. Medications added SEPARATELY are
+ * independent, even at the same name and dose. Every surface that folds dose
+ * rows into "a medication" keys on `getMedicationGroupId` below.
  *
- * Internal whitespace is REMOVED (not just collapsed) before lowercasing so
- * "10mg", "10 mg", and "10  mg" all normalize to the same dose — otherwise one
- * real medication splits into two cards (the "discontinue one, the other stays
- * active" confusion). Removal (vs collapse-to-single-space) is required because
- * "10mg" (no space) and "10 mg" (one space) must match.
+ * NOTHING groups, hides or acts by name + dose any more (owner decision
+ * 2026-12-02): the old `getMedKey` / `getRosterMedKey` name + dose keys are
+ * gone, and a stopped medication is always listed under Inactive, even beside
+ * an active one of the same name and dose.
  */
-const normalize = (s: string): string => s.replace(/\s+/g, '').toLowerCase();
-
-export function getMedKey(
-  event: Pick<CalendarEvent, 'medication_name' | 'title' | 'medication_dosage'>
-): string {
-  const name = normalize(event.medication_name || event.title || '');
-  const dose = normalize(event.medication_dosage || '');
-  return `${name}|${dose}`;
-}
 
 /**
  * Each series' CURRENT content, keyed by series-root id: the root row when it
@@ -56,21 +48,66 @@ export function indexSeriesContent(
   return index;
 }
 
+const getSeriesRootId = (e: { id: string; parent_event_id?: string | null }): string =>
+  e.parent_event_id ?? e.id;
+
+/** The fields the link resolution reads; every `CalendarEvent` satisfies it. */
+export type MedicationLinkRow = Pick<CalendarEvent, 'id'> & {
+  parent_event_id?: string | null;
+  medication_group_id?: string | null;
+  refill_group_id?: string | null;
+};
+
 /**
- * Roster grouping key: an event takes its series' current content key (see
- * `indexSeriesContent`), so stale materialized children join their
- * medication's card. Falls back to the event's own key when nothing of its
- * series' current content is loaded.
+ * The LINK GROUP of a medication row: which medication this dose time belongs to.
+ *
+ *   1. the row's own `medication_group_id` (current backend, every row);
+ *   2. its series' (root, else a virtual stand-in; see `indexSeriesContent`):
+ *      an occurrence the backend could not stamp still joins its medication;
+ *   3. OLD BACKEND (no `medication_group_id`): the series root's
+ *      `refill_group_id`, else the root's own id. A row never falls back to its
+ *      OWN id while it has a parent, so a child or virtual instance that arrives
+ *      before its root cannot open a second entry.
+ *
+ * Never name + dose: two medications added separately must not merge.
  */
-export function getRosterMedKey(
-  event: CalendarEvent,
-  seriesContent: ReadonlyMap<string, CalendarEvent>
+export function getMedicationGroupId(
+  event: MedicationLinkRow,
+  seriesContent?: ReadonlyMap<string, MedicationLinkRow>
 ): string {
-  return getMedKey(seriesContent.get(getSeriesRootId(event)) ?? event);
+  if (event.medication_group_id) return event.medication_group_id;
+  const rootId = getSeriesRootId(event);
+  const series = seriesContent?.get(rootId);
+  return series?.medication_group_id ?? series?.refill_group_id ?? event.refill_group_id ?? rootId;
 }
 
-const getSeriesRootId = (e: Pick<CalendarEvent, 'id' | 'parent_event_id'>): string =>
-  e.parent_event_id ?? e.id;
+/** `HH:MM` of a stored `HH:MM[:SS]` time, so `08:00` and `08:00:00` are one time. */
+const clockKey = (time: string): string => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(time.trim());
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : time;
+};
+
+/** Distinct dose times in clock order (00:00 first), one entry per `HH:MM`. */
+export function sortDoseTimes(times: Iterable<string>): string[] {
+  const byClock = new Map<string, string>();
+  for (const time of times) {
+    if (!time) continue;
+    const key = clockKey(time);
+    if (!byClock.has(key)) byClock.set(key, time);
+  }
+  return [...byClock.entries()]
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([, t]) => t);
+}
+
+/** `times` without `ownTime` (compared as `HH:MM`), in clock order. */
+export function otherDoseTimes(
+  times: Iterable<string>,
+  ownTime: string | null | undefined
+): string[] {
+  const own = ownTime ? clockKey(ownTime) : null;
+  return sortDoseTimes(times).filter((time) => clockKey(time) !== own);
+}
 
 /**
  * The dose time a row stands for on the Meds ROSTER: its series' CURRENT time.
@@ -106,13 +143,116 @@ export function getSeriesRoot(event: Pick<CalendarEvent, 'id' | 'parent_event_id
   return event.parent_event_id ?? event.id;
 }
 
-// NOTE — there is deliberately no `getSeriesRootsForMed` here any more.
-// Enumerating a medication's sibling series CLIENT-side could only ever read
-// the loaded pool (a calendar week/month window, or the roster), so a series
-// outside that pool was silently skipped while the UI reported success. Whole-
-// medication discontinue/reactivate is now ONE request with
-// `scope: 'medication'` and the server — which has no window — resolves every
-// matching root by the same normalized name+dosage key `getMedKey` builds.
+// NOTE — there is deliberately no `getSeriesRootsForMed` here. The linked times a stop / restart / delete
+// reaches are read off the COMPLETE roster (`linkedActionFacts`), and the customer chooses which ones
+// (owner decision 2026-12-03); nothing resolves them server-side any more.
+
+/**
+ * The dose a row stands for on the Meds ROSTER: its series' CURRENT dose, by the
+ * same rule as `getRosterDoseTime`. A series with a blank dose answers null: one
+ * linked time never lends its dose to another (linked times may have DIFFERENT
+ * doses, owner decision 2026-12-02).
+ */
+export function getRosterDosage(
+  event: Pick<CalendarEvent, 'id' | 'parent_event_id' | 'is_virtual' | 'medication_dosage'>,
+  seriesContent: ReadonlyMap<string, CalendarEvent>
+): string | null {
+  if (event.parent_event_id && !event.is_virtual) {
+    const series = seriesContent.get(event.parent_event_id);
+    if (series) return series.medication_dosage || null;
+  }
+  return event.medication_dosage || null;
+}
+
+const dosageKey = (dosage: string | null | undefined): string =>
+  (dosage ?? '').replace(/\s+/g, '').toLowerCase();
+
+/**
+ * THE MEDS LIST ENTRY (owner decision 2026-12-03, docs/medication-rules.md): times added together in one form
+ * (the link) AND with the same dose. A different dose is a different medication, linked or not; spacing and
+ * capitals do not make a dose different; added separately is never the same entry. The dose is the series'
+ * CURRENT one (a materialized child keeps the dose it was logged with).
+ */
+export function medicationListKey(
+  event: CalendarEvent,
+  seriesContent: ReadonlyMap<string, CalendarEvent>
+): string {
+  const series = seriesContent.get(event.parent_event_id ?? event.id) ?? event;
+  return `${getMedicationGroupId(event, seriesContent)}|${dosageKey(series.medication_dosage)}`;
+}
+
+/** Whether two doses READ the same ("10 mg" and "10mg" do). Display only. */
+export const sameDosage = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  dosageKey(a) === dosageKey(b);
+
+/** The distinct, non-blank doses in the order given. */
+export function distinctDosages(dosages: Iterable<string | null | undefined>): string[] {
+  const byKey = new Map<string, string>();
+  for (const dosage of dosages) {
+    const key = dosageKey(dosage);
+    if (dosage && key && !byKey.has(key)) byKey.set(key, dosage);
+  }
+  return [...byKey.values()];
+}
+
+/** One dose-time series the question can offer ("Ibuprofen is also taken at 12:00 PM"). */
+export interface SameDoseLinkedTime {
+  /** The series root: the id the app sends the normal per-row request for. */
+  rootId: string;
+  /** Its CURRENT `HH:MM[:SS]` time, null when it has none. */
+  time: string | null;
+  /** Its OWN name (linked times may have been renamed one by one). */
+  name: string;
+  /** The first time of the form: the row the others point at, which holds the pill count. */
+  isMain: boolean;
+}
+
+/**
+ * THE TIMES THE QUESTION IS ABOUT (owner decision 2026-12-03, docs/medication-rules.md): `med`'s own series
+ * plus every series LINKED to it (added together in one form) with the SAME DOSE and in the same state
+ * (live with live, stopped with stopped, ended with ended), in clock order.
+ *
+ *   - a different dose is a different medication, linked or not: never in the list;
+ *   - spacing and capitals do not make a dose different ("10 mg" = "10MG"); a blank dose matches only blank;
+ *   - the name is NOT compared: a time renamed on its own is still the same medication;
+ *   - added separately (no link) is never in the list, even at the same name and dose.
+ *
+ * One entry = nothing to ask. `null` = the roster could not be read or does not hold this medication, so the
+ * linked times are UNKNOWN (never "there are none").
+ */
+export function getSameDoseLinkedTimes(
+  roster: readonly CalendarEvent[] | null | undefined,
+  med: CalendarEvent,
+  recipientToday: string
+): SameDoseLinkedTime[] | null {
+  if (!roster) return null;
+  const seriesContent = indexSeriesContent(roster);
+  const ownRootId = med.parent_event_id ?? med.id;
+  const own = seriesContent.get(ownRootId);
+  if (!own || own.event_type !== 'medication') return null;
+  const stateOf = (s: CalendarEvent): 'stopped' | 'ended' | 'live' => {
+    if (s.discontinued_at) return 'stopped';
+    return s.recurrence_end_date && s.recurrence_end_date < recipientToday ? 'ended' : 'live';
+  };
+  const groupId = getMedicationGroupId(own, seriesContent);
+  const entries: SameDoseLinkedTime[] = [];
+  for (const [rootId, series] of seriesContent) {
+    if (rootId !== ownRootId) {
+      if (own.as_needed || series.as_needed || series.event_type !== 'medication') continue;
+      if (getMedicationGroupId(series, seriesContent) !== groupId) continue;
+      if (!sameDosage(series.medication_dosage, own.medication_dosage)) continue;
+      if (stateOf(series) !== stateOf(own)) continue;
+    }
+    entries.push({
+      rootId,
+      time: series.scheduled_time ?? null,
+      name: series.medication_name || series.title || '',
+      isMain: rootId === groupId,
+    });
+  }
+  const order = (e: SameDoseLinkedTime) => `${e.time ? clockKey(e.time) : '99:99'}|${e.rootId}`;
+  return entries.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+}
 
 // ---------------------------------------------------------------------------
 // Analytics facts (PHI-safe by construction)
@@ -129,9 +269,7 @@ export function getSeriesRoot(event: Pick<CalendarEvent, 'id' | 'parent_event_id
  * A whole-day duration and a boolean only — never the medication name, dosage,
  * title or notes. See `Analytics.medicationDiscontinued`.
  *
- * `series_count` is deliberately NOT here: it now comes back from the
- * medication-status response (`scope: 'medication'`), which counts the roots
- * the SERVER mutated rather than the ones a loaded window happened to hold.
+ * `series_count` is deliberately NOT here: it is the number of requests that went through.
  */
 export interface MedSeriesAnalyticsFacts {
   /**
@@ -189,11 +327,15 @@ export function getMedSeriesAnalyticsFacts(
   careRecipientTimezone: string
 ): MedSeriesAnalyticsFacts {
   try {
-    const targetKey = getMedKey(medEvent);
+    // The medication is its LINK GROUP (`getMedicationGroupId`), never name +
+    // dose: a separately added medication of the same name is someone else's
+    // history and must not lengthen `days_active` or lend its confirmations.
+    const seriesContent = indexSeriesContent(allEvents || []);
+    const targetGroup = getMedicationGroupId(medEvent, seriesContent);
     const matching: CalendarEvent[] = [medEvent];
     (allEvents || []).forEach((e) => {
       if (e.event_type !== 'medication') return;
-      if (getMedKey(e) !== targetKey) return;
+      if (getMedicationGroupId(e, seriesContent) !== targetGroup) return;
       matching.push(e);
     });
 

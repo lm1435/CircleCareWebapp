@@ -14,7 +14,7 @@ export const doc = {
   ogLocale: 'de_DE',
   title: 'CircleCare – Gemeinsam für sie da sein',
   description:
-    'CircleCare bringt die Familie zusammen, um die Pflege zu koordinieren: ein gemeinsamer Kalender, Medikamente, die alle bestätigen können, und der Überblick, wer was übernimmt. Damit niemand alles allein tragen muss.',
+    'CircleCare bringt die Familie zusammen, um die Pflege zu koordinieren: ein gemeinsamer Kalender, Medikamente, die alle bestätigen können, und der Überblick, wer was übernimmt. Gemeinsam für sie da sein.',
   imageAlt:
     'Sie wurden in einen Pflegekreis eingeladen – kostenlos für Sie, ohne Download. Der Aktivitätsverlauf von CircleCare auf einem Smartphone.',
   invitePreviewImage: 'og-invite-de.jpg',

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import i18n from '@/i18n';
@@ -37,8 +37,12 @@ vi.mock('@/hooks/useDoseAlerts', () => ({
 }));
 vi.mock('@/hooks/useCalendarEvents', () => ({
   useMedicationRoster: (circleId: string) => mockUseMedicationRoster(circleId),
-  useMedicationStatus: () => ({ mutateAsync: mockStatusMutateAsync, isPending: false }),
 }));
+// Reactivate-before-edit goes out as the normal per-row request (owner decision 2026-12-03).
+vi.mock('@/api/calendarEvents', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/calendarEvents')>();
+  return { ...actual, setMedicationStatus: (...args: unknown[]) => mockStatusMutateAsync(...args) };
+});
 
 vi.mock('@/hooks/useCircle', () => ({
   useCircle: (circleId: string) => mockUseCircle(circleId),
@@ -313,8 +317,8 @@ describe('MedicationsPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('one ROW per dose time: two series of the same med are a Morning row and an Evening row', () => {
-    const evening = makeMed({ id: 'active-2', scheduled_time: '20:00:00' });
+  it('one ROW per dose time: two LINKED series of one med are a Morning row and an Evening row', () => {
+    const evening = makeMed({ id: 'active-2', scheduled_time: '20:00:00', refill_group_id: 'active-1' });
     mockUseMedicationRoster.mockReturnValue(rosterResult([activeMed, evening]));
     renderPage();
 
@@ -372,13 +376,11 @@ describe('MedicationsPage', () => {
       screen.getByText('This medication is inactive. Reactivate it to make changes.')
     ).toBeInTheDocument();
 
-    // Confirming reactivates the WHOLE medication in one server-scoped call.
+    // Confirming reactivates THIS time's series (no other linked time here, so no question).
     await user.click(screen.getByRole('button', { name: 'Reactivate' }));
-    expect(mockStatusMutateAsync).toHaveBeenCalledWith({
-      eventId: 'inactive-1',
-      discontinued: false,
-      scope: 'medication',
-    });
+    await waitFor(() =>
+      expect(mockStatusMutateAsync).toHaveBeenCalledWith(expect.anything(), 'inactive-1', false, 'series')
+    );
   });
 
   it('Discontinue opens the shared dialog with the loaded roster (whole-med semantics)', async () => {
@@ -390,8 +392,8 @@ describe('MedicationsPage', () => {
     expect(dialog).toHaveTextContent('status-active-1-roster-2');
   });
 
-  // WA3 regression: a mixed-state group (one series of a med discontinued,
-  // a sibling series of the SAME name+dose still active) must pick an ACTIVE
+  // WA3 regression: a mixed-state group (one dose time of a med discontinued,
+  // a LINKED dose time of the same medication still active) must pick an ACTIVE
   // series root as its representative, and the Discontinue dialog must get
   // an explicit direction from the GROUP, not the representative's own
   // status. Before the fix, the representative-selection rule only preferred
@@ -409,7 +411,12 @@ describe('MedicationsPage', () => {
       scheduled_time: '08:00:00',
       discontinued_at: '2026-07-01T12:00:00Z',
     });
-    const activeRoot = makeMed({ id: 'root-active', scheduled_time: '20:00:00' });
+    // LINKED to the stopped time: the two are ONE medication (added together).
+    const activeRoot = makeMed({
+      id: 'root-active',
+      scheduled_time: '20:00:00',
+      refill_group_id: 'root-discontinued',
+    });
     mockUseMedicationRoster.mockReturnValue(rosterResult([discontinuedRoot, activeRoot]));
     renderPage();
 
@@ -588,6 +595,8 @@ describe('MedicationsPage', () => {
         id: 'multi-sibling',
         parent_event_id: null,
         scheduled_time: '20:00:00',
+        // Linked to the primary's series: one medication, one bottle.
+        refill_group_id: 'parent-1',
         quantity_remaining: undefined,
         pills_per_day: undefined,
       });
@@ -624,14 +633,10 @@ describe('MedicationsPage', () => {
     });
 
     /**
-     * THE MIXED GROUP — a stopped row and a live row under ONE card.
-     *
-     * The guard above is the WHOLE-GROUP one (`!group.inactive`), and it cannot
-     * see this: `getMedKey` keys on name + dosage, so re-adding a medication at
-     * the same dose lands the new bottle in the same group as the old one, and a
-     * single live row makes the group Active. The aggregation then took the
-     * MINIMUM across every row in it — including the stopped one, whose counter
-     * froze at whatever was left the day it was stopped.
+     * A STOPPED MEDICATION RE-ADDED at the same name and dose. Since the link
+     * rule (2026-12-02) these are TWO medications: the stopped one is hidden
+     * while its active twin is listed (display only), and its frozen counter
+     * can never reach the active one's badge.
      *
      * That is the exact claim the card's own comment forbids ("A STOPPED
      * MEDICATION IS NEVER LOW"), made about a bottle that is full.
@@ -639,6 +644,9 @@ describe('MedicationsPage', () => {
     it('ignores a discontinued series’ leftover count when a live one shares the card', () => {
       const stopped = makeMed({
         id: 'warfarin-stopped',
+        // One LINKED medication (two dose times added together): what makes the
+        // stopped time and the live one share a card. Name + dose alone never does.
+        medication_group_id: 'warfarin-active',
         title: 'Warfarin',
         medication_name: 'Warfarin',
         medication_dosage: '5 mg',
@@ -650,6 +658,9 @@ describe('MedicationsPage', () => {
       });
       const reAdded = makeMed({
         id: 'warfarin-active',
+        // One LINKED medication (two dose times added together): what makes the
+        // stopped time and the live one share a card. Name + dose alone never does.
+        medication_group_id: 'warfarin-active',
         title: 'Warfarin',
         medication_name: 'Warfarin',
         medication_dosage: '5 mg',
@@ -673,6 +684,9 @@ describe('MedicationsPage', () => {
     it('still badges the live series in a mixed group when the live bottle runs low', () => {
       const stopped = makeMed({
         id: 'warfarin-stopped-2',
+        // One LINKED medication (two dose times added together): what makes the
+        // stopped time and the live one share a card. Name + dose alone never does.
+        medication_group_id: 'warfarin-active-2',
         title: 'Warfarin',
         medication_name: 'Warfarin',
         medication_dosage: '5 mg',
@@ -682,6 +696,9 @@ describe('MedicationsPage', () => {
       });
       const reAdded = makeMed({
         id: 'warfarin-active-2',
+        // One LINKED medication (two dose times added together): what makes the
+        // stopped time and the live one share a card. Name + dose alone never does.
+        medication_group_id: 'warfarin-active-2',
         title: 'Warfarin',
         medication_name: 'Warfarin',
         medication_dosage: '5 mg',
@@ -1313,7 +1330,7 @@ describe('MedicationsPage — ended series', () => {
         // The ended series' root is listed FIRST, so it is also the first
         // representative candidate — the live root must still win.
         makeMed({ id: 'am-ended', scheduled_time: '08:00:00', recurrence_end_date: day(-3) }),
-        makeMed({ id: 'pm-live', scheduled_time: '20:00:00' }),
+        makeMed({ id: 'pm-live', scheduled_time: '20:00:00', refill_group_id: 'am-ended' }),
       ])
     );
     renderPage();
@@ -1384,7 +1401,12 @@ describe('MedicationsPage — ended series', () => {
     mockUseMedicationRoster.mockReturnValue(
       rosterResult([
         makeMed({ id: 'am-e', scheduled_time: '08:00:00', recurrence_end_date: '2026-01-05' }),
-        makeMed({ id: 'pm-e', scheduled_time: '20:00:00', recurrence_end_date: '2026-02-10' }),
+        makeMed({
+          id: 'pm-e',
+          scheduled_time: '20:00:00',
+          recurrence_end_date: '2026-02-10',
+          refill_group_id: 'am-e',
+        }),
       ])
     );
     renderPage();
@@ -1484,6 +1506,7 @@ describe('MedicationsPage — ended series', () => {
         makeMed({
           id: 'pm-live',
           scheduled_time: '20:00:00',
+          refill_group_id: 'am-ended',
           quantity_remaining: 90,
           pills_per_day: 1,
         }),

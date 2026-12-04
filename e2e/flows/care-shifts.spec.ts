@@ -619,7 +619,10 @@ test.describe('free circles', () => {
     await modes.getByRole('tab', { name: /^Shifts/ }).click();
     await page.getByRole('dialog', { name: 'Share the care, shift by shift' }).getByRole('button', { name: 'See Premium' }).click();
     await expect(page).toHaveURL(/\/upgrade/);
-    await expect(page.getByText('shift by shift.')).toBeVisible({ timeout: 20_000 });
+    // "Your circle" paywall: the headline names the person cared for (UpgradePage.yourCircle.test.tsx).
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Bring everyone into .+'s care\.$/, {
+      timeout: 20_000,
+    });
   });
 
   test('the free OWNER also sees Shift in the + New menu, and it opens the teaser', async ({

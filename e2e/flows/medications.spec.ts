@@ -534,7 +534,7 @@ test.describe('medication lifecycle', () => {
     // Cleanup: afterEach API sweep.
   });
 
-  test('whole-medication discontinue: both series of one med toggle together', async ({
+  test('two medications added separately at the same name and dose stay independent: Discontinue stops only the one', async ({
     page,
     circleId,
     account,
@@ -549,7 +549,9 @@ test.describe('medication lifecycle', () => {
     // Same-type doses at one minute fold into one "N meds" chip: count through its list (weekChipCount).
     const chipCount = (): Promise<number> => weekChipCount(page, page.getByRole('grid'), new RegExp(name));
 
-    // Two series of the SAME name + dose at different times (morning/evening).
+    // ONE MEDICATION = THE TIMES ADDED TOGETHER IN ONE FORM (owner decision 2026-12-02). These two come from
+    // two separate forms, so they are two medications even at the SAME name + dose. (Until then the page
+    // grouped by name + dose and this test pinned "both toggle together".)
     // The times are asserted verbatim below ("8:00 AM"/"8:00 PM" on the roster
     // card), so they stay fixed rather than computed. Whether today's doses are
     // still ahead depends on the wall clock, but NEXT week is entirely ahead of
@@ -579,8 +581,8 @@ test.describe('medication lifecycle', () => {
         .toBeGreaterThanOrEqual(1);
     }
 
-    // The roster groups by time of day with ONE time per row: the one medication appears once under
-    // MORNING (8:00 AM) and once under EVENING (8:00 PM).
+    // The roster shows one row per medication: once under MORNING (8:00 AM), once under EVENING (8:00 PM).
+    // Neither names the other: no "also" line on separately added medications.
     await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
     const activeRegion = page.getByTestId('med-time-row');
     const morningRow = page
@@ -595,31 +597,71 @@ test.describe('medication lifecycle', () => {
     await expect(eveningRow).toHaveCount(1);
     await expect(morningRow).toContainText('8:00 AM');
     await expect(eveningRow).toContainText('8:00 PM');
-    const activeCard = morningRow;
+    await expect(activeRegion.filter({ hasText: name }).getByTestId('med-row-also')).toHaveCount(0);
 
-    // Discontinue from the single card → BOTH series go inactive.
-    await activeCard.getByRole('button', { name: `More actions for ${name}` }).click();
+    // Discontinue the MORNING one: the confirmation names only its time, and only it stops.
+    await morningRow.getByRole('button', { name: `More actions for ${name}` }).click();
     const wholeMedMenu = page.getByRole('menu');
     await expect(wholeMedMenu).toBeVisible();
     await wholeMedMenu.getByRole('menuitem', { name: 'Discontinue', exact: true }).click();
     const discontinueDialog = page.getByRole('dialog', { name: 'Discontinue medication' });
+    await expect(discontinueDialog).toContainText(`Discontinue ${name} ${dosage} at 8:00 AM?`);
+    await expect(discontinueDialog).not.toContainText('applies to all');
+    await expect(discontinueDialog).not.toContainText('8:00 PM');
     await discontinueDialog.getByRole('button', { name: 'Discontinue', exact: true }).click();
     await expect(discontinueDialog).toBeHidden({ timeout: 20_000 });
 
-    const inactiveRegion = page.getByRole('region', { name: 'Inactive / Past medications', exact: true });
-    await expect(inactiveRegion.locator('li').filter({ hasText: name })).toHaveCount(1, {
-      timeout: 20_000,
-    });
-    await expect(activeRegion.filter({ hasText: name })).toHaveCount(0);
+    // The evening medication is still active; the morning row is gone from Active. The stopped one is
+    // ALWAYS listed under Inactive, even beside an active medication of the same name + dose (owner
+    // decision 2026-12-02: nothing is hidden or grouped by name + dose).
+    const inactiveTwin = page
+      .getByRole('region', { name: 'Inactive / Past medications', exact: true })
+      .locator('li')
+      .filter({ hasText: name });
+    await expect(morningRow).toHaveCount(0, { timeout: 20_000 });
+    await expect(eveningRow).toHaveCount(1);
+    await expect(activeRegion.filter({ hasText: name })).toHaveCount(1);
+    await expect(inactiveTwin, 'the stopped twin is listed under Inactive').toHaveCount(1, { timeout: 20_000 });
 
-    // Neither series has any FUTURE occurrence left. Both were created starting
-    // TODAY, so the current week straddles the stop instant (whether today's own
-    // 08:00 dose is still shown depends on the wall clock — `discontinued_at` is
-    // a stop instant, resolved by dose time, not a hide flag). Next week is
-    // unambiguously after it, so this is the deterministic form of "gone".
+    // NEXT week (entirely after the stop instant): the evening doses are still there, the morning ones are not.
     await gotoCalendarSettled(page, circleId);
     await stepWeeks(page, 1);
-    await expect.poll(chipCount, { timeout: 20_000 }).toBe(0);
+    await expect
+      .poll(() => weekChipCount(page, page.getByRole('grid'), new RegExp(`${name}.*\\b8:00\\s*PM\\b`)), {
+        timeout: 20_000,
+        message: 'the separately added evening medication keeps its doses',
+      })
+      .toBeGreaterThanOrEqual(1);
+    await expect
+      .poll(() => weekChipCount(page, page.getByRole('grid'), new RegExp(`${name}.*\\b8:00\\s*AM\\b`)), {
+        timeout: 20_000,
+        message: 'the discontinued morning medication has no future dose',
+      })
+      .toBe(0);
+
+    // REACTIVATE the stopped twin from its Inactive entry: ONE status request, for it alone; the
+    // evening medication is never touched and stays one Active row.
+    await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
+    await expect(inactiveTwin).toHaveCount(1, { timeout: 20_000 });
+    const statusRequests: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && r.url().includes('/medication-status')) {
+        statusRequests.push(`${r.postData() ?? ''}`);
+      }
+    });
+    await inactiveTwin.getByRole('button', { name: `More actions for ${name}` }).click();
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Reactivate', exact: true }).click();
+    const reactivateTwin = page.getByRole('dialog', { name: 'Reactivate medication' });
+    await expect(reactivateTwin).toContainText(`Turn reminders back on for ${name} ${dosage} at 8:00 AM?`);
+    await expect(reactivateTwin).not.toContainText('8:00 PM');
+    await expect(reactivateTwin).not.toContainText('applies to all');
+    await reactivateTwin.getByRole('button', { name: 'Reactivate', exact: true }).click();
+    await expect(reactivateTwin).toBeHidden({ timeout: 20_000 });
+    await expect(morningRow, 'the reactivated twin is an Active row again').toHaveCount(1, { timeout: 20_000 });
+    await expect(eveningRow, 'the evening medication is untouched').toHaveCount(1);
+    await expect(inactiveTwin).toHaveCount(0);
+    expect(statusRequests, 'one status request: the stopped twin has no other linked time, so nothing is asked and only it is sent').toHaveLength(1);
+    expect(JSON.parse(statusRequests[0])).toEqual({ discontinued: false, scope: 'series' });
     // Cleanup: afterEach API sweep (both series roots).
   });
 });
