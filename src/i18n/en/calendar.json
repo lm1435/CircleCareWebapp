@@ -508,10 +508,20 @@
     "titleBoth": "Change both times?",
     "titleAll": "Change all {{total}} times?",
     "message": "{{name}} is also taken at {{times}}.",
+    "changeName": "Name: {{from}} → {{to}}",
+    "changeDose": "Dose: {{from}} → {{to}}",
+    "changeReminders": "Reminders: changed",
+    "noDose": "no dose",
+    "doseStays": "Dose stays: {{list}}",
+    "hasNow": "{{time}} has {{value}} now",
     "both": "Both times",
     "all": "All {{total}} times",
     "only": "Only {{time}}",
-    "someFailed": "Saved, except for {{times}}. Those times did not change."
+    "someFailed": "Saved, except for {{times}}. Those times did not change.",
+    "uncheckedTitle": "Can't check the other times",
+    "uncheckedMessage": "{{name}} may also be taken at other times, and we couldn't load them. Try again, or save only this time.",
+    "uncheckedRetry": "Try again",
+    "uncheckedOnlyThis": "Only this time"
   },
   "linkedAction": {
     "discontinueTitleBoth": "Discontinue both times?",

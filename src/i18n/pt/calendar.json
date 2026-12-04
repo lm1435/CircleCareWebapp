@@ -508,10 +508,20 @@
     "titleBoth": "Mudar os dois horários?",
     "titleAll": "Mudar todos os {{total}} horários?",
     "message": "{{name}} também é tomado neste horário: {{times}}.",
+    "changeName": "Nome: {{from}} → {{to}}",
+    "changeDose": "Dose: {{from}} → {{to}}",
+    "changeReminders": "Lembretes: alterados",
+    "noDose": "sem dose",
+    "doseStays": "A dose continua: {{list}}",
+    "hasNow": "{{time}} tem {{value}} agora",
     "both": "Os dois horários",
     "all": "Todos os {{total}} horários",
     "only": "Só {{time}}",
-    "someFailed": "Salvo, exceto {{times}}. Esses horários não mudaram."
+    "someFailed": "Salvo, exceto {{times}}. Esses horários não mudaram.",
+    "uncheckedTitle": "Não foi possível verificar os outros horários",
+    "uncheckedMessage": "{{name}} pode ser tomado também em outros horários e não conseguimos carregá-los. Tente novamente ou salve apenas este horário.",
+    "uncheckedRetry": "Tentar novamente",
+    "uncheckedOnlyThis": "Apenas este horário"
   },
   "linkedAction": {
     "discontinueTitleBoth": "Suspender os dois horários?",

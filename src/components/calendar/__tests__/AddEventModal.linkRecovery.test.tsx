@@ -31,6 +31,7 @@ const mutateCreate = vi.fn();
 const getEvents = vi.fn();
 const mutateUpdate = vi.fn();
 const updateApi = vi.fn();
+const rosterRefetch = vi.fn();
 let cachedEvents: CalendarEvent[] = [];
 let rosterState: {
   data?: CalendarEvent[];
@@ -62,7 +63,7 @@ vi.mock('@/hooks/useCalendarEvents', () => ({
   // not the cached calendar windows: `rosterState` (when a test sets it) answers
   // for the roster, else the roster holds the same rows as the cache.
   useMedicationRoster: () =>
-    rosterState ?? { data: cachedEvents, events: cachedEvents, fetchStatus: 'idle' },
+    ({ refetch: rosterRefetch, ...(rosterState ?? { data: cachedEvents, events: cachedEvents, fetchStatus: 'idle' }) }),
 }));
 vi.mock('@/hooks/useSeriesRoot', () => ({
   useSeriesRoot: (_c: string, event: unknown) => ({ root: event ?? null }),
@@ -270,7 +271,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
       [OWNER, { title: 'Advil', medication_name: 'Advil' }],
       [AFTERNOON, { title: 'Advil', medication_name: 'Advil' }],
     ]);
-    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 3 });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 3, doseDiffers: false });
     expect(showToast).toHaveBeenCalledWith(expect.any(String), 'success');
   });
 
@@ -280,7 +281,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     await user.click(within(await dialog()).getByRole('button', { name: 'Only 6:00 PM' }));
     await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
     expect(updateApi).not.toHaveBeenCalled();
-    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'one', total: 3 });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'one', total: 3, doseDiffers: false });
   });
 
   it('POSITIVE two times: "Change both times?" / "Both times"', async () => {
@@ -302,6 +303,48 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     expect(screen.getByTestId('add-event-save')).toBeInTheDocument();
   });
 
+  it('POSITIVE (owner 2026-12-04): a linked time with a DIFFERENT dose is asked about; the body shows the change and what the other time has now; only the name travels', async () => {
+    const [a, b] = linked();
+    cachedEvents = [a, { ...b, medication_dosage: '20mg' }];
+    const user = await editName(a);
+    const ask = await dialog();
+    expect(ask).toHaveTextContent('Name: Ibuprofen \u2192 Advil');
+    expect(ask).toHaveTextContent('Ibuprofen is also taken at');
+    expect(ask).not.toHaveTextContent('Dose:');
+    await user.click(within(ask).getByRole('button', { name: 'Both times' }));
+    await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(1));
+    expect(updateApi.mock.calls[0][2]).toEqual({ title: 'Advil', medication_name: 'Advil' });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 2, doseDiffers: true });
+  });
+
+  it('POSITIVE: a dose change lists "old to new" and the other time\'s dose now', async () => {
+    const [a, b] = linked();
+    cachedEvents = [a, { ...b, medication_dosage: '20mg' }];
+    const user = userEvent.setup();
+    render(<AddEventModal circleId={CIRCLE_ID} event={a} onClose={vi.fn()} />);
+    const field = screen.getByRole('textbox', { name: /Dose|Dosage/i });
+    await user.clear(field);
+    await user.type(field, '40mg');
+    await user.click(screen.getByTestId('add-event-save'));
+    const ask = await dialog();
+    expect(ask).toHaveTextContent(/Dose: .* \u2192 40mg \(12:00 PM has 20mg now\)/);
+  });
+
+  it('NEGATIVE: Cancel is quiet text at the far left (not a full button); it saves nothing and keeps the form', async () => {
+    cachedEvents = linked();
+    const user = await editName(linked()[0]);
+    const ask = await dialog();
+    const cancel = within(ask).getByTestId('confirm-dialog-close');
+    expect(cancel).toHaveTextContent('Cancel');
+    expect(cancel.className).toContain('mr-auto');
+    await user.click(cancel);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Change all/ })).toBeNull());
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(updateApi).not.toHaveBeenCalled();
+    expect(screen.getByTestId('add-event-save')).toBeInTheDocument();
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'dismissed', total: 3, doseDiffers: false });
+  });
+
   it('NEGATIVE one time fails: the toast names it, says it did not change, and Retry sends ONLY that one', async () => {
     cachedEvents = linked();
     updateApi.mockImplementation(async (_c: string, id: string) => {
@@ -320,13 +363,11 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     expect(updateApi.mock.calls[0][1]).toBe(AFTERNOON);
   });
 
-  it('NEGATIVE no question: a linked time with a different dose, a separate twin, one time, or a failed roster', async () => {
-    const [a, b] = linked();
+  it('NEGATIVE no question: a separate twin, or one time', async () => {
+    const [a] = linked();
     for (const [pool, state] of [
-      [[a, { ...b, medication_dosage: '20mg' }], null],
       [[a, row(SEPARATE, '12:00:00', { medication_group_id: SEPARATE })], null],
       [[a], null],
-      [linked(), { isError: true, fetchStatus: 'idle' as const }],
     ] as const) {
       vi.clearAllMocks();
       mutateUpdate.mockResolvedValue({});
@@ -343,6 +384,47 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
       expect(updateApi).not.toHaveBeenCalled();
       view.unmount();
     }
+  });
+
+  describe('the roster cannot be read: the app still asks, never a silent "this time alone"', () => {
+    const unchecked = () => screen.findByRole('dialog', { name: "Can't check the other times" });
+    beforeEach(() => {
+      cachedEvents = linked();
+      rosterState = { isError: true, fetchStatus: 'idle' };
+      rosterRefetch.mockResolvedValue({ isError: true, data: undefined });
+      vi.spyOn(Analytics, 'medicationLinkedUnchecked').mockImplementation(() => {});
+    });
+    it('POSITIVE: a rename asks; "Only this time" saves this time alone', async () => {
+      const user = await editName(linked()[2]);
+      expect(mutateUpdate).not.toHaveBeenCalled();
+      await user.click(within(await unchecked()).getByRole('button', { name: 'Only this time' }));
+      await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
+      expect(updateApi).not.toHaveBeenCalled();
+      expect(Analytics.medicationLinkedUnchecked).toHaveBeenCalledWith({ choice: 'one' });
+    });
+    it('POSITIVE: "Try again" reads the roster again and asks the real question once it loads', async () => {
+      const user = await editName(linked()[2]);
+      rosterRefetch.mockResolvedValue({ isError: false, data: linked() });
+      await user.click(within(await unchecked()).getByRole('button', { name: 'Try again' }));
+      await dialog();
+      expect(Analytics.medicationLinkedUnchecked).toHaveBeenCalledWith({ choice: 'retry' });
+      expect(mutateUpdate).not.toHaveBeenCalled();
+    });
+    it('NEGATIVE: closing it saves nothing', async () => {
+      const user = await editName(linked()[2]);
+      await unchecked();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: "Can't check the other times" })).toBeNull());
+      expect(mutateUpdate).not.toHaveBeenCalled();
+      expect(Analytics.medicationLinkedUnchecked).toHaveBeenCalledWith({ choice: 'dismissed' });
+    });
+    it('NEGATIVE: a time-only change does not need the roster, so it saves with no question', async () => {
+      const user = userEvent.setup();
+      render(<AddEventModal circleId={CIRCLE_ID} event={linked()[0]} onClose={vi.fn()} />);
+      await user.click(screen.getByTestId('add-event-save'));
+      await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole('dialog', { name: "Can't check the other times" })).toBeNull();
+    });
   });
 
   it('NEGATIVE a time change alone asks nothing', async () => {

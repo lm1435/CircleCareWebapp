@@ -508,10 +508,20 @@
     "titleBoth": "Modificare entrambi gli orari?",
     "titleAll": "Modificare tutti i {{total}} orari?",
     "message": "{{name}} si prende anche a quest'ora: {{times}}.",
+    "changeName": "Nome: {{from}} → {{to}}",
+    "changeDose": "Dose: {{from}} → {{to}}",
+    "changeReminders": "Promemoria: modificati",
+    "noDose": "nessuna dose",
+    "doseStays": "La dose resta: {{list}}",
+    "hasNow": "{{time}} ha ora {{value}}",
     "both": "Entrambi gli orari",
     "all": "Tutti i {{total}} orari",
     "only": "Solo {{time}}",
-    "someFailed": "Salvato, tranne {{times}}. Questi orari non sono cambiati."
+    "someFailed": "Salvato, tranne {{times}}. Questi orari non sono cambiati.",
+    "uncheckedTitle": "Impossibile controllare gli altri orari",
+    "uncheckedMessage": "{{name}} potrebbe essere assunto anche in altri orari e non siamo riusciti a caricarli. Riprova o salva solo questo orario.",
+    "uncheckedRetry": "Riprova",
+    "uncheckedOnlyThis": "Solo questo orario"
   },
   "linkedAction": {
     "discontinueTitleBoth": "Interrompere entrambi gli orari?",

@@ -229,6 +229,7 @@ export function LinkedMedicationActionDialog({
         confirmLabel={facts.others.length === 1 ? t('linkedEdit.both') : t('linkedEdit.all', { total })}
         cancelLabel={t('linkedEdit.only', { time: clockOf(facts.own) })}
         closeLabel={t('common:cancel')}
+        closeAsText
         destructive={destructive}
         loading={busy}
         loadingLabel={workingLabel}

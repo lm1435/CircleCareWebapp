@@ -508,10 +508,20 @@
     "titleBoth": "Beide Zeiten ändern?",
     "titleAll": "Alle {{total}} Zeiten ändern?",
     "message": "{{name}} wird auch zu dieser Zeit genommen: {{times}}.",
+    "changeName": "Name: {{from}} → {{to}}",
+    "changeDose": "Dosis: {{from}} → {{to}}",
+    "changeReminders": "Erinnerungen: geändert",
+    "noDose": "keine Dosis",
+    "doseStays": "Dosis bleibt: {{list}}",
+    "hasNow": "{{time}} hat jetzt {{value}}",
     "both": "Beide Zeiten",
     "all": "Alle {{total}} Zeiten",
     "only": "Nur {{time}}",
-    "someFailed": "Gespeichert, außer {{times}}. Diese Zeiten wurden nicht geändert."
+    "someFailed": "Gespeichert, außer {{times}}. Diese Zeiten wurden nicht geändert.",
+    "uncheckedTitle": "Die anderen Zeiten lassen sich nicht prüfen",
+    "uncheckedMessage": "{{name}} wird möglicherweise auch zu anderen Zeiten eingenommen, und wir konnten sie nicht laden. Versuche es erneut oder speichere nur diese Zeit.",
+    "uncheckedRetry": "Erneut versuchen",
+    "uncheckedOnlyThis": "Nur diese Zeit"
   },
   "linkedAction": {
     "discontinueTitleBoth": "Beide Zeiten absetzen?",

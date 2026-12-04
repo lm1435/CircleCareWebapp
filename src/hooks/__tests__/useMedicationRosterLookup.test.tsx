@@ -36,7 +36,7 @@ beforeEach(() => {
 describe('useMedicationRosterLookup', () => {
   it('POSITIVE pending first (no rows offered), then the complete roster, from the roster request', async () => {
     const { result } = renderHook(() => useMedicationRosterLookup(CIRCLE), { wrapper: makeWrapper() });
-    expect(result.current).toEqual({ roster: null, pending: true });
+    expect(result.current).toMatchObject({ roster: null, pending: true });
     await waitFor(() => expect(result.current.pending).toBe(false));
     expect(result.current.roster).toEqual([ROW]);
     expect(eventsCalls()).toHaveLength(1);
@@ -50,7 +50,7 @@ describe('useMedicationRosterLookup', () => {
     const page = renderHook(() => useMedicationRoster(CIRCLE), { wrapper });
     await waitFor(() => expect(page.result.current.data).toEqual([ROW]));
     const { result } = renderHook(() => useMedicationRosterLookup(CIRCLE), { wrapper });
-    await waitFor(() => expect(result.current).toEqual({ roster: [ROW], pending: false }));
+    await waitFor(() => expect(result.current).toMatchObject({ roster: [ROW], pending: false }));
     expect(eventsCalls()).toHaveLength(1);
   });
 
@@ -65,7 +65,7 @@ describe('useMedicationRosterLookup', () => {
     const { result } = renderHook(() => useMedicationRosterLookup(CIRCLE, false), {
       wrapper: makeWrapper(),
     });
-    expect(result.current).toEqual({ roster: null, pending: false });
+    expect(result.current).toMatchObject({ roster: null, pending: false });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(eventsCalls()).toHaveLength(0);
   });

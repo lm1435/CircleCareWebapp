@@ -21,6 +21,8 @@ import { useMedicationRoster } from '@/hooks/useCalendarEvents';
 export interface MedicationRosterLookup {
   roster: readonly CalendarEvent[] | null;
   pending: boolean;
+  /** Reads the roster again (the edit form's "Try again"); resolves with the rows, or `null` when still unreadable. */
+  reload: () => Promise<readonly CalendarEvent[] | null>;
 }
 
 export function useMedicationRosterLookup(
@@ -28,9 +30,18 @@ export function useMedicationRosterLookup(
   enabled: boolean = true
 ): MedicationRosterLookup {
   const query = useMedicationRoster(circleId, { enabled });
-  if (!enabled) return { roster: null, pending: false };
+  const refetch = query.refetch;
+  const reload = async (): Promise<readonly CalendarEvent[] | null> => {
+    try {
+      const result = await refetch({ cancelRefetch: false });
+      return result.isError === true ? null : (result.data ?? null);
+    } catch {
+      return null;
+    }
+  };
+  if (!enabled) return { roster: null, pending: false, reload };
   const failed = query.isError === true || query.fetchStatus === 'paused';
-  if (failed) return { roster: null, pending: false };
-  if (query.data === undefined || query.isFetching === true) return { roster: null, pending: true };
-  return { roster: query.data, pending: false };
+  if (failed) return { roster: null, pending: false, reload };
+  if (query.data === undefined || query.isFetching === true) return { roster: null, pending: true, reload };
+  return { roster: query.data, pending: false, reload };
 }

@@ -160,7 +160,7 @@ describe('Discontinue: the question', () => {
     const user = userEvent.setup();
     const choice = vi.spyOn(Analytics, 'medicationLinkedChoice');
     const { onClose } = openDiscontinue(noon);
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByTestId('confirm-dialog-close'));
     expect(onClose).toHaveBeenCalled();
     expect(setStatus).not.toHaveBeenCalled();
     expect(deleteApi).not.toHaveBeenCalled();
@@ -316,7 +316,7 @@ describe('Delete (Meds page card): the question', () => {
     const user = userEvent.setup();
     const choice = vi.spyOn(Analytics, 'medicationLinkedChoice');
     const { onClose } = openDelete(noon);
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByTestId('confirm-dialog-close'));
     expect(onClose).toHaveBeenCalled();
     expect(deleteApi).not.toHaveBeenCalled();
     expect(setStatus).not.toHaveBeenCalled();

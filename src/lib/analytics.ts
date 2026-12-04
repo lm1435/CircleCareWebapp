@@ -1913,8 +1913,19 @@ export const Analytics = {
     action: 'edit' | 'stop' | 'restart' | 'delete';
     choice: 'all' | 'one' | 'dismissed';
     total: number;
+    /** Edit only: another linked time has a different dose (boolean). */
+    doseDiffers?: boolean;
   }) =>
-    capture('medication_linked_choice', { action: opts.action, choice: opts.choice, times_total: opts.total }),
+    capture('medication_linked_choice', {
+      action: opts.action,
+      choice: opts.choice,
+      times_total: opts.total,
+      ...(opts.doseDiffers === undefined ? {} : { dose_differs: opts.doseDiffers }),
+    }),
+
+  /** The other linked times could not be read when a shared change was saved: what the customer chose (enum only). */
+  medicationLinkedUnchecked: (opts: { choice: 'retry' | 'one' | 'dismissed' }) =>
+    capture('medication_linked_unchecked', { choice: opts.choice }),
 
   /** "All times" saved the opened time but some of the others failed (counts only). */
   medicationLinkedEditFailed: (opts: { failed: number; total: number }) =>

@@ -508,10 +508,20 @@
     "titleBoth": "Modifier les deux horaires ?",
     "titleAll": "Modifier les {{total}} horaires ?",
     "message": "{{name}} se prend aussi à : {{times}}.",
+    "changeName": "Nom : {{from}} → {{to}}",
+    "changeDose": "Dose : {{from}} → {{to}}",
+    "changeReminders": "Rappels : modifiés",
+    "noDose": "sans dose",
+    "doseStays": "La dose reste : {{list}}",
+    "hasNow": "{{time}} a actuellement {{value}}",
     "both": "Les deux horaires",
     "all": "Les {{total}} horaires",
     "only": "Seulement {{time}}",
-    "someFailed": "Enregistré, sauf {{times}}. Ces horaires n’ont pas changé."
+    "someFailed": "Enregistré, sauf {{times}}. Ces horaires n’ont pas changé.",
+    "uncheckedTitle": "Impossible de vérifier les autres heures",
+    "uncheckedMessage": "{{name}} est peut-être aussi pris à d’autres heures, et nous n’avons pas pu les charger. Réessayez, ou enregistrez seulement cette heure.",
+    "uncheckedRetry": "Réessayer",
+    "uncheckedOnlyThis": "Seulement cette heure"
   },
   "linkedAction": {
     "discontinueTitleBoth": "Arrêter les deux horaires ?",

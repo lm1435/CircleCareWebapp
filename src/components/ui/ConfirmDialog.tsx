@@ -21,6 +21,12 @@ export interface ConfirmDialogProps {
   /** Accessible label for the close (×) button. Falls back to cancelLabel. */
   closeLabel?: string;
   /**
+   * Also show `closeLabel` as quiet text at the far left of the action row (never a full button), for
+   * questions whose two buttons are BOTH answers (the linked-medication question). It closes WITHOUT
+   * choosing (`onDismiss`), saving nothing. Needs `onDismiss`.
+   */
+  closeAsText?: boolean;
+  /**
    * The action. May return a PROMISE — when it does, the shell's double-submit
    * guard is held for as long as that promise is pending, which is strictly
    * better than the same-tick-only protection a synchronous handler gets. Every
@@ -100,6 +106,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   closeLabel,
+  closeAsText,
   onConfirm,
   onCancel,
   onDismiss,
@@ -168,7 +175,7 @@ export function ConfirmDialog({
   // isn't mis-centered. Neither is width-capped any more (spec §4.5).
   const messageClassName =
     typeof message === 'string' && mark
-      ? 'break-words text-center text-base text-ink-2'
+      ? 'whitespace-pre-line break-words text-center text-base text-ink-2'
       : 'break-words text-base text-ink-2';
 
   return (
@@ -181,6 +188,18 @@ export function ConfirmDialog({
       dismissible={!loading}
       footer={
         <>
+          {closeAsText && closeLabel && onDismiss ? (
+            <Button
+              variant="ghost"
+              tone="neutral"
+              onClick={onDismiss}
+              disabled={loading}
+              data-testid="confirm-dialog-close"
+              className="mr-auto"
+            >
+              {closeLabel}
+            </Button>
+          ) : null}
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>

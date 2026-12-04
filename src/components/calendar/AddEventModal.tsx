@@ -35,7 +35,7 @@ import {
 } from '@/utils/medicationDetailsForm';
 import { siblingDosePayload } from '@/utils/firstRunMedication';
 import { pickRecoveredPrimaryId, primaryRecoveryWindow } from '@/utils/recoverPrimaryDoseId';
-import { applyToLinkedTimes, linkedEditQuestion, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
+import { applyToLinkedTimes, linkedEditBody, linkedEditCouldShare, linkedEditQuestion, type LinkedEditQuestion, type LinkedEditT } from '@/utils/linkedMedicationEdit';
 import { formatDoseClock } from '@/utils/medicationLinkCopy';
 import { useMedicationRosterLookup } from '@/hooks/useMedicationRosterLookup';
 import { clearOnEdit, editPatch } from '@/utils/editPatch';
@@ -784,11 +784,20 @@ function AddEventForm({
   // dose or reminder change could also apply to other linked times with the same dose, `saveOrAsk` asks
   // (utils/linkedMedicationEdit). Read off the COMPLETE roster, never the cached calendar windows.
   const linkedRosterWanted = isEditing && event.event_type === 'medication' && !event.as_needed;
-  const { roster: medicationRoster, pending: medicationRosterPending } = useMedicationRosterLookup(
+  const {
+    roster: medicationRoster,
+    pending: medicationRosterPending,
+    reload: reloadMedicationRoster,
+  } = useMedicationRosterLookup(
     circleId,
     linkedRosterWanted
   );
   const [linkedAsk, setLinkedAsk] = useState<{ data: CreateEventRequest; question: LinkedEditQuestion } | null>(null);
+  /** The roster could not be read and this save could reach other times: Try again / Only this time. */
+  const [linkedUnchecked, setLinkedUnchecked] = useState<{
+    data: CreateEventRequest;
+    withExtraDoses: boolean;
+  } | null>(null);
   /**
    * THE ROW THIS FORM EDITS IS THE SERIES ROOT, so its SCHEDULE hydrates from
    * the root — never from the tapped occurrence. The Calendar opens this form
@@ -2334,9 +2343,19 @@ function AddEventForm({
 
   /** EDIT: asks first when the change could also apply to other linked times; otherwise saves as before. */
   async function saveOrAsk(data: CreateEventRequest, withExtraDoses = false): Promise<void> {
+    let roster = medicationRoster;
+    // The roster could not be read (failed or paused): read it again; still unreadable and this save could reach
+    // other linked times = ask (Try again / Only this time), never a silent "this time alone".
+    if (isEditing && event && linkedRosterWanted && roster === null) {
+      roster = await reloadMedicationRoster();
+      if (roster === null && linkedEditCouldShare(event, data)) {
+        setLinkedUnchecked({ data, withExtraDoses });
+        return;
+      }
+    }
     const question =
       isEditing && event
-        ? linkedEditQuestion(medicationRoster, event, data, getDateInTimezone(timezone ?? 'America/New_York'))
+        ? linkedEditQuestion(roster, event, data, getDateInTimezone(timezone ?? 'America/New_York'))
         : null;
     if (question) {
       setLinkedAsk({ data, question });
@@ -5164,6 +5183,38 @@ function AddEventForm({
       />
     )}
 
+    {/* The other linked times could not be read: Try again, or save only this time. Closing goes back to the form. */}
+    {linkedUnchecked && (
+      <ConfirmDialog
+        offlineKind="save"
+        title={t('linkedEdit.uncheckedTitle')}
+        message={t('linkedEdit.uncheckedMessage', {
+          name: (event?.medication_name || event?.title || '').trim(),
+        })}
+        confirmLabel={t('linkedEdit.uncheckedRetry')}
+        cancelLabel={t('linkedEdit.uncheckedOnlyThis')}
+        closeLabel={t('common:cancel')}
+        closeAsText
+        loading={isPending}
+        onConfirm={() => {
+          const { data, withExtraDoses } = linkedUnchecked;
+          setLinkedUnchecked(null);
+          Analytics.medicationLinkedUnchecked({ choice: 'retry' });
+          return saveOrAsk(data, withExtraDoses);
+        }}
+        onCancel={() => {
+          const { data, withExtraDoses } = linkedUnchecked;
+          setLinkedUnchecked(null);
+          Analytics.medicationLinkedUnchecked({ choice: 'one' });
+          void persist(data, withExtraDoses);
+        }}
+        onDismiss={() => {
+          Analytics.medicationLinkedUnchecked({ choice: 'dismissed' });
+          setLinkedUnchecked(null);
+        }}
+      />
+    )}
+
     {/* "Ibuprofen is also taken at 12:00 PM": both / only this one. Closing it goes back to the form, unsaved. */}
     {linkedAsk && (
       <ConfirmDialog
@@ -5173,12 +5224,11 @@ function AddEventForm({
             ? t('linkedEdit.titleBoth')
             : t('linkedEdit.titleAll', { total: linkedAsk.question.others.length + 1 })
         }
-        message={t('linkedEdit.message', {
-          name: linkedAsk.question.name,
-          times: linkedAsk.question.others
-            .map((x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name))
-            .join(', '),
-        })}
+        message={linkedEditBody(
+          linkedAsk.question,
+          t as unknown as LinkedEditT,
+          (x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)
+        )}
         confirmLabel={
           linkedAsk.question.others.length === 1
             ? t('linkedEdit.both')
@@ -5190,17 +5240,28 @@ function AddEventForm({
             : linkedAsk.question.name,
         })}
         closeLabel={t('common:cancel')}
+        closeAsText
         loading={isPending}
         onConfirm={() => {
           const { data, question } = linkedAsk;
           setLinkedAsk(null);
-          Analytics.medicationLinkedChoice({ action: 'edit', choice: 'all', total: question.others.length + 1 });
+          Analytics.medicationLinkedChoice({
+            action: 'edit',
+            choice: 'all',
+            total: question.others.length + 1,
+            doseDiffers: question.doseDiffers,
+          });
           return persist(data, false, question);
         }}
         onCancel={() => {
           const { data, question } = linkedAsk;
           setLinkedAsk(null);
-          Analytics.medicationLinkedChoice({ action: 'edit', choice: 'one', total: question.others.length + 1 });
+          Analytics.medicationLinkedChoice({
+            action: 'edit',
+            choice: 'one',
+            total: question.others.length + 1,
+            doseDiffers: question.doseDiffers,
+          });
           void persist(data);
         }}
         onDismiss={() => {
@@ -5208,6 +5269,7 @@ function AddEventForm({
             action: 'edit',
             choice: 'dismissed',
             total: linkedAsk.question.others.length + 1,
+            doseDiffers: linkedAsk.question.doseDiffers,
           });
           setLinkedAsk(null);
         }}

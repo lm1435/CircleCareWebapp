@@ -223,7 +223,9 @@ export interface SameDoseLinkedTime {
 export function getSameDoseLinkedTimes(
   roster: readonly CalendarEvent[] | null | undefined,
   med: CalendarEvent,
-  recipientToday: string
+  recipientToday: string,
+  /** Owner 2026-12-04, the EDIT question: every linked time in the same state counts, whatever its dose. */
+  options: { anyDose?: boolean } = {}
 ): SameDoseLinkedTime[] | null {
   if (!roster) return null;
   const seriesContent = indexSeriesContent(roster);
@@ -240,7 +242,7 @@ export function getSameDoseLinkedTimes(
     if (rootId !== ownRootId) {
       if (own.as_needed || series.as_needed || series.event_type !== 'medication') continue;
       if (getMedicationGroupId(series, seriesContent) !== groupId) continue;
-      if (!sameDosage(series.medication_dosage, own.medication_dosage)) continue;
+      if (!options.anyDose && !sameDosage(series.medication_dosage, own.medication_dosage)) continue;
       if (stateOf(series) !== stateOf(own)) continue;
     }
     entries.push({

@@ -150,6 +150,16 @@ describe('analytics wrapper — active path (key set)', () => {
     expect(capture).toHaveBeenLastCalledWith('circle_list_unread_shown', { circles_with_unread: 10 });
   });
 
+  it('medication_linked_choice: dose_differs only on edits that pass it (boolean, no names or doses)', async () => {
+    const { Analytics } = await loadWithKey('phc_test_key');
+    Analytics.medicationLinkedChoice({ action: 'edit', choice: 'all', total: 2, doseDiffers: true });
+    expect(capture).toHaveBeenLastCalledWith('medication_linked_choice', {
+      action: 'edit', choice: 'all', times_total: 2, dose_differs: true,
+    });
+    Analytics.medicationLinkedChoice({ action: 'stop', choice: 'one', total: 3 });
+    expect(capture).toHaveBeenLastCalledWith('medication_linked_choice', { action: 'stop', choice: 'one', times_total: 3 });
+  });
+
   it('circle_created carries only the is_self_care boolean (no PHI)', async () => {
     const { Analytics } = await loadWithKey('phc_test_key');
     Analytics.circleCreated(true);

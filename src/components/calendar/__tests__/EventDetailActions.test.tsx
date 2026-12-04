@@ -285,7 +285,7 @@ describe('EventDetailActions', () => {
     it('NEGATIVE closing the question reactivates nothing', async () => {
       const user = userEvent.setup();
       await open(user);
-      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByTestId('confirm-dialog-close'));
       expect(statusMutateAsync).not.toHaveBeenCalled();
       expect(medicationReactivated).not.toHaveBeenCalled();
       expect(medicationLinkedChoice).toHaveBeenCalledWith({ action: 'restart', choice: 'dismissed', total: 2 });
