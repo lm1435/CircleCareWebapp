@@ -44,6 +44,16 @@ describe('ConfirmDialog', () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it('closeAsText: focus starts inside the dialog, so Escape still closes without choosing', () => {
+    const onDismiss = vi.fn();
+    const { onConfirm, onCancel } = setup({ closeLabel: 'Cancel', closeAsText: true, onDismiss });
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it('NEGATIVE: without closeAsText the corner x stays', () => {
     setup();
     expect(screen.getByRole("button", { name: "Close dialog" })).toBeInTheDocument();

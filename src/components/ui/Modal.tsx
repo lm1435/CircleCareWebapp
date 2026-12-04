@@ -244,9 +244,10 @@ export function Modal({
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (initialFocusRef?.current) {
       initialFocusRef.current.focus();
-    } else if (dismissible) {
-      closeButtonRef.current?.focus();
+    } else if (dismissible && closeButtonRef.current) {
+      closeButtonRef.current.focus();
     } else {
+      // Not dismissible, or `hideClose` (no × rendered): focus the panel so Escape and the Tab trap still work.
       dialogRef.current?.focus();
     }
 
