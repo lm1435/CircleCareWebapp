@@ -183,6 +183,7 @@ export function ConfirmDialog({
       title={title}
       onClose={onDismiss ?? onCancel}
       closeLabel={closeLabel ?? cancelLabel}
+      hideClose={!!(closeAsText && closeLabel && onDismiss)}
       size="sm"
       closeOnBackdropClick={!isDestructive}
       dismissible={!loading}

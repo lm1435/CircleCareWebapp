@@ -32,6 +32,24 @@ describe('ConfirmDialog', () => {
     expect(screen.getByText('This cannot be undone.')).toBeInTheDocument();
   });
 
+  it('closeAsText: one quiet Cancel at the left, no corner x with the same name; it closes without choosing', () => {
+    const onDismiss = vi.fn();
+    const { onConfirm, onCancel } = setup({ cancelLabel: "Only 9:00 PM", confirmLabel: "Both times", closeLabel: "Cancel", closeAsText: true, onDismiss });
+    const cancels = screen.getAllByRole("button", { name: "Cancel" });
+    expect(cancels).toHaveLength(1);
+    expect(cancels[0]).toHaveAttribute("data-testid", "confirm-dialog-close");
+    fireEvent.click(cancels[0]);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('NEGATIVE: without closeAsText the corner x stays', () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Close dialog" })).toBeInTheDocument();
+    expect(screen.queryByTestId("confirm-dialog-close")).toBeNull();
+  });
+
   it('fires onConfirm when the confirm button is pressed', () => {
     const { onConfirm, onCancel } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
