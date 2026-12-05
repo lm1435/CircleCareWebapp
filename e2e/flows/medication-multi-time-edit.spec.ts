@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { clickWeekChip } from '../helpers';
+import { clickWeekChip, openEditMedicationRows } from '../helpers';
 import { test, expect } from '../fixtures';
 import { apiSession, dbQuery, sqlStr, type ApiSession } from '../unhappy';
 import { sqlExec } from '../db';
@@ -126,7 +126,8 @@ async function openEditForTime(page: Page, circleId: string, name: string, timeL
 }
 
 async function changeTimeAndSave(page: Page, dialog: Locator, circleId: string, rootId: string, from: string, to: string, otherRootId: string): Promise<void> {
-  // An edit's "Other…" (build 11) holds the stored time in its hidden #scheduled_time.
+  // 1.4.6: What time? is a folded row; its Change time picker holds the stored time in #scheduled_time.
+  await openEditMedicationRows(dialog);
   await expect(dialog.locator('#scheduled_time')).toHaveValue(from, { timeout: 15_000 });
   await dialog.locator('#scheduled_time').fill(to);
   if (FALSIFY.has('multi-edit-wrong-series')) {

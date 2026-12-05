@@ -1915,12 +1915,15 @@ export const Analytics = {
     total: number;
     /** Edit only: another linked time has a different dose (boolean). */
     doseDiffers?: boolean;
+    /** Edit only (1.4.6): times moved, added or discontinued in the same save (a count). */
+    timeChanges?: number;
   }) =>
     capture('medication_linked_choice', {
       action: opts.action,
       choice: opts.choice,
       times_total: opts.total,
       ...(opts.doseDiffers === undefined ? {} : { dose_differs: opts.doseDiffers }),
+      ...(opts.timeChanges === undefined ? {} : { time_changes: opts.timeChanges }),
     }),
 
   /** The other linked times could not be read when a shared change was saved: what the customer chose (enum only). */
@@ -1930,6 +1933,29 @@ export const Analytics = {
   /** "All times" saved the opened time but some of the others failed (counts only). */
   medicationLinkedEditFailed: (opts: { failed: number; total: number }) =>
     capture('medication_linked_edit_failed', { times_failed: opts.failed, times_total: opts.total }),
+
+  // --- Edit medication V2 (1.4.6): times added / discontinued from the edit form, folded rows ---
+  // Mobile sends the same names and properties. Counts and enums only: never a time, a name or a dose.
+
+  /** A time was added to a medication from its edit form, after the write went through (`reactivated`: a stopped one). */
+  medicationTimeAdded: (opts: { source: 'edit'; timesAfter: number; reactivated: boolean }) =>
+    capture('medication_time_added', {
+      source: opts.source,
+      times_after: opts.timesAfter,
+      reactivated: opts.reactivated,
+    }),
+
+  /** One of a medication's times was discontinued from the edit form's list, after the write went through. */
+  medicationTimeDiscontinued: (opts: { source: 'edit'; timesAfter: number }) =>
+    capture('medication_time_discontinued', { source: opts.source, times_after: opts.timesAfter }),
+
+  /** Some discontinues or added times of an edit did not save (the customer was told which, with Retry). */
+  medicationTimeSaveFailed: (opts: { failed: number; total: number }) =>
+    capture('medication_time_save_failed', { times_failed: opts.failed, times_total: opts.total }),
+
+  /** A folded section of the edit form was opened. Which one only, never its values. */
+  medicationEditSectionExpanded: (opts: { section: 'when' | 'times' }) =>
+    capture('medication_edit_section_expanded', { section: pickEnum(opts.section, ['when', 'times'], 'when') }),
 
   // --- Medication creation funnel (first-run wizard) ---
   //

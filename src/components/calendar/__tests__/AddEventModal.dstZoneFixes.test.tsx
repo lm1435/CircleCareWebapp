@@ -301,9 +301,9 @@ describe('BC-8 single-time answers are the circle clock', () => {
         onClose={vi.fn()}
       />
     );
-    const group = within(document.getElementById('time-chips') as HTMLElement);
-    const morning = group.getByRole('radio', { name: /Morning$/ });
-    expect(morning).toBeChecked();
+    // 1.4.6: the edit names its one time ("Editing 8:00 AM") on the circle clock, for every viewer.
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('8:00 AM');
+    expect(document.getElementById('scheduled_time')).toHaveValue('08:00');
   });
 });
 

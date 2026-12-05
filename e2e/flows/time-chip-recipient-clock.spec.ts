@@ -4,7 +4,7 @@ import { sqlExec } from '../db';
 import { dbQuery, sqlStr } from '../unhappy';
 import { cookieLogin, createCircle, createScopedAccount, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 import { dateInTz, uniqueSuffix } from '../notesFirstClassShared';
-import { refuseZoneSync } from '../helpers';
+import { refuseZoneSync, openEditMedicationRows } from '../helpers';
 
 // 1.4.0 TIME FIXES, against the real backend and database (mobile/docs/plans/repeated-hour-1-4-1/).
 //
@@ -283,9 +283,10 @@ test.describe("the browser's repeated (fall-back) hour", () => {
     const dialog = page.getByRole('dialog', { name: 'Edit medication' });
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     await expect(dialog.locator('#scheduled_date')).toHaveValue(pastViewer.date, { timeout: 20_000 });
-    await expect(
-      dialog.getByRole('radiogroup', { name: 'Common dose times' }).getByRole('radio', { name: /Morning$/ })
-    ).toBeChecked();
+    // 1.4.6: the edit names its one time on the recipient's clock ("Editing 8:00 AM"), its picker holds it.
+    await expect(dialog.getByTestId('edit-times-row')).toContainText(/Editing 8:00\s?AM/);
+    await openEditMedicationRows(dialog);
+    await expect(dialog.locator('#scheduled_time')).toHaveValue('08:00');
 
     const patch = page.waitForResponse(
       (r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname.startsWith(`/api/circles/${a.circleId}/events/`),

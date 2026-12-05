@@ -9,6 +9,7 @@ import i18n from '@/i18n';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
 import { AddEventModal } from '../AddEventModal';
+import { openEditMedicationRows } from '@/test/editMedicationRows';
 
 const RECIPIENT_TZ = 'America/New_York';
 const CIRCLE_ID = 'circle-1';
@@ -362,6 +363,7 @@ describe('editing: LOCKED after create', () => {
         onClose={onClose}
       />
     );
+    openEditMedicationRows();
     expect(screen.queryByRole('radio', { name: 'When needed' })).toBeNull();
     expect(screen.queryByLabelText('Repeat', { selector: 'select' })).toBeNull();
     expect(screen.getByRole('radio', { name: 'Every day' })).toHaveAttribute('aria-checked', 'true');

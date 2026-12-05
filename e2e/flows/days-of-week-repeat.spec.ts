@@ -8,6 +8,7 @@ import {
   openCalendarNew,
   pinRecipientZoneToBrowser,
   refuseZoneSync,
+  openEditMedicationRows,
 } from '../helpers';
 import { apiSession, countRequests, errorCodeOf } from '../unhappy';
 import { sqlExec, sqlStr } from '../db';
@@ -505,6 +506,8 @@ test('started series: anchor chip locked (+axe); switching back to Weekly stores
   await page.getByRole('menu').getByRole('menuitem', { name: 'Edit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit medication' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('edit-when-row')).toBeVisible({ timeout: 20_000 });
+  await openEditMedicationRows(dialog); // 1.4.6: When? is a folded row on an edit
   // The edit is the add form's simple layout: "How often?" opens Custom… on Some days (the task / shift
   // pattern, owner 2026-11-08), the day chips under it; there is no Repeat select any more.
   await expect(

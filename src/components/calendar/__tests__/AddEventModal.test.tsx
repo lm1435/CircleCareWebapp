@@ -4,6 +4,7 @@ import { neverSettles, submitFormTwice } from '@/test/doubleSubmit';
 import '@/i18n';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import { AddEventModal } from '../AddEventModal';
+import { changeEditTime } from '@/test/editMedicationRows';
 
 /** An edit uses the simple layout (owner 1.4.0): its date, repeat and reminders sit under More details. */
 function openMoreDetails(): void {
@@ -844,11 +845,8 @@ describe('AddEventModal', () => {
         />
       );
 
-      // The simple form's "Other…" time picker (build 11), over its hidden input, on the recipient's clock.
-      await user.click(screen.getByTestId('time-chip-other'));
-      fireEvent.change(screen.getByLabelText('Other time', { selector: 'input' }), {
-        target: { value: '12:00' },
-      }); // the recipient's (New York) clock — already past.
+      // The edit's Change time picker (1.4.6), over its hidden input, on the recipient's clock.
+      changeEditTime('12:00'); // the recipient's (New York) clock — already past.
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
       // No roll on the edit path: the row stays on today, only the reminder is

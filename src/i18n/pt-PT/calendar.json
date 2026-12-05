@@ -152,5 +152,13 @@
   "weekSlot": {
     "shift_one": "Turnos: {{count}}",
     "shift_other": "{{count}} turnos"
+  },
+  "editMedication": {
+    "subtitle": "As alterações aqui são para as {{time}}. Se mudar o nome, a dose, os lembretes ou os detalhes, ao guardar escolhe se os outros horários também mudam.",
+    "forTimeOnly": "Apenas para as {{time}}",
+    "discontinuesOnSave": "Suspenso ao guardar",
+    "discontinuesOnSaveTime": "{{time}} é suspenso ao guardar",
+    "addPickHint": "Escolha um. Nada é adicionado até tocar.",
+    "nothingUntilSave": "Nada muda até tocar em Guardar alterações."
   }
 }

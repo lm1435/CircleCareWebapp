@@ -7,6 +7,7 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
 import { resetLargeTextReports } from '@/lib/largeText';
 import { AddEventModal } from '../AddEventModal';
+import { CHIP_CLOCK, changeEditTime, openEditMedicationRows } from '@/test/editMedicationRows';
 
 // THE MEDICATION FORM ON THE TASK / SHIFT PATTERN (owner 2026-11-08, "cohesiveness"): the start date moved up
 // into "When?" ("Starts"), How often? became the shared grid (Every day / Every week / Custom… / When needed)
@@ -152,9 +153,12 @@ async function dose(user: User, text: string) {
   await user.type(screen.getByLabelText('Dosage'), text);
 }
 async function chip(user: User, c: Chip) {
+  // 1.4.6: an edit has no chips; its Change time picker sets the same recipient clock the chip saved.
+  if (!document.getElementById('time-chips')) return changeEditTime(CHIP_CLOCK[c]);
   await user.click(chipRadio(c));
 }
 async function otherTime(user: User, time: string) {
+  if (!document.getElementById('time-chips')) return changeEditTime(time);
   // "Other…" is the time picker itself (a PickerTile over the hidden `#scheduled_time`).
   await user.click(screen.getByTestId('time-chip-other'));
   fireEvent.change(screen.getByLabelText('Other time', { selector: 'input' }), { target: { value: time } });
@@ -380,6 +384,7 @@ async function runCreate(c: CreateCase, layout: Layout): Promise<unknown> {
 async function runEdit(c: EditCase, layout: Layout): Promise<unknown> {
   const user = userEvent.setup();
   const view = render(<AddEventModal circleId={CIRCLE_ID} event={c.event} onClose={vi.fn()} />);
+  openEditMedicationRows();
   if (c.act) await c.act(layout === 'old' ? oldDriver(user) : newDriver(user), user);
   mutateUpdate.mockClear();
   await user.click(screen.getByTestId('add-event-save'));

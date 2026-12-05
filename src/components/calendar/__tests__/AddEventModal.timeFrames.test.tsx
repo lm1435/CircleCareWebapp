@@ -331,8 +331,8 @@ describe("the viewer's repeated hour: an untouched edit saves the stored pair ba
   it('the edit lights the stored 9:00 PM (Bedtime), not 8:00 PM; the caption gives 1:00 AM Denver', () => {
     useCircleResult.timezone = 'Pacific/Pago_Pago';
     render(<AddEventModal circleId={CIRCLE_ID} event={stored('medication')} onClose={vi.fn()} />);
-    expect(chip(/Bedtime/)).toBeChecked();
-    expect(screen.queryByTestId('time-chip-custom')).toBeNull();
+    // 1.4.6: "Editing 9:00 PM" (no chips on an edit).
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('9:00 PM');
     expect(screen.getByTestId('time-zone-caption')).toHaveTextContent(
       /^Pago Pago time · 1:00 AM your time \(Denver\)$/
     );

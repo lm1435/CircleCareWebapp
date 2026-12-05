@@ -5,6 +5,7 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
 import { resetLargeTextReports } from '@/lib/largeText';
 import { AddEventModal } from '../AddEventModal';
+import { changeEditTime, openEditMedicationRows } from '@/test/editMedicationRows';
 
 // BUILD 11 FORM REDESIGN (owner 2026-11-10, docs: scratchpad form-spec-b11.md; mobile parity): the medication,
 // appointment and task forms share ONE order, on new AND edit (edit = new, pre-filled):
@@ -174,7 +175,9 @@ function renderNew(kind: Kind) {
   return render(<AddEventModal circleId={CIRCLE_ID} initialType={kind} onClose={vi.fn()} />);
 }
 function renderEdit(kind: Kind) {
-  return render(<AddEventModal circleId={CIRCLE_ID} event={EDITS[kind]} onClose={vi.fn()} />);
+  const view = render(<AddEventModal circleId={CIRCLE_ID} event={EDITS[kind]} onClose={vi.fn()} />);
+  openEditMedicationRows(); // 1.4.6: a medication edit's When? / What time? are folded rows
+  return view;
 }
 const form = (kind: Kind) => screen.getByTestId(`simple-${kind}-form`);
 
@@ -182,11 +185,13 @@ const form = (kind: Kind) => screen.getByTestId(`simple-${kind}-form`);
 function order(kind: Kind): string[] {
   const root = form(kind);
   const marks = root.querySelectorAll<HTMLElement>(
-    'h3, [data-testid="reminders-summary-row"], #more-details, button[aria-controls="more-details-panel"], [data-testid="when-date-tiles"], #how-often'
+    'h3, [data-testid="edit-when-row"], [data-testid="edit-times-row"], [data-testid="reminders-summary-row"], #more-details, button[aria-controls="more-details-panel"], [data-testid="when-date-tiles"], #how-often'
   );
   const out: string[] = [];
   for (const el of Array.from(marks)) {
     if (el.tagName === 'H3') out.push(el.textContent?.replace(/\s*\*$/, '').trim() ?? '');
+    else if (el.dataset.testid === 'edit-when-row') out.push('When?');
+    else if (el.dataset.testid === 'edit-times-row') out.push('What time?');
     else if (el.dataset.testid === 'reminders-summary-row') out.push('Reminders');
     else if (el.dataset.testid === 'when-date-tiles') out.push('[Starts | Repeats until]');
     else if (el.id === 'how-often') out.push('[How often]');
@@ -270,11 +275,10 @@ describe('an edit seeds every tile', () => {
     expect(screen.getByTestId('repeats-until-tile')).toHaveTextContent('Wed, Mar 31');
     expect(screen.getByLabelText('Starts')).toHaveValue('2027-02-15');
     expect(screen.getByLabelText('Repeats until')).toHaveValue('2027-03-31');
-    // An edit holds one dose: the presets are radios, none lit; 2:30 PM is a custom chip (its picker holds it).
-    const group = within(document.getElementById('time-chips') as HTMLElement);
-    expect(group.getAllByRole('radio').every((r) => r.getAttribute('aria-checked') === 'false')).toBe(true);
-    expect(screen.getByTestId('time-chip-custom')).toHaveAccessibleName(/^2:30 PM\s*Other$/);
-    expect(screen.getByLabelText('Change 2:30 PM dose time')).toHaveValue('14:30');
+    // An edit holds one time (1.4.6): "Editing 2:30 PM", its Change time picker on the stored clock; no chips.
+    expect(document.getElementById('time-chips')).toBeNull();
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('2:30 PM');
+    expect(document.getElementById('scheduled_time')).toHaveValue('14:30');
     expect(screen.getByLabelText('Dosage')).toHaveValue('10 mg');
     expect(screen.getByRole('radio', { name: 'Every day' })).toBeChecked();
   });
@@ -442,8 +446,8 @@ describe('custom dose chips (Fix13): the chip changes that dose in place; its ×
   it('edit: the stored custom time changes in place (one dose) and saves', async () => {
     const user = userEvent.setup();
     renderEdit('medication');
-    fireEvent.change(screen.getByLabelText('Change 2:30 PM dose time'), { target: { value: '16:45' } });
-    expect(screen.getByTestId('time-chip-custom')).toHaveAccessibleName(/^4:45 PM\s*Other$/);
+    changeEditTime('16:45');
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('4:45 PM');
     mutateUpdate.mockClear();
     await user.click(screen.getByTestId('add-event-save'));
     await vi.waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));

@@ -6,14 +6,15 @@ import {
   sameDosage,
   type SameDoseLinkedTime,
 } from '@/utils/medicationGrouping';
-import { noBreakTime } from '@/utils/medicationLinkCopy';
 
 /**
  * THE EDIT QUESTION (owner decision 2026-12-03, docs/medication-rules.md): the app asks, the customer decides.
  * Same file and rules on mobile (`mobile/src/utils/linkedMedicationEdit.ts`).
  *
- * Only name, dose and reminder changes can go to the other linked times, and only the ones this save CHANGED.
- * Time, dates, repeat, notes, pill count and everything else stay on the opened time.
+ * Name, dose and reminder changes can go to the other linked times, and only the ones this save CHANGED.
+ * 1.4.6 (owner 12-05, Edit medication V2): "All N times" also copies the bottle details (see
+ * `sharedDetailChanges`). The REPEAT and END DATE are saved on the opened time only (never one PATCH per time),
+ * and the question says so. The time, the START DATE, the pill count and everything else stay there too.
  */
 export const LINKED_REMINDER_FIELDS = [
   'notifications_enabled',
@@ -24,19 +25,49 @@ export const LINKED_REMINDER_FIELDS = [
   'reminder_15m',
 ] as const;
 
+/**
+ * 1.4.6 (owner 12-05, Edit medication V2): "All N times" also copies the bottle details (photo, pharmacy,
+ * prescriber, Rx number, instructions), ONLY the ones this save changed. See `sharedDetailChanges`.
+ */
+export const LINKED_DETAIL_FIELDS = [
+  'description',
+  'prescriber_name',
+  'pharmacy_name',
+  'pharmacy_phone',
+  'rx_number',
+] as const;
+
 export type LinkedEditPatch = Pick<
   Partial<CreateEventRequest>,
-  'title' | 'medication_name' | 'medication_dosage' | (typeof LINKED_REMINDER_FIELDS)[number]
+  | 'title'
+  | 'medication_name'
+  | 'medication_dosage'
+  | (typeof LINKED_REMINDER_FIELDS)[number]
+  | (typeof LINKED_DETAIL_FIELDS)[number]
 >;
+
+/** The detail changes the question lists, one row each, in this order (13-change-sheet mockups). */
+export const LINKED_DETAIL_ORDER = [
+  'prescriber',
+  'pharmacy',
+  'pharmacyPhone',
+  'rxNumber',
+  'instructions',
+  'photo',
+] as const;
+export type LinkedDetailField = (typeof LINKED_DETAIL_ORDER)[number];
 
 /** One thing this save changed, as the question shows it ("Dose: 10 mg → 20 mg"). */
 export interface LinkedEditChange {
-  field: 'name' | 'dose' | 'reminders';
-  /** Name and dose only: the opened time's stored value and the new one ('' = blank dose). */
-  from?: string;
-  to?: string;
-  /** Name and dose only: the OTHER times whose current value is not the opened time's old value. */
-  differing: { time: string | null; name: string; value: string }[];
+  field: 'name' | 'dose' | 'reminders' | LinkedDetailField;
+}
+
+/** One linked time as stored before this save (the roster row): where the question's old values come from. */
+export interface LinkedTimeBefore {
+  rootId: string;
+  time: string | null;
+  name: string;
+  row: CalendarEvent;
 }
 
 export interface LinkedEditQuestion {
@@ -48,12 +79,103 @@ export interface LinkedEditQuestion {
   others: SameDoseLinkedTime[];
   /** What "all times" sends to each of the others: only the fields this save changed. Never empty. */
   patch: LinkedEditPatch;
-  /** The same changes, for the body of the question. Never empty. */
+  /** The same changes, as the question's "What changes" rows. Never empty. */
   changes: LinkedEditChange[];
   /** Whether any other time has a different dose than the opened time had (analytics: a boolean only). */
   doseDiffers: boolean;
-  /** Every linked time's CURRENT dose: the opened time first, then the others in clock order ('' = blank). */
-  dosesNow: { time: string | null; name: string; value: string }[];
+  /** The opened time first, then the others in clock order. */
+  before: LinkedTimeBefore[];
+  /** 1.4.6: a new photo or a removed one, applied to each of the others by "All" (its own upload per time). */
+  photo?: 'upload' | 'remove' | null;
+}
+
+/** 1.4.6: what else the question may carry (see `linkedEditQuestion`). */
+export interface LinkedEditOptions {
+  /**
+   * Times pending Discontinue in this save: never asked about and never patched (they are being stopped), so
+   * "All" counts only the times that stay.
+   */
+  exclude?: ReadonlySet<string> | readonly string[];
+  /** The bottle-detail changes of this save (`sharedDetailChanges`). */
+  details?: SharedDetailChanges | null;
+}
+
+/** The detail fields this save changed, and what "All" sends for them. */
+export interface SharedDetailChanges {
+  patch: Partial<Pick<CreateEventRequest, (typeof LINKED_DETAIL_FIELDS)[number]>>;
+  fields: LinkedDetailField[];
+  photo: 'upload' | 'remove' | null;
+}
+
+const norm = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const daysKey = (v: readonly number[] | null | undefined): string =>
+  v && v.length > 0 ? [...v].sort((a, b) => a - b).join(',') : '';
+
+/**
+ * Did this save change the repeat or the end date against the stored series? Both are saved on the OPENED time
+ * only, never copied to another time. An absent key means unchanged.
+ */
+export function openedScheduleChanges(
+  data: Partial<CreateEventRequest>,
+  stored: Pick<CalendarEvent, 'recurrence_rule' | 'recurrence_days' | 'recurrence_end_date'>
+): { repeat: boolean; ends: boolean } {
+  const ruleSent = data.recurrence_rule !== undefined;
+  const daysSent = data.recurrence_days !== undefined;
+  const ruleChanged = ruleSent && norm(data.recurrence_rule) !== norm(stored.recurrence_rule);
+  const daysChanged =
+    (ruleSent || daysSent) &&
+    daysKey(daysSent ? data.recurrence_days : ruleChanged ? null : stored.recurrence_days) !==
+      daysKey(stored.recurrence_days);
+  return {
+    repeat: ruleChanged || daysChanged,
+    ends: data.recurrence_end_date !== undefined && norm(data.recurrence_end_date) !== norm(stored.recurrence_end_date),
+  };
+}
+
+/**
+ * Which bottle details THIS save changed, judged against the OPENED time's stored values
+ * (`stored`: its series root; `storedDetails`: its hydrated prescription values, or null when they never loaded, in
+ * which case the payload carries none of them). An absent key in `data` means unchanged.
+ */
+export function sharedDetailChanges(
+  data: Partial<CreateEventRequest>,
+  stored: Pick<CalendarEvent, 'description'>,
+  storedDetails: Partial<Record<'prescriber_name' | 'pharmacy_name' | 'pharmacy_phone' | 'rx_number', string | null>> | null,
+  photo: 'upload' | 'remove' | null = null
+): SharedDetailChanges | null {
+  const patch: SharedDetailChanges['patch'] = {};
+  const fields: LinkedDetailField[] = [];
+  if (photo) fields.push('photo');
+  if (storedDetails) {
+    const changed = (key: 'prescriber_name' | 'pharmacy_name' | 'pharmacy_phone' | 'rx_number'): boolean =>
+      data[key] !== undefined && norm(data[key]) !== norm(storedDetails[key]);
+    if (changed('pharmacy_name')) {
+      patch.pharmacy_name = data.pharmacy_name ?? null;
+      fields.push('pharmacy');
+    }
+    if (changed('pharmacy_phone')) {
+      patch.pharmacy_phone = data.pharmacy_phone ?? null;
+      fields.push('pharmacyPhone');
+    }
+    if (changed('prescriber_name')) {
+      patch.prescriber_name = data.prescriber_name ?? null;
+      fields.push('prescriber');
+    }
+    if (changed('rx_number')) {
+      patch.rx_number = data.rx_number ?? null;
+      fields.push('rxNumber');
+    }
+  }
+  if (data.description !== undefined && norm(data.description) !== norm(stored.description)) {
+    patch.description = data.description ?? null;
+    fields.push('instructions');
+  }
+  if (fields.length === 0) return null;
+  return {
+    patch,
+    fields: LINKED_DETAIL_ORDER.filter((f) => fields.includes(f)),
+    photo,
+  };
 }
 
 /**
@@ -66,13 +188,15 @@ export function linkedEditQuestion(
   roster: readonly CalendarEvent[] | null | undefined,
   med: CalendarEvent,
   data: Partial<CreateEventRequest>,
-  recipientToday: string
+  recipientToday: string,
+  options: LinkedEditOptions = {}
 ): LinkedEditQuestion | null {
   if (!roster || med.event_type !== 'medication' || med.as_needed) return null;
   const times = getSameDoseLinkedTimes(roster, med, recipientToday, { anyDose: true });
   const ownRootId = med.parent_event_id ?? med.id;
   const own = times?.find((x) => x.rootId === ownRootId);
-  const others = times?.filter((x) => x.rootId !== ownRootId) ?? [];
+  const excluded = new Set(options.exclude ?? []);
+  const others = times?.filter((x) => x.rootId !== ownRootId && !excluded.has(x.rootId)) ?? [];
   const content = indexSeriesContent(roster);
   const stored = content.get(ownRootId);
   if (!own || !stored || others.length === 0) return null;
@@ -85,25 +209,11 @@ export function linkedEditQuestion(
   if (newName && newName !== own.name.trim()) {
     patch.title = newName;
     patch.medication_name = newName;
-    changes.push({
-      field: 'name',
-      from: own.name.trim(),
-      to: newName,
-      differing: others
-        .filter((x) => x.name.trim() !== own.name.trim())
-        .map((x) => ({ time: x.time, name: x.name, value: x.name.trim() })),
-    });
+    changes.push({ field: 'name' });
   }
   if (data.medication_dosage !== undefined && (data.medication_dosage ?? '').trim() !== storedDose) {
     patch.medication_dosage = data.medication_dosage;
-    changes.push({
-      field: 'dose',
-      from: storedDose,
-      to: (data.medication_dosage ?? '').trim(),
-      differing: others
-        .filter((x) => !sameDosage(doseOf(x.rootId), storedDose))
-        .map((x) => ({ time: x.time, name: x.name, value: doseOf(x.rootId) })),
-    });
+    changes.push({ field: 'dose' });
   }
   let remindersChanged = false;
   for (const field of LINKED_REMINDER_FIELDS) {
@@ -114,7 +224,12 @@ export function linkedEditQuestion(
       remindersChanged = true;
     }
   }
-  if (remindersChanged) changes.push({ field: 'reminders', differing: [] });
+  if (remindersChanged) changes.push({ field: 'reminders' });
+  const details = options.details ?? null;
+  if (details) {
+    Object.assign(patch, details.patch);
+    for (const field of details.fields) changes.push({ field });
+  }
   if (changes.length === 0) return null;
   return {
     name: own.name,
@@ -123,44 +238,14 @@ export function linkedEditQuestion(
     patch,
     changes,
     doseDiffers: others.some((x) => !sameDosage(doseOf(x.rootId), storedDose)),
-    dosesNow: [own, ...others].map((x) => ({ time: x.time, name: x.name, value: doseOf(x.rootId) })),
+    before: [own, ...others].map((x) => ({
+      rootId: x.rootId,
+      time: x.time,
+      name: x.name,
+      row: content.get(x.rootId) as CalendarEvent,
+    })),
+    photo: details?.photo ?? null,
   };
-}
-
-/** The i18n `t` as the question body needs it (callers pass their own `t`). */
-export type LinkedEditT = (key: string, options?: Record<string, unknown>) => string;
-
-/**
- * The change lines of the question: one per change ("Dose: 10 mg → 20 mg (12:00 PM has 5 mg now)").
- * Newline-separated plain text; the times themselves are drawn under it (`LinkedTimes`).
- * `formatClock` formats a time like the dialog does; a time never splits across lines.
- */
-export function linkedEditBody(
-  question: LinkedEditQuestion,
-  t: LinkedEditT,
-  formatClock: (x: { time: string | null; name: string }) => string
-): string {
-  const clock = (x: { time: string | null; name: string }) =>
-    x.time ? noBreakTime(formatClock(x)) : formatClock(x);
-  const blank = (v: string) => (v ? v : t('linkedEdit.noDose'));
-  const lines = question.changes.map((change) => {
-    if (change.field === 'reminders') return t('linkedEdit.changeReminders');
-    const isDose = change.field === 'dose';
-    const shown = (v: string) => (isDose ? blank(v) : v);
-    const values = { from: shown(change.from ?? ''), to: shown(change.to ?? '') };
-    const line = isDose ? t('linkedEdit.changeDose', values) : t('linkedEdit.changeName', values);
-    if (change.differing.length === 0) return line;
-    const has = change.differing
-      .map((x) => t('linkedEdit.hasNow', { time: clock(x), value: shown(x.value) }))
-      .join('; ');
-    return `${line} (${has})`;
-  });
-  // Owner 2026-12-04: doses differ and this save did not touch the dose: show every time's dose before "Both".
-  if (question.doseDiffers && !question.changes.some((c) => c.field === 'dose')) {
-    const list = question.dosesNow.map((x) => `${clock(x)} ${blank(x.value)}`).join(', ');
-    lines.push(t('linkedEdit.doseStays', { list }));
-  }
-  return lines.join('\n');
 }
 
 /**

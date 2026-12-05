@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -458,8 +458,9 @@ describe('window mode: medication', () => {
         </ToastProvider>
       </QueryClientProvider>
     );
-    const group = within(document.getElementById('time-chips') as HTMLElement);
-    expect(group.getByRole('radio', { name: /^6:00 PM/ })).toBeChecked();
+    // 1.4.6: the edit names its one stored time ("Editing 6:00 PM"), not the window's.
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('6:00 PM');
+    expect(document.getElementById('scheduled_time')).toHaveValue('18:00');
   });
 });
 

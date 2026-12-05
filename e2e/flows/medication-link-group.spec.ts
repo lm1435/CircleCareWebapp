@@ -269,7 +269,9 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   const ask = page.getByRole('dialog', { name: 'Change all 3 times?' });
   await expect(ask).toBeVisible({ timeout: 15_000 });
   await expect(ask).toContainText(`${name} is taken at 3 times:`);
-  await expect(ask.getByRole('listitem')).toHaveText([/^8:00\s?AM$/, /^2:00\s?PM· this one$/, /^8:00\s?PM$/]);
+  await expect(ask.getByTestId('linked-times').getByRole('listitem')).toHaveText([/^8:00\s?AM$/, /^2:00\s?PM· this one$/, /^8:00\s?PM$/]);
+  await expect(ask.getByTestId('linked-change-name')).toContainText(`${name} changes to ${renamed}`);
+  await expect(ask.getByTestId('linked-edit-only')).toHaveText(/^Only 2:00\s?PM: the other times stay as they are\.$/);
   // A choice of how to apply is one row; one Cancel, and Save behind stays at rest until an answer.
   await expect(ask.locator('[data-layout="choice"]')).toHaveCount(1);
   await expect(ask.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(1);
@@ -316,7 +318,9 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   await enable.click();
   await expect(enable).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await page.getByRole('dialog', { name: 'Change all 3 times?' }).getByRole('button', { name: 'All 3 times' }).click();
+  const askReminders = page.getByRole('dialog', { name: 'Change all 3 times?' });
+  await expect(askReminders.getByTestId('linked-change-reminders')).toContainText(/Reminders.*changes to off/i);
+  await askReminders.getByRole('button', { name: 'All 3 times' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   await expect.poll(() => liveRoots(ids).map((r) => r.notifications_enabled), { timeout: 15_000 }).toEqual([false, false, false]);
   expect(

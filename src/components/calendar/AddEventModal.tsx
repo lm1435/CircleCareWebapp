@@ -30,14 +30,37 @@ import {
   isCountableForm,
   medicationDetailsFromEvent,
   medicationDetailsPayload,
+  pillsPerDayForStorage,
   type MedicationDetailsHydration,
   type MedicationDetailsState,
 } from '@/utils/medicationDetailsForm';
 import { siblingDosePayload } from '@/utils/firstRunMedication';
 import { pickRecoveredPrimaryId, primaryRecoveryWindow } from '@/utils/recoverPrimaryDoseId';
 import { LinkedTimes } from '@/components/calendar/LinkedTimes';
-import { applyToLinkedTimes, linkedEditBody, linkedEditCouldShare, linkedEditQuestion, type LinkedEditQuestion, type LinkedEditT } from '@/utils/linkedMedicationEdit';
-import { formatDoseClock } from '@/utils/medicationLinkCopy';
+import { applyToLinkedTimes, linkedEditCouldShare, linkedEditQuestion, sharedDetailChanges, LINKED_REMINDER_FIELDS, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
+import { linkedChangeRows, longDate, openedOnlyRows, repeatLabel, type ChangeRowContext, type OpenedStored, type TimeDetails } from '@/utils/linkedChangeRows';
+import { LinkedChangeList, type NewTimeLine } from './LinkedChangeList';
+import {
+  MAX_DOSE_TIMES,
+  NO_PENDING_TIMES,
+  addTime,
+  clockInUse,
+  editTimesFacts,
+  hasPendingTimes,
+  newTimePayload,
+  newTimeStartDate,
+  planTimes,
+  reactivatedEndDate,
+  timeAlreadySaved,
+  timesAfter,
+  type EditTimeRow,
+  type EditTimesFacts,
+  type PendingTimes,
+  type TimesPlan,
+} from '@/utils/medicationEditTimes';
+import { EditSummaryRow } from './EditSummaryRow';
+import { MedicationTimesEditor } from './MedicationTimesEditor';
+import { formatDoseClock, noBreakTime } from '@/utils/medicationLinkCopy';
 import { useMedicationRosterLookup } from '@/hooks/useMedicationRosterLookup';
 import { clearOnEdit, editPatch } from '@/utils/editPatch';
 import { recurrenceForSave } from '@/utils/recurrenceForSave';
@@ -45,6 +68,7 @@ import {
   getEvents as getEventsRequest,
   deleteEvent as deleteEventRequest,
   updateEvent as updateEventRequest,
+  setMedicationStatus,
   eventFormSchema,
   SERIES_ROOT_CONTENT_FIELDS,
   type CalendarEvent,
@@ -793,7 +817,14 @@ function AddEventForm({
     circleId,
     linkedRosterWanted
   );
-  const [linkedAsk, setLinkedAsk] = useState<{ data: CreateEventRequest; question: LinkedEditQuestion } | null>(null);
+  const [linkedAsk, setLinkedAsk] = useState<{
+    data: CreateEventRequest;
+    question: LinkedEditQuestion;
+    /** The other times' prescription values, read when the question changes one of them. */
+    details: Record<string, TimeDetails | undefined>;
+    /** The times this save adds and discontinues, planned on the roster read at Save. */
+    times: TimesSave | null;
+  } | null>(null);
   /** The roster could not be read and this save could reach other times: Try again / Only this time. */
   const [linkedUnchecked, setLinkedUnchecked] = useState<{
     data: CreateEventRequest;
@@ -972,6 +1003,29 @@ function AddEventForm({
   const [medDetails, setMedDetails] = useState<MedicationDetailsState>(EMPTY_MEDICATION_DETAILS);
   const [medHydration, setMedHydration] = useState<MedicationDetailsHydration | null>(null);
   const editsMedication = isEditing && event.event_type === 'medication';
+  // ── EDIT MEDICATION, FOLDED (1.4.6, owner approval 12-05, V2: docs/mocks-146/edit-times/12-*) ──
+  // When? and What time? fold into summary rows like Reminders; What time? holds every time of the medication
+  // (`MedicationTimesEditor`). Edit only (a new medication is unchanged), scheduled only (as needed has no time).
+  const foldedEdit = editsMedication && !isAsNeededEdit && simpleKind === 'medication' && !windowMode && !shiftMode;
+  const timesFacts = useMemo(
+    () =>
+      foldedEdit && event && timezone
+        ? editTimesFacts(medicationRoster, event, getDateInTimezone(timezone))
+        : null,
+    [foldedEdit, event, timezone, medicationRoster]
+  );
+  /** Discontinues and new times waiting for Save. Nothing is sent before it. */
+  const [pendingTimes, setPendingTimes] = useState<PendingTimes>(NO_PENDING_TIMES);
+  const [whenOpen, setWhenOpen] = useState(false);
+  const [timesOpen, setTimesOpen] = useState(false);
+  /** A time Change time / Add a time refused (already in the list), as the viewer reads it. */
+  const [timesDuplicate, setTimesDuplicate] = useState<string | null>(null);
+  /** The When? summary as the edit opened (its "Was:" line); taken once the stored schedule has hydrated. */
+  const whenInitialRef = useRef<string | null>(null);
+  /** The opened time's prescription values as they loaded: "All" copies only the ones this save changed. */
+  const storedDetailsRef = useRef<Record<'prescriber_name' | 'pharmacy_name' | 'pharmacy_phone' | 'rx_number', string | null> | null>(null);
+  /** The opened time's pill fields as they loaded: the save question lists the ones this save changed. */
+  const storedPillsRef = useRef<OpenedStored>({});
   const [medDetailsLoad, setMedDetailsLoad] = useState<'ready' | 'loading' | 'error'>(
     editsMedication ? 'loading' : 'ready'
   );
@@ -989,6 +1043,14 @@ function AddEventForm({
       .then(({ details, photoUrl }) => {
         if (cancelled) return;
         const hydrated = medicationDetailsFromEvent(details);
+        storedDetailsRef.current = {
+          prescriber_name: details.prescriber_name ?? null,
+          pharmacy_name: details.pharmacy_name ?? null,
+          pharmacy_phone: details.pharmacy_phone ?? null,
+          rx_number: details.rx_number ?? null,
+        };
+        // The single-event GET carries every pill column (`quantity_remaining` too).
+        storedPillsRef.current = details as OpenedStored;
         setMedDetails(hydrated.state);
         setMedHydration(hydrated.hydration);
         setStoredPhotoUrl(photoUrl);
@@ -1320,8 +1382,13 @@ function AddEventForm({
   /** The medication has NO schedule: no date, time, repeat, end date or reminders. */
   const isAsNeeded = isMedication && recurrence === 'as_needed';
   const isPending = createEvent.isPending || updateEvent.isPending || shiftBusy;
-  /** The primary plus each filled extra dose time (create only: an edit cannot see its siblings). */
-  const doseTimeCount = 1 + extraTimes.filter((time) => time !== '').length;
+  /**
+   * The primary plus each filled extra dose time on a create; on an edit (1.4.6) every active time of the
+   * medication after Save, once the list is known (1 while it is not).
+   */
+  const doseTimeCount = timesFacts
+    ? timesAfter(timesFacts, pendingTimes)
+    : 1 + extraTimes.filter((time) => time !== '').length;
   const pillsCountable = isCountableForm(selectedDrug?.dosageForm);
   const derivedPerDay = derivedPillsPerDay(medDetails.pillsPerDose, doseTimeCount);
   const supplyRate = daysSupplyRate({
@@ -2342,34 +2409,96 @@ function AddEventForm({
   // across Save presses; any edit is a new object, hence a new key (lib/saveIntentKeys.ts).
   const saveIntentRef = useRef(createSaveIntentKeys());
 
+  /** The bottle-detail changes this edit makes (what "All" may copy; never the repeat or end date). */
+  function detailChangesFor(data: CreateEventRequest) {
+    if (!isEditing || !event || event.event_type !== 'medication' || !scheduleSource) return null;
+    return sharedDetailChanges(
+      data,
+      { ...scheduleSource, description: event.description ?? null },
+      medDetailsLoad === 'ready' ? storedDetailsRef.current : null,
+      photoFile ? 'upload' : photoRemoved ? 'remove' : null
+    );
+  }
+
+  /**
+   * The old prescription values behind the question's rows: the opened time's from the form's hydration, the others'
+   * read one by one (the events list omits them). A time that cannot be read is left out of those rows' old values.
+   */
+  async function oldDetailsFor(question: LinkedEditQuestion): Promise<Record<string, TimeDetails | undefined>> {
+    const out: Record<string, TimeDetails | undefined> = {
+      [question.own.rootId]: storedDetailsRef.current ?? undefined,
+    };
+    const needed = question.changes.some((c) =>
+      ['prescriber', 'pharmacy', 'pharmacyPhone', 'rxNumber'].includes(c.field)
+    );
+    if (!needed) return out;
+    await Promise.all(
+      question.others.map(async (other) => {
+        try {
+          out[other.rootId] = (await getMedicationFormDetails(circleId, other.rootId)).details;
+        } catch {
+          // Unknown: never shown as a value it may not have.
+        }
+      })
+    );
+    return out;
+  }
+
   /** EDIT: asks first when the change could also apply to other linked times; otherwise saves as before. */
   async function saveOrAsk(data: CreateEventRequest, withExtraDoses = false): Promise<void> {
     let roster = medicationRoster;
+    const details = detailChangesFor(data);
+    const timesPending = isEditing && data.event_type === 'medication' && hasPendingTimes(pendingTimes);
     // The roster could not be read (failed or paused): read it again; still unreadable and this save could reach
     // other linked times = ask (Try again / Only this time), never a silent "this time alone".
     if (isEditing && event && linkedRosterWanted && roster === null) {
       roster = await reloadMedicationRoster();
-      if (roster === null && linkedEditCouldShare(event, data)) {
+      if (roster === null && (linkedEditCouldShare(event, data) || details !== null)) {
         setLinkedUnchecked({ data, withExtraDoses });
         return;
       }
     }
+    // Times are only added or discontinued against the medication as it is NOW (mobile): read it again at Save.
+    let times: TimesSave | null = null;
+    if (timesPending && event) {
+      roster = (await reloadMedicationRoster()) ?? roster;
+      const facts = timezone ? editTimesFacts(roster, event, getDateInTimezone(timezone)) : null;
+      if (!facts) {
+        showToast(t('linkedAction.rosterFailed'), 'error');
+        return;
+      }
+      const plan = planTimes(facts, pendingTimes, data.scheduled_time?.slice(0, 5));
+      if (!plan) {
+        setTimesOpen(true);
+        showToast(t('editMedication.capReached'), 'error');
+        return;
+      }
+      times = { facts, plan };
+    }
+    // 1.4.6: times pending Discontinue are not asked about and never patched (they are being stopped).
     const question =
       isEditing && event
-        ? linkedEditQuestion(roster, event, data, getDateInTimezone(timezone ?? 'America/New_York'))
+        ? linkedEditQuestion(roster, event, data, getDateInTimezone(timezone ?? 'America/New_York'), {
+            exclude: pendingTimes.discontinue,
+            details,
+          })
         : null;
     if (question) {
-      setLinkedAsk({ data, question });
+      setLinkedAsk({ data, question, details: await oldDetailsFor(question), times });
       return;
     }
-    await persist(data, withExtraDoses);
+    await persist(data, withExtraDoses, null, times);
   }
 
   /** The opened time is saved: send the change to the other times, and name any that failed, with Retry. */
   async function saveLinkedTimes(question: LinkedEditQuestion, others = question.others): Promise<boolean> {
-    const failed = await applyToLinkedTimes(others, (rootId) =>
-      updateEventRequest(circleId, rootId, question.patch)
-    );
+    const file = photoFile;
+    const failed = await applyToLinkedTimes(others, async (rootId) => {
+      await updateEventRequest(circleId, rootId, question.patch);
+      // "All" with a new or removed photo: each time gets its own upload (or delete), never a shared file.
+      if (question.photo === 'upload' && file && (await runPhoto(rootId, file, false))) throw new Error('photo');
+      if (question.photo === 'remove' && (await runPhoto(rootId, null, true))) throw new Error('photo');
+    });
     void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
     if (failed.length === 0) return true;
     const times = failed.map((x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)).join(', ');
@@ -2385,20 +2514,447 @@ function AddEventForm({
     return false;
   }
 
+  // ── 1.4.6: the times steps of an edit (discontinue before the edit; reactivate / create after it) ──
+  type TimesStep =
+    | { kind: 'discontinue'; row: EditTimeRow }
+    | { kind: 'reactivate'; row: EditTimeRow }
+    | { kind: 'create'; clock: string };
+  /** The medication's times as read at Save, and what this save sends for them. */
+  interface TimesSave {
+    facts: EditTimesFacts;
+    plan: TimesPlan;
+  }
+  interface TimesContext {
+    groupId: string;
+    /** Active times as the steps go through: an add never takes it past the cap. */
+    active: number;
+    /** Reactivations already counted in `active` (a Retry resends their write). */
+    counted: Set<string>;
+    /** What a new or re-added time copies from the form. */
+    base: Parameters<typeof newTimePayload>[0];
+    startDate: string;
+    timesBefore: number;
+    /** The recipient's today (a re-added time whose end has passed takes the opened time's end). */
+    today: string;
+    /** The reminders and details this save changed: a time added back (its own row) takes them too. */
+    changedForBack: Partial<CreateEventRequest>;
+    /** A newly picked photo: every added time gets its own copy. */
+    photo: File | null;
+  }
+
+  /** The reminder and detail fields this save changed against the opened time (never the repeat or end date). */
+  function changedForBack(data: CreateEventRequest): Partial<CreateEventRequest> {
+    const out: Record<string, unknown> = { ...(detailChangesFor(data)?.patch ?? {}) };
+    for (const field of LINKED_REMINDER_FIELDS) {
+      const next = data[field];
+      const before = scheduleSource?.[field];
+      if (typeof next === 'boolean' && typeof before === 'boolean' && next !== before) out[field] = next;
+    }
+    return out as Partial<CreateEventRequest>;
+  }
+
+  /** What the form will save, as a new time's create body copies it. */
+  function newTimeContext(data: CreateEventRequest, { facts, plan }: TimesSave): TimesContext | null {
+    if (!timezone) return null;
+    const today = getDateInTimezone(timezone);
+    const rule = data.recurrence_rule === undefined ? (scheduleSource?.recurrence_rule ?? null) : data.recurrence_rule;
+    const days =
+      rule === 'weekly'
+        ? data.recurrence_days === undefined
+          ? (scheduleSource?.recurrence_days ?? null)
+          : data.recurrence_days
+        : null;
+    const end =
+      data.recurrence_end_date === undefined ? (scheduleSource?.recurrence_end_date ?? null) : data.recurrence_end_date;
+    const startDate = newTimeStartDate({
+      startDate: data.scheduled_date ?? scheduleSource?.scheduled_date ?? recipientStartDate ?? today,
+      rule,
+      days,
+      endDate: rule ? end : null,
+      today,
+    });
+    return {
+      groupId: facts.groupId,
+      active: plan.timesBefore,
+      counted: new Set<string>(),
+      changedForBack: changedForBack(data),
+      photo: photoFile,
+      startDate,
+      timesBefore: plan.timesBefore,
+      today,
+      base: {
+        title: data.title,
+        medication_name: data.medication_name ?? data.title,
+        // Blank text fields are left out by `newTimePayload` (a create never sends an empty detail).
+        // The FORM's dose (a time added with a dose change takes the new dose, shown on its row before Save).
+        medication_dosage: dosage.trim(),
+        ...(selectedDrug?.rxcui ? { rxcui: selectedDrug.rxcui } : {}),
+        recurrence_rule: rule ?? undefined,
+        recurrence_days: days && days.length > 0 ? days : undefined,
+        recurrence_end_date: rule && end ? end : undefined,
+        notifications_enabled: data.notifications_enabled,
+        reminder_at_due: data.reminder_at_due,
+        reminder_24h: data.reminder_24h,
+        reminder_1h: data.reminder_1h,
+        reminder_30m: data.reminder_30m,
+        reminder_15m: data.reminder_15m,
+        description: description.trim(),
+        prescriber_name: medDetails.prescriberName.trim(),
+        pharmacy_name: medDetails.pharmacyName.trim(),
+        pharmacy_phone: medDetails.pharmacyPhone.trim(),
+        rx_number: medDetails.rxNumber.trim(),
+        entry_source: WEB_ENTRY_SOURCE,
+      },
+    };
+  }
+
+  /**
+   * Sends the steps in turn; returns the ones that did NOT go through (never throws). A retried create first reads
+   * the medication again and skips a time that already saved (a first try whose answer was lost), and reuses its
+   * Idempotency-Key (same request object).
+   */
+  async function runTimesSteps(
+    steps: readonly TimesStep[],
+    ctx: TimesContext,
+    isRetry: boolean
+  ): Promise<{
+    failed: TimesStep[];
+    discontinued: number;
+    added: number;
+    reactivated: number;
+    /** The rows that were added, for the new photo. */
+    addedRows: { rootId: string; clock: string }[];
+  }> {
+    const addedRows: { rootId: string; clock: string }[] = [];
+    const failed: TimesStep[] = [];
+    let discontinued = 0;
+    let added = 0;
+    let reactivated = 0;
+    let fresh: readonly CalendarEvent[] | null | undefined;
+    for (const step of steps) {
+      try {
+        if (step.kind === 'discontinue') {
+          await setMedicationStatus(circleId, step.row.rootId, true, 'series');
+          discontinued += 1;
+          ctx.active -= 1;
+        } else if (step.kind === 'reactivate') {
+          // A time whose Discontinue did not save is still active: the adds never pass the cap.
+          if (!ctx.counted.has(step.row.rootId) && ctx.active >= MAX_DOSE_TIMES) {
+            failed.push(step);
+            continue;
+          }
+          await setMedicationStatus(circleId, step.row.rootId, false, 'series');
+          if (!ctx.counted.has(step.row.rootId)) {
+            ctx.counted.add(step.row.rootId);
+            ctx.active += 1;
+          }
+          const name = ctx.base.medication_name ?? ctx.base.title;
+          const dose = ctx.base.medication_dosage ?? '';
+          // An end that already passed would bring the time back with no doses: it takes the opened time's end.
+          const end = reactivatedEndDate(step.row, ctx.base.recurrence_end_date, ctx.today);
+          const patch: Partial<CreateEventRequest> = {
+            ...(step.row.dose !== dose.trim() || step.row.name !== name
+              ? { title: ctx.base.title, medication_name: name, medication_dosage: dose.trim() ? dose : null }
+              : {}),
+            ...(end !== undefined ? { recurrence_end_date: end } : {}),
+            ...ctx.changedForBack,
+          } as Partial<CreateEventRequest>;
+          if (Object.keys(patch).length > 0) {
+            // One request object per time, so a Retry replays it (same Idempotency-Key).
+            await updateEventRequest(
+              circleId,
+              step.row.rootId,
+              saveIntentRef.current.stable(`reactivate:${step.row.rootId}`, patch)
+            );
+          }
+          added += 1;
+          reactivated += 1;
+          addedRows.push({ rootId: step.row.rootId, clock: step.row.clock });
+        } else {
+          if (isRetry) {
+            if (fresh === undefined) fresh = await reloadMedicationRoster();
+            if (timeAlreadySaved(fresh, ctx.groupId, step.clock)) {
+              added += 1;
+              ctx.active += 1;
+              continue;
+            }
+          }
+          if (ctx.active >= MAX_DOSE_TIMES) {
+            failed.push(step);
+            continue;
+          }
+          const body = saveIntentRef.current.stable(
+            `time:${step.clock}`,
+            newTimePayload(ctx.base, step.clock, ctx.startDate, ctx.groupId)
+          );
+          const created = await createEvent.mutateAsync(body);
+          if (created?.id) addedRows.push({ rootId: created.id, clock: step.clock });
+          added += 1;
+          ctx.active += 1;
+        }
+      } catch {
+        failed.push(step);
+      }
+    }
+    return { failed, discontinued, added, reactivated, addedRows };
+  }
+
+  /** A photo changed on this save goes to the added times too (the question says "new photo"). */
+  async function addPhotoToTimes(rows: readonly { rootId: string; clock: string }[], file: File | null): Promise<boolean> {
+    if (!file) return true;
+    const failed: { rootId: string; clock: string }[] = [];
+    for (const row of rows) {
+      if (await runPhoto(row.rootId, file, false)) failed.push(row);
+    }
+    if (failed.length === 0) return true;
+    const times = failed.map((x) => formatDoseClock(x.clock, hourCycle)).join(', ');
+    showToast(t('linkedEdit.someFailed', { times }), 'error', {
+      label: t('common:writeRetry.retry'),
+      onClick: () => {
+        void addPhotoToTimes(failed, file).then((ok) => {
+          if (ok) showToast(t('addEvent.updatedSeries'), 'success');
+        });
+      },
+    });
+    return false;
+  }
+
+  /** The legacy `pills_per_day` on the link's main row follows the number of times (best effort: display only). */
+  async function refreshPillsPerDay(ctx: TimesContext, count: number): Promise<void> {
+    try {
+      const { details } = await getMedicationFormDetails(circleId, ctx.groupId);
+      const perDose = details.pills_per_dose ?? null;
+      if (!details.track_refills || !perDose || perDose <= 0) return;
+      const owner = medicationRoster?.find((e) => e.id === ctx.groupId) ?? null;
+      const rule = owner?.recurrence_rule ?? ctx.base.recurrence_rule ?? null;
+      const perDay = pillsPerDayForStorage({
+        pillsPerDose: perDose,
+        doseTimeCount: Math.max(1, count),
+        recurrenceRule: rule,
+        recurrenceDays: rule === 'weekly' ? (owner?.recurrence_days ?? null) : null,
+      });
+      if (perDay !== undefined && perDay !== details.pills_per_day) {
+        await updateEventRequest(circleId, ctx.groupId, { pills_per_day: perDay });
+      }
+    } catch {
+      // Display only: the server reads the live count; never a failure the customer has to act on.
+    }
+  }
+
+  /**
+   * Some times did not save: name them, with Retry for only those (mobile's sentences: a discontinue that did not go
+   * through, then a time that was not added).
+   */
+  function showTimesWarning(failed: TimesStep[], ctx: TimesContext, total: number): void {
+    const label = (step: TimesStep) =>
+      formatDoseClock(step.kind === 'create' ? step.clock : step.row.clock, hourCycle);
+    const stops = failed.filter((step) => step.kind === 'discontinue');
+    const adds = failed.filter((step) => step.kind !== 'discontinue');
+    const message = [
+      stops.length > 0 ? t('linkedAction.someFailed', { times: stops.map(label).join(', ') }) : null,
+      adds.length > 0
+        ? t('addEvent.alerts.someDoseTimesFailed', { count: adds.length, times: adds.map(label).join(', ') })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    Analytics.medicationTimeSaveFailed({ failed: failed.length, total });
+    showToast(message, 'error', {
+      label: t('common:writeRetry.retry'),
+      onClick: () => {
+        void (async () => {
+          const pass = await runTimesSteps(failed, ctx, true);
+          reportTimes(pass, ctx);
+          const photoSaved = await addPhotoToTimes(pass.addedRows, ctx.photo);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+          if (pass.failed.length > 0) showTimesWarning(pass.failed, ctx, total);
+          else if (photoSaved) showToast(t('addEvent.updatedSeries'), 'success');
+        })();
+      },
+    });
+  }
+
+  /** Counts only (never a time or a name). Mobile sends the same events. */
+  function reportTimes(pass: { discontinued: number; added: number; reactivated?: number }, ctx: TimesContext): void {
+    if (pass.discontinued === 0 && pass.added === 0) return;
+    const after = ctx.timesBefore - pass.discontinued + pass.added;
+    for (let i = 0; i < pass.discontinued; i += 1) {
+      Analytics.medicationTimeDiscontinued({ source: 'edit', timesAfter: after });
+    }
+    const reactivated = pass.reactivated ?? 0;
+    for (let i = 0; i < pass.added; i += 1) {
+      Analytics.medicationTimeAdded({ source: 'edit', timesAfter: after, reactivated: i < reactivated });
+    }
+  }
+
+  /** The times this save adds, as the question lists them: they take the new values with either answer. */
+  function newTimeLines(
+    data: CreateEventRequest,
+    question: LinkedEditQuestion,
+    rows: ChangeRowContext,
+    times: TimesSave | null
+  ): NewTimeLine[] {
+    if (!times) return [];
+    const { plan } = times;
+    const ctx = newTimeContext(data, times);
+    if (!ctx) return [];
+    // What THIS save changed against the opened time: only that is named.
+    const changed = new Set(question.changes.map((c) => c.field));
+    const newPhoto = !!photoFile;
+    const line = (clock: string, rule: string | null, days: number[] | null, end: string | null | undefined) => ({
+      clock,
+      time: clockText(clock),
+      detail: [
+        repeatLabel({ recurrence_rule: rule, recurrence_days: days }, rows),
+        (ctx.base.medication_dosage ?? '').trim(),
+        end ? t('editMedication.whenUntil', { date: longDate(end, rows.locale) }) : '',
+        changed.has('pharmacy') ? (ctx.base.pharmacy_name ?? '') : '',
+        changed.has('instructions') && ctx.base.description ? t('linkedEdit.newInstructions') : '',
+        newPhoto ? t('linkedEdit.newPhoto') : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+    const rule = ctx.base.recurrence_rule ?? null;
+    const days = ctx.base.recurrence_days ?? null;
+    const formEnd = ctx.base.recurrence_end_date ?? null;
+    const created = plan.create.map((clock) => line(clock, rule, days, formEnd));
+    // A time added back keeps its own row and repeat (only a passed end moves, `reactivatedEndDate`).
+    const back = plan.reactivate.map((row) => {
+      const stored = medicationRoster?.find((e) => e.id === row.rootId);
+      const kept = reactivatedEndDate(row, formEnd, ctx.today);
+      return line(
+        row.clock,
+        stored ? (stored.recurrence_rule ?? null) : rule,
+        stored ? (stored.recurrence_days ?? null) : days,
+        kept !== undefined ? kept : row.endDate
+      );
+    });
+    return [...created, ...back].sort((a, b) => (a.clock < b.clock ? -1 : 1));
+  }
+
+  /** Title aside: who is linked, what changes, and the one short line. */
+  function linkedQuestionBody({ data, question, details, times }: NonNullable<typeof linkedAsk>): ReactElement {
+    const clock = (x: { time: string | null; name: string }) =>
+      x.time ? formatDoseClock(x.time, hourCycle) : x.name;
+    const rows: ChangeRowContext = {
+      t: t as unknown as ChangeRowContext['t'],
+      clock,
+      locale: language,
+      details,
+    };
+    const only = { time: noBreakTime(clock(question.own)) };
+    // Repeat, end date and the other opened-time-only changes: listed under the opened time's name.
+    const openedOnly = openedOnlyRows(
+      question,
+      data,
+      {
+        ...storedPillsRef.current,
+        scheduled_date: scheduleSource?.scheduled_date,
+        recurrence_rule: scheduleSource?.recurrence_rule,
+        recurrence_days: scheduleSource?.recurrence_days,
+        recurrence_end_date: scheduleSource?.recurrence_end_date,
+      },
+      rows
+    );
+    // A repeat or end-date change is saved on the opened time whichever answer is picked: the line says so.
+    const scheduleChanged = openedOnly.some((r) => r.field === 'repeat' || r.field === 'ends');
+    return (
+      <div className="flex flex-col gap-3" data-testid="linked-edit-question">
+        <LinkedTimes name={question.name} own={question.own} others={question.others} clock={clock} />
+        <LinkedChangeList
+          rows={[...linkedChangeRows(question, rows), ...openedOnly]}
+          photo={
+            question.photo
+              ? { from: storedPhotoUrl, to: question.photo === 'upload' ? photoObjectUrl : null }
+              : null
+          }
+          added={newTimeLines(data, question, rows, times)}
+          discontinued={stoppingOthers.map((o) => ({ time: clockText(o.clock) }))}
+        />
+        <p className="m-0 text-sm text-ink" data-testid="linked-edit-only">
+          {scheduleChanged
+            ? t('linkedEdit.repeatOpenedOnly', only)
+            : question.others.length === 1
+              ? t('linkedEdit.onlyOneOther', only)
+              : t('linkedEdit.onlyManyOthers', only)}
+        </p>
+      </div>
+    );
+  }
+
   async function persist(
     built: CreateEventRequest,
     withExtraDoses = false,
-    linked: LinkedEditQuestion | null = null
+    linked: LinkedEditQuestion | null = null,
+    times: TimesSave | null = null
   ): Promise<void> {
     const data = saveIntentRef.current.stable(isEditing ? `edit:${targetEventId}` : 'primary', built);
     let savedInfo: SavedMedicationInfo | undefined;
     let windowItemId: string | null = null;
     try {
       if (isEditing && targetEventId) {
-        await updateEvent.mutateAsync({ eventId: targetEventId, data });
+        // 1.4.6 ORDER ON SAVE (docs/mocks-146/edit-times/NOTES.md): the question was asked already; then the
+        // discontinues, then the edit (this time, or every time that stays), then the new times.
+        const timesPlan = times?.plan ?? null;
+        const timesCtx = times ? newTimeContext(data, times) : null;
+        let timesFailed: TimesStep[] = [];
+        let addedPhotoFailed = false;
+        const timesDone = { discontinued: 0, added: 0, reactivated: 0 };
+        if (timesPlan && timesCtx) {
+          const pass = await runTimesSteps(
+            timesPlan.discontinue.map((row) => ({ kind: 'discontinue' as const, row })),
+            timesCtx,
+            false
+          );
+          timesFailed = pass.failed;
+          timesDone.discontinued = pass.discontinued;
+        }
+        try {
+          await updateEvent.mutateAsync({ eventId: targetEventId, data });
+        } catch (error) {
+          // The edit itself did not save: the discontinues that went through are done (not pending any more).
+          if (timesPlan) {
+            const notDone = new Set(
+              timesFailed.flatMap((step) => (step.kind === 'discontinue' ? [step.row.rootId] : []))
+            );
+            setPendingTimes((prev) => ({ ...prev, discontinue: prev.discontinue.filter((id) => notDone.has(id)) }));
+            if (timesDone.discontinued > 0 && timesCtx) {
+              reportTimes({ discontinued: timesDone.discontinued, added: 0 }, timesCtx);
+              void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+            }
+          }
+          throw error;
+        }
         const photoFailure =
           data.event_type === 'medication' ? await savePhoto(targetEventId) : null;
         const linkedSaved = linked ? await saveLinkedTimes(linked) : true;
+        if (timesPlan && timesCtx) {
+          const pass = await runTimesSteps(
+            [
+              ...timesPlan.reactivate.map((row) => ({ kind: 'reactivate' as const, row })),
+              ...timesPlan.create.map((clock) => ({ kind: 'create' as const, clock })),
+            ],
+            timesCtx,
+            false
+          );
+          timesFailed = [...timesFailed, ...pass.failed];
+          timesDone.added = pass.added;
+          timesDone.reactivated = pass.reactivated;
+          reportTimes(timesDone, timesCtx);
+          if (!(await addPhotoToTimes(pass.addedRows, timesCtx.photo))) addedPhotoFailed = true;
+          const after = timesCtx.timesBefore - timesDone.discontinued + timesDone.added;
+          if (after !== timesCtx.timesBefore) await refreshPillsPerDay(timesCtx, after);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+          if (timesFailed.length > 0) {
+            showTimesWarning(
+              timesFailed,
+              timesCtx,
+              timesPlan.discontinue.length + timesPlan.reactivate.length + timesPlan.create.length
+            );
+          }
+        }
+        const timesSaved = timesFailed.length === 0 && !addedPhotoFailed;
         // Notes by doctor: counted once the save succeeded, enums only (never
         // the doctor). Moving to another doctor is a (re)link; None is an unlink.
         if (data.event_type === 'appointment' && data.provider_id !== storedProviderId) {
@@ -2406,7 +2962,7 @@ function AddEventForm({
           else if (storedProviderId) Analytics.providerUnlinked();
         }
         if (photoFailure) showToast(photoFailureMessage(photoFailure), 'error');
-        else if (linkedSaved) showToast(t(isRecurringEdit ? 'addEvent.updatedSeries' : 'addEvent.updated'), 'success');
+        else if (linkedSaved && timesSaved) showToast(t(isRecurringEdit ? 'addEvent.updatedSeries' : 'addEvent.updated'), 'success');
       } else {
         // Taken before the primary create is sent: `recoverPrimaryId` only trusts a row created after it.
         const saveStartedAtMs = Date.now();
@@ -2625,6 +3181,18 @@ function AddEventForm({
       if (hidden.some((k) => fieldErrors[k]) && !moreOpen) {
         setMoreOpen(true);
         revealed = true;
+      }
+      // 1.4.6: on an edit, an error opens its folded row (When? / What time?).
+      if (foldedEdit) {
+        const whenKeys = ['scheduled_date', 'recurrence_end_date', 'recurrence_rule', RECURRENCE_DAYS_ID];
+        if (whenKeys.some((k) => fieldErrors[k]) && !whenOpen) {
+          setWhenOpen(true);
+          revealed = true;
+        }
+        if (fieldErrors.scheduled_time && !timesOpen) {
+          setTimesOpen(true);
+          revealed = true;
+        }
       }
     } else if (simpleKind === 'task') {
       const hidden = ['description', 'endTime', 'recurrence_rule'];
@@ -3081,12 +3649,18 @@ function AddEventForm({
     // First run: the required first-item step was blocked by the form.
     if (firstRunMode) firstRunFunnel.failed('first_item', 'validation');
     setPressedMissing(missingField);
+    // 1.4.6: on a folded medication edit the missing day / time opens its row first (its message is inside).
+    const opensRow =
+      foldedEdit &&
+      ((missingField === 'date' && !whenOpen) || (missingField === 'time' && !timesOpen));
+    if (foldedEdit && missingField === 'date') setWhenOpen(true);
+    if (foldedEdit && missingField === 'time') setTimesOpen(true);
     const id =
       missingField === 'title'
         ? titleFieldId
         : missingField === 'date'
           ? 'scheduled_date'
-          : simpleKind === 'medication'
+          : simpleKind === 'medication' && !foldedEdit
             ? 'time-chips-morning'
             : 'scheduled_time';
     const focusIt = (): void => {
@@ -3098,7 +3672,9 @@ function AddEventForm({
       el.scrollIntoView?.({ block: 'center' });
       el.focus({ preventScroll: true });
     };
-    focusIt();
+    // A row that was folded is `hidden` until the next render: focus once it shows.
+    if (opensRow) window.setTimeout(focusIt, 0);
+    else focusIt();
   }
 
   const asNeededReasonBlock = (
@@ -4323,8 +4899,221 @@ function AddEventForm({
       </>
     ) : null;
 
+  // The medication's When? content: under its heading on a new medication, in the folded row on an edit (1.4.6).
+  const medWhenBody = (
+    <>
+        {/* As needed has no start, end or time (the server pins it): the tiles go, How often? stays. */}
+        {!isAsNeeded && whenDateTiles}
+        {/* Every day / Every week / When needed / Custom… (Once and the rarer repeats). Scheduled <-> as
+            needed is locked after create (the server refuses it): an edit of a scheduled medication never
+            offers "When needed"; an as-needed one shows it lit and the whole choice disabled. */}
+        {!windowMode && howOftenGrid(
+          [
+            { value: 'daily', label: t('addEvent.simple.everyDay') },
+            { value: 'weekly', label: t('addEvent.simple.everyWeek') },
+            ...((isEditing && !isAsNeededEdit) || windowMode
+              ? []
+              : [{ value: 'as_needed', label: t('addEvent.simple.whenNeeded') }]),
+          ],
+          // "Once" (a one-off dose) has no tile of its own on a medication: it lives behind Custom….
+          [{ value: 'none', label: t('addEvent.simple.once') }, ...sharedCustomRepeatOptions],
+          isAsNeededEdit
+        )}
+        {isAsNeededEdit && (
+          <p className="m-0 text-sm text-ink-2" data-testid="as-needed-locked-how-often">
+            {t('addEvent.asNeeded.lockedRepeat')}
+          </p>
+        )}
+        {asNeededReasonBlock}
+    </>
+  );
+
+  // ── EDIT MEDICATION, FOLDED ROWS (1.4.6) ─────────────────────────────────────────────────────────────
+  const shortDate = (day: string): string => formatDateForDisplay(day, { month: 'short', day: 'numeric' }, language);
+  const repeatText = ((): string => {
+    if (unshownRuleLabel) return unshownRuleLabel;
+    switch (recurrence) {
+      case 'daily':
+        return t('addEvent.simple.everyDay');
+      case 'weekly':
+        return t('addEvent.simple.everyWeek');
+      case 'days_of_week':
+        return formatWeekdayList(selectedDays, language) || t('addEvent.simple.someDays');
+      case 'every_other_day':
+        return t('addEvent.simple.everyOtherDay');
+      case 'cycle':
+        return t('recurrence.cycle', { on: parseInt(daysOn, 10) || 7, off: parseInt(daysOff, 10) || 7 });
+      case 'monthly':
+        return t('addEvent.simple.monthly');
+      case 'yearly':
+        return t('addEvent.simple.yearly');
+      default:
+        return t('addEvent.simple.once');
+    }
+  })();
+  /** "Every day, from Nov 3" / "Every week, from Nov 3, until Mar 31, 2027". */
+  const whenSummaryText = !recipientStartDate
+    ? repeatText
+    : [
+        t('editMedication.whenFrom', { when: repeatText, date: shortDate(recipientStartDate) }),
+        repeatsAtAll && recipientRepeatEnd
+          ? t('editMedication.whenUntil', {
+              date: formatDateForDisplay(recipientRepeatEnd, { month: 'short', day: 'numeric', year: 'numeric' }, language),
+            })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
+  if (
+    foldedEdit &&
+    whenInitialRef.current === null &&
+    !!timezone &&
+    !!scheduleSource &&
+    !!recipientStartDate &&
+    !recurrenceTouched.current &&
+    !datesTouched.current
+  ) {
+    whenInitialRef.current = whenSummaryText;
+  }
+  const whenInitial = whenInitialRef.current;
+  const whenChanged = whenInitial !== null && whenSummaryText !== whenInitial;
+
+  const storedOwnClock = (scheduleSource?.scheduled_time ?? '').slice(0, 5);
+  const keptOthers = timesFacts ? timesFacts.others.filter((o) => !pendingTimes.discontinue.includes(o.rootId)) : [];
+  const stoppingOthers = timesFacts
+    ? timesFacts.others.filter((o) => pendingTimes.discontinue.includes(o.rootId))
+    : [];
+  /** "Editing 8:00 AM", "Also 12:00 PM, 9:00 PM (new)", then "6:00 PM discontinues when you save" per pending stop. */
+  const timesSummaryLines = [
+    recipientClock ? t('editMedication.editingTime', { time: clockText(recipientClock) }) : t('editMedication.noTimeYet'),
+    ...(keptOthers.length + pendingTimes.adds.length > 0
+      ? [
+          t('editMedication.alsoTimes', {
+            times: [
+              ...keptOthers.map((o) => ({ clock: o.clock, text: clockText(o.clock) })),
+              ...pendingTimes.adds.map((a) => ({ clock: a, text: `${clockText(a)} ${t('editMedication.newSuffix')}` })),
+            ]
+              .sort((a, b) => (a.clock < b.clock ? -1 : 1))
+              .map((x) => x.text)
+              .join(', '),
+          }),
+        ]
+      : []),
+    ...stoppingOthers.map((o) => t('editMedication.discontinuesOnSaveTime', { time: clockText(o.clock) })),
+  ];
+  const timesChanged =
+    foldedEdit && ((!!storedOwnClock && recipientClock !== '' && recipientClock !== storedOwnClock) || hasPendingTimes(pendingTimes));
+  /** Analytics (a count): the opened time moved, plus each pending discontinue and new time. */
+  const editTimeChanges =
+    (storedOwnClock && recipientClock && recipientClock !== storedOwnClock ? 1 : 0) +
+    pendingTimes.discontinue.length +
+    pendingTimes.adds.length;
+  const timesWasText = storedOwnClock
+    ? [storedOwnClock, ...(timesFacts?.others.map((o) => o.clock) ?? [])]
+        .sort()
+        .map(clockText)
+        .join(', ')
+    : null;
+  /** A row with an error in it does not fold (its message would be hidden). */
+  const whenHasError = !!(errors.scheduled_date || errors.recurrence_end_date || errors.recurrence_rule || errors[RECURRENCE_DAYS_ID]);
+  const timesHasError = !!timeErrorText;
+  function toggleEditRow(section: 'when' | 'times'): void {
+    const open = section === 'when' ? whenOpen : timesOpen;
+    if (open && (section === 'when' ? whenHasError : timesHasError)) return;
+    if (!open) Analytics.medicationEditSectionExpanded({ section });
+    if (section === 'when') setWhenOpen(!open);
+    else setTimesOpen(!open);
+  }
+  function changeEditTime(next: string): void {
+    if (next && timesFacts && clockInUse(timesFacts, pendingTimes, recipientClock, next, { ignoreOwn: true })) {
+      setTimesDuplicate(clockText(next));
+      return;
+    }
+    setTimesDuplicate(null);
+    chooseRecipientTime(next);
+  }
+  function addEditTime(clock: string): void {
+    if (!timesFacts) return;
+    const result = addTime(timesFacts, pendingTimes, recipientClock, clock);
+    if (result.kind === 'duplicate') {
+      setTimesDuplicate(clockText(clock));
+      return;
+    }
+    setTimesDuplicate(null);
+    if (result.kind === 'full') return;
+    setPendingTimes(result.pending);
+  }
+  function undoEditDiscontinue(rootId: string): void {
+    const row = timesFacts?.others.find((o) => o.rootId === rootId);
+    // The opened time was moved onto this one meanwhile: two times at one clock are refused.
+    if (row && row.clock === recipientClock) {
+      setTimesDuplicate(clockText(row.clock));
+      return;
+    }
+    setTimesDuplicate(null);
+    setPendingTimes((prev) => ({ ...prev, discontinue: prev.discontinue.filter((id) => id !== rootId) }));
+  }
+  const editMedLabel = (() => {
+    const name = (event?.medication_name || event?.title || '').trim();
+    const dose = (event?.medication_dosage ?? '').trim();
+    return dose ? `${name} ${dose}` : name;
+  })();
+  const editTimesBody = (
+    <>
+      <MedicationTimesEditor
+        ownClock={recipientClock}
+        facts={timesFacts}
+        factsPending={medicationRosterPending}
+        pending={pendingTimes}
+        dose={dosage}
+        label={editMedLabel}
+        hourCycle={hourCycle}
+        duplicateTime={timesDuplicate}
+        timeError={timeErrorText}
+        describedBy={
+          [timeErrorText ? 'scheduled_time-error' : '', zoneCaption ? 'time-zone-caption' : '']
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+        disabled={isPending}
+        onChangeOwnTime={changeEditTime}
+        onDiscontinue={(rootId) =>
+          setPendingTimes((prev) =>
+            prev.discontinue.includes(rootId) ? prev : { ...prev, discontinue: [...prev.discontinue, rootId] }
+          )
+        }
+        onUndo={undoEditDiscontinue}
+        onAdd={addEditTime}
+        onRemoveAdd={(clock) => setPendingTimes((prev) => ({ ...prev, adds: prev.adds.filter((a) => a !== clock) }))}
+      />
+      {timeErrorText && (
+        <p id="scheduled_time-error" role="alert" className={INPUT_ERROR}>
+          <Icon name="alert-circle-outline" size="inline" />
+          {timeErrorText}
+        </p>
+      )}
+      <DoseQuietHoursNote
+        applies={isMedication && notificationsEnabled && reminderAtDue}
+        dateStr={dateStr}
+        timeStr={timeStr}
+        heldInstant={heldInstant}
+        members={members}
+        ownerId={circle?.owner_id}
+      />
+      {zoneCaptionLine}
+    </>
+  );
+  /** "Changes here are for 8:00 AM. If you change the name, ... you choose on Save ..." */
+  const editTimesIntro =
+    foldedEdit && timesFacts && timesFacts.others.length > 0 && storedOwnClock ? (
+      <Text variant="caption" as="p" className="m-0" data-testid="edit-times-intro">
+        {t('editMedication.subtitle', { time: clockText(storedOwnClock) })}
+      </Text>
+    ) : null;
+
   const simpleMedicationFields = (
     <div className="flex flex-col gap-6" data-testid="simple-medication-form" data-large-text={largeText}>
+      {editTimesIntro}
       <section
         aria-labelledby="sf-what"
         className="flex flex-col gap-3"
@@ -4375,31 +5164,47 @@ function AddEventForm({
         />
       </section>
 
+      {foldedEdit ? (
+        <>
+          <EditSummaryRow
+            testId="edit-when"
+            icon="calendar-outline"
+            title={t('addEvent.simple.when')}
+            // A changed When row says whose it is: repeat, end and start are never copied to the other times.
+            lines={[
+              whenSummaryText,
+              ...(whenChanged && timesFacts && timesFacts.others.length > 0 && storedOwnClock
+                ? [t('editMedication.forTimeOnly', { time: clockText(storedOwnClock) })]
+                : []),
+            ]}
+            changed={whenChanged}
+            was={whenInitial}
+            expanded={whenOpen}
+            panelId="edit-when-panel"
+            onPress={() => toggleEditRow('when')}
+          >
+            {medWhenBody}
+          </EditSummaryRow>
+          <EditSummaryRow
+            testId="edit-times"
+            icon="time-outline"
+            title={t('addEvent.simple.whatTime')}
+            lines={timesSummaryLines}
+            leadStrong
+            changed={timesChanged}
+            was={timesWasText}
+            expanded={timesOpen}
+            panelId="edit-times-panel"
+            onPress={() => toggleEditRow('times')}
+          >
+            {editTimesBody}
+          </EditSummaryRow>
+        </>
+      ) : (
+        <>
       <section aria-labelledby="sf-when" className="flex flex-col gap-3">
         {sectionHeading('sf-when', t('addEvent.simple.when'), true)}
-        {/* As needed has no start, end or time (the server pins it): the tiles go, How often? stays. */}
-        {!isAsNeeded && whenDateTiles}
-        {/* Every day / Every week / When needed / Custom… (Once and the rarer repeats). Scheduled <-> as
-            needed is locked after create (the server refuses it): an edit of a scheduled medication never
-            offers "When needed"; an as-needed one shows it lit and the whole choice disabled. */}
-        {!windowMode && howOftenGrid(
-          [
-            { value: 'daily', label: t('addEvent.simple.everyDay') },
-            { value: 'weekly', label: t('addEvent.simple.everyWeek') },
-            ...((isEditing && !isAsNeededEdit) || windowMode
-              ? []
-              : [{ value: 'as_needed', label: t('addEvent.simple.whenNeeded') }]),
-          ],
-          // "Once" (a one-off dose) has no tile of its own on a medication: it lives behind Custom….
-          [{ value: 'none', label: t('addEvent.simple.once') }, ...sharedCustomRepeatOptions],
-          isAsNeededEdit
-        )}
-        {isAsNeededEdit && (
-          <p className="m-0 text-sm text-ink-2" data-testid="as-needed-locked-how-often">
-            {t('addEvent.asNeeded.lockedRepeat')}
-          </p>
-        )}
-        {asNeededReasonBlock}
+        {medWhenBody}
       </section>
 
       {!isAsNeeded && (
@@ -4495,6 +5300,8 @@ function AddEventForm({
           />
           {zoneCaptionLine}
         </section>
+      )}
+        </>
       )}
 
       {remindersSummaryRow}
@@ -5234,21 +6041,7 @@ function AddEventForm({
             ? t('linkedEdit.titleBoth')
             : t('linkedEdit.titleAll', { total: linkedAsk.question.others.length + 1 })
         }
-        message={
-          <div className="flex flex-col gap-3" data-testid="linked-edit-question">
-            <p className="m-0 whitespace-pre-line">
-              {linkedEditBody(linkedAsk.question, t as unknown as LinkedEditT, (x) =>
-                x.time ? formatDoseClock(x.time, hourCycle) : x.name
-              )}
-            </p>
-            <LinkedTimes
-              name={linkedAsk.question.name}
-              own={linkedAsk.question.own}
-              others={linkedAsk.question.others}
-              clock={(x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)}
-            />
-          </div>
-        }
+        message={linkedQuestionBody(linkedAsk)}
         confirmLabel={
           linkedAsk.question.others.length === 1
             ? t('linkedEdit.both')
@@ -5264,26 +6057,28 @@ function AddEventForm({
         choice
         loading={isPending}
         onConfirm={() => {
-          const { data, question } = linkedAsk;
+          const { data, question, times } = linkedAsk;
           setLinkedAsk(null);
           Analytics.medicationLinkedChoice({
             action: 'edit',
             choice: 'all',
             total: question.others.length + 1,
             doseDiffers: question.doseDiffers,
+            timeChanges: editTimeChanges,
           });
-          return persist(data, false, question);
+          return persist(data, false, question, times);
         }}
         onCancel={() => {
-          const { data, question } = linkedAsk;
+          const { data, question, times } = linkedAsk;
           setLinkedAsk(null);
           Analytics.medicationLinkedChoice({
             action: 'edit',
             choice: 'one',
             total: question.others.length + 1,
             doseDiffers: question.doseDiffers,
+            timeChanges: editTimeChanges,
           });
-          void persist(data);
+          void persist(data, false, null, times);
         }}
         onDismiss={() => {
           Analytics.medicationLinkedChoice({
@@ -5291,6 +6086,7 @@ function AddEventForm({
             choice: 'dismissed',
             total: linkedAsk.question.others.length + 1,
             doseDiffers: linkedAsk.question.doseDiffers,
+            timeChanges: editTimeChanges,
           });
           setLinkedAsk(null);
         }}
