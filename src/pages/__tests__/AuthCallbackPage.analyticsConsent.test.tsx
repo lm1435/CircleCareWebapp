@@ -4,6 +4,10 @@ import '@/i18n';
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
 import { apiClient } from '@/lib/api';
 import { setPendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
+import { setPendingAuthMethod } from '@/lib/pendingAuthMethod';
+import { newAccountAskFor, resetNewAccountAskForTests } from '@/lib/newAccountAsk';
+import { clearEmailPreferences } from '@/lib/emailPreferencesSync';
+import { Analytics } from '@/lib/analytics';
 import {
   getAnalyticsConsentState,
   __resetAnalyticsConsentCache,
@@ -384,22 +388,14 @@ describe('the new-vs-returning gate', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
     first.unmount();
 
-    mockNavigate.mockReset();
-    withTokens();
-    routeExchange(sessionEnvelope);
-    renderCallback();
-
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
-    await settle();
-    expect(getAnalyticsConsentState()).toBe('unasked');
-    expect(consentPosts()).toEqual([]);
+    expect(sessionStorage.getItem(PARKED_KEY)).toBeNull();
   });
 });
 
-describe('an OAuth LOGIN (nothing parked)', () => {
+describe('an OAuth LOGIN to an existing account (nothing parked)', () => {
   it('records nothing — the visitor stays unasked', async () => {
     withTokens();
-    mockedPost.mockResolvedValueOnce(sessionEnvelope as never);
+    mockedPost.mockResolvedValueOnce(returningEnvelope as never);
 
     renderCallback();
 
@@ -411,11 +407,69 @@ describe('an OAuth LOGIN (nothing parked)', () => {
     localStorage.setItem('cc_analytics_enabled', 'true');
     __resetAnalyticsConsentCache();
     withTokens();
-    mockedPost.mockResolvedValueOnce(sessionEnvelope as never);
+    mockedPost.mockResolvedValueOnce(returningEnvelope as never);
 
     renderCallback();
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(getAnalyticsConsentState()).toBe('granted');
+  });
+});
+
+/** 1.4.6: these buttons on the login page also CREATE accounts; nothing is parked there. */
+describe('an account created from the login page (nothing parked, is_new_user)', () => {
+  beforeEach(() => {
+    resetNewAccountAskForTests();
+    clearEmailPreferences();
+  });
+
+  it('records an unticked box (declined, delivered as a withdrawal) and asks on the first run', async () => {
+    const signedUp = vi.spyOn(Analytics, 'signupCompleted').mockImplementation(() => {});
+    const loggedIn = vi.spyOn(Analytics, 'loginCompleted').mockImplementation(() => {});
+    setPendingAuthMethod('apple');
+    withTokens();
+    routeExchange(sessionEnvelope);
+
+    renderCallback();
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    await settle();
+    expect(getAnalyticsConsentState()).toBe('declined');
+    expect(consentPosts().length).toBeGreaterThan(0);
+    expect(newAccountAskFor('user-1')).toEqual({ userId: 'user-1', provider: 'apple' });
+    expect(signedUp).toHaveBeenCalledWith('apple');
+    expect(loggedIn).not.toHaveBeenCalled();
+    signedUp.mockRestore();
+    loggedIn.mockRestore();
+  });
+
+  it('NEGATIVE: an existing account is never asked and fires no signup', async () => {
+    const signedUp = vi.spyOn(Analytics, 'signupCompleted').mockImplementation(() => {});
+    setPendingAuthMethod('apple');
+    withTokens();
+    routeExchange(returningEnvelope);
+
+    renderCallback();
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    await settle();
+    expect(newAccountAskFor('user-1')).toBeNull();
+    expect(getAnalyticsConsentState()).toBe('unasked');
+    expect(consentPosts()).toEqual([]);
+    expect(signedUp).not.toHaveBeenCalled();
+    signedUp.mockRestore();
+  });
+
+  it('NEGATIVE: an account created from the sign-up page (answer parked) is not asked again', async () => {
+    setPendingAuthMethod('google');
+    setPendingAnalyticsConsent(true);
+    withTokens();
+    routeExchange(sessionEnvelope);
+
+    renderCallback();
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(newAccountAskFor('user-1')).toBeNull();
     expect(getAnalyticsConsentState()).toBe('granted');
   });
 });

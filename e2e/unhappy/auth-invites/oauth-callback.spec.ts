@@ -369,3 +369,31 @@ test('GoTrue rejects the code (bad verifier): error state, no backend handoff, v
     [PARKED.terms]: null,
   });
 });
+
+// 1.4.6: the Login page's provider buttons also CREATE accounts. The line under them is the acceptance, and
+// the first run asks what the sign-up page would have asked.
+for (const isNew of [true, false]) {
+  test(`Login via Google, ${isNew ? 'NEW account: terms recorded, asked on the first run' : 'NEGATIVE returning account: terms line recorded once, never asked'}`, async ({
+    page,
+    baseURL,
+  }) => {
+    const acct = await createScopedAccount(`oauth-login-${isNew ? 'new' : 'old'}`);
+    if (!isNew) backdateAuthUser(acct.userId);
+    const session = await passwordGrant(acct.email, acct.password);
+    const provider = await stubPkceTokenEndpoint(page, session);
+    await routeAuthorizeToCallback(page, provider, baseURL ?? 'http://localhost:5173');
+    const exchange = await captureJson(page, 'POST', EXCHANGE);
+
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/^By continuing with Google or Apple, you confirm you are 18 or older/)).toBeVisible({ timeout: 20_000 });
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === EXCHANGE);
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+
+    expect((await sent).postDataJSON()).toMatchObject({ termsAccepted: true });
+    const res = await exchange.next(30_000);
+    expect((res.json as { data: { is_new_user?: boolean } }).data.is_new_user).toBe(isNew);
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('first-run-consents')).toHaveCount(isNew ? 1 : 0);
+    if (isNew) await expect(page.getByRole('checkbox').first()).not.toBeChecked();
+  });
+}

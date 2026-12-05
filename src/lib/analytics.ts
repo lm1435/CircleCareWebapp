@@ -2220,7 +2220,7 @@ export const Analytics = {
   firstRunAbandoned: (lastStep: FirstRunFunnelStep) =>
     capture('first_run_abandoned', { last_step: lastStep }),
 
-  firstRunRecipientViewed: (entry: 'welcome' | 'web') =>
+  firstRunRecipientViewed: (entry: 'welcome' | 'web' | 'signed_in') =>
     capture('first_run_recipient_viewed', { entry }),
 
   firstRunRecipientSubmitted: (isSelfCare: boolean) =>

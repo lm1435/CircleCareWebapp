@@ -351,10 +351,9 @@ const wizardDialog = (page: Page) => page.getByRole('dialog').filter({ has: page
 /** First run v2: All set (its hidden title is the eyebrow). */
 const allSetDialog = (page: Page) => page.getByRole('dialog', { name: 'ALL SET' });
 
-/** /circles -> Start (keyboard) -> the one question (keyboard) -> the circle forms -> the first-item form. */
+/** /circles with no circle -> the one question (keyboard) -> the circle forms -> the first-item form. */
 async function createFirstCircleByKeyboard(page: Page, recipient: string): Promise<string> {
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await press(page.getByTestId('empty-circles').getByRole('button').first());
   // The question's heading takes focus; type the name and press Enter on Continue.
   await expect(page.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeFocused();
   await page.locator('#first-run-recipient-name').fill(recipient);

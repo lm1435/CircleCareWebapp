@@ -10,6 +10,7 @@ import { getCircles, type Circle } from '@/api/circles';
 import { getPendingInvites, type PendingInvite } from '@/api/invites';
 import { useAuthStore } from '@/store/authStore';
 import { Analytics } from '@/lib/analytics';
+import { dismissFirstRunWho, resetNewAccountAskForTests } from '@/lib/newAccountAsk';
 
 // 1.4.3 Circles empty state "A2-complete" on the PAGE: what the page wires around
 // EmptyCircles (greeting, the two doors, the pending-invite banner, analytics),
@@ -93,6 +94,9 @@ describe('CirclePickerPage empty state (A2)', () => {
   let viewed: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     clearFirstRun();
+    // The empty list is what Back on the first-run question leads to (1.4.6).
+    resetNewAccountAskForTests();
+    dismissFirstRunWho('user-1');
     vi.clearAllMocks();
     mockGetPendingInvites.mockResolvedValue([]);
     useAuthStore.setState({

@@ -51,10 +51,9 @@ function trackPaths(page: Page): string[] {
   return seen;
 }
 
-/** First run v2: Start -> the one question -> the circle forms by itself (no create form). */
+/** First run v2: the one question -> the circle forms by itself (no create form). */
 async function createFirstCircle(page: Page, recipient: string): Promise<void> {
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('empty-circles').getByRole('button').first().click();
   await answerFirstRunQuestion(page, recipient);
 }
 
@@ -185,7 +184,6 @@ test.describe('onboarding paywall (web)', () => {
       await cookieLogin(context, a, baseURL);
       const cdp = await context.newCDPSession(page);
       await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-      await page.getByTestId('empty-circles').getByRole('button').first().click();
       await page.locator('#first-run-recipient-name').fill(uniq('ObSlow'));
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 12 });
       await page.getByTestId('first-run-who-continue').click();

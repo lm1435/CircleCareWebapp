@@ -260,7 +260,6 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     });
     await cookieLogin(context, owner, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
     await page.locator('#first-run-recipient-name').fill('E2E Rosa');
     await page.getByTestId('first-run-who-continue').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });

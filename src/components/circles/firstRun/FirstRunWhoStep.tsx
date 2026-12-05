@@ -15,8 +15,8 @@ import { firstRunFunnel } from '@/lib/firstRunFunnel';
  * Presentation + the draft write; the host decides what comes next (`onDone`).
  */
 export interface FirstRunWhoStepProps {
-  /** `first_run_recipient_viewed.entry`. Web always reports 'web'. */
-  entry?: 'welcome' | 'web';
+  /** `first_run_recipient_viewed.entry`: 'web' on /signup, 'signed_in' on the circle picker. */
+  entry?: 'welcome' | 'web' | 'signed_in';
   onDone: (answer: { isSelfCare: boolean }) => void;
   /** Initial value (coming back from the account step in the same page). */
   initialName?: string;

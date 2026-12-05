@@ -77,11 +77,15 @@ function writeQueue(map: QueueMap): void {
 /** Queue the answer for a account that was JUST created. Replaces any earlier entry of the same account. */
 export function queueEmailPreferencesForSignup(userId: string, answer: EmailPreferencesAnswer): void {
   if (!userId) return;
+  revisions.set(userId, (revisions.get(userId) ?? 0) + 1);
   const map = readQueue();
   map[userId] = { ...answer, at: Date.now(), attempts: 0 };
   writeQueue(map);
   memoryFallback.set(userId, map[userId]);
 }
+
+/** Bumped by every queued answer: a send for an older one neither drops nor rewrites the newer entry. */
+const revisions = new Map<string, number>();
 
 /** Used when localStorage is unavailable, so a signup still sends once from memory. */
 const memoryFallback = new Map<string, Entry>();
@@ -147,9 +151,11 @@ export async function flushEmailPreferences(userId: string): Promise<void> {
   timers.delete(userId);
   inFlight.add(userId);
   const startEpoch = epoch;
+  const sent = revisions.get(userId) ?? 0;
+  const superseded = (): boolean => (revisions.get(userId) ?? 0) !== sent;
   try {
     await putEmailPreferences({ signup_region: entry.region, marketing_consent: entry.consent });
-    if (startEpoch !== epoch) return;
+    if (startEpoch !== epoch || superseded()) return;
     drop(userId);
     try {
       Analytics.marketingConsentSet(entry.region, entry.consent, entry.path);
@@ -157,7 +163,7 @@ export async function flushEmailPreferences(userId: string): Promise<void> {
       // analytics never breaks the save
     }
   } catch (err) {
-    if (startEpoch !== epoch) return;
+    if (startEpoch !== epoch || superseded()) return;
     if (isDefiniteRefusal(err)) {
       drop(userId);
       return;
@@ -180,6 +186,8 @@ export async function flushEmailPreferences(userId: string): Promise<void> {
     );
   } finally {
     inFlight.delete(userId);
+    // The answer changed while this one was on the wire: send the newest now.
+    if (startEpoch === epoch && superseded()) void flushEmailPreferences(userId);
   }
 }
 

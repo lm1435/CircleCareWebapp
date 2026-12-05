@@ -5,6 +5,8 @@ import { authApi, getApiError } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
 import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
 import { setPendingAuthMethod } from '@/lib/pendingAuthMethod';
+import { clearPendingTermsConsent, setPendingTermsConsent } from '@/lib/pendingTermsConsent';
+import { clearPendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
 import { setPendingReturnPath, toReturnPath } from '@/lib/returnPath';
 import { markEmailLinkNeededLogin } from '@/lib/emailLinkLanding';
 import { supabase } from '@/lib/supabase';
@@ -176,6 +178,11 @@ export default function LoginPage(): ReactElement {
     setPendingAuthMethod(provider);
     // Same for the return path: router state (`from`) is gone after the redirect.
     setPendingReturnPath(stateDestination);
+    // These buttons also CREATE accounts, and the line under them says continuing accepts the Terms and
+    // Privacy Policy, so the acceptance is parked for /auth/callback to relay (1.4.6). The backend only fills
+    // a NULL. No analytics answer is given here: one left by an abandoned sign-up attempt is dropped.
+    setPendingTermsConsent();
+    clearPendingAnalyticsConsent();
     const failureMessage =
       provider === 'google' ? t('login.errors.googleFailed') : t('login.errors.appleFailed');
     try {
@@ -191,10 +198,13 @@ export default function LoginPage(): ReactElement {
         },
       });
       if (error) {
+        // The handshake never started: nothing parked may reach a later sign-in.
+        clearPendingTermsConsent();
         Analytics.loginFailed(provider, 'OAUTH_INIT_FAILED');
         setFormError(failureMessage);
       }
     } catch {
+      clearPendingTermsConsent();
       Analytics.loginFailed(provider, 'OAUTH_INIT_FAILED');
       setFormError(failureMessage);
     }

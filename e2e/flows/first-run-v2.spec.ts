@@ -151,9 +151,8 @@ test.describe('first run v2 (web)', () => {
       test.slow();
       const account = await createScopedAccount(`fr2-${kind.toLowerCase()}`);
       await cookieLogin(context, account, baseURL);
-      // An existing account with no circle: "Start a care circle" -> the one question.
+      // An existing account with no circle lands on the one question.
       await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
       const recipient = uniq('Ana').slice(0, 30);
       await answerWho(page, recipient);
       await waitForFirstItemForm(page);
@@ -259,7 +258,6 @@ test.describe('first run v2 (web)', () => {
     const account = await createScopedAccount('fr2-invite');
     await cookieLogin(context, account, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
     await answerWho(page, uniq('Rosa').slice(0, 30));
     await waitForFirstItemForm(page);
     await page.getByRole('combobox', { name: /^Medication name/ }).fill('Metformin');
@@ -334,7 +332,6 @@ test.describe('first run v2 (web)', () => {
     const account = await createScopedAccount('fr2-motion');
     await cookieLogin(context, account, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeVisible();
     await checkA11y(page, 'first-run who', testInfo);
     await page.getByLabel(/^Their name or what you call them/).fill('Rosa');
@@ -369,7 +366,6 @@ async function startForScoped(page: Page, context: import('@playwright/test').Br
   await cookieLogin(context, account, baseURL);
   if (lang === 'es') await setProfileLanguage(page, 'es');
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('empty-circles').getByRole('button').first().click();
   await page.locator('#first-run-recipient-name').fill('Rosa');
   await page.getByTestId('first-run-who-continue').click();
   await waitForFirstItemForm(page);

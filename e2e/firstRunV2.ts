@@ -6,7 +6,7 @@ import { expect } from './fixtures';
  * test. Language-agnostic: ids and test ids, never copy.
  *
  *   /signup         step 1 is "Who are you caring for?" (owners; an invite code skips it)
- *   /circles empty  "Start a care circle" -> the same question -> the circle forms by itself ->
+ *   /circles empty  the same question, on arrival -> the circle forms by itself ->
  *                   Today with the first-item form (the real AddEventModal, first-run mode)
  *
  * The Create circle FORM is now only the header's "Create circle", for a further circle.
@@ -30,14 +30,11 @@ export async function waitForNewCircle(page: Page): Promise<string> {
 }
 
 /**
- * /circles with NO circle -> "Start a care circle" (the empty state's moss primary, matched by test
- * position, not copy) -> the one question -> the circle forms -> Today with the first-item form open.
- * Returns the new circle id.
+ * /circles with NO circle -> the one question (shown on arrival, 1.4.6) -> the circle forms -> Today with the
+ * first-item form open. Returns the new circle id.
  */
 export async function startFirstCircle(page: Page, name: string | null = 'E2E Rosa'): Promise<string> {
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByTestId('empty-circles')).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId('empty-circles').getByRole('button').first().click();
   await answerFirstRunQuestion(page, name);
   const circleId = await waitForNewCircle(page);
   // The first-item form (type switch) is the wizard's first screen.

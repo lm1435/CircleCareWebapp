@@ -30,6 +30,13 @@ import {
   type FirstRunDraft,
 } from '@/lib/firstRunDraft';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
+import { SignedInFirstRunExtras } from '@/components/circles/firstRun/SignedInFirstRunExtras';
+import {
+  dismissFirstRunWho,
+  isFirstRunWhoDismissed,
+  newAccountAskFor,
+  undismissFirstRunWho,
+} from '@/lib/newAccountAsk';
 import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
 import { readCircleLinkNotMember, type CircleLinkSource } from '@/lib/circleLinkNotMember';
 import { CircleLinkNotMemberNotice } from '@/components/circles/CircleLinkNotMemberNotice';
@@ -67,9 +74,8 @@ export default function CirclePickerPage(): ReactElement {
   useEffect(() => {
     forgetViewedCircle();
   }, []);
-  const [showCreate, setShowCreate] = useState(
-    () => (location.state as PickerLocationState | null)?.openCreate === true
-  );
+  const openedToCreate = (location.state as PickerLocationState | null)?.openCreate === true;
+  const [showCreate, setShowCreate] = useState(() => openedToCreate);
   const [showJoin, setShowJoin] = useState(false);
   // A link to a circle this account is not in (AppLayout) sends the reason in router state. Read
   // once into local state, then removed from the history entry so a reload or Back never repeats it.
@@ -224,48 +230,72 @@ export default function CirclePickerPage(): ReactElement {
   // loaded. It brings its own greeting eyebrow and h1, so the page header below
   // steps aside for it.
   const isEmpty = !isPending && !isError && (!circles || circles.length === 0);
-  const { data: pendingInvites, isPending: invitesPending } = usePendingInvites();
+  const {
+    data: pendingInvites,
+    isPending: invitesPending,
+    isLoading: invitesLoading,
+  } = usePendingInvites();
   const hasPendingInvite = (pendingInvites?.length ?? 0) > 0;
 
   /**
-   * FIRST RUN v2 (1.4.3): an owner with NO circle and NO invite waiting goes through the one
-   * question and the automatic create, not the Create circle form:
+   * FIRST RUN v2 (1.4.3; every entry since 1.4.6): a signed-in person with NO circle and NO invite waiting
+   * goes through the one question and the automatic create, never the Create circle form:
    *   - a "Who are you caring for?" answer in memory (asked on /signup)  -> the circle forms
    *   - a first run started in this tab but the answer was lost (the Apple / Google redirect
    *     reloads the page; web keeps the name in memory only)            -> ask again
-   *   - "Start a care circle" on the empty state                        -> ask
-   * Someone with a pending invite (or a parked invite code) never sees the question, and any stored
-   * answer is deleted. Nothing is decided until the invites have answered, so an invitee is never
+   *   - otherwise                                                       -> ask (Back leads to the empty state,
+   *     and its "Start a care circle" asks again)
+   * Someone with a pending invite (or a parked invite code) is never asked on arrival, and any stored
+   * answer is deleted; only their own "Start a care circle" asks. Nothing is decided until the invites have answered, so an invitee is never
    * given a circle by the automatic create. The header's Create circle (a second circle) keeps the form.
    */
   const invitedHere = hasPendingInvite || peekPendingInviteCode() !== null;
+  const userId = user?.id;
+  // The empty list instead of the question: after Back on it (until a reload), and on a deliberate arrival at
+  // the list (leave / delete the only circle, "All circles"), as on mobile. A "create a circle" link asks.
+  const [whoDismissed, setWhoDismissed] = useState(
+    () =>
+      !openedToCreate &&
+      ((location.state as PickerLocationState | null)?.fromSwitcher === true ||
+        (userId !== undefined && isFirstRunWhoDismissed(userId)))
+  );
   const [firstRunDraft, setFirstRunDraft] = useState<FirstRunDraft | null>(() => peekFirstRunDraft());
   const [askWho, setAskWho] = useState(false);
+  // `askWho` = the person saw the empty list (and any invitations) and chose to start their own circle.
   useEffect(() => {
-    if (isEmpty && !invitesPending && invitedHere) clearFirstRun();
-  }, [isEmpty, invitesPending, invitedHere]);
+    if (isEmpty && !invitesPending && invitedHere && !askWho) clearFirstRun();
+  }, [isEmpty, invitesPending, invitedHere, askWho]);
   const computedFirstRunMode: 'none' | 'wait' | 'moment' | 'who' =
-    !isEmpty || invitedHere
+    !isEmpty || (invitedHere && !askWho && !invitesPending)
       ? 'none'
-      : invitesPending && (firstRunDraft || askWho || isFirstRunStarted())
-        ? 'wait'
+      : invitesPending
+        ? // Offline the invitations never answer: show the empty list rather than a blank page, and never
+          // create (or ask) over an invitation that has not been seen.
+          invitesLoading || firstRunDraft || askWho || isFirstRunStarted()
+          ? 'wait'
+          : 'none'
         : firstRunDraft
           ? 'moment'
-          : askWho || isFirstRunStarted()
-            ? 'who'
-            : 'none';
+          : whoDismissed && !askWho && !isFirstRunStarted()
+            ? 'none'
+            : 'who';
   // LATCHED once the circle starts forming: the create invalidates the list, which then holds ONE
   // circle, and neither the empty-state branch nor the single-circle auto-skip may take over while
   // the moment finishes and hands the new circle (with its first-run state) to Today.
   if (computedFirstRunMode === 'moment' && firstRunDraft) momentLatchRef.current = firstRunDraft;
   const firstRunMode = momentLatchRef.current ? 'moment' : computedFirstRunMode;
+  // A request for the form made with no circle is spent on the first run (or the empty list). Left standing,
+  // it opened the form over the circle moment as soon as the list held the new circle.
+  useEffect(() => {
+    if (isEmpty) setShowCreate(false);
+  }, [isEmpty]);
   // empty_state_viewed: once per page view (per mount), mobile parity.
   const emptyViewedRef = useRef(false);
   useEffect(() => {
     if (!isEmpty || firstRunMode !== 'none' || emptyViewedRef.current) return;
     emptyViewedRef.current = true;
     Analytics.emptyStateViewed('a2', hasPendingInvite);
-  }, [isEmpty, hasPendingInvite]);
+  }, [isEmpty, hasPendingInvite, firstRunMode]);
   const greeting = t(`picker.greeting.${greetingKey()}`);
 
   let content: ReactElement;
@@ -303,24 +333,30 @@ export default function CirclePickerPage(): ReactElement {
     content = (
       <div className="mx-auto w-full max-w-[480px] pt-2 md:pt-8">
         <div className="mb-6 flex items-center justify-between">
-          {askWho ? (
-            <CircleButton
-              name="arrow-back"
-              label={t('common:nav.back')}
-              shadow={false}
-              onClick={() => {
-                firstRunFunnel.back('who');
-                setAskWho(false);
-                clearFirstRun();
-              }}
-            />
-          ) : (
-            <div className="w-11" aria-hidden="true" />
-          )}
+          <CircleButton
+            name="arrow-back"
+            label={t('common:nav.back')}
+            shadow={false}
+            onClick={() => {
+              firstRunFunnel.back('who');
+              if (userId) dismissFirstRunWho(userId);
+              setWhoDismissed(true);
+              setAskWho(false);
+              clearFirstRun();
+            }}
+          />
           <FlowProgress current={1} />
           <div className="w-11" aria-hidden="true" />
         </div>
-        <FirstRunWhoStep entry="web" onDone={() => setFirstRunDraft(peekFirstRunDraft())} />
+        <FirstRunWhoStep
+          entry="signed_in"
+          onDone={() => {
+            // Invitations that were on screen do not stop a create the person asked for.
+            if (invitedHere) setAskWho(true);
+            setFirstRunDraft(peekFirstRunDraft());
+          }}
+        />
+        <SignedInFirstRunExtras ask={newAccountAskFor(userId)} onInviteCode={() => setShowJoin(true)} />
       </div>
     );
   } else if (!circles || circles.length === 0) {
@@ -331,7 +367,15 @@ export default function CirclePickerPage(): ReactElement {
         greeting={firstName ? `${greeting}, ${firstName}` : greeting}
         firstName={firstName || undefined}
         action={
-          <Button size="lg" onClick={() => setAskWho(true)} offlineKind="change">
+          <Button
+            size="lg"
+            onClick={() => {
+              if (userId) undismissFirstRunWho(userId);
+              setWhoDismissed(false);
+              setAskWho(true);
+            }}
+            offlineKind="change"
+          >
             {t('picker.empty.start')}
           </Button>
         }
@@ -423,7 +467,9 @@ export default function CirclePickerPage(): ReactElement {
           sends them straight back in. The two modals are siblings here — this
           page owns both flags — so switching is a close-then-open, never a
           modal inside a modal. */}
-      {showCreate && (
+      {/* Create circle is for a SECOND circle (1.4.6): with none, the first run above is the way in,
+          whatever asked for the form (an email link). */}
+      {showCreate && !isPending && !isEmpty && (
         <CreateCircleModal
           onClose={() => setShowCreate(false)}
           onJoinInstead={() => {

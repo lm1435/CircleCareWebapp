@@ -425,6 +425,38 @@ describe('LoginPage', () => {
     expect(sessionStorage.getItem('cc_pending_auth_method')).toBe('google');
   });
 
+  // 1.4.6: the line under the buttons says continuing accepts the Terms and Privacy Policy.
+  it('parks the terms acceptance with the OAuth handshake, and drops a stale sign-up analytics answer', async () => {
+    vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValueOnce({
+      data: { provider: 'apple', url: 'x' },
+      error: null,
+    } as never);
+    sessionStorage.setItem('cc_pending_analytics_consent', '0');
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole('button', { name: 'Continue with Apple' }));
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBe('1');
+    expect(sessionStorage.getItem('cc_pending_analytics_consent')).toBeNull();
+  });
+
+  it('NEGATIVE: records no acceptance when the handshake never starts, or for an email sign-in', async () => {
+    vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValueOnce({
+      data: { provider: 'google', url: null },
+      error: { message: 'nope' },
+    } as never);
+    mockedPost.mockResolvedValueOnce(successEnvelope as never);
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
+    await user.type(screen.getByLabelText(/^Email/), 'pat@example.com');
+    await user.type(screen.getByLabelText(/^Password/), 'Secret#123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(mockedPost).toHaveBeenCalled());
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
+    expect(mockedPost.mock.calls[0][1]).not.toHaveProperty('termsAccepted');
+  });
+
   it('shows an inline error when the OAuth broker fails', async () => {
     const signInWithOAuth = vi.mocked(supabase.auth.signInWithOAuth);
     signInWithOAuth.mockResolvedValueOnce({

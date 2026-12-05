@@ -186,9 +186,8 @@ async function freshOwnerWithFirstCircle(
   const email = runScopedEmail(uniq(prefix));
   await createAccount(email, 'free');
   await cookieLogin(context, { email, password: ACCOUNT_PASSWORD }, baseURL);
-  // First run v2: "Start a care circle" -> the one question (scanned dark) -> the circle forms.
+  // First run v2: no circle yet -> the one question (scanned dark) -> the circle forms.
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('empty-circles').getByRole('button').first().click();
   await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
   if (testInfo) await darkScan(page, 'first run who', testInfo);
   // The first-run form refuses to save before the circle detail (its timezone) has loaded.

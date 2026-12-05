@@ -456,9 +456,9 @@ describe('OAuth signup — the server half', () => {
     });
   });
 
-  it('an OAuth LOGIN (nothing parked) queues nothing and delivers nothing', async () => {
+  it('an OAuth LOGIN to an existing account (nothing parked) queues nothing and delivers nothing', async () => {
     withTokens();
-    routePosts(sessionEnvelope);
+    routePosts({ ...sessionEnvelope, data: { ...sessionEnvelope.data, is_new_user: false } });
 
     renderCallback();
 
