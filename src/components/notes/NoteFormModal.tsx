@@ -203,7 +203,7 @@ export function NoteFormModal({
         closeOnBackdropClick={false}
         dismissible={!submitting}
         initialFocusRef={bodyRef}
-        footer={
+        secondaryAction={
           <>
             {!canSubmit && !isEdit ? (
               <p className="m-0 mr-auto self-center text-xs text-ink-3" role="status">
@@ -213,6 +213,10 @@ export function NoteFormModal({
             <Button variant="secondary" onClick={requestClose} disabled={submitting}>
               {t('common:cancel')}
             </Button>
+          </>
+        }
+        footer={
+          <>
             <Button
               type="submit"
               form={`${ID}-form`}

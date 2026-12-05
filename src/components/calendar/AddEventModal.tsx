@@ -4968,6 +4968,44 @@ function AddEventForm({
         : simpleAppointmentFields;
 
 
+  const secondaryButtons = (
+    <>
+      {isEditing && simpleKind === 'task' && (
+        <Button
+          variant="dangerOutline"
+          onClick={() => setConfirmDelete(true)}
+          disabled={isPending}
+          offlineKind="change"
+          data-testid="add-event-delete"
+          className="mr-auto"
+        >
+          {shiftMode ? t('shifts:tasks.editor.deleteTask') : t('deleteTask.title')}
+        </Button>
+      )}
+      {showSeriesEditNote && (
+        <Text
+          variant="caption"
+          id="series-edit-note"
+          data-testid="series-edit-note"
+          className="mr-auto self-center"
+        >
+          {seriesEditNoteText}
+        </Text>
+      )}
+      {/* REQUIRED first run: no Skip / Back / Cancel at all (the run cannot end without a first item). */}
+      {firstRunMode && firstRunRequired ? null : (
+        <Button
+          variant="secondary"
+          onClick={handleClose}
+          disabled={isPending}
+          data-testid={firstRunMode ? 'first-run-skip' : undefined}
+        >
+          {firstRunMode ? t('addEvent.firstRun.skip') : t('common:cancel')}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <>
     <Modal
@@ -5000,41 +5038,11 @@ function AddEventForm({
       hideClose={firstRunMode && firstRunRequired}
       headerAction={firstRunMode && firstRunRequired ? firstRunHeaderAction : undefined}
       initialFocusRef={firstRunMode ? nameFocus : undefined}
+      // The long add / edit form pins Save alone on a narrow screen; the first-run typing page pins nothing.
+      secondaryAction={firstRunMode ? undefined : secondaryButtons}
       footer={
         <>
-          {isEditing && simpleKind === 'task' && (
-            <Button
-              variant="dangerOutline"
-              onClick={() => setConfirmDelete(true)}
-              disabled={isPending}
-              offlineKind="change"
-              data-testid="add-event-delete"
-              className="mr-auto"
-            >
-              {shiftMode ? t('shifts:tasks.editor.deleteTask') : t('deleteTask.title')}
-            </Button>
-          )}
-          {showSeriesEditNote && (
-            <Text
-              variant="caption"
-              id="series-edit-note"
-              data-testid="series-edit-note"
-              className="mr-auto self-center"
-            >
-              {seriesEditNoteText}
-            </Text>
-          )}
-          {/* REQUIRED first run: no Skip / Back / Cancel at all (the run cannot end without a first item). */}
-          {firstRunMode && firstRunRequired ? null : (
-            <Button
-              variant="secondary"
-              onClick={handleClose}
-              disabled={isPending}
-              data-testid={firstRunMode ? 'first-run-skip' : undefined}
-            >
-              {firstRunMode ? t('addEvent.firstRun.skip') : t('common:cancel')}
-            </Button>
-          )}
+          {firstRunMode && secondaryButtons}
           {/* Save is always the solid primary button. With a required field
               missing a press does not save: it cancels the submit, focuses the
               field and shows its inline error (`focusMissingField`). It is

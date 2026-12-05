@@ -133,7 +133,7 @@ const EDGE_GUTTER = 8;
  * reserving from `top: 0` would squeeze the panel to nothing.
  */
 function bottomLimitFor(anchorEl: HTMLElement): number {
-  const footer = anchorEl.closest('[role="dialog"]')?.querySelector('[data-modal-footer]');
+  const footer = anchorEl.closest('[role="dialog"]')?.querySelector('[data-modal-footer]:not([data-modal-footer="inline"])');
   const rect = footer?.getBoundingClientRect();
   return rect && rect.height > 0 ? Math.min(window.innerHeight, rect.top) : window.innerHeight;
 }

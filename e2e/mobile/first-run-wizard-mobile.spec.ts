@@ -114,7 +114,7 @@ async function measureLastOption(listbox: Locator): Promise<Geometry> {
     // (The list may be portalled out of the dialog, so look the dialog up
     // from the document, not from the list.)
     const dialog = document.querySelector('[role="dialog"][aria-modal="true"]') as HTMLElement;
-    const footer = dialog.querySelector('[data-modal-footer]') as HTMLElement | null;
+    const footer = dialog.querySelector('[data-modal-footer]:not([data-modal-footer="inline"])') as HTMLElement | null;
     const dr = dialog.getBoundingClientRect();
     const sr = { top: dr.top, bottom: footer ? footer.getBoundingClientRect().top : dr.bottom };
     const r = last.getBoundingClientRect();
@@ -176,6 +176,11 @@ test.describe('first-run wizard, phone (onboarding 1.3.1: Setup -> the ONE simpl
     await expect(form.getByRole('checkbox', { name: /Morning$/ })).not.toBeChecked();
     await form.getByRole('checkbox', { name: /Morning$/ }).click();
     await expect(form.getByRole('checkbox', { name: /Morning$/ })).toBeChecked();
+    // Phone width: the typing page pins NOTHING; Add medication (md, 48) is in the page under the fields.
+    const pinned = '[data-modal-footer]:not([data-modal-footer="inline"])';
+    await expect(form.locator(pinned)).toHaveCount(0);
+    const add = form.locator('[data-modal-footer="inline"]').getByRole('button', { name: 'Add medication' });
+    expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     await form.getByRole('button', { name: 'Add medication' }).click();
 
     // All set: the reminder sentence, the Optional invite block, Go to Today.
@@ -183,6 +188,7 @@ test.describe('first-run wizard, phone (onboarding 1.3.1: Setup -> the ONE simpl
     await expect(wizard.getByTestId('first-run-all-set')).toBeVisible({ timeout: 20_000 });
     await expect(wizard.getByRole('heading', { name: /8:00 AM reminder is set\.$/ })).toBeVisible();
     await expect(wizard.getByText(/who.s usually there/i)).toBeVisible();
+    await expect(wizard.locator(pinned)).toHaveCount(0);
     await wizard.getByRole('button', { name: 'Go to Today', exact: true }).click();
     // Premium scoped account: no paywall, straight to Today.
     await expect(wizard).toHaveCount(0, { timeout: 15_000 });

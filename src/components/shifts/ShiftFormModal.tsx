@@ -815,11 +815,13 @@ function ShiftFormBody({
       closeLabel={t('shifts:close')}
       onClose={onClose}
       dismissible={!busy}
+      secondaryAction={
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
+          {t('common:cancel')}
+        </Button>
+      }
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            {t('common:cancel')}
-          </Button>
           <Button type="submit" form="shift-form" loading={busy} offlineKind="save">
             {isEditing ? t('shifts:form.saveChanges') : t('shifts:form.save')}
           </Button>

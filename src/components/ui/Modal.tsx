@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { useNarrowScreen } from '@/hooks/useNarrowScreen';
 import { Icon } from './Icon';
 import { prefersReducedMotion, waitForExitAnimation } from './motion';
 import { Text } from './Text';
@@ -38,6 +39,12 @@ export interface ModalProps {
   children: ReactNode;
   /** Footer slot. The shell owns the row layout (spec §4.5 footer convention). */
   footer?: ReactNode;
+  /**
+   * LONG add / edit forms only: Cancel / Delete, drawn before `footer` in the same row. Giving it (even
+   * as `null` or `false`) lets `footer` (the ONE primary action, with its error) stay pinned on a narrow
+   * screen, while these move to the end of the body. Left out, a narrow screen pins nothing.
+   */
+  secondaryAction?: ReactNode;
   /**
    * Max-width utility for the panel. Defaults to a comfortable form width.
    * sm 384px · md 512px (default) · lg 672px · xl 768px — xl is for dense chip
@@ -151,11 +158,16 @@ function toastControlsFor(dialog: HTMLElement): HTMLElement[] {
  */
 const MODAL_FOOTER_CLASS =
   '-mx-6 -mb-6 mt-4 flex shrink-0 flex-wrap-reverse justify-end gap-3 border-t border-line px-6 pb-6 pt-4 max-[479px]:flex-col-reverse max-[479px]:[&>*]:w-full ' +
-  // Footer buttons sit at 44px, not the `md` Button's 56px: `md` is mobile's
-  // thumb target (16px padding, verbatim), and a dialog footer on a desktop
-  // is a mouse target beside another button. Set here, once, so every
-  // footer agrees without each of two dozen call sites restating `size`.
-  '[&_button]:min-h-[44px] [&_button]:px-5 [&_button]:py-2.5';
+  // Buttons keep their own `Button` height (md 48); only the side padding is tighter beside each other.
+  '[&_button]:px-5';
+
+/**
+ * Narrow screens never pin two buttons (owner 2026-12-05). A dialog pins nothing: its footer is the last
+ * thing in the scrolling body. A long form (`secondaryAction`) pins its one primary and puts the rest
+ * there. `data-modal-footer="inline"` tells the popovers it is not a pinned band to stay clear of.
+ */
+const MODAL_FOOTER_INLINE_CLASS =
+  'mr-1 flex shrink-0 flex-col-reverse gap-3 border-t border-line pt-4 [&>*]:w-full [&_button]:px-5';
 
 /**
  * Reusable modal shell — the base for every form/confirm dialog on web.
@@ -197,6 +209,7 @@ export function Modal({
   closeLabel,
   children,
   footer,
+  secondaryAction,
   size = 'md',
   closeOnBackdropClick = true,
   dismissible = true,
@@ -213,6 +226,7 @@ export function Modal({
   const toastReturnRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const controlled = open !== undefined;
+  const narrow = useNarrowScreen();
   const [phase, setPhase] = useState<'open' | 'closing' | 'closed'>(() =>
     controlled && !open ? 'closed' : 'open'
   );
@@ -564,6 +578,9 @@ export function Modal({
 
   const closing = phase === 'closing';
   const screen = presentation === 'screen';
+  const longForm = secondaryAction !== undefined;
+  const pinned = Boolean(footer) && (!narrow || longForm);
+  const inline = narrow ? (longForm ? secondaryAction : footer) : null;
 
   return (
     <div
@@ -664,6 +681,11 @@ export function Modal({
           className="-mr-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-4"
         >
           {children}
+          {inline ? (
+            <div data-modal-footer="inline" className={MODAL_FOOTER_INLINE_CLASS}>
+              {inline}
+            </div>
+          ) : null}
         </div>
 
         {/*
@@ -674,8 +696,9 @@ export function Modal({
           otherwise sat squarely over Cancel AND Create, and a click meant for
           Create picked a date instead. Nothing else may key off it.
         */}
-        {footer ? (
+        {pinned ? (
           <div data-modal-footer className={MODAL_FOOTER_CLASS}>
+            {!narrow && secondaryAction}
             {footer}
           </div>
         ) : null}

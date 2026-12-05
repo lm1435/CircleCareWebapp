@@ -101,7 +101,7 @@ describe('NextStepCard', () => {
     renderCard();
     for (const b of screen.getAllByRole('button')) {
       expect(b.tagName).toBe('BUTTON');
-      expect(b.className).toMatch(/min-h-11|min-h-\[44px\]|h-11/);
+      expect(b.className).toMatch(/min-h-11|min-h-\[(44|48)px\]|h-11/);
     }
   });
 });

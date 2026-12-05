@@ -9,6 +9,7 @@ import { CirclePhotoField } from '@/components/circles/CirclePhotoField';
 import { isPermissionDeniedError } from '@/lib/apiErrors';
 import { useAuthStore } from '@/store/authStore';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
+import { useNarrowScreen } from '@/hooks/useNarrowScreen';
 import { parseHue } from '@/lib/avatarHue';
 import { editPatch } from '@/utils/editPatch';
 import { Analytics } from '@/lib/analytics';
@@ -84,6 +85,7 @@ export default function EditCirclePage(): ReactElement {
   // about the request it triggers, so the in-flight guard belongs at the call
   // site that owns the mutation.
   const submitGuard = useSubmitGuard();
+  const narrow = useNarrowScreen();
 
   // Local form state, seeded from the loaded circle on first render with data.
   const [recipientName, setRecipientName] = useState<string | null>(null);
@@ -436,6 +438,12 @@ export default function EditCirclePage(): ReactElement {
     }
   };
 
+  const cancelButton = (
+    <Button type="button" variant="ghost" onClick={handleCancel}>
+      {t('edit.cancel')}
+    </Button>
+  );
+
   return (
     <section className="mx-auto max-w-2xl pb-8">
       {/* Compact header: the recipient's photo sits LEFT of the title, in one
@@ -507,9 +515,7 @@ export default function EditCirclePage(): ReactElement {
             data-testid="edit-circle-footer"
             className="sticky bottom-[calc(var(--nav-h,64px)+var(--nav-inset,0px)+12px)] z-10 -mx-1 mt-2 flex justify-end gap-3 border-t border-line-2 bg-cream px-1 pt-3 pb-1 xl:bottom-3"
           >
-            <Button type="button" variant="ghost" onClick={handleCancel}>
-              {t('edit.cancel')}
-            </Button>
+            {!narrow && cancelButton}
             <Button
               type="submit"
               offlineKind="save"
@@ -519,6 +525,8 @@ export default function EditCirclePage(): ReactElement {
               {busy ? t('edit.saving') : t('edit.save')}
             </Button>
           </div>
+          {/* Narrow: only Save is pinned (never two pinned buttons); Cancel sits in the page under it. */}
+          {narrow && <div className="flex justify-end">{cancelButton}</div>}
         </form>
       </Card>
       )}

@@ -162,9 +162,9 @@ describe('EmptyCircles (A2): look and feel parity (1.4.4)', () => {
     });
     const start = screen.getByRole('button', { name: 'Start a care circle' });
     const join = screen.getByRole('button', { name: 'I have an invite code' });
-    expect(start.className).toContain('min-h-[52px]');
+    expect(start.className).toContain('min-h-[56px]');
     expect(join.className).toContain('min-h-[44px]');
-    expect(join.className).not.toContain('min-h-[52px]');
+    expect(join.className).not.toContain('min-h-[56px]');
     expect(join.className).toContain('text-sm');
   });
 

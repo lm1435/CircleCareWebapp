@@ -243,8 +243,9 @@ test.describe('Save is solid; pressing it with a field missing takes you to that
       return { bg: cs.backgroundColor, h: (el as HTMLElement).offsetHeight };
     });
     expect(look.bg, 'not the light paper fill').not.toBe('rgb(243, 239, 230)');
-    // The standard md <Button> (design pass 2026-11-08 dropped the footer's 48px override): min 44.
-    expect(look.h).toBeGreaterThanOrEqual(44);
+    // The standard md <Button>: 48.
+    expect(look.h).toBeGreaterThanOrEqual(48);
+    expect(look.h).toBeLessThan(56);
 
     // Scroll the form away from the title, then press Create.
     const scroller = dialog.locator('#add-event-form').locator('xpath=..');
@@ -291,11 +292,11 @@ test.describe('Save is solid; pressing it with a field missing takes you to that
     await expect(dialog).toBeHidden({ timeout: 10_000 });
   });
 
-  test('footer Save and Cancel are the standard md Button: one height, at least 44px, also at 150% text', async ({
+  test('footer Save and Cancel are the standard md Button: one height, at least 48px, also at 150% text', async ({
     page,
     circleId,
   }) => {
-    // Design pass 2026-11-08 (f598891): the footer uses the standard <Button> (sm/md/lg, min 44) with no
+    // Design pass 2026-11-08 (f598891): the footer uses the standard <Button> (sm/md/lg, md min 48) with no
     // py-[10px]!/min-h-[48px]! overrides, so its padding scales with the text like every other Button.
     const dialog = await openNewEntry(page, circleId, 'Appointment');
     const save = dialog.getByTestId('add-event-save');
@@ -308,7 +309,7 @@ test.describe('Save is solid; pressing it with a field missing takes you to that
         }, rootSize);
       }
       const [s, c] = [await height(save), await height(cancel)];
-      expect(s).toBeGreaterThanOrEqual(44);
+      expect(s).toBeGreaterThanOrEqual(48);
       expect(s, 'Save and Cancel are one height').toBe(c);
       await expect(save).toBeInViewport();
     }
@@ -331,6 +332,11 @@ test.describe('New note form: Post is pinned in the dialog footer', () => {
     const post = dialog.getByRole('button', { name: 'Post', exact: true });
     await expect(post).toBeDisabled();
     await expect(post).toBeInViewport({ ratio: 1 });
+    // Narrow: Post is the ONLY pinned button; Cancel is the end of the scrolling body (never two pinned).
+    const pinned = dialog.locator('[data-modal-footer]:not([data-modal-footer="inline"])');
+    await expect(pinned.getByRole('button')).toHaveCount(1);
+    await expect(dialog.locator('[data-modal-footer="inline"]').getByRole('button', { name: 'Cancel' })).toHaveCount(1);
+    expect(await post.evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(48);
 
     // The panel fits the viewport (the body scrolls UNDER the footer, never the footer off screen).
     const panel = await box(dialog);

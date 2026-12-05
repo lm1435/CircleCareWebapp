@@ -113,7 +113,7 @@ async function measureLastOption(listbox: Locator): Promise<Geometry> {
     // (The list may be portalled out of the dialog, so look the dialog up
     // from the document, not from the list.)
     const dialog = document.querySelector('[role="dialog"][aria-modal="true"]') as HTMLElement;
-    const footer = dialog.querySelector('[data-modal-footer]') as HTMLElement | null;
+    const footer = dialog.querySelector('[data-modal-footer]:not([data-modal-footer="inline"])') as HTMLElement | null;
     const dr = dialog.getBoundingClientRect();
     const sr = { top: dr.top, bottom: footer ? footer.getBoundingClientRect().top : dr.bottom };
     const r = last.getBoundingClientRect();

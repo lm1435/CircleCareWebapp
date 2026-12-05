@@ -383,14 +383,14 @@ describe('AddEventModal', () => {
       await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
     });
 
-    // Owner 2026-11-08: the footer pair is the standard <Button> md (44px floor), no ad-hoc
+    // Owner 2026-11-08: the footer pair is the standard <Button> md (48px floor), no ad-hoc
     // padding / height overrides.
     it('the footer pair is the standard md Button, no padding or height override', () => {
       renderNew('appointment');
       for (const button of [save(), screen.getByRole('button', { name: 'Cancel' })]) {
-        expect(button.className).toContain('min-h-[44px]');
+        expect(button.className).toContain('min-h-[48px]');
         expect(button.className).toContain('rounded-lg');
-        expect(button.className).not.toMatch(/py-\[10px\]!|min-h-\[48px\]!/);
+        expect(button.className).not.toMatch(/py-\[10px\]!|min-h-\[44px\]!/);
       }
     });
 

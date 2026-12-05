@@ -1346,7 +1346,7 @@ describe('EventDetailActions', () => {
       const row = screen.getByTestId('event-detail-actions');
       const del = deleteButton();
       expect(row.firstElementChild).toBe(del);
-      expect(del).toHaveClass('mr-auto', 'bg-transparent', 'text-terracotta-deep', 'min-h-[44px]');
+      expect(del).toHaveClass('mr-auto', 'bg-transparent', 'text-terracotta-deep', 'min-h-[48px]');
       expect(row).toHaveClass('w-full', 'flex-wrap', 'justify-end');
       // Below 480px the row stacks reversed: the FIRST child (Delete) is the LAST item visually.
       expect(row.className).toContain('max-[479px]:flex-col-reverse');

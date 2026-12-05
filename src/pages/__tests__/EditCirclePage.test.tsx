@@ -493,3 +493,27 @@ describe('EditCirclePage: care recipient mode (1.4.4)', () => {
     expect(screen.queryByLabelText(/Care recipient name/)).not.toBeInTheDocument();
   });
 });
+
+describe('EditCirclePage: only Save is ever pinned on a narrow screen (owner 2026-12-05)', () => {
+  const stub = (narrow: boolean) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: narrow && query.includes('max-width: 479.98px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [false, 2],
+    [true, 1],
+  ])('narrow=%s: the sticky row holds %i button(s) and Cancel stays on the page once', (narrow, pinned) => {
+    stub(narrow);
+    mockCircleResult(makeCircle());
+    renderPage();
+    const footer = screen.getByTestId('edit-circle-footer');
+    expect(footer.querySelectorAll('button')).toHaveLength(pinned);
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+  });
+});
