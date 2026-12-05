@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@/i18n';
 import { Analytics } from '@/lib/analytics';
@@ -111,6 +111,9 @@ beforeEach(() => {
   rosterState = {};
 });
 
+const chips = (el: HTMLElement = screen.getByRole('dialog')): (string | null)[] =>
+  within(el).getAllByRole('listitem').map((li) => li.textContent);
+
 describe('Discontinue: the question', () => {
   it('P: "All 3 times" sends one series-scoped request per time, names the other times, and reports 3', async () => {
     const user = userEvent.setup();
@@ -119,7 +122,11 @@ describe('Discontinue: the question', () => {
     const { onClose, onChanged } = openDiscontinue(noon);
 
     expect(screen.getByText('Discontinue all 3 times?')).toBeInTheDocument();
-    expect(screen.getByText('Ibuprofen is also taken at 8:00 AM, 6:00 PM.')).toBeInTheDocument();
+    expect(screen.getByText('This can apply to 3 times of Ibuprofen:')).toBeInTheDocument();
+    // Counts agree with the title and the button; the opened time is marked; no chip wraps inside.
+    expect(chips()).toEqual(['8:00 AM', '12:00 PM· this one', '6:00 PM']);
+    for (const li of screen.getAllByRole('listitem')) expect(li.className).toContain('whitespace-nowrap');
+    expect(screen.queryByText(/also taken/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'All 3 times' }));
 
     await waitFor(() => expect(setStatus).toHaveBeenCalledTimes(3));
@@ -180,11 +187,21 @@ describe('Discontinue: the question', () => {
     expect(setStatus).toHaveBeenCalledWith(CIRCLE, 'main', true, 'series');
   });
 
+  it('N: with a linked time of a DIFFERENT dose, the lead never claims the listed times are all ("is taken at")', () => {
+    const bigger = row('big', { scheduled_time: '21:00:00', refill_group_id: 'main', medication_dosage: '1300mg' });
+    openDiscontinue(main, [main, noon, bigger]);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('This can apply to 2 times of Ibuprofen:');
+    expect(dialog).not.toHaveTextContent('is taken at');
+    expect(chips()).toEqual(['8:00 AM· this one', '12:00 PM']);
+  });
+
   it('N: a linked time in another state (already stopped) is not asked about', () => {
     const stoppedNoon = { ...noon, discontinued_at: '2026-12-02T00:00:00Z' };
     openDiscontinue(main, [main, stoppedNoon, evening]);
     // 8:00 AM and 6:00 PM are live, 12:00 PM is stopped: the question names only 6:00 PM.
-    expect(screen.getByText('Ibuprofen is also taken at 6:00 PM.')).toBeInTheDocument();
+    expect(screen.getByText('This can apply to 2 times of Ibuprofen:')).toBeInTheDocument();
+    expect(chips()).toEqual(['8:00 AM· this one', '6:00 PM']);
   });
 
   it('N: roster failed = the plain message and a DISABLED confirm; nothing is guessed or sent', async () => {

@@ -507,7 +507,8 @@
   "linkedEdit": {
     "titleBoth": "Modificare entrambi gli orari?",
     "titleAll": "Modificare tutti i {{total}} orari?",
-    "message": "{{name}} si prende anche a quest'ora: {{times}}.",
+    "takenAt": "{{name}} si prende in {{total}} orari:",
+    "thisOne": "questo",
     "changeName": "Nome: {{from}} → {{to}}",
     "changeDose": "Dose: {{from}} → {{to}}",
     "changeReminders": "Promemoria: modificati",
@@ -524,6 +525,7 @@
     "uncheckedOnlyThis": "Solo questo orario"
   },
   "linkedAction": {
+    "timesLead": "Si può applicare a {{total}} orari di {{name}}:",
     "discontinueTitleBoth": "Interrompere entrambi gli orari?",
     "discontinueTitleAll": "Interrompere tutti i {{total}} orari?",
     "reactivateTitleBoth": "Riattivare entrambi gli orari?",

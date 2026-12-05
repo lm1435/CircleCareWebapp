@@ -73,7 +73,7 @@ it('P1 asks after the page settles; Switch PUTs the region units and updates the
   expect(localStorage.getItem(vitalUnitsPromptKey('u1'))).toBe('switched');
 });
 
-it('P2 the Keep button is kept; closing (the ×) is dismissed; neither PUTs', async () => {
+it('P2 Keep is kept; closing with Escape is dismissed (no corner ×); neither PUTs', async () => {
   mount();
   await settle();
   fireEvent.click(screen.getByRole('button', { name: 'unitsPrompt.keep{"weight":"lbs","temperature":"°F"}' }));
@@ -83,7 +83,8 @@ it('P2 the Keep button is kept; closing (the ×) is dismissed; neither PUTs', as
   h.track.mockReset();
   const view = mount();
   await settle();
-  fireEvent.click(screen.getByRole('button', { name: 'common:close' }));
+  expect(screen.queryByRole('button', { name: 'common:close' })).toBeNull();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   expect(h.track).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'dismissed' }));
   expect(h.put).not.toHaveBeenCalled();
   view.unmount();

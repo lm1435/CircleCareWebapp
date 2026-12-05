@@ -2,6 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import { ConfirmDialog, Spinner, useToast } from '@/components/ui';
+import { LinkedTimes } from '@/components/calendar/LinkedTimes';
 import { useHourCycle } from '@/hooks/useHourCycle';
 import { useLinkedActionRunner, type LinkedPass } from '@/hooks/useLinkedActionRunner';
 import { useMedicationRosterLookup } from '@/hooks/useMedicationRosterLookup';
@@ -216,12 +217,7 @@ export function LinkedMedicationActionDialog({
         title={askTitle}
         message={
           <div className="flex flex-col gap-3" data-testid="linked-action-question">
-            <p className="m-0 text-base text-ink-2">
-              {t('linkedEdit.message', {
-                name: facts.name,
-                times: facts.others.map(clockOf).join(', '),
-              })}
-            </p>
+            <LinkedTimes name={facts.name} own={facts.own} others={facts.others} clock={clockOf} forAction />
             {note && <p className="m-0 text-base text-ink-2">{note}</p>}
             {mainKeptLine}
           </div>
@@ -230,6 +226,8 @@ export function LinkedMedicationActionDialog({
         cancelLabel={t('linkedEdit.only', { time: clockOf(facts.own) })}
         closeLabel={t('common:cancel')}
         closeAsText
+        // Reactivating is "how to apply a change"; stop and delete are destructive, so they stay cards.
+        choice={action === 'reactivate'}
         destructive={destructive}
         loading={busy}
         loadingLabel={workingLabel}

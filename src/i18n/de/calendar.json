@@ -507,7 +507,8 @@
   "linkedEdit": {
     "titleBoth": "Beide Zeiten ändern?",
     "titleAll": "Alle {{total}} Zeiten ändern?",
-    "message": "{{name}} wird auch zu dieser Zeit genommen: {{times}}.",
+    "takenAt": "{{name}} wird zu {{total}} Zeiten genommen:",
+    "thisOne": "diese",
     "changeName": "Name: {{from}} → {{to}}",
     "changeDose": "Dosis: {{from}} → {{to}}",
     "changeReminders": "Erinnerungen: geändert",
@@ -524,6 +525,7 @@
     "uncheckedOnlyThis": "Nur diese Zeit"
   },
   "linkedAction": {
+    "timesLead": "Dies kann für {{total}} Zeiten von {{name}} gelten:",
     "discontinueTitleBoth": "Beide Zeiten absetzen?",
     "discontinueTitleAll": "Alle {{total}} Zeiten absetzen?",
     "reactivateTitleBoth": "Beide Zeiten reaktivieren?",

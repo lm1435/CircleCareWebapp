@@ -79,6 +79,13 @@ export interface ModalProps {
    */
   hideTitle?: boolean;
   /**
+   * No rule under the title row and a tighter gap to the body: a question (`ConfirmDialog`), where the
+   * title, the sentence and the answers read as one card. Default false.
+   */
+  plain?: boolean;
+  /** Drawn above the title row, left-aligned (a confirm dialog's mark). */
+  lead?: ReactNode;
+  /**
    * Rich header content — an icon tile, a title line, a subtitle, a badge —
    * rendered IN the title row, beside the × and above the header rule, in
    * place of the plain `title` text. Pair it with `hideTitle`: `title` still
@@ -217,6 +224,8 @@ export function Modal({
   headerAction,
   hideTitle = false,
   header,
+  plain = false,
+  lead,
   initialFocusRef,
   presentation = 'dialog',
 }: ModalProps): ReactElement | null {
@@ -614,11 +623,14 @@ export function Modal({
               }`
         }
       >
+        {lead ? <div className="mb-4 shrink-0">{lead}</div> : null}
         <div
           className={
             hideTitle && !header
               ? 'flex shrink-0 items-start justify-end gap-4'
-              : '-mx-6 mb-4 flex shrink-0 items-start gap-4 border-b border-line-2 px-6 pb-4'
+              : plain
+                ? 'mb-2 flex shrink-0 items-start gap-4'
+                : '-mx-6 mb-4 flex shrink-0 items-start gap-4 border-b border-line-2 px-6 pb-4'
           }
         >
           <Text

@@ -769,6 +769,7 @@ export default function EmergencyInfoPage(): ReactElement {
           cancelLabel={t('dobPrompt.exportAnyway')}
           // The x only closes (onDismiss): it must not be announced as "Export anyway", which exports.
           closeLabel={t('common:close')}
+          cornerClose
           onConfirm={() => {
             setDobNoteOpen(false);
             setDobDialog('export_prompt');

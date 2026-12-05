@@ -1,4 +1,4 @@
-import { useCallback, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useRef, type ReactElement, type ReactNode } from 'react';
 import { Button } from './Button';
 import type { OfflineWriteKind } from '@/lib/offlineWrite';
 import { IconTile, type IconTileTone } from './IconTile';
@@ -21,11 +21,22 @@ export interface ConfirmDialogProps {
   /** Accessible label for the close (×) button. Falls back to cancelLabel. */
   closeLabel?: string;
   /**
-   * Also show `closeLabel` as quiet text at the far left of the action row (never a full button), for
-   * questions whose two buttons are BOTH answers (the linked-medication question). It closes WITHOUT
+   * Show `closeLabel` as quiet text at the far left, under the answers (never a full button) and drop the ×,
+   * for questions whose two buttons are BOTH answers (the linked-medication question). It closes WITHOUT
    * choosing (`onDismiss`), saving nothing. Needs `onDismiss`.
    */
   closeAsText?: boolean;
+  /**
+   * A question about HOW to apply a change ("All 3 times" / "Only 8:00 AM"), never a destructive one: the
+   * answers sit in one row (leave, other answer, filled) instead of the stacked card. Mobile draws these as
+   * a bottom sheet; on web they stay a centred dialog (owner 2026-12-05).
+   */
+  choice?: boolean;
+  /**
+   * Keep the corner × beside two answers: `cancelLabel` is an outline button that DOES something ("Export
+   * anyway") and the × is the labelled way out. Needs `onDismiss`.
+   */
+  cornerClose?: boolean;
   /**
    * The action. May return a PROMISE — when it does, the shell's double-submit
    * guard is held for as long as that promise is pending, which is strictly
@@ -90,15 +101,20 @@ const MARK: Record<ConfirmDialogVariant, { tone: IconTileTone; name: IconName } 
 };
 
 /**
- * Confirmation dialog built on top of the shared Modal. Title + message +
- * confirm/cancel buttons, with confirm/destructive/success/error variants.
- * Backdrop click maps to cancel (disabled for destructive); Escape closes
- * (cancel). All copy comes from props — no English literals are embedded
- * (`closeLabel` falls back to `cancelLabel`).
+ * Confirmation dialog built on top of the shared Modal, with confirm/destructive/success/error variants.
+ * Always a centred card, everything left-aligned: mark, title, message, answers.
  *
- * The footer is the shell's own row (spec §4.5): right-aligned, secondary
- * `Cancel` first, then the confirm button — stacked full width, confirm on
- * top, below 480px. The message is no longer capped at 280px.
+ * "Answers are buttons, leaving is text" (1.4.6 redesign, parity with mobile `ConfirmModal`). The confirm is
+ * stacked full width on top.
+ *   - default: `cancelLabel` is quiet text at the far left, no × (one Cancel only);
+ *   - `closeAsText`: both are answers, so `cancelLabel` is an outline button and the quiet text is `closeLabel`;
+ *   - `cornerClose`: `cancelLabel` is an outline button and the × is the way out.
+ * `choice` puts the same controls in one row instead (stacked, filled first, below 480px).
+ *
+ * Escape and the backdrop call `onDismiss ?? onCancel` (backdrop disabled for destructive). All copy comes
+ * from props — no English literals are embedded (`closeLabel` falls back to `cancelLabel`).
+ *
+ * The actions are part of the scrolling body, so nothing is pinned and a tall dialog scrolls as one card.
  */
 export function ConfirmDialog({
   title,
@@ -107,6 +123,8 @@ export function ConfirmDialog({
   cancelLabel,
   closeLabel,
   closeAsText,
+  choice = false,
+  cornerClose = false,
   onConfirm,
   onCancel,
   onDismiss,
@@ -170,54 +188,113 @@ export function ConfirmDialog({
   const mark = icon
     ? { name: icon, tone: iconTone ?? defaultMark?.tone ?? 'dusk' }
     : defaultMark;
-  // A string message is short confirm-dialog copy — center it under the mark.
-  // A ReactNode message (a form field, a rich body) renders left-aligned so it
-  // isn't mis-centered. Neither is width-capped any more (spec §4.5).
-  const messageClassName =
-    typeof message === 'string' && mark
-      ? 'whitespace-pre-line break-words text-center text-base text-ink-2'
-      : 'break-words text-base text-ink-2';
+  // `cancelLabel` is a second ANSWER (an outline button) only where there is a separate labelled way out:
+  // the quiet `closeLabel` text, or the ×. Everywhere else it is itself the way out, as quiet text.
+  const textClose = !!(closeAsText && closeLabel && onDismiss);
+  const withX = !!(cornerClose && onDismiss && !textClose);
+  const cancelIsAnswer = textClose || withX;
+  const leaveRef = useRef<HTMLButtonElement>(null);
+  const leaveClass = choice
+    ? 'mr-auto !px-0 hover:!bg-transparent hover:underline max-[479px]:self-start'
+    : 'self-start !px-0 hover:!bg-transparent hover:underline';
+
+  const leave = textClose ? (
+    <Button
+      key="leave"
+      ref={leaveRef}
+      variant="ghost"
+      tone="neutral"
+      onClick={onDismiss}
+      disabled={loading}
+      data-testid="confirm-dialog-close"
+      className={leaveClass}
+    >
+      {closeLabel}
+    </Button>
+  ) : !cancelIsAnswer ? (
+    <Button
+      key="leave"
+      ref={leaveRef}
+      variant="ghost"
+      tone="neutral"
+      onClick={onCancel}
+      disabled={loading}
+      className={leaveClass}
+    >
+      {cancelLabel}
+    </Button>
+  ) : null;
+  const other = cancelIsAnswer ? (
+    <Button
+      key="other"
+      variant="secondary"
+      size={choice ? 'md' : 'lg'}
+      fullWidth={!choice}
+      onClick={onCancel}
+      disabled={loading}
+    >
+      {cancelLabel}
+    </Button>
+  ) : null;
+  const confirm = (
+    <Button
+      // Keyed: a dialog that turns from "loading" into a question must never hand focus to an answer.
+      key="confirm"
+      variant={isDestructive ? 'dangerFilled' : 'primary'}
+      size={choice ? 'md' : 'lg'}
+      fullWidth={!choice}
+      onClick={handleConfirm}
+      disabled={disabled}
+      loading={loading}
+      offlineKind={offlineKind}
+    >
+      {confirmText}
+    </Button>
+  );
 
   return (
     <Modal
       title={title}
       onClose={onDismiss ?? onCancel}
       closeLabel={closeLabel ?? cancelLabel}
-      hideClose={!!(closeAsText && closeLabel && onDismiss)}
-      size="sm"
+      hideClose={!withX}
+      // With no ×, focus lands on the way out, never on an answer: where `onCancel` means something other
+      // than "closed" (`onDismiss`), it stays on the panel.
+      initialFocusRef={onDismiss ? undefined : leaveRef}
+      // The one-row choice is wider (mockup 04 B), so the three controls share the row.
+      size={choice ? 'md' : 'sm'}
+      plain
+      lead={mark ? <IconTile tone={mark.tone} name={mark.name} size={44} /> : undefined}
       closeOnBackdropClick={!isDestructive}
       dismissible={!loading}
-      footer={
-        <>
-          {closeAsText && closeLabel && onDismiss ? (
-            <Button
-              variant="ghost"
-              tone="neutral"
-              onClick={onDismiss}
-              disabled={loading}
-              data-testid="confirm-dialog-close"
-              className="mr-auto"
-            >
-              {closeLabel}
-            </Button>
-          ) : null}
-          <Button variant="secondary" onClick={onCancel} disabled={loading}>
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={isDestructive ? 'dangerFilled' : 'primary'}
-            onClick={handleConfirm}
-            disabled={disabled}
-            loading={loading}
-            offlineKind={offlineKind}
-          >
-            {confirmText}
-          </Button>
-        </>
-      }
     >
-      {mark && <IconTile tone={mark.tone} name={mark.name} size={44} className="mx-auto" />}
-      <div className={messageClassName}>{message}</div>
+      <div
+        className={
+          typeof message === 'string'
+            ? 'whitespace-pre-line break-words text-base text-ink-2'
+            : 'break-words text-base text-ink-2'
+        }
+      >
+        {message}
+      </div>
+      {/* `inline`: part of the body, not a pinned band (see Modal's footer notes). */}
+      {choice ? (
+        <div
+          data-modal-footer="inline"
+          data-layout="choice"
+          className="mr-1 mt-2 flex shrink-0 flex-wrap-reverse justify-end gap-3 max-[479px]:flex-col-reverse [&_button]:px-5"
+        >
+          {leave}
+          {other}
+          {confirm}
+        </div>
+      ) : (
+        <div data-modal-footer="inline" data-layout="card" className="mr-1 mt-2 flex shrink-0 flex-col gap-3">
+          {confirm}
+          {other}
+          {leave}
+        </div>
+      )}
     </Modal>
   );
 }

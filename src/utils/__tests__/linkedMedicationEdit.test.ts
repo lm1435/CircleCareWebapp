@@ -203,15 +203,19 @@ describe('owner 2026-12-04: ask for every linked time, show the edits', () => {
     expect(q.patch).toEqual({ medication_dosage: '20 mg' });
     expect(q.patch).not.toHaveProperty('medication_name');
   });
-  it('P: the body shows old to new, what each other time has now, a blank dose as "no dose", and the also-taken line', () => {
+  it('P: the body shows old to new, what each other time has now, a blank dose as "no dose", and no times sentence (the chips carry the times)', () => {
     const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '20 mg', reminder_at_due: false }, TODAY)!;
     expect(linkedEditBody(q, t, clock).split('\n')).toEqual([
       'linkedEdit.changeName{"from":"Ibuprofen","to":"Sertraline"}',
       'linkedEdit.changeDose{"from":"10 mg","to":"20 mg"} (linkedEdit.hasNow{"time":"12:00","value":"5 mg"}; linkedEdit.hasNow{"time":"18:00","value":"linkedEdit.noDose"})',
       'linkedEdit.changeReminders',
-      '',
-      'linkedEdit.message{"name":"Ibuprofen","times":"12:00, 18:00"}',
     ]);
+  });
+  it('P: a time in a change line never splits ("12:00 PM" keeps no-break spaces)', () => {
+    const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '20 mg' }, TODAY)!;
+    const body = linkedEditBody(q, t, (x) => `${x.time!.slice(0, 5)} PM`);
+    expect(body).toContain('12:00\u00a0PM');
+    expect(body).not.toContain('12:00 PM');
   });
   it('P: a blank new dose reads "no dose"', () => {
     const q = linkedEditQuestion(rosterD, open, { ...same, medication_dosage: null }, TODAY)!;
@@ -223,8 +227,6 @@ describe('owner 2026-12-04: ask for every linked time, show the edits', () => {
     expect(lines).toEqual([
       'linkedEdit.changeName{"from":"Ibuprofen","to":"Sertraline"}',
       'linkedEdit.doseStays{"list":"08:00 10 mg, 12:00 5 mg, 18:00 linkedEdit.noDose"}',
-      '',
-      'linkedEdit.message{"name":"Ibuprofen","times":"12:00, 18:00"}',
     ]);
   });
   it('P: opened time is listed first even when it is not the earliest', () => {

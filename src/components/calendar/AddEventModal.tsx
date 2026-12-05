@@ -35,6 +35,7 @@ import {
 } from '@/utils/medicationDetailsForm';
 import { siblingDosePayload } from '@/utils/firstRunMedication';
 import { pickRecoveredPrimaryId, primaryRecoveryWindow } from '@/utils/recoverPrimaryDoseId';
+import { LinkedTimes } from '@/components/calendar/LinkedTimes';
 import { applyToLinkedTimes, linkedEditBody, linkedEditCouldShare, linkedEditQuestion, type LinkedEditQuestion, type LinkedEditT } from '@/utils/linkedMedicationEdit';
 import { formatDoseClock } from '@/utils/medicationLinkCopy';
 import { useMedicationRosterLookup } from '@/hooks/useMedicationRosterLookup';
@@ -5203,6 +5204,7 @@ function AddEventForm({
         cancelLabel={t('linkedEdit.uncheckedOnlyThis')}
         closeLabel={t('common:cancel')}
         closeAsText
+        choice
         loading={isPending}
         onConfirm={() => {
           const { data, withExtraDoses } = linkedUnchecked;
@@ -5232,11 +5234,21 @@ function AddEventForm({
             ? t('linkedEdit.titleBoth')
             : t('linkedEdit.titleAll', { total: linkedAsk.question.others.length + 1 })
         }
-        message={linkedEditBody(
-          linkedAsk.question,
-          t as unknown as LinkedEditT,
-          (x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)
-        )}
+        message={
+          <div className="flex flex-col gap-3" data-testid="linked-edit-question">
+            <p className="m-0 whitespace-pre-line">
+              {linkedEditBody(linkedAsk.question, t as unknown as LinkedEditT, (x) =>
+                x.time ? formatDoseClock(x.time, hourCycle) : x.name
+              )}
+            </p>
+            <LinkedTimes
+              name={linkedAsk.question.name}
+              own={linkedAsk.question.own}
+              others={linkedAsk.question.others}
+              clock={(x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)}
+            />
+          </div>
+        }
         confirmLabel={
           linkedAsk.question.others.length === 1
             ? t('linkedEdit.both')
@@ -5249,6 +5261,7 @@ function AddEventForm({
         })}
         closeLabel={t('common:cancel')}
         closeAsText
+        choice
         loading={isPending}
         onConfirm={() => {
           const { data, question } = linkedAsk;

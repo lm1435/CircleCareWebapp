@@ -6,6 +6,7 @@ import {
   sameDosage,
   type SameDoseLinkedTime,
 } from '@/utils/medicationGrouping';
+import { noBreakTime } from '@/utils/medicationLinkCopy';
 
 /**
  * THE EDIT QUESTION (owner decision 2026-12-03, docs/medication-rules.md): the app asks, the customer decides.
@@ -130,14 +131,17 @@ export function linkedEditQuestion(
 export type LinkedEditT = (key: string, options?: Record<string, unknown>) => string;
 
 /**
- * The body of the question: one line per change ("Dose: 10 mg → 20 mg (12:00 PM has 5 mg now)"), then
- * "{name} is also taken at {times}." Newline-separated plain text. `clock` formats a time like the dialog does.
+ * The change lines of the question: one per change ("Dose: 10 mg → 20 mg (12:00 PM has 5 mg now)").
+ * Newline-separated plain text; the times themselves are drawn under it (`LinkedTimes`).
+ * `formatClock` formats a time like the dialog does; a time never splits across lines.
  */
 export function linkedEditBody(
   question: LinkedEditQuestion,
   t: LinkedEditT,
-  clock: (x: { time: string | null; name: string }) => string
+  formatClock: (x: { time: string | null; name: string }) => string
 ): string {
+  const clock = (x: { time: string | null; name: string }) =>
+    x.time ? noBreakTime(formatClock(x)) : formatClock(x);
   const blank = (v: string) => (v ? v : t('linkedEdit.noDose'));
   const lines = question.changes.map((change) => {
     if (change.field === 'reminders') return t('linkedEdit.changeReminders');
@@ -156,8 +160,6 @@ export function linkedEditBody(
     const list = question.dosesNow.map((x) => `${clock(x)} ${blank(x.value)}`).join(', ');
     lines.push(t('linkedEdit.doseStays', { list }));
   }
-  lines.push('');
-  lines.push(t('linkedEdit.message', { name: question.name, times: question.others.map(clock).join(', ') }));
   return lines.join('\n');
 }
 

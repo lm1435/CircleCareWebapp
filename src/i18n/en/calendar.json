@@ -507,7 +507,8 @@
   "linkedEdit": {
     "titleBoth": "Change both times?",
     "titleAll": "Change all {{total}} times?",
-    "message": "{{name}} is also taken at {{times}}.",
+    "takenAt": "{{name}} is taken at {{total}} times:",
+    "thisOne": "this one",
     "changeName": "Name: {{from}} → {{to}}",
     "changeDose": "Dose: {{from}} → {{to}}",
     "changeReminders": "Reminders: changed",
@@ -524,6 +525,7 @@
     "uncheckedOnlyThis": "Only this time"
   },
   "linkedAction": {
+    "timesLead": "This can apply to {{total}} times of {{name}}:",
     "discontinueTitleBoth": "Discontinue both times?",
     "discontinueTitleAll": "Discontinue all {{total}} times?",
     "reactivateTitleBoth": "Reactivate both times?",

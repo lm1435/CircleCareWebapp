@@ -257,13 +257,19 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     await user.click(screen.getByTestId('add-event-save'));
     return user;
   };
+  const chips = (el: HTMLElement) => within(el).getAllByRole('listitem').map((li) => li.textContent);
   const dialog = () => screen.findByRole('dialog', { name: /Change (both|all \d) times\?/ });
 
   it('POSITIVE the cancelled customer: rename the 6 PM time -> asked, "All 3 times" saves it and sends ONLY the name to 8 AM and 12 PM', async () => {
     cachedEvents = linked();
     const user = await editName(linked()[2]);
     const ask = await dialog();
-    expect(ask).toHaveTextContent('Ibuprofen is also taken at 8:00 AM, 12:00 PM.');
+    expect(ask).toHaveTextContent('Ibuprofen is taken at 3 times:');
+    expect(chips(ask)).toEqual(['8:00 AM', '12:00 PM', '6:00 PM· this one']);
+    // Save stays at rest while the question is open: nothing is sent and nothing spins.
+    expect(screen.getByTestId('add-event-save')).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('add-event-save')).not.toBeDisabled();
+    expect(mutateUpdate).not.toHaveBeenCalled();
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(2));
     expect(mutateUpdate.mock.calls[0][0].eventId).toBe(EVENING);
@@ -309,7 +315,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     const user = await editName(a);
     const ask = await dialog();
     expect(ask).toHaveTextContent('Name: Ibuprofen \u2192 Advil');
-    expect(ask).toHaveTextContent('Ibuprofen is also taken at');
+    expect(ask).toHaveTextContent('Ibuprofen is taken at 2 times:');
     expect(ask).not.toHaveTextContent('Dose:');
     await user.click(within(ask).getByRole('button', { name: 'Both times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(1));
