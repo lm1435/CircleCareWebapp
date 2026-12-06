@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,6 +25,8 @@ import {
 import type { IconName } from '@/components/ui/iconNames';
 import { usePaywallCircle, type PaywallCircle } from '@/hooks/usePaywallCircle';
 import { StoreBadges } from '@/components/layout/StoreBadges';
+import { ShiftsPaywallPreview } from '@/components/shifts/ShiftsPaywallPreview';
+import { footerFitsPinned } from '@/lib/paywallFooter';
 import { useEffectivePremium } from '@/hooks/useEffectivePremium';
 import { useWebPlans, usePurchasePlan, useManageSubscription } from '@/hooks/useWebBilling';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
@@ -353,7 +356,8 @@ export default function UpgradePage(): ReactElement {
   // Web billing IS configured but the offering came back empty or errored (bad
   // key, CSP block, RC outage). Degrade to the in-app upgrade path instead of
   // rendering a dead, permanently-disabled Subscribe button.
-  const noPlans = isError || !plans || (!plans.monthly && !plans.annual);
+  // A plan with no store price is no plan (never a button reading "Subscribe: /yr").
+  const noPlans = isError || !plans || !(plans.monthly?.formattedPrice || plans.annual?.formattedPrice);
 
   // ── plan_selection_viewed, once the page has SETTLED ───────────────────────
   const billingConfigured = isWebBillingConfigured();
@@ -732,8 +736,7 @@ const HEADLINE_KEY = {
   feature: 'feature',
   earned_meds: 'earnedMeds',
   earned_invite: 'earnedInvite',
-  shifts: 'shifts',
-} as const satisfies Record<Exclude<PaywallContext, 'onboarding'>, string>;
+} as const satisfies Record<Exclude<PaywallContext, 'onboarding' | 'shifts'>, string>;
 
 type PlanKey = 'annual' | 'monthly';
 
@@ -795,10 +798,9 @@ const DETAILS_ID = 'upgrade-details';
  * price, so there it flows at the end of the content instead (N8). From `sm` up
  * the card fits without pinning.
  */
-const FOOTER_CLASS = [
-  'mt-6 flex w-full flex-col gap-2 border-t border-line bg-bg pt-3 pb-4',
-  'pin-footer:sticky pin-footer:bottom-0 pin-footer:z-10 pin-footer:-mx-6 pin-footer:w-auto pin-footer:px-6',
-].join(' ');
+const FOOTER_BASE_CLASS = 'mt-6 flex w-full flex-col gap-2 border-t border-line bg-bg pt-3 pb-4';
+const FOOTER_PINNED_CLASS =
+  'pin-footer:sticky pin-footer:bottom-0 pin-footer:z-10 pin-footer:-mx-6 pin-footer:w-auto pin-footer:px-6';
 
 interface PlansViewProps {
   plans: { monthly: WebPlan | null; annual: WebPlan | null } | undefined;
@@ -850,7 +852,8 @@ function PlansView({
   onDetailsToggled,
   secondsSinceView,
 }: PlansViewProps): ReactElement {
-  const { t, i18n } = useTranslation(['upgrade', 'common', 'circles']);
+  const { t, i18n } = useTranslation(['upgrade', 'common', 'circles', 'shifts']);
+  const isShifts = paywallContext === 'shifts';
 
   // Literal keys (the static key audit cannot resolve a template string).
   const contextHeadlines = {
@@ -859,7 +862,6 @@ function PlansView({
     feature: `${t('headline.feature.lead')} ${t('headline.feature.accent')}`,
     earnedMeds: `${t('headline.earnedMeds.lead')} ${t('headline.earnedMeds.accent')}`,
     earnedInvite: `${t('headline.earnedInvite.lead')} ${t('headline.earnedInvite.accent')}`,
-    shifts: `${t('headline.shifts.lead')} ${t('headline.shifts.accent')}`,
   };
   // Literal keys again (static key audit). Only the onboarding context reads the variant table.
   const onboardingHeadlines = {
@@ -872,10 +874,13 @@ function PlansView({
   // Design A: the generic contexts name the person cared for when we know who it is. Capacity,
   // invite cap, earned and onboarding keep their own sentence.
   const named = circle.recipientName && NAMED_HEADLINE_CONTEXTS.has(paywallContext);
+  // 1.4.6 option B: locked Shifts carries the shifts title with or without a name (mobile agrees).
   const headline =
     paywallContext === 'onboarding'
       ? onboardingHeadlines[order.headlineKey]
-      : named
+      : paywallContext === 'shifts'
+        ? t('shifts:teaser.title')
+        : named
         ? t('headlineNamed', { name: circle.recipientName })
         : contextHeadlines[HEADLINE_KEY[paywallContext]];
 
@@ -890,8 +895,9 @@ function PlansView({
     ai: { title: t('benefits.ai.title'), sub: t('benefits.ai.sub') },
   };
 
-  const monthly = plans?.monthly ?? null;
-  const annual = plans?.annual ?? null;
+  // A plan without a store price is not offered (no dead "Subscribe: /yr").
+  const monthly = plans?.monthly?.formattedPrice ? plans.monthly : null;
+  const annual = plans?.annual?.formattedPrice ? plans.annual : null;
 
   /**
    * The store's trial length in words. `trialPeriod` = "7-day" (the EN adjective,
@@ -984,22 +990,55 @@ function PlansView({
     </li>
   );
 
+  // 1.4.6: pinned only while the footer's MEASURED height is at most 35% of the window (the viewport rule above
+  // still decides WHERE pinning can happen at all). Too tall: it flows at the end of the content.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [footerTooTall, setFooterTooTall] = useState(false);
+  useLayoutEffect(() => {
+    const el = footerRef.current;
+    if (!el) return undefined;
+    const measure = (): void => {
+      setFooterTooTall(!footerFitsPinned(el.getBoundingClientRect().height, window.innerHeight));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => {
+      window.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
+  }, [selected, expanded, selectedPlan]);
+  const footerClass = footerTooTall ? FOOTER_BASE_CLASS : `${FOOTER_BASE_CLASS} ${FOOTER_PINNED_CLASS}`;
+
   const showSaveTag = selectedKey === 'annual' && savePercent !== null && savePercent > 0;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col text-left">
-      {/* The close X stays at the top right, on its own row so it never sits over the hero. */}
+      {/* The exit stays at the top right, on its own row so it never sits over the hero: the X, except on the
+          onboarding paywall (1.4.6), where "Continue free" as a text link replaces it. */}
       <div className="flex justify-end">
-        <CircleButton
-          name="close-outline"
-          label={t('common:close')}
-          shadow={false}
-          onClick={onClose}
-          data-testid="upgrade-close"
-        />
+        {isOnboarding ? (
+          <Button
+            variant="ghost"
+            className="font-semibold text-ink-2"
+            onClick={onContinueFree}
+            data-testid="upgrade-continue-free"
+          >
+            {t('onboarding.continueFreeShort')}
+          </Button>
+        ) : (
+          <CircleButton
+            name="close-outline"
+            label={t('common:close')}
+            shadow={false}
+            onClick={onClose}
+            data-testid="upgrade-close"
+          />
+        )}
       </div>
 
-      <PaywallHero circle={circle} />
+      {isShifts ? null : <PaywallHero circle={circle} />}
 
       {/* Eyebrow and ONE <h1>, centred under the hero. Onboarding has its own sentence; the
           generic contexts name the person cared for when known (design A). */}
@@ -1014,6 +1053,8 @@ function PlansView({
       <Text variant="pageTitle" as="h1" className="mt-2 text-center">
         {headline}
       </Text>
+
+      {isShifts ? <ShiftsPaywallPreview /> : null}
 
       {/* Annual / monthly toggle (no savings badge in it any more: the price line carries the
           tag) and ONE centred price line. Prices come from the store (RevenueCat Web Billing)
@@ -1082,7 +1123,7 @@ function PlansView({
 
       {/* Three feature cards, each with a moss line icon (design A). */}
       <ul data-reasons="" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
-        {order.top.map(reasonRow)}
+        {(isShifts ? order.top.filter((id) => id !== 'shifts') : order.top).map(reasonRow)}
       </ul>
 
       <button
@@ -1104,7 +1145,24 @@ function PlansView({
         )}
       </div>
 
-      <div data-testid="upgrade-footer" className={FOOTER_CLASS}>
+      {/* Onboarding only: what the free plan is, as a card in the page. The way out is "Continue free" in the top
+          corner (1.4.6); the card does the same. */}
+      {isOnboarding && (
+        // `whitespace-normal`: the shared Button is nowrap, which clipped the free-plan line off both edges of a
+        // 390px phone (seen in the 1.4.4 e2e screenshots). It wraps now.
+        <Button
+          variant="ghost"
+          fullWidth
+          className="mt-4 flex-col gap-0.5 rounded-lg border border-line py-3 text-center whitespace-normal!"
+          onClick={onContinueFree}
+          data-testid="upgrade-free-card"
+        >
+          <span className="font-semibold text-ink">{t('onboarding.continueFree')}</span>
+          <span className="text-sm font-normal text-ink-2">{t('onboarding.continueFreeSub')}</span>
+        </Button>
+      )}
+
+      <div ref={footerRef} data-testid="upgrade-footer" className={footerClass}>
         <Button
           variant="primary"
           size="lg"
@@ -1122,19 +1180,6 @@ function PlansView({
           <Text variant="caption" data-testid="upgrade-terms" className="text-center">
             {termsLine(selectedPlan, selectedKey)}
           </Text>
-        )}
-
-        {/* CONTINUE FREE — onboarding context only, exactly as mobile. THE USER
-            MUST BE ABLE TO DECLINE: this is a soft paywall shown to someone who
-            has owned a care circle for a few seconds. In the pinned footer, so it
-            is on the first view. */}
-        {isOnboarding && (
-          // `whitespace-normal`: the shared Button is nowrap, which clipped the free-plan line off both
-          // edges of a 390px phone (seen in the 1.4.4 e2e screenshots). It wraps now.
-          <Button variant="ghost" fullWidth className="flex-col gap-0.5 py-2 text-center whitespace-normal!" onClick={onContinueFree}>
-            <span className="font-semibold text-ink">{t('onboarding.continueFree')}</span>
-            <span className="text-sm font-normal text-ink-2">{t('onboarding.continueFreeSub')}</span>
-          </Button>
         )}
 
         <div className="flex items-center justify-center gap-3 text-sm">

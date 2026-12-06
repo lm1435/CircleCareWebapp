@@ -694,7 +694,7 @@ const SHIFT_SOURCES = ['add_menu', 'shifts_view', 'empty_state', 'add_next', 'he
 const SHIFT_SCOPES = ['occurrence', 'future'] as const;
 const SHIFT_DROP_ROLES = ['self', 'manager', 'owner'] as const;
 const SHIFT_ASSIGN_ROLES = ['owner', 'manager'] as const;
-const SHIFT_TEASER_SOURCES = ['toggle', 'add_menu', 'shifts_nudge', 'today_link'] as const;
+const SHIFTS_PAYWALL_SOURCES = ['toggle', 'add_menu', 'shifts_nudge', 'today_link'] as const;
 // Shift tasks (docs/plans/shift-tasks.md section 8): closed enums, identical on mobile.
 const SHIFT_TASK_SOURCES = ['saved_sheet', 'shift_detail'] as const;
 const SHIFT_ITEM_TYPES = ['task', 'medication', 'appointment'] as const;
@@ -2740,9 +2740,10 @@ export const Analytics = {
       count_bucket: pickEnum(opts.countBucket, SHIFT_EDIT_WARNING_BUCKETS, '1'),
       kind: pickEnum(opts.kind, SHIFT_EDIT_WARNING_KINDS, 'time'),
     }),
-  shiftsTeaserShown: (opts: { source: string }) =>
-    capture('shifts_teaser_shown', { source: pickEnum(opts.source, SHIFT_TEASER_SOURCES, 'toggle') }),
-  shiftsTeaserCtaTapped: () => capture('shifts_teaser_cta_tapped', {}),
+  // 1.4.6: a free owner tapped locked Shifts and went straight to the paywall (the teaser dialog is gone; the old
+  // shifts_teaser_shown / shifts_teaser_cta_tapped events stopped with it). Enum only; same event as mobile.
+  shiftsPaywallOpened: (opts: { source: string }) =>
+    capture('shifts_paywall_opened', { source: pickEnum(opts.source, SHIFTS_PAYWALL_SOURCES, 'toggle') }),
 
   // --- Event notes (notes-first-class plan) — NEVER include note text.
   // Same event as mobile's Analytics.dataExportDownloaded — no properties (a GDPR

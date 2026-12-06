@@ -20,10 +20,6 @@
     "earnedInvite": {
       "lead": "Your circle is",
       "accent": "growing."
-    },
-    "shifts": {
-      "lead": "Share the care,",
-      "accent": "shift by shift."
     }
   },
   "benefits": {
@@ -123,7 +119,8 @@
   "onboarding": {
     "continueFree": "Continue with free plan",
     "continueFreeSub": "1 care circle, you + 1 caregiver. Reminders and alerts are always free.",
-    "notNow": "Not now"
+    "notNow": "Not now",
+    "continueFreeShort": "Continue free"
   },
   "headlineOnboarding": "Share the care with everyone who helps.",
   "headlineOnboardingMedication": "Everyone who helps sees each dose marked.",

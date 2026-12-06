@@ -59,6 +59,9 @@ import { Analytics } from '@/lib/analytics';
 import { legalUrl } from '@/lib/legalLinks';
 import UpgradePage from '@/pages/UpgradePage';
 
+// The shifts paywall's example times read the viewer's clock (needs a QueryClient the page tests do not mount).
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+
 const mockedPlans = useWebPlans as unknown as ReturnType<typeof vi.fn>;
 const mockedPurchase = usePurchasePlan as unknown as ReturnType<typeof vi.fn>;
 const mockedManage = useManageSubscription as unknown as ReturnType<typeof vi.fn>;
@@ -389,15 +392,22 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
     expect(terms.closest('[data-testid="upgrade-footer"]')).not.toBeNull();
   });
 
-  it('N9_buy_button_disabled_until_price_loaded', async () => {
+  it('N9_a_plan_without_a_store_price_is_no_plan: no dead "Subscribe: /yr" button, no purchase', async () => {
     setPlans(plan({ formattedPrice: '' }), null);
     renderAt({ paywallContext: 'onboarding' });
-    const footer = screen.getByTestId('upgrade-footer');
-    const buy = within(footer).getAllByRole('button')[0];
-    expect(buy).toBeDisabled();
-    buy.click();
+    // 1.4.6: the page degrades to the in-app path instead of a disabled button reading "Subscribe: /yr".
+    expect(screen.queryByTestId('upgrade-footer')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
+    expect(screen.queryByText(/\/yr/)).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
     expect(Analytics.planSelectionCtaTapped).not.toHaveBeenCalled();
+  });
+
+  it('P9_when_only_one_plan_has_a_price_that_plan_is_offered_and_buyable', async () => {
+    setPlans(plan({ formattedPrice: '' }), plan({ formattedPrice: '$4.99' }));
+    renderAt({ paywallContext: 'feature' });
+    const buy = within(screen.getByTestId('upgrade-footer')).getAllByRole('button')[0];
+    expect(buy).toBeEnabled();
   });
 });
 
@@ -406,7 +416,10 @@ describe('compact paywall footer', () => {
     renderAt({ paywallContext: 'onboarding' });
     const footer = screen.getByTestId('upgrade-footer');
     expect(within(footer).getByRole('button', { name: 'Start 7-day free trial' })).toBeInTheDocument();
-    expect(within(footer).getByRole('button', { name: /Continue with free plan/ })).toBeInTheDocument();
+    // 1.4.6: "Continue free" is in the top corner and the free plan is a card in the page, not in the footer.
+    expect(within(footer).queryByRole('button', { name: /Continue with free plan/ })).toBeNull();
+    expect(screen.getByTestId('upgrade-continue-free')).toBeInTheDocument();
+    expect(screen.getByTestId('upgrade-free-card')).toBeInTheDocument();
     expect(footer.className.split(/\s+/)).toContain('pin-footer:sticky');
     expect(footer.className.split(/\s+/)).toContain('pin-footer:bottom-0');
   });
@@ -586,3 +599,72 @@ describe('compact paywall copy, every locale', () => {
 //   (no paywall route, no list) — src/hooks/__tests__/usePremiumGate.test.tsx owns it.
 // N5_onboarding_paywall_not_shown_twice: src/lib/__tests__/onboardingPaywall.test.ts owns it,
 //   unchanged by this redesign.
+
+describe('1.4.6 shifts paywall (option B) and the measured footer', () => {
+  it('P_shifts_carries_the_title_sentence_and_three_rows_without_the_logo_or_the_Care_shifts_card', () => {
+    renderAt({ paywallContext: 'shifts' });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share the care, shift by shift');
+    expect(screen.getByTestId('shifts-paywall-body')).toBeInTheDocument();
+    expect(screen.getByTestId('shifts-paywall-preview').children).toHaveLength(3);
+    expect(screen.queryByTestId('paywall-hero')).toBeNull();
+    expect(document.querySelector('[data-benefit="shifts"]')).toBeNull();
+    // The X stays the exit outside onboarding.
+    expect(screen.getByTestId('upgrade-close')).toBeInTheDocument();
+  });
+
+  it.each(['feature', 'general', 'capacity'])('N_%s_has_no_shifts_preview_and_keeps_the_Care_shifts_card_and_hero', (ctx) => {
+    renderAt({ paywallContext: ctx });
+    expect(screen.queryByTestId('shifts-paywall-preview')).toBeNull();
+    expect(document.querySelector('[data-benefit="shifts"]')).not.toBeNull();
+    expect(screen.getByTestId('paywall-hero')).toBeInTheDocument();
+  });
+
+  it('P_onboarding_has_Continue_free_in_the_top_corner_instead_of_the_X', () => {
+    renderAt({ paywallContext: 'onboarding' });
+    expect(screen.getByTestId('upgrade-continue-free')).toHaveTextContent('Continue free');
+    expect(screen.queryByTestId('upgrade-close')).toBeNull();
+  });
+
+  it.each(['general', 'capacity', 'invite_cap', 'feature', 'shifts', 'earned_meds', 'earned_invite'])(
+    'N_%s_keeps_the_X_and_it_is_not_replaced_by_Continue_free',
+    (ctx) => {
+      renderAt({ paywallContext: ctx });
+      expect(screen.getByTestId('upgrade-close')).toBeInTheDocument();
+      expect(screen.queryByTestId('upgrade-continue-free')).toBeNull();
+    }
+  );
+
+  it.each(['shifts', 'feature'])('N_%s_has_the_X_and_no_Continue_free_link_or_free_card', (ctx) => {
+    renderAt({ paywallContext: ctx });
+    expect(screen.queryByTestId('upgrade-continue-free')).toBeNull();
+    expect(screen.queryByTestId('upgrade-free-card')).toBeNull();
+    expect(screen.getByTestId('upgrade-close')).toBeInTheDocument();
+  });
+
+  describe('footer pinned only while its measured height is at most 35% of the window', () => {
+    const setHeights = (footerH: number, windowH: number): void => {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: windowH });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const h = this.getAttribute('data-testid') === 'upgrade-footer' ? footerH : 0;
+        return { height: h, width: 360, top: 0, left: 0, right: 360, bottom: h, x: 0, y: 0, toJSON: () => ({}) };
+      });
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('P_pinned_at_35_percent_exactly', () => {
+      setHeights(350, 1000);
+      renderAt({ paywallContext: 'onboarding' });
+      expect(screen.getByTestId('upgrade-footer').className.split(/\s+/)).toContain('pin-footer:sticky');
+    });
+
+    it('N_flows_inline_when_over_35_percent_whatever_the_viewport_variant', () => {
+      setHeights(351, 1000);
+      renderAt({ paywallContext: 'onboarding' });
+      const cls = screen.getByTestId('upgrade-footer').className.split(/\s+/);
+      expect(cls).not.toContain('pin-footer:sticky');
+      expect(cls).not.toContain('pin-footer:bottom-0');
+      // Everything the stores require stays in the footer when inline.
+      expect(within(screen.getByTestId('upgrade-footer')).getByTestId('upgrade-terms')).toBeInTheDocument();
+    });
+  });
+});

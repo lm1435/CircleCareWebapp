@@ -46,7 +46,7 @@ import {
 } from '@/lib/slotLanding';
 import { ShiftsNudgeCard, pickShiftsNudgeMember } from '@/components/overview/ShiftsNudgeCard';
 import { resolveShiftsEntry } from '@/lib/shiftsAccess';
-import { ShiftsTeaserDialog } from '@/components/shifts/ShiftsTeaserDialog';
+import { openShiftsPaywall } from '@/lib/shiftsPaywall';
 import {
   dismissShiftsNudge,
   getShiftsNudgeShowCount,
@@ -332,7 +332,7 @@ export default function OverviewPage(): ReactElement {
   }, [circleId, clearResumed]);
 
   // Shifts nudge (mobile's rule): PREMIUM circles (a setup prompt) and the OWNER of a FREE circle
-  // (they just hit the caregiver cap: "Set up shifts" opens the existing shifts teaser -> paywall,
+  // (they just hit the caregiver cap: "Set up shifts" goes straight to the shifts paywall,
   // like the New menu's Shift option). A free circle's members are never sold a paywall; a lapsed
   // (read-only) circle gets nothing to set up. The viewer can edit, and the circle got a 2nd
   // caregiver in the last 14 days and has no shifts yet. Once per user per circle.
@@ -348,10 +348,7 @@ export default function OverviewPage(): ReactElement {
       isPremiumCircle={isPremiumCircle}
       onShiftsTeaser={
         shiftsEntry === 'teaser'
-          ? () => {
-              setShiftsTeaserSource('today_link');
-              setShiftsTeaserOpen(true);
-            }
+          ? () => openShiftsPaywall(navigate, 'today_link')
           : undefined
       }
     />
@@ -361,9 +358,6 @@ export default function OverviewPage(): ReactElement {
       ? pickShiftsNudgeMember(members, currentUserId)
       : null;
   const shiftsUpsell = shiftsEntry === 'teaser';
-  const [shiftsTeaserOpen, setShiftsTeaserOpen] = useState(false);
-  // Which Today entry opened the teaser (shifts_teaser_shown `source`): the nudge card or the Shifts link.
-  const [shiftsTeaserSource, setShiftsTeaserSource] = useState<'shifts_nudge' | 'today_link'>('shifts_nudge');
   const [shiftsDismissedFor, setShiftsDismissedFor] = useState<string | null>(null);
   // At most 3 showings per user per circle (1.4.2). The count is read ONCE per circle visit, so the
   // card stays for the visit that counted its 3rd showing and is gone from the next one.
@@ -394,7 +388,7 @@ export default function OverviewPage(): ReactElement {
   const canWrite = canEdit && viewOnly !== true;
   const tipsHold = useTipGuide({
     guide: 'today',
-    ready: ready && firstRun === null && !showAddMed && !shiftsTeaserOpen,
+    ready: ready && firstRun === null && !showAddMed,
     ctx: tipContext({
       canEdit: canWrite,
       canConfirmDose: canWrite,
@@ -586,10 +580,7 @@ export default function OverviewPage(): ReactElement {
             onSetUp={() => {
               dismissShiftsNudge(circleId);
               setShiftsDismissedFor(circleId);
-              if (shiftsUpsell) {
-                setShiftsTeaserSource('shifts_nudge');
-                setShiftsTeaserOpen(true);
-              }
+              if (shiftsUpsell) openShiftsPaywall(navigate, 'shifts_nudge');
               else navigate(`${base}/calendar?mode=shifts`);
             }}
           />
@@ -667,10 +658,6 @@ export default function OverviewPage(): ReactElement {
             handOffFocusSoon();
           }}
         />
-      )}
-
-      {shiftsTeaserOpen && (
-        <ShiftsTeaserDialog source={shiftsTeaserSource} onClose={() => setShiftsTeaserOpen(false)} />
       )}
 
       {showAddMed && (

@@ -59,7 +59,7 @@ import { useEmailLinkLanding } from '@/lib/emailLinkLanding';
 import { ShiftsWeekView } from '@/components/shifts/ShiftsWeekView';
 import { ShiftsLegend, ShiftsMonthView } from '@/components/shifts/ShiftsMonthView';
 import { ShiftsEmptyState } from '@/components/shifts/ShiftsEmptyState';
-import { ShiftsTeaserDialog } from '@/components/shifts/ShiftsTeaserDialog';
+import { openShiftsPaywall } from '@/lib/shiftsPaywall';
 import { canCoverShifts, shiftsPageSummary } from '@/components/shifts/shiftUtils';
 
 type CalendarView = 'day' | 'week' | 'month';
@@ -236,7 +236,6 @@ export default function CalendarPage(): ReactElement {
   const [mode, setMode] = useState<CalendarMode>(() =>
     searchParams.get('mode') === 'shifts' ? 'shifts' : 'schedule'
   );
-  const [teaserOpen, setTeaserOpen] = useState(false);
   const shiftsReadable = shiftsEntry === 'available' || shiftsEntry === 'readonly';
   const shiftsMode = mode === 'shifts' && shiftsReadable;
   const shiftDialogs = useShiftsDialogs(circleId);
@@ -636,7 +635,8 @@ export default function CalendarPage(): ReactElement {
               value={shiftsMode ? 'shifts' : 'schedule'}
               onChange={(next) => {
                 if (next === 'shifts' && shiftsEntry === 'teaser') {
-                  setTeaserOpen(true);
+                  // Locked Shifts goes straight to the paywall (1.4.6); the mode never switches.
+                  openShiftsPaywall(navigate, 'toggle');
                   return;
                 }
                 // Navigation analytics: a real change made on the control (the teaser above is not one).
@@ -951,7 +951,6 @@ export default function CalendarPage(): ReactElement {
       </div>
 
       {shiftDialogs.element}
-      {teaserOpen && <ShiftsTeaserDialog source="toggle" onClose={() => setTeaserOpen(false)} />}
 
       {selectedEvent && timezone && (
         <EventDetailModal

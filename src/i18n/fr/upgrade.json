@@ -20,10 +20,6 @@
     "earnedInvite": {
       "lead": "Votre cercle",
       "accent": "s’agrandit."
-    },
-    "shifts": {
-      "lead": "Partagez les soins,",
-      "accent": "garde par garde."
     }
   },
   "benefits": {
@@ -123,7 +119,8 @@
   "onboarding": {
     "continueFree": "Continuer avec la formule gratuite",
     "continueFreeSub": "1 cercle de soins, vous + 1 aidant. Les rappels et les alertes sont toujours gratuits.",
-    "notNow": "Pas maintenant"
+    "notNow": "Pas maintenant",
+    "continueFreeShort": "Continuer gratuitement"
   },
   "headlineOnboarding": "Partagez les soins avec tous ceux qui aident.",
   "headlineOnboardingMedication": "Tous ceux qui aident voient chaque dose cochée.",

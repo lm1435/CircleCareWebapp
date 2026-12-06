@@ -16,7 +16,7 @@ import { addMembership, createRunAccount, ensureManagerSwitchOn, waitForViewer }
 
 // Care shifts T9 (docs/plans/care-shifts.md): the Schedule | Shifts control, the
 // shift create flow with "Add the next shift", take / drop by a member, the
-// free-circle teaser, and the roles that see nothing. Axe on the Shifts view and
+// free-circle shifts paywall, and the roles that see nothing. Axe on the Shifts view and
 // every dialog, in light and dark. Run-scoped accounts and circles throughout.
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -595,7 +595,7 @@ test.describe('free circles', () => {
     return { owner, session, circleId };
   }
 
-  test('the free OWNER gets the control; Shifts opens the teaser, Not now closes it, See Premium goes to /upgrade', async ({
+  test('the free OWNER gets the control; Shifts goes straight to the paywall carrying the shifts example (no teaser)', async ({
     request,
     context,
     baseURL,
@@ -607,25 +607,18 @@ test.describe('free circles', () => {
     const modes = page.getByRole('tablist', { name: 'Calendar mode' });
     await expect(modes).toBeVisible({ timeout: 20_000 });
     await modes.getByRole('tab', { name: /^Shifts/ }).click();
-    const teaser = page.getByRole('dialog', { name: 'Share the care, shift by shift' });
-    await expect(teaser).toBeVisible();
-    await expect(teaser.getByText('Premium', { exact: true })).toBeVisible();
-    await checkA11y(page, 'shifts-teaser-light', testInfo);
-    // Schedule stays selected; nothing about shifts was fetched or shown.
-    await expect(modes.getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-selected', 'true');
-    await teaser.getByRole('button', { name: 'Not now' }).click();
-    await expect(teaser).toHaveCount(0);
-
-    await modes.getByRole('tab', { name: /^Shifts/ }).click();
-    await page.getByRole('dialog', { name: 'Share the care, shift by shift' }).getByRole('button', { name: 'See Premium' }).click();
     await expect(page).toHaveURL(/\/upgrade/);
-    // "Your circle" paywall: the headline names the person cared for (UpgradePage.yourCircle.test.tsx).
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Bring everyone into .+'s care\.$/, {
+    // 1.4.6 option B: the shifts title (named or not), the sentence and the three-row example; no dialog.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Share the care, shift by shift', {
       timeout: 20_000,
     });
+    await expect(page.getByTestId('shifts-paywall-preview')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('[data-benefit="shifts"]')).toHaveCount(0);
+    await checkA11y(page, 'shifts-paywall-light', testInfo);
   });
 
-  test('the free OWNER also sees Shift in the + New menu, and it opens the teaser', async ({
+  test('the free OWNER also sees Shift in the + New menu, and it goes to the same paywall', async ({
     request,
     context,
     baseURL,
@@ -639,7 +632,8 @@ test.describe('free circles', () => {
     const newButton = (await nav.isVisible()) ? nav.getByRole('button', { name: 'New' }) : page.getByRole('complementary').getByRole('button', { name: 'New' });
     await newButton.click();
     await page.getByRole('menuitem', { name: 'Shift' }).click();
-    await expect(page.getByRole('dialog', { name: 'Share the care, shift by shift' })).toBeVisible();
+    await expect(page).toHaveURL(/\/upgrade/);
+    await expect(page.getByTestId('shifts-paywall-preview')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('dialog', { name: 'New shift' })).toHaveCount(0);
   });
 

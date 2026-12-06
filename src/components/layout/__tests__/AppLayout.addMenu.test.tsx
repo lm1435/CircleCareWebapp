@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/i18n';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { Analytics } from '@/lib/analytics';
 // AppLayout now raises the premium gate itself for a frozen circle's owner
 // (the AI entry), and `usePremiumGate` -> `useToast` requires the provider that
 // App.tsx already wraps the whole authenticated tree in.
@@ -87,15 +88,18 @@ vi.mock('@/components/shifts/ShiftComposer', () => ({
     </div>
   ),
 }));
-vi.mock('@/components/shifts/ShiftsTeaserDialog', () => ({
-  ShiftsTeaserDialog: ({ source }: { source: string }) => (
-    <div data-testid="shifts-teaser" data-source={source} />
-  ),
-}));
 
 const initialAuthState = useAuthStore.getState();
 
+let mockShiftsPaywallOpened: ReturnType<typeof vi.spyOn>;
+function UpgradeProbe() {
+  const location = useLocation();
+  return <div data-testid="upgrade-probe" data-context={(location.state as { paywallContext?: string } | null)?.paywallContext} />;
+}
+
 function renderLayout(): void {
+  mockShiftsPaywallOpened = vi.spyOn(Analytics, 'shiftsPaywallOpened').mockImplementation(() => {});
+  mockShiftsPaywallOpened.mockClear();
   render(
     <MemoryRouter initialEntries={['/circles/c1/calendar']}>
       <ToastProvider>
@@ -104,6 +108,7 @@ function renderLayout(): void {
             <Route path="calendar" element={<div>Calendar page stub</div>} />
             <Route path="notes" element={<div data-testid="notes-page-stub">Notes page stub</div>} />
           </Route>
+          <Route path="/upgrade" element={<UpgradeProbe />} />
         </Routes>
       </ToastProvider>
     </MemoryRouter>
@@ -321,12 +326,13 @@ describe('AppLayout AddMenu: Shift (care shifts)', () => {
     expect(screen.queryByTestId('add-event-modal')).not.toBeInTheDocument();
   });
 
-  it('free OWNER: Shift opens the teaser, never the form', async () => {
+  it('free OWNER: Shift goes straight to the shifts paywall (source add_menu), never the form or a teaser', async () => {
     mockCircle({ isPremiumCircle: false });
     const user = userEvent.setup();
     renderLayout();
     await pick(user, 'sidebar', 'Shift');
-    expect(screen.getByTestId('shifts-teaser')).toHaveAttribute('data-source', 'add_menu');
+    expect(screen.getByTestId('upgrade-probe')).toHaveAttribute('data-context', 'shifts');
+    expect(mockShiftsPaywallOpened).toHaveBeenCalledWith({ source: 'add_menu' });
     expect(screen.queryByTestId('shift-composer')).not.toBeInTheDocument();
   });
 
@@ -341,7 +347,8 @@ describe('AppLayout AddMenu: Shift (care shifts)', () => {
     expect(screen.getAllByRole('menuitem')).toHaveLength(5);
     await user.click(screen.getByRole('menuitem', { name: 'Shift' }));
     expect(screen.queryByTestId('shift-composer')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('shifts-teaser')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('upgrade-probe')).not.toBeInTheDocument();
+    expect(mockShiftsPaywallOpened).not.toHaveBeenCalled();
     expect(screen.queryByTestId('add-event-modal')).not.toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });

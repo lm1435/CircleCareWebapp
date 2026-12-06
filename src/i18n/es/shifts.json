@@ -35,11 +35,8 @@
     "cta": "Agregar un turno"
   },
   "teaser": {
-    "chip": "Premium",
     "title": "Compartan el cuidado, turno por turno",
     "description": "Mira quién cubre cada bloque de tiempo y cuáles nadie ha tomado todavía, con un recordatorio para quien tenga el turno.",
-    "cta": "Ver Premium",
-    "notNow": "Ahora no",
     "morning": "Mañana",
     "afternoon": "Tarde",
     "night": "Noche",

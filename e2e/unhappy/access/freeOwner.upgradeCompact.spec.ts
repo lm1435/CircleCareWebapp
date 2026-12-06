@@ -59,7 +59,8 @@ for (const L of LANGS) {
 
         const footer = page.getByTestId('upgrade-footer');
         const buy = footer.getByRole('button', { name: L.buy });
-        const free = footer.getByRole('button', { name: L.free });
+        // 1.4.6: "Continue free" is the text link in the top corner (replaces the X); the free plan is a card in the page.
+        const free = page.getByTestId('upgrade-continue-free');
         await expect(buy).toBeInViewport({ ratio: 1 });
         await expect(free).toBeInViewport({ ratio: 1 });
         await expect(footer.getByTestId('upgrade-terms')).toBeInViewport({ ratio: 1 });

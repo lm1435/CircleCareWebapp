@@ -57,6 +57,9 @@ import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus';
 import { useAuthStore } from '@/store/authStore';
 import UpgradePage from '@/pages/UpgradePage';
 
+// The shifts paywall's example times read the viewer's clock (needs a QueryClient the page tests do not mount).
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+
 const mockedPlans = useWebPlans as unknown as ReturnType<typeof vi.fn>;
 const mockedPurchase = usePurchasePlan as unknown as ReturnType<typeof vi.fn>;
 const mockedManage = useManageSubscription as unknown as ReturnType<typeof vi.fn>;
@@ -146,7 +149,7 @@ const CASES: Array<[string, string]> = [
   ['feature', 'Get more from CircleCare.'],
   ['earned_meds', "You're keeping on track."],
   ['earned_invite', 'Your circle is growing.'],
-  ['shifts', 'Share the care, shift by shift.'],
+  ['shifts', 'Share the care, shift by shift'],
 ];
 const CASES_ES: Array<[string, string]> = [
   ['onboarding', 'Comparte el cuidado con todos los que ayudan.'],

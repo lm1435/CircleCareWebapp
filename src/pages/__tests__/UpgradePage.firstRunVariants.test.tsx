@@ -56,6 +56,9 @@ import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus';
 import { Analytics } from '@/lib/analytics';
 import UpgradePage from '@/pages/UpgradePage';
 
+// The shifts paywall's example times read the viewer's clock (needs a QueryClient the page tests do not mount).
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+
 const mockedPlans = useWebPlans as unknown as ReturnType<typeof vi.fn>;
 const mockedPurchase = usePurchasePlan as unknown as ReturnType<typeof vi.fn>;
 const mockedManage = useManageSubscription as unknown as ReturnType<typeof vi.fn>;
@@ -224,7 +227,17 @@ describe('first-run paywall variants (negative)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
   });
 
-  it.each(['general', 'capacity', 'invite_cap', 'feature', 'earned_meds', 'earned_invite', 'shifts'])(
+  it('shifts context ignores a stored choice: its own headline, no Care shifts card (the example says it), default order otherwise', async () => {
+    recordFirstRunChoice(CIRCLE, 'medication');
+    renderAt({ paywallContext: 'shifts' });
+    expect(Object.values(HEADLINE)).not.toContain(screen.getByRole('heading', { level: 1 }).textContent);
+    expect(topIds()).toEqual(['caregivers', 'circles']);
+    await openDetails();
+    expect(detailIds()).toEqual(['voice', 'team', 'exports', 'storage', 'ai']);
+    expect(Analytics.paywallShown).not.toHaveBeenCalled();
+  });
+
+  it.each(['general', 'capacity', 'invite_cap', 'feature', 'earned_meds', 'earned_invite'])(
     '%s context ignores a stored choice: its own headline, the default order, no variant sent',
     async (ctx) => {
       recordFirstRunChoice(CIRCLE, 'medication');

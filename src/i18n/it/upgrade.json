@@ -20,10 +20,6 @@
     "earnedInvite": {
       "lead": "La tua cerchia",
       "accent": "sta crescendo."
-    },
-    "shifts": {
-      "lead": "Condividete la cura,",
-      "accent": "turno per turno."
     }
   },
   "benefits": {
@@ -123,7 +119,8 @@
   "onboarding": {
     "continueFree": "Continua con il piano gratuito",
     "continueFreeSub": "1 cerchia di cura, tu + 1 caregiver. Promemoria e avvisi sono sempre gratuiti.",
-    "notNow": "Non ora"
+    "notNow": "Non ora",
+    "continueFreeShort": "Continua gratis"
   },
   "headlineOnboarding": "Condividi la cura con tutti quelli che aiutano.",
   "headlineOnboardingMedication": "Chi aiuta vede ogni dose segnata.",

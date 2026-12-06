@@ -35,11 +35,8 @@
     "cta": "Add a shift"
   },
   "teaser": {
-    "chip": "Premium",
     "title": "Share the care, shift by shift",
     "description": "See who covers each block of time and which ones nobody has taken yet, with a reminder for whoever is on.",
-    "cta": "See Premium",
-    "notNow": "Not now",
     "morning": "Morning",
     "afternoon": "Afternoon",
     "night": "Night",

@@ -35,11 +35,8 @@
     "cta": "Ajouter une garde"
   },
   "teaser": {
-    "chip": "Premium",
     "title": "Partagez les soins, garde après garde",
     "description": "Voyez qui couvre chaque plage horaire et lesquelles personne n’a encore prises, avec un rappel pour la personne concernée.",
-    "cta": "Découvrir Premium",
-    "notNow": "Pas maintenant",
     "morning": "Matin",
     "afternoon": "Après-midi",
     "night": "Nuit",

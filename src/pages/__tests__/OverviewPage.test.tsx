@@ -1011,10 +1011,10 @@ describe('Today (OverviewPage)', () => {
         vi.spyOn(Analytics, 'coachingHintShown').mockImplementation(() => {});
         vi.spyOn(Analytics, 'coachingHintActed').mockImplementation(() => {});
         vi.spyOn(Analytics, 'coachingHintDismissed').mockImplementation(() => {});
-        vi.spyOn(Analytics, 'shiftsTeaserShown').mockImplementation(() => {});
+        vi.spyOn(Analytics, 'shiftsPaywallOpened').mockImplementation(() => {});
       });
 
-      it('sees the card; Set up shifts opens the existing teaser (not the schedule) and counts as acted with upsell', async () => {
+      it('sees the card; Set up shifts goes straight to the shifts paywall (not the schedule) and counts as acted with upsell', async () => {
         const user = userEvent.setup();
         renderToday();
         expect(screen.getByTestId('shifts-nudge-card')).toBeInTheDocument();
@@ -1026,19 +1026,19 @@ describe('Today (OverviewPage)', () => {
         expect(Analytics.coachingHintActed).toHaveBeenCalledWith('shifts_second_caregiver', {
           upsell: true,
         });
-        expect(Analytics.shiftsTeaserShown).toHaveBeenCalledWith({ source: 'shifts_nudge' });
-        expect(screen.getByRole('button', { name: /See Premium/i })).toBeInTheDocument();
+        expect(Analytics.shiftsPaywallOpened).toHaveBeenCalledWith({ source: 'shifts_nudge' });
+        expect(screen.getByTestId('upgrade-page')).toHaveAttribute('data-state', JSON.stringify({ paywallContext: 'shifts' }));
         expect(screen.queryByTestId('calendar-page')).not.toBeInTheDocument();
         expect(screen.queryByTestId('shifts-nudge-card')).not.toBeInTheDocument();
       });
 
       // OWNER BUG 1.4.4 (19): "clicking shift button from today still no shift" (free owner -> Calendar on Schedule).
-      it("Today's Shifts link opens the teaser (source today_link) on Today, never a Schedule-only Calendar", async () => {
+      it("Today's Shifts link goes straight to the shifts paywall (source today_link), never a Schedule-only Calendar", async () => {
         const user = userEvent.setup();
         renderToday();
         await user.click(screen.getByTestId('quick-link-shifts'));
-        expect(Analytics.shiftsTeaserShown).toHaveBeenCalledWith({ source: 'today_link' });
-        expect(screen.getByRole('button', { name: /See Premium/i })).toBeInTheDocument();
+        expect(Analytics.shiftsPaywallOpened).toHaveBeenCalledWith({ source: 'today_link' });
+        expect(screen.getByTestId('upgrade-page')).toHaveAttribute('data-state', JSON.stringify({ paywallContext: 'shifts' }));
         expect(screen.queryByTestId('calendar-page')).not.toBeInTheDocument();
       });
 

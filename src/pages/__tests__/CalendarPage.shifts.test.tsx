@@ -36,8 +36,7 @@ vi.mock('@/lib/analytics', () => ({
     navSelected: vi.fn(),
     calendarViewed: vi.fn(),
     shiftsViewOpened: vi.fn(),
-    shiftsTeaserShown: vi.fn(),
-    shiftsTeaserCtaTapped: vi.fn(),
+    shiftsPaywallOpened: vi.fn(),
     medicationActionsMenuOpened: vi.fn(),
     shiftTaken: vi.fn(),
     shiftTakeConflict: vi.fn(),
@@ -202,21 +201,16 @@ describe('Schedule | Shifts visibility', () => {
     expect(await screen.findByRole('tablist', { name: 'Calendar mode' })).toBeInTheDocument();
   });
 
-  it('free OWNER sees it, and the Shifts segment opens the teaser (nothing is fetched, no mode switch)', async () => {
+  it('free OWNER sees it, and the Shifts segment goes straight to the paywall (no teaser dialog, nothing fetched)', async () => {
     mockMembersDetail.mockResolvedValue(detail({ is_premium_circle: false }));
     const user = userEvent.setup();
     renderPage();
     const tabs = await screen.findByRole('tablist', { name: 'Calendar mode' });
     await user.click(within(tabs).getByRole('tab', { name: /^Shifts/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Share the care, shift by shift' });
-    expect(within(dialog).getByText('Premium')).toBeInTheDocument();
-    expect(Analytics.shiftsTeaserShown).toHaveBeenCalledWith({ source: 'toggle' });
-    expect(within(tabs).getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-selected', 'true');
-    expect(mockGetShifts).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole('button', { name: 'See Premium' }));
-    expect(Analytics.shiftsTeaserCtaTapped).toHaveBeenCalled();
     expect(await screen.findByTestId('upgrade-page')).toBeInTheDocument();
+    expect(Analytics.shiftsPaywallOpened).toHaveBeenCalledWith({ source: 'toggle' });
+    expect(screen.queryByRole('dialog', { name: 'Share the care, shift by shift' })).not.toBeInTheDocument();
+    expect(mockGetShifts).not.toHaveBeenCalled();
   });
 
   it('free manager / free member: no toggle at all, the screen is unchanged', async () => {
@@ -489,14 +483,14 @@ describe('lapsed Premium: a free circle that still has shifts (readonly)', () =>
     await user.click(within(tabs).getByRole('tab', { name: /^Shifts/ }));
   }
 
-  it('OWNER: the toggle opens the shifts (not the teaser), the notice offers Renew Premium -> paywall', async () => {
+  it('OWNER: the toggle opens the shifts (not the paywall), the notice offers Renew Premium -> paywall', async () => {
     mockMembersDetail.mockResolvedValue(lapsed());
     const user = userEvent.setup();
     renderPage();
     await openShifts(user);
     expect(await screen.findByTestId('shifts-week-view')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Share the care, shift by shift' })).not.toBeInTheDocument();
-    expect(Analytics.shiftsTeaserShown).not.toHaveBeenCalled();
+    expect(Analytics.shiftsPaywallOpened).not.toHaveBeenCalled();
     expect(screen.getByTestId('shifts-readonly-notice-text')).toHaveTextContent(
       'Premium has ended. Your shifts are read-only.'
     );

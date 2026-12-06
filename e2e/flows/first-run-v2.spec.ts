@@ -203,7 +203,7 @@ test.describe('first run 1.4.6 (web)', () => {
     await answerNeedAndItem(page, 'task');
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
     await expect(page.getByTestId('upgrade-eyebrow')).toHaveText(/Rosa.s circle is ready/i);
-    await page.getByTestId('upgrade-close').click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
     // NEGATIVE: no first-run wizard on Today (the item was asked before).
     await expect(page.getByTestId('first-run-all-set')).toHaveCount(0);

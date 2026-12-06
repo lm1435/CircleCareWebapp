@@ -92,10 +92,10 @@ export async function startFirstCircle(page: Page, name: string | null = 'E2E Ro
   return waitForNewCircle(page);
 }
 
-/** The onboarding paywall (free owner, first circle): Continue free / close, back to Today. */
+/** The onboarding paywall (free owner, first circle): "Continue free" (top corner, replaces the X), back to Today. */
 export async function leavePaywallIfShown(page: Page): Promise<void> {
   if (!/\/upgrade/.test(page.url())) return;
-  await page.getByTestId('upgrade-close').click();
+  await page.getByTestId('upgrade-continue-free').click();
 }
 
 /**

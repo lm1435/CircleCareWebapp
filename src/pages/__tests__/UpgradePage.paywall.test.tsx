@@ -308,7 +308,7 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     expect(peekDeferredFirstRun()).toBeNull();
   });
 
-  it('the close X also reaches Today; the compact paywall has no separate back link', async () => {
+  it('the top-corner "Continue free" (it replaces the X) reaches Today; no separate back link', async () => {
     const user = userEvent.setup();
     deferFirstRun({ circleId: 'circle-9' });
     renderAt({ paywallContext: 'onboarding' });
@@ -316,12 +316,14 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     // One free button plus the close control (spec §8): no "Not now" / "Back to Settings".
     expect(screen.queryByRole('button', { name: 'Back to Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    // NEGATIVE: the X is gone on the onboarding paywall.
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('upgrade-continue-free'));
 
     expectToday(await screen.findByTestId('today'));
     expect(Analytics.paywallDismissed).toHaveBeenCalledWith(
       'onboarding',
-      expect.objectContaining({ method: 'close' }),
+      expect.objectContaining({ method: 'continue_free' }),
       'default'
     );
   });
