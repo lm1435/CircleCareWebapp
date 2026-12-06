@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  isNonRetryableRefusal,
   isPermissionDeniedError,
   isSubscriptionRequiredError,
   isAccessDeniedError,
@@ -239,3 +240,30 @@ if (!mobileApiErrorAvailable) {
       'FAILURE_FALLBACK_CODES vocabulary contract tests skipped.'
   );
 }
+
+describe('isNonRetryableRefusal (the clients reject with the body only: NO status)', () => {
+  const body = (code: string) => ({ success: false, error: { code, message: 'x' } });
+  it.each([
+    'RATE_LIMIT', 'RATE_LIMITED', 'RATE_LIMIT_EXCEEDED', 'AUTH_UNAVAILABLE', 'OFFLINE', 'SERVICE_BUSY',
+    'UPSTREAM_TIMEOUT', 'TIMEOUT', 'SERVICE_UNAVAILABLE', 'SERVER_ERROR', 'INTERNAL_ERROR',
+  ])('N: %s stays retryable', (code) => {
+    expect(isNonRetryableRefusal(body(code))).toBe(false);
+  });
+  it.each([
+    'DOSE_ALREADY_LOGGED', 'AS_NEEDED_IMMUTABLE', 'SUBSCRIPTION_REQUIRED', 'VIEW_ONLY', 'FORBIDDEN', 'READ_ONLY_MEMBER',
+    'NOT_FOUND', 'VALIDATION_ERROR',
+  ])('P: %s is a refusal Retry cannot fix', (code) => {
+    expect(isNonRetryableRefusal(body(code))).toBe(true);
+  });
+  it('N: no status and no code (a network error, a plain Error) stays retryable', () => {
+    expect(isNonRetryableRefusal(new Error('network'))).toBe(false);
+    expect(isNonRetryableRefusal(undefined)).toBe(false);
+  });
+  it('P/N by status when one exists: 403 / 409 refuse, 500 / 429 / 408 retry', () => {
+    expect(isNonRetryableRefusal({ status: 403 })).toBe(true);
+    expect(isNonRetryableRefusal({ status: 409 })).toBe(true);
+    expect(isNonRetryableRefusal({ status: 500 })).toBe(false);
+    expect(isNonRetryableRefusal({ status: 429 })).toBe(false);
+    expect(isNonRetryableRefusal({ status: 408 })).toBe(false);
+  });
+});

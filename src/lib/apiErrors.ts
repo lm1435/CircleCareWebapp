@@ -903,3 +903,27 @@ export function apiErrorStatus(err: unknown): number | undefined {
     return undefined;
   }
 }
+
+/**
+ * A refusal Retry can never fix: a 4xx business / permission answer (400, 403, 404, 409, 422 ...), or an error
+ * envelope carrying a backend code that is not a server fault. Retry stays for network errors, timeouts, 5xx,
+ * 408 and 429 (and for failures that carry no status and no code at all).
+ */
+const SERVER_FAULT_CODES = new Set([
+  'SERVER_ERROR',
+  'INTERNAL_ERROR',
+  'INTERNAL_SERVER_ERROR',
+  'SERVICE_UNAVAILABLE',
+  'TIMEOUT',
+  'OFFLINE',
+  'SERVICE_BUSY',
+  'RATE_LIMITED',
+]);
+/** The clients reject with the body only (no status), so transient failures are told apart by their code. */
+const TRANSIENT_CODE = /RATE_LIMIT|TIMEOUT|UNAVAILABLE/;
+export function isNonRetryableRefusal(err: unknown): boolean {
+  const status = apiErrorStatus(err);
+  if (status !== undefined) return status >= 400 && status < 500 && status !== 408 && status !== 429;
+  const code = errorCode(err);
+  return code !== undefined && !SERVER_FAULT_CODES.has(code) && !TRANSIENT_CODE.test(code);
+}

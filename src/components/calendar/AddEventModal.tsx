@@ -119,7 +119,7 @@ import { useProviders } from '@/hooks/useProviders';
 import type { Provider } from '@/api/providers';
 import { WEB_ENTRY_SOURCE } from '@/utils/entrySource';
 import { useCircle } from '@/hooks/useCircle';
-import { apiErrorStatus, classifyFailureCode, isPermissionDeniedError, isSubscriptionRequiredError } from '@/lib/apiErrors';
+import { apiErrorStatus, classifyFailureCode, isNonRetryableRefusal, isPermissionDeniedError, isSubscriptionRequiredError } from '@/lib/apiErrors';
 import { invalidateCircleAccessFlags } from '@/lib/circleAccessFlags';
 import { usePremiumGate } from '@/hooks/usePremiumGate';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
@@ -2908,9 +2908,10 @@ function AddEventForm({
             },
             {
               onFail: (step: EditSaveStepId, items: string[], cause: unknown) => {
-                // A refusal Retry can never fix (lapsed owner subscription, read-only / view-only member): hand it to
+                // A refusal Retry can never fix (any 4xx business or permission answer: lapsed subscription, read-only, ...): hand it to
                 // the catch below instead of a Retry toast. Network, 5xx and timeouts keep the Retry toast.
-                if (isPermissionDeniedError(cause)) {
+                // The schedule step keeps its own Retry for its coded failures (SCHEDULE_CHANGES_OFF ...), but never for a 402/403.
+                if (isNonRetryableRefusal(cause) && (step !== 'schedule' || isPermissionDeniedError(cause))) {
                   // Earlier steps may already have gone through: refresh the list. The form stays for a later Save.
                   void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
                   throw cause;
@@ -3187,13 +3188,17 @@ function AddEventForm({
     } catch (error) {
       // The mutation hooks surface their own permission/subscription/save toasts. A refusal from a request that
       // has no hook (the stepped save's status / schedule / link PATCH) gets the same notice here.
-      if (error !== null && typeof error === 'object' && directRefusals.current.has(error) && isPermissionDeniedError(error)) {
+      if (error !== null && typeof error === 'object' && directRefusals.current.has(error)) {
         if (isSubscriptionRequiredError(error)) {
           promptLapsed(circleId);
-        } else {
+        } else if (isPermissionDeniedError(error)) {
           showToast(t('calendar:errors.permissionDenied'), 'error');
+        } else {
+          // Any other 4xx a retry cannot fix (the hooks name the known ones; these requests have no hook).
+          showToast(t('calendar:errors.saveFailed'), 'error');
         }
         invalidateCircleAccessFlags(queryClient, circleId);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
       }
       // A REAL failure (the API refused or was unreachable): `error_code` is
       // the closed-set classifier, never a message.

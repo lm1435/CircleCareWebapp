@@ -603,6 +603,34 @@ describe('partial failure', () => {
     await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Ana'), 'info'));
   });
 
+  it.each([
+    ['409 DOSE_ALREADY_LOGGED', { error: { code: 'DOSE_ALREADY_LOGGED' }, status: 409 }],
+    ['400 AS_NEEDED_IMMUTABLE', { error: { code: 'AS_NEEDED_IMMUTABLE' } }],
+  ])('P: %s on the Discontinue request (no hook) shows a save error, never a Retry toast', async (_name, body) => {
+    setStatus.mockRejectedValue(body);
+    const user = openEdit();
+    await discontinue(user, '12:00 PM');
+    await save(user);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error'));
+    expect(showToast.mock.calls.some((c) => c[2] && (c[2] as { label?: string }).label === 'Retry')).toBe(false);
+    expect(setStatus).toHaveBeenCalledTimes(1);
+    expect(mutateUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['409 DOSE_ALREADY_LOGGED', { error: { code: 'DOSE_ALREADY_LOGGED' }, status: 409 }],
+    ['400 AS_NEEDED_IMMUTABLE', { error: { code: 'AS_NEEDED_IMMUTABLE' } }],
+  ])('P: %s on a hook write (added time) offers no Retry', async (_name, body) => {
+    mutateCreate.mockRejectedValue(body);
+    const user = openEdit();
+    await addPreset(user, 'bedtime');
+    await save(user);
+    await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(showToast.mock.calls.some((c) => c[2] && (c[2] as { label?: string }).label === 'Retry')).toBe(false);
+    expect(mutateCreate).toHaveBeenCalledTimes(1);
+  });
+
   it('P: a VIEW_ONLY refusal on an added time (a hook write, which toasts itself) offers no Retry and saves nothing more', async () => {
     mutateCreate.mockRejectedValue({ error: { code: 'VIEW_ONLY' } });
     const user = openEdit();
@@ -613,6 +641,14 @@ describe('partial failure', () => {
     expect(showToast.mock.calls.some((c) => c[2] && (c[2] as { label?: string }).label === 'Retry')).toBe(false);
     expect(mutateCreate).toHaveBeenCalledTimes(1);
     expect(showToast).not.toHaveBeenCalledWith(expect.any(String), 'success');
+  });
+
+  it('N: a RATE_LIMIT body (no status) on the Discontinue step still offers Retry', async () => {
+    setStatus.mockRejectedValueOnce({ success: false, error: { code: 'RATE_LIMIT' } });
+    const user = openEdit();
+    await discontinue(user, '12:00 PM');
+    await save(user);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error', expect.objectContaining({ label: 'Retry' })));
   });
 
   it('N: a 500 on the Discontinue step still offers Retry', async () => {
