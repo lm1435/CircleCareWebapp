@@ -162,7 +162,7 @@ export interface UseTipGuideOptions {
   /** Dialogs that belong to this guide's own screen (the add form is 1; Today and the menu bar 0). */
   allowedDialogs?: number;
   /**
-   * False = no AUTOMATIC start (an edit form) while the screen stays registered so "Replay tips" can start its guide.
+   * False = no AUTOMATIC start (an edit form) while the screen stays registered so "Replay page tips" can start its guide.
    * Default true.
    */
   autoStart?: boolean;
@@ -211,7 +211,7 @@ export function useTipGuide(opts: UseTipGuideOptions): { holding: boolean } {
   const active = useTipsStore((s) => s.active);
   const [settling, setSettling] = useState(false);
 
-  // The screen offers its guide to "Replay tips" while it is settled. Today's screen hosts `today` under either guide id
+  // The screen offers its guide to "Replay page tips" while it is settled. Today's screen hosts `today` under either guide id
   // (it runs the short navigation guide once Today was seen, but a replay is always the full Today guide).
   const allowedRef = useRef(allowedDialogs);
   allowedRef.current = allowedDialogs;
@@ -323,7 +323,7 @@ export function tipContext(p: {
 let replayInflight = false;
 
 /**
- * "Replay tips": start THIS page's guide from tip 1 now, whatever was seen (also a guide the person skipped). Local: no server write and no endpoint. It
+ * "Replay page tips": start THIS page's guide from tip 1 now, whatever was seen (also a guide the person skipped). Local: no server write and no endpoint. It
  * honours the blockers of a normal start (a dialog, menu or paywall on top, the required first run), waits the same
  * bounded time for a control that is still resolving, never runs twice at once, and works again and again in the same
  * visit (a guide that stalled earlier in this page session does not block it).

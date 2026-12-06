@@ -196,7 +196,7 @@ describe('ProfilePage', () => {
       /^Doses not marked/i,
       /^Tasks & appointments/i,
       /^Notes/i,
-      /^Daily update & tips/i,
+      /^Daily update/i,
     ];
     const TAKEN = GROUP_NAMES[0];
     const NOT_MARKED = GROUP_NAMES[1];
@@ -231,7 +231,7 @@ describe('ProfilePage', () => {
         'Doses not marked',
         'Tasks & appointments',
         'Notes',
-        'Daily update & tips',
+        'Daily update',
       ]);
       for (const retired of RETIRED) {
         expect(screen.queryByRole('switch', { name: retired })).toBeNull();
@@ -421,7 +421,7 @@ describe('ProfilePage', () => {
       expect(updateNotif.mock.calls[0][0]).toEqual({ tips_and_suggestions: false });
     });
 
-    it('Daily update & tips off reports notification_group_toggled with group=tips, enabled=false (no confirm)', async () => {
+    it('Daily update off reports notification_group_toggled with group=tips, enabled=false (no confirm)', async () => {
       const user = userEvent.setup();
       renderPage('/profile/alerts');
       await user.click(await screen.findByRole('switch', { name: GROUP_NAMES[4] }));
@@ -430,7 +430,7 @@ describe('ProfilePage', () => {
       expect(mockGroupToggled).toHaveBeenCalledWith({ group: 'tips', enabled: false, was_mixed: false });
     });
 
-    it('Daily update & tips back on reports enabled=true', async () => {
+    it('Daily update back on reports enabled=true', async () => {
       seed({ tips_and_suggestions: false });
       const user = userEvent.setup();
       renderPage('/profile/alerts');

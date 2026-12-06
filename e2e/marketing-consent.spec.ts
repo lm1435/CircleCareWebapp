@@ -8,7 +8,7 @@ import { test, expect } from './fixtures';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-const LABEL = 'Send me tips on using CircleCare and news about Premium.';
+const LABEL = 'Send me how-to emails.';
 
 async function openAccountStep(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });

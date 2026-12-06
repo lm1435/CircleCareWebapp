@@ -12,8 +12,8 @@ import { TipsReplayButton, useReplayVisible } from './TipsReplayButton';
 
 /**
  * THE TODAY SLOT (owner 2026-11-29, "FINAL DECISIONS"). The Tips on/off switch lives ONLY in Settings. By mode:
- * `ask` and the offer open (`tips_offer_open`) = the one-time question; `on` = a quiet "Replay tips" button (inside the
- * period); `off` with `tips_note_until` in the future = the note "Tips are off. Turn them back on in Settings."; else
+ * `ask` and the offer open (`tips_offer_open`) = the one-time question; `on` = a quiet "Replay page tips" button (inside the
+ * period); `off` with `tips_note_until` in the future = the note "Page tips are off. Turn them back on in Settings."; else
  * nothing. Hidden when the backend does not support tips.
  */
 export function TipsRow(): ReactElement | null {
@@ -56,7 +56,7 @@ function TodayReplaySlot(): ReactElement | null {
   );
 }
 
-/** "Tips are off. Turn them back on in Settings." in the slot for a few days after the period ended by itself, then gone. */
+/** "Page tips are off. Turn them back on in Settings." in the slot for a few days after the period ended by itself, then gone. */
 function TipsPeriodEndedNote(): ReactElement {
   const { t } = useTranslation('common');
   const navigate = useNavigate();

@@ -54,7 +54,7 @@
   "notifications": {
     "groups": {
       "tasksDesc": "Quando algo lhe for atribuído e antes do prazo",
-      "tipsDesc": "O seu resumo do dia e lembretes úteis",
+      "tipsDesc": "O seu resumo do dia e sugestões para usar o CircleCare.",
       "shifts": "Turnos",
       "shiftsDesc": "Novos turnos por preencher, lembretes e alterações nos seus turnos",
       "dosesTakenDesc": "Quando alguém marca uma dose como tomada ou saltada",

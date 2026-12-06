@@ -42,7 +42,7 @@ const europe = (): void => setDevice('Europe/Paris', 'fr-FR');
 const usa = (): void => setDevice('America/Denver', 'en-US');
 
 const queryBox = (): HTMLElement | null =>
-  screen.queryByRole('checkbox', { name: 'Send me tips on using CircleCare and news about Premium.' });
+  screen.queryByRole('checkbox', { name: 'Send me how-to emails.' });
 
 function renderSignUp(): ReturnType<typeof render> {
   return render(

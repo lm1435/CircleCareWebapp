@@ -315,15 +315,15 @@
     "back": "Retour",
     "loading": "Chargement du conseil",
     "switch": {
-      "label": "Astuces",
+      "label": "Astuces de page",
       "hint": "Courts conseils sur chaque page pendant 14 jours."
     },
     "note": {
-      "title": "Les conseils sont désactivés. Réactivez-les dans les Réglages.",
+      "title": "Les astuces de page sont désactivées. Réactivez-les dans les Réglages.",
       "open": "Ouvrir les Réglages",
       "gotIt": "Compris"
     },
-    "replay": "Revoir les astuces",
+    "replay": "Revoir les astuces de page",
     "offer": {
       "title": "Voulez-vous des conseils en chemin ?",
       "show": "Montrez-moi",

@@ -140,7 +140,7 @@ describe('row 1: new account in the required first run', () => {
 });
 
 describe('rows 2 and 7: not answered yet (an existing account is asked once, for the offer period)', () => {
-  it('POSITIVE: offer open: the question on Today; Show me sends enabled:true only and the slot becomes Replay tips', async () => {
+  it('POSITIVE: offer open: the question on Today; Show me sends enabled:true only and the slot becomes Replay page tips', async () => {
     patch.mockImplementation(async (body) => ({ tips_enabled: body.enabled ?? true, tips_seen: { today: 'done', menu_bar: 'done' }, tips_row_until: FUTURE, tips_mode: body.enabled ? 'on' : 'ask', tips_offer_open: body.enabled === undefined }) as never);
     const user = userEvent.setup();
     getUser.mockResolvedValue(account({ tips_mode: 'ask', tips_offer_open: true, tips_row_until: FUTURE, tips_seen: { today: 'done', menu_bar: 'done' } }));
@@ -192,7 +192,7 @@ describe('rows 2 and 7: not answered yet (an existing account is asked once, for
 
 describe('row 3: said yes, inside the period', () => {
   const on = (over: Over = {}) => account({ tips_mode: 'on', tips_enabled: true, tips_offer_open: false, tips_row_until: FUTURE, ...over });
-  it('POSITIVE: Today shows Replay tips (no switch)', async () => {
+  it('POSITIVE: Today shows Replay page tips (no switch)', async () => {
     getUser.mockResolvedValue(on({ tips_seen: { today: 'done', menu_bar: 'done' } }));
     renderIn(
       <>
@@ -200,7 +200,7 @@ describe('row 3: said yes, inside the period', () => {
         <Host guide="today" targets={['all_of_today']} />
       </>
     );
-    expect(await screen.findByTestId('tips-replay-today')).toHaveTextContent('Replay tips');
+    expect(await screen.findByTestId('tips-replay-today')).toHaveTextContent('Replay page tips');
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
   it('POSITIVE auto-play once per page: a guide with NO seen entry starts by itself', async () => {
@@ -235,7 +235,7 @@ describe('rows 4 to 6: period ended, off, said no', () => {
   it('POSITIVE row 4: mode off + note in the future: the note, event once', async () => {
     getUser.mockResolvedValue(account({ tips_mode: 'off', tips_offer_open: false, tips_note_until: FUTURE }));
     renderIn(<TipsRow />);
-    expect(await screen.findByTestId('tips-note')).toHaveTextContent('Tips are off. Turn them back on in Settings.');
+    expect(await screen.findByTestId('tips-note')).toHaveTextContent('Page tips are off. Turn them back on in Settings.');
     expect(Analytics.tipsPeriodEndedNoteShown).toHaveBeenCalledTimes(1);
   });
   it('NEGATIVE rows 5 and 6: off with no note (the note ran out, or the person said no): nothing, no guide, no Replay', async () => {

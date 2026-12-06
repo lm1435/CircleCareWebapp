@@ -645,7 +645,7 @@ export default function CalendarPage(): ReactElement {
       {/* px-5 at every width: the PageMasthead gutter. `md:px-8` put the
           toolbar and grid 12px inside the title and "Add event" button. */}
       <div className="px-5 pb-8">
-        {/* "Replay tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
+        {/* "Replay page tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
         <TipsReplayButton surface="care" guide="care_nav" className="mb-3" />
         {shiftsEntry !== 'hidden' && (
           <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2">

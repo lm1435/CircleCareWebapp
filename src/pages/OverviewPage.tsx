@@ -383,7 +383,7 @@ export default function OverviewPage(): ReactElement {
   const doseHintAvailable = firstDose !== null && !doseHintGone && !hasSeenDoseHint();
 
   // TIPS (docs/plans/tips-whole-picture.md). Today's ONE guide (it includes the menu-bar tips) auto-plays on the first eligible visit only
-  // (afterwards only "Replay tips"). A guide outranks the coaching elements below on its first visit only; while one is up
+  // (afterwards only "Replay page tips"). A guide outranks the coaching elements below on its first visit only; while one is up
   // they wait (`holding`). Targets: Taken / All of today (NextUp), the bell (Header), the navigation (AppLayout).
   const ready = nextUp.settled && nextStep.status !== 'unknown' && doseAlerts.settled && !!circle;
   const canWrite = canEdit && viewOnly !== true;

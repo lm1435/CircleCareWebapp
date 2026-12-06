@@ -315,15 +315,15 @@
     "back": "Zurück",
     "loading": "Tipp wird geladen",
     "switch": {
-      "label": "Tipps",
+      "label": "Seitentipps",
       "hint": "Kurze Hinweise auf jeder Seite, 14 Tage lang."
     },
     "note": {
-      "title": "Die Tipps sind aus. Schalten Sie sie in den Einstellungen wieder ein.",
+      "title": "Die Seitentipps sind aus. Schalten Sie sie in den Einstellungen wieder ein.",
       "open": "Einstellungen öffnen",
       "gotIt": "Verstanden"
     },
-    "replay": "Tipps erneut ansehen",
+    "replay": "Seitentipps erneut ansehen",
     "offer": {
       "title": "Möchten Sie Tipps unterwegs?",
       "show": "Zeigen Sie mir",

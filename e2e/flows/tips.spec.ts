@@ -162,7 +162,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await expect(tipOverlay(page), 'a skipped guide never auto-plays again').toHaveCount(0);
   });
 
-  test('POSITIVE the Tips switch (Settings only): off hides the guide, on starts a fresh period but does NOT replay a skipped guide (Replay tips does); Today holds no switch', async ({
+  test('POSITIVE the Tips switch (Settings only): off hides the guide, on starts a fresh period but does NOT replay a skipped guide (Replay page tips does); Today holds no switch', async ({
     page,
     context,
     request,
@@ -171,7 +171,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     const a = await arrange(request, 'tipse');
     sqlExec(`update users set tips_seen = '{"today":"skipped","menu_bar":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
     await cookieLogin(context, a.owner, baseURL);
-    // CHANGED in build 14: the switch is only in Settings (Today shows "Replay tips" instead).
+    // CHANGED in build 14: the switch is only in Settings (Today shows "Replay page tips" instead).
     await page.goto('/profile/tips', { waitUntil: 'domcontentloaded' });
     const sw = page.locator('#profile-tips-switch');
     await expect(sw).toBeChecked();
@@ -190,7 +190,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await openToday(page, a.circleId);
     await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0);
-    // "Replay tips" on Today is what brings it back.
+    // "Replay page tips" on Today is what brings it back.
     await page.getByTestId('tips-replay-today').click();
     await waitForGuide(page, 'today');
   });

@@ -36,7 +36,7 @@ export function somethingOnTop(): boolean {
 }
 
 // ── guide hosts ──────────────────────────────────────────────────────────────
-// A screen that offers a guide registers it here while it is settled, so "Replay tips" can start THAT page's guide
+// A screen that offers a guide registers it here while it is settled, so "Replay page tips" can start THAT page's guide
 // whatever was seen. Module state (not data): the store never sees it.
 
 interface GuideHost {

@@ -315,15 +315,15 @@
     "back": "Indietro",
     "loading": "Caricamento del suggerimento",
     "switch": {
-      "label": "Suggerimenti",
+      "label": "Suggerimenti di pagina",
       "hint": "Brevi indicazioni su ogni pagina per 14 giorni."
     },
     "note": {
-      "title": "I suggerimenti sono disattivati. Riattivali nelle Impostazioni.",
+      "title": "I suggerimenti di pagina sono disattivati. Riattivali nelle Impostazioni.",
       "open": "Apri Impostazioni",
       "gotIt": "Ho capito"
     },
-    "replay": "Rivedi i suggerimenti",
+    "replay": "Rivedi i suggerimenti di pagina",
     "offer": {
       "title": "Vuoi dei suggerimenti mentre procedi?",
       "show": "Mostrami",

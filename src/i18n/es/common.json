@@ -315,15 +315,15 @@
     "back": "Atrás",
     "loading": "Cargando consejo",
     "switch": {
-      "label": "Consejos",
+      "label": "Consejos de página",
       "hint": "Breves indicaciones en cada página durante 14 días."
     },
     "note": {
-      "title": "Los consejos están desactivados. Vuelve a activarlos en Ajustes.",
+      "title": "Los consejos de página están desactivados. Vuelve a activarlos en Ajustes.",
       "open": "Abrir Ajustes",
       "gotIt": "Entendido"
     },
-    "replay": "Ver los consejos otra vez",
+    "replay": "Ver los consejos de página otra vez",
     "offer": {
       "title": "¿Quieres consejos sobre la marcha?",
       "show": "Muéstrame",

@@ -16,8 +16,8 @@ function mobile(locale: string): string | undefined {
 
 describe('marketing consent copy', () => {
   it('P: English and Spanish are the owner-approved sentences', () => {
-    expect(web('en')).toBe('Send me tips on using CircleCare and news about Premium.');
-    expect(web('es')).toBe('Envíame consejos para usar CircleCare y novedades de Premium.');
+    expect(web('en')).toBe('Send me how-to emails.');
+    expect(web('es')).toBe('Envíame guías por correo.');
   });
   it('P: every language has the sentence, non-empty, with no emoji and no HTML', () => {
     for (const l of LOCALES) {

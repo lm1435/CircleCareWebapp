@@ -112,9 +112,9 @@ const TodayScreen = (): ReactElement => (
 );
 
 describe('the Today slot by mode (owner 2026-11-29: the switch lives only in Settings)', () => {
-  it('POSITIVE on: a quiet "Replay tips" button, no switch', async () => {
+  it('POSITIVE on: a quiet "Replay page tips" button, no switch', async () => {
     renderIn(<TodayScreen />);
-    expect(await screen.findByTestId('tips-replay-today')).toHaveTextContent('Replay tips');
+    expect(await screen.findByTestId('tips-replay-today')).toHaveTextContent('Replay page tips');
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
@@ -161,7 +161,7 @@ describe('the Today slot by mode (owner 2026-11-29: the switch lives only in Set
   });
 });
 
-describe('Replay tips on Care and the forms', () => {
+describe('Replay page tips on Care and the forms', () => {
   it('POSITIVE Care and the add form each show it in mode on; a click starts THAT page guide from tip 1', async () => {
     const user = userEvent.setup();
     renderIn(<Host guide="care_nav" targets={['care_tabs', 'care_scope']} replay={{ surface: 'care', guide: 'care_nav' }} />);

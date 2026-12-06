@@ -315,15 +315,15 @@
     "back": "Back",
     "loading": "Loading tip",
     "switch": {
-      "label": "Tips",
+      "label": "Page tips",
       "hint": "Short pointers on each page for 14 days."
     },
     "note": {
-      "title": "Tips are off. Turn them back on in Settings.",
+      "title": "Page tips are off. Turn them back on in Settings.",
       "open": "Open Settings",
       "gotIt": "Got it"
     },
-    "replay": "Replay tips",
+    "replay": "Replay page tips",
     "offer": {
       "title": "Want tips as you go?",
       "show": "Show me",

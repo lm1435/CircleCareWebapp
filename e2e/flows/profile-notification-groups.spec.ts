@@ -5,7 +5,7 @@ import { checkA11y } from '../helpers';
 import { setProfileLanguage } from '../notesFirstClassShared';
 
 // docs/plans/notification-settings-4-groups.md: the eight per-key switches are
-// GROUPS (Doses taken, Doses not marked, Tasks & appointments, Notes, Daily update & tips,
+// GROUPS (Doses taken, Doses not marked, Tasks & appointments, Notes, Daily update,
 // Shifts). 1.4.2 split the old Medications group into its two keys.
 // Storage is unchanged. A group is ON if ANY child is on (absent key = ON); a
 // tap sets every child. The Tasks write also pins `event_notes` to its stored
@@ -58,7 +58,7 @@ test.describe('Profile: notification groups', () => {
       const taken = page.getByRole('switch', { name: 'Doses taken', exact: true });
       const tasks = page.getByRole('switch', { name: 'Tasks & appointments', exact: true });
       const notes = page.getByRole('switch', { name: 'Notes', exact: true });
-      const tips = page.getByRole('switch', { name: 'Daily update & tips', exact: true });
+      const tips = page.getByRole('switch', { name: 'Daily update', exact: true });
       await expect(meds).toBeVisible({ timeout: 15_000 });
 
       // The eight retired labels are gone.
@@ -221,7 +221,7 @@ test.describe('Profile: notification groups', () => {
     const original = readPrefs(account.userId);
     try {
       await page.goto('/profile/alerts', { waitUntil: 'domcontentloaded' });
-      const tips = page.getByRole('switch', { name: 'Daily update & tips' });
+      const tips = page.getByRole('switch', { name: 'Daily update' });
       await expect(tips).toBeVisible({ timeout: 15_000 });
       const before = await tips.getAttribute('aria-checked');
       await tips.focus();
@@ -263,7 +263,7 @@ test.describe('Profile: notification groups', () => {
       );
       await expect(page.getByRole('switch', { name: 'Tareas y citas', exact: true })).toBeVisible();
       await expect(page.getByRole('switch', { name: 'Notas', exact: true })).toBeVisible();
-      await expect(page.getByRole('switch', { name: 'Resumen del día y consejos', exact: true })).toBeVisible();
+      await expect(page.getByRole('switch', { name: 'Resumen del día', exact: true })).toBeVisible();
       await expect(page.getByText('Algunas desactivadas')).toHaveCount(0);
       await expect(page.getByText('Cuando una dosis sigue sin marcar después de su hora')).toBeVisible();
     } finally {

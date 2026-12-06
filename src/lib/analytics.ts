@@ -1296,7 +1296,7 @@ export const Analytics = {
     guide: string;
     /** Today's guide only: what the first tip points at. */
     nextUpKind?: 'dose' | 'task' | 'appointment' | 'none';
-    /** Started by "Replay tips" rather than by the screen settling. */
+    /** Started by "Replay page tips" rather than by the screen settling. */
     replay?: boolean;
   }) =>
     capture('tip_guide_started', {
@@ -1343,7 +1343,7 @@ export const Analytics = {
       at_index: tipCount(props.atIndex),
       reason: (['navigation', 'blocker', 'target_lost', 'timeout'] as const).includes(props.reason) ? props.reason : 'navigation',
     }),
-  /** "Replay tips" was tapped on a page (Today, Care, an add / edit form). */
+  /** "Replay page tips" was tapped on a page (Today, Care, an add / edit form). */
   tipsReplayTapped: (props: { surface: 'today' | 'care' | 'form'; guide: string }) =>
     capture('tips_replay_tapped', {
       surface: props.surface === 'care' || props.surface === 'form' ? props.surface : 'today',
@@ -1352,7 +1352,7 @@ export const Analytics = {
   /** Back on the tip card; `from_index` is the 1-based tip the person left. A revisited tip does not re-fire tip_shown. */
   tipBack: (props: { guide: string; fromIndex: number }) =>
     capture('tip_back', { guide: tipGuide(props.guide), from_index: tipCount(props.fromIndex) }),
-  /** The note "Tips are off. Turn them back on in Settings." was shown (the period ended by itself). */
+  /** The note "Page tips are off. Turn them back on in Settings." was shown (the period ended by itself). */
   tipsPeriodEndedNoteShown: () => capture('tips_period_ended_note_shown', {}),
   /** 1.4.6 European how-to-emails question: the Today card appeared (once per page session). No properties. */
   howToEmailQuestionShown: () => capture('how_to_email_question_shown', {}),

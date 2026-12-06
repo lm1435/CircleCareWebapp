@@ -26,7 +26,7 @@ import { forgetScroll, recordScroll, restoreScroll } from './scrollRestore';
  * The server decides: `tips_mode` ask | on | off (off also when the period ended), `tips_row_until` (period end in `on`,
  * offer end in `ask`), `tips_offer_open` (the question may show), `tips_note_until` (the "Tips are off" note after a period
  * ended by itself). A guide starts by itself only when tips are on AND that guide has no `seen` entry; everything else is
- * "Replay tips". Turning tips on never resets skipped guides (`reset_skipped` is no longer sent).
+ * "Replay page tips". Turning tips on never resets skipped guides (`reset_skipped` is no longer sent).
  *
  * ROLLBACK RULE (the server omits the newer fields; one rule, never a crash): the offer is closed (no question on Overview; the
  * first-run form still asks in `ask` mode), there is no note, Replay follows `mode === 'on'` and `tips_supported`, and
@@ -44,7 +44,7 @@ export interface ActiveGuide {
   index: number;
   /** One number per started guide run: events are announced once per run (never for a tip that is not drawn). */
   runId: number;
-  /** Started by "Replay tips" (not by the screen settling). */
+  /** Started by "Replay page tips" (not by the screen settling). */
   replay?: boolean;
 }
 
@@ -385,7 +385,7 @@ function write(patch: TipsPatch): void {
 
 /**
  * The Settings switch. ON starts a fresh period on the server (`enabled: true`; skipped guides do NOT come back by
- * themselves, only unseen pages auto-play and "Replay tips" does the rest). OFF closes any open guide, unmarked, and
+ * themselves, only unseen pages auto-play and "Replay page tips" does the rest). OFF closes any open guide, unmarked, and
  * leaves no note (the person turned it off themselves).
  */
 export function setTipsEnabled(enabled: boolean): void {

@@ -272,8 +272,8 @@ describe('the required first-run form', () => {
 });
 
 describe('the Today row', () => {
-  // CHANGED in build 14: the Today slot no longer holds the Tips switch (Settings only). ask = the question, on = Replay tips, off = nothing.
-  it('POSITIVE ask: the question takes the slot (no switch ever); answering Show me turns the slot into Replay tips', async () => {
+  // CHANGED in build 14: the Today slot no longer holds the Tips switch (Settings only). ask = the question, on = Replay page tips, off = nothing.
+  it('POSITIVE ask: the question takes the slot (no switch ever); answering Show me turns the slot into Replay page tips', async () => {
     const user = userEvent.setup();
     // Today already seen (the server keeps saying so), so "Show me" starts nothing by itself and the slot can be checked at rest.
     patch.mockImplementation(async (body) => ({ tips_enabled: body.enabled ?? true, tips_seen: { today: 'done', menu_bar: 'done' }, tips_row_until: null }));
@@ -293,7 +293,7 @@ describe('the Today row', () => {
     expect(Analytics.tipsOfferAnswered).toHaveBeenCalledWith({ surface: 'today', answer: 'show' });
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(screen.queryByTestId('tips-offer-title')).not.toBeInTheDocument();
-    expect(await screen.findByTestId('tips-replay-today')).toHaveTextContent('Replay tips');
+    expect(await screen.findByTestId('tips-replay-today')).toHaveTextContent('Replay page tips');
   });
 
   it('NEGATIVE ask while the required first run is open: the Today row stays quiet (the item form owns the question)', async () => {
@@ -345,7 +345,7 @@ describe('the period-ended note on Today', () => {
     const user = userEvent.setup();
     getUser.mockResolvedValue(account(acct({ tips_enabled: false })));
     renderIn(<TipsRow />);
-    expect(await screen.findByTestId('tips-note')).toHaveTextContent('Tips are off. Turn them back on in Settings.');
+    expect(await screen.findByTestId('tips-note')).toHaveTextContent('Page tips are off. Turn them back on in Settings.');
     expect(screen.queryByTestId('tips-row')).not.toBeInTheDocument();
     expect(Analytics.tipsPeriodEndedNoteShown).toHaveBeenCalledTimes(1);
     await user.click(screen.getByTestId('tips-note-dismiss'));

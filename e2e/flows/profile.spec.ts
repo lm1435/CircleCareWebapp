@@ -56,8 +56,8 @@ test('edit & restore first name and a notification toggle', async ({ page }) => 
 
   // ── Notification toggle: flip → assert → flip back → assert ──────────────
   await page.goto('/profile/alerts', { waitUntil: 'domcontentloaded' });
-  // "Daily update & tips" is a safe notification preference (role="switch").
-  const tipsToggle = page.getByRole('switch', { name: 'Daily update & tips' });
+  // "Daily update" is a safe notification preference (role="switch").
+  const tipsToggle = page.getByRole('switch', { name: 'Daily update' });
   await expect(tipsToggle).toBeVisible({ timeout: 15_000 });
   const originalChecked = (await tipsToggle.getAttribute('aria-checked')) === 'true';
 

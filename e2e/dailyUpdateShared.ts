@@ -198,7 +198,7 @@ function dose(
   };
 }
 
-/** Set the account's "Daily update & tips" preference directly (stored input, not a derived flag). */
+/** Set the account's "Daily update" preference directly (stored input, not a derived flag). */
 export function setTipsPref(userId: string, on: boolean): void {
   sqlExec(
     `update users set notification_preferences =

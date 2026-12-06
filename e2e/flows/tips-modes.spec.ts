@@ -11,7 +11,7 @@ import { resetTips, tipOverlay, tipsState } from '../tips';
 //
 // POSITIVE  ask: inline question on the required first-run form; Show me starts the form guide, then Done returns the
 //           form to the top; No thanks turns tips off for the account; ask on Today: the question takes the slot (build 14: the
-//           Today slot never holds a switch; on = "Replay tips", off = nothing; see tips-replay.spec.ts). The question
+//           Today slot never holds a switch; on = "Replay page tips", off = nothing; see tips-replay.spec.ts). The question
 //           sends offer_shown ONCE; Show me / No thanks send enabled true / false and never reset_skipped.
 //           on: the first-run form guide starts by itself; the first Escape skips it, a later Escape stays inert.
 // NEGATIVE  ask: ignoring the question starts nothing; the question is not on an ordinary add form; on / off: no
@@ -90,7 +90,7 @@ test.describe('tips modes: the 1.4.6 first run', () => {
 });
 
 test.describe('tips modes: Today and ordinary forms', () => {
-  test('POSITIVE ask on Today: the question takes the slot (no switch), nothing auto-starts, Show me starts the Today guide, then the slot is "Replay tips"', async ({
+  test('POSITIVE ask on Today: the question takes the slot (no switch), nothing auto-starts, Show me starts the Today guide, then the slot is "Replay page tips"', async ({
     page,
     context,
     request,
@@ -185,7 +185,7 @@ test.describe('tips modes: Today and ordinary forms', () => {
 });
 
 test.describe('tips: the period, then the note, then nothing', () => {
-  test('POSITIVE on (inside the period) = Replay tips; off with tips_note_until in the future = the note; Open Settings lands on the focused switch; Got it hides that note; NEGATIVE off with no note = nothing', async ({
+  test('POSITIVE on (inside the period) = Replay page tips; off with tips_note_until in the future = the note; Open Settings lands on the focused switch; Got it hides that note; NEGATIVE off with no note = nothing', async ({
     page,
     context,
     request,
@@ -198,7 +198,7 @@ test.describe('tips: the period, then the note, then nothing', () => {
       await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
     };
-    // Inside the period: Replay tips, no note.
+    // Inside the period: Replay page tips, no note.
     await driveMode(page, { tips_mode: 'on', tips_offer_open: false, tips_row_until: '2099-01-01T00:00:00Z', tips_note_until: null });
     await today();
     await expect(page.getByTestId('tips-replay-today')).toBeVisible();
@@ -207,7 +207,7 @@ test.describe('tips: the period, then the note, then nothing', () => {
     await page.unroute(/\/api\/users\/me(\?.*)?$/);
     await driveMode(page, { tips_mode: 'off', tips_enabled: false, tips_offer_open: false, tips_row_until: null, tips_note_until: '2099-01-01T00:00:00Z' });
     await today();
-    await expect(page.getByTestId('tips-note')).toContainText('Tips are off. Turn them back on in Settings.');
+    await expect(page.getByTestId('tips-note')).toContainText('Page tips are off. Turn them back on in Settings.');
     await expect(page.getByTestId('tips-replay-today')).toHaveCount(0);
     await page.getByTestId('tips-note-open').click();
     await expect(page).toHaveURL(/\/profile\/tips/);

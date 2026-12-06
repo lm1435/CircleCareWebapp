@@ -1547,7 +1547,7 @@ function AddEventForm({
     guide: tipGuideId,
     // The REQUIRED first-run form takes part too (firstRunForm): no marker block there, but only when the mode starts
     // guides by itself (`on`, or `ask` once answered "Show me"); the other first-run steps never run one.
-    // An EDIT form never starts a guide by itself (autoStart) but stays registered so "Replay tips" can start it.
+    // An EDIT form never starts a guide by itself (autoStart) but stays registered so "Replay page tips" can start it.
     ready: !shiftMode && canEdit && (!firstRunMode || firstRunRequired),
     autoStart: !isEditing,
     firstRunForm: firstRunMode && firstRunRequired,
@@ -5962,7 +5962,7 @@ function AddEventForm({
           </div>
         )}
         {/* "Want tips as you go?": only on the REQUIRED first-run form, only in `ask` mode until answered. */}
-        {/* "Replay tips" (mode `on`, inside the server window): this form's guide again, from tip 1. Not on the first run. */}
+        {/* "Replay page tips" (mode `on`, inside the server window): this form's guide again, from tip 1. Not on the first run. */}
         {!firstRun && !shiftMode ? <TipsReplayButton surface="form" guide={tipGuideId} className="self-start" /> : null}
         {firstRun && (
           <header className="flex flex-col gap-1.5" data-testid="first-run-form-heading">

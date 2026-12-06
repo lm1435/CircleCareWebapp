@@ -86,7 +86,7 @@ if (MODE === 'ask') {
     // Chose on 16 days ago: the 14-day period ended 2 days ago, the note runs 5 days.
     sqlExec(`update users set tips_enabled = true, tips_turned_on_at = now() - interval '16 days' where id = ${sqlStr(a.owner.userId)}::uuid;`);
     await today(page, a.circleId);
-    await expect(page.getByTestId('tips-note')).toContainText('Tips are off. Turn them back on in Settings.');
+    await expect(page.getByTestId('tips-note')).toContainText('Page tips are off. Turn them back on in Settings.');
     await expect(page.getByTestId('tips-replay-today')).toHaveCount(0);
     sqlExec(`update users set tips_turned_on_at = now() - interval '25 days' where id = ${sqlStr(a.owner.userId)}::uuid;`);
     await today(page, a.circleId);
@@ -108,7 +108,7 @@ if (MODE === 'on') {
     await expect(page.getByTestId('tips-offer-first-run')).toHaveCount(0);
   });
 
-  test('ON, Today: the Today guide starts by itself and the slot is Replay tips (no switch)', async ({ page, context, request, baseURL }) => {
+  test('ON, Today: the Today guide starts by itself and the slot is Replay page tips (no switch)', async ({ page, context, request, baseURL }) => {
     const a = await arrangeToday(request, 'realontd');
     await cookieLogin(context, a.owner, baseURL);
     await today(page, a.circleId);

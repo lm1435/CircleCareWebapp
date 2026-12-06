@@ -316,15 +316,15 @@
     "back": "Voltar",
     "loading": "Carregando dica",
     "switch": {
-      "label": "Dicas",
+      "label": "Dicas da página",
       "hint": "Orientações rápidas em cada página por 14 dias."
     },
     "note": {
-      "title": "As dicas estão desativadas. Ative-as de novo em Ajustes.",
+      "title": "As dicas da página estão desativadas. Ative-as de novo em Ajustes.",
       "open": "Abrir Ajustes",
       "gotIt": "Entendi"
     },
-    "replay": "Ver as dicas de novo",
+    "replay": "Ver as dicas da página de novo",
     "offer": {
       "title": "Quer dicas pelo caminho?",
       "show": "Mostrar",
