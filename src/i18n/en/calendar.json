@@ -87,7 +87,8 @@
     "seeAllVisits": "See all visits",
     "when": "When",
     "where": "Where",
-    "edit": "Edit"
+    "edit": "Edit",
+    "completedLocked": "Completed items can't be edited. You can still add notes."
   },
   "recurrence": {
     "daily": "Daily",

@@ -87,7 +87,8 @@
     "seeAllVisits": "Ver todas as visitas",
     "when": "Quando",
     "where": "Onde",
-    "edit": "Editar"
+    "edit": "Editar",
+    "completedLocked": "Itens concluídos não podem ser editados. Você ainda pode adicionar notas."
   },
   "recurrence": {
     "daily": "Diariamente",

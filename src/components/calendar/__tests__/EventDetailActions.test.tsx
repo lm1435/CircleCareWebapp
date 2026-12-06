@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import i18n from '@/i18n';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import { Modal } from '@/components/ui';
+import { EventDetailModal } from '../EventDetailModal';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { clickTwice, neverSettles } from '@/test/doubleSubmit';
 import { EventDetailActions as RawEventDetailActions, type EventDetailActionsProps } from '../EventDetailActions';
 import { apiClient } from '@/lib/api';
@@ -435,6 +437,7 @@ describe('EventDetailActions', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.getByTestId('event-detail-locked-hint')).toBeInTheDocument();
   });
 
   it('an open task keeps Edit and Done', async () => {
@@ -948,28 +951,127 @@ describe('EventDetailActions', () => {
     });
   });
 
-  it('a completed appointment still offers Edit — the lock is scoped to tasks', () => {
-    const completedAppt = makeMed({
-      id: 'a-1',
-      event_type: 'appointment',
-      title: 'Cardiology follow-up',
-      medication_name: null,
-      medication_dosage: null,
-      completed_at: '2026-07-29T15:00:00Z',
+  // OWNER DECISION 2026-12-06 — a completed ONE-OFF appointment is a record, like a completed one-off task:
+  // no Edit (the 1.4.6 server answers 409 COMPLETED_ITEM_READ_ONLY to a title/date/time/assignee change), one
+  // plain line says why. Delete and the notes stay. A repeating appointment keeps Edit (it edits the series).
+  describe('completed appointments (2026-12-06)', () => {
+    const LINE = "Completed items can't be edited. You can still add notes.";
+    const appt = (over: Partial<CalendarEvent> = {}): CalendarEvent =>
+      makeMed({
+        id: 'a-1',
+        event_type: 'appointment',
+        title: 'Cardiology follow-up',
+        medication_name: null,
+        medication_dosage: null,
+        completed_at: '2026-07-29T15:00:00Z',
+        ...over,
+      });
+    function renderAppt(event: CalendarEvent, onEdit = vi.fn()): void {
+      render(
+        <EventDetailActions
+          circleId="circle-1"
+          careRecipientTimezone="America/New_York"
+          onConfirmDose={vi.fn()}
+          event={event}
+          onEdit={onEdit}
+          onDelete={vi.fn()}
+          onDiscontinue={vi.fn()}
+        />
+      );
+    }
+
+    it('P: a completed one-off appointment has NO Edit and shows the line; Delete remains', () => {
+      renderAppt(appt());
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+      expect(screen.getByTestId('event-detail-locked-hint')).toHaveTextContent(LINE);
     });
 
-    render(
-      <EventDetailActions
-        circleId="circle-1"
-        careRecipientTimezone="America/New_York"
-        onConfirmDose={vi.fn()}
-        event={completedAppt}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onDiscontinue={vi.fn()}
-      />
-    );
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    it('P: a completed one-off TASK is still locked and shows the same line', () => {
+      renderAppt(appt({ id: 't-9', event_type: 'task', title: 'Refill pillbox' }));
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+      expect(screen.getByTestId('event-detail-locked-hint')).toHaveTextContent(LINE);
+    });
+
+    it('P: the line is the same words in Spanish', async () => {
+      await i18n.changeLanguage('es');
+      renderAppt(appt());
+      expect(screen.getByTestId('event-detail-locked-hint')).toHaveTextContent(
+        'Los elementos completados no se pueden editar. Aún puedes agregar notas.'
+      );
+    });
+
+    it('P: completing a one-off appointment here hides Edit and shows the line at once', async () => {
+      const user = userEvent.setup();
+      completeMutateAsync.mockResolvedValue({ ...appt(), completed_at: '2026-07-29T16:00:00Z' });
+      renderAppt(appt({ completed_at: null }));
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByTestId('event-detail-locked-hint')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Mark complete' }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull());
+      expect(screen.getByTestId('event-detail-locked-hint')).toHaveTextContent(LINE);
+    });
+
+    it('N: an OPEN appointment keeps Edit and Mark complete, and shows no line', () => {
+      renderAppt(appt({ completed_at: null }));
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Mark complete' })).toBeInTheDocument();
+      expect(screen.queryByTestId('event-detail-locked-hint')).toBeNull();
+    });
+
+    it.each([
+      ['the ROOT', { recurrence_rule: 'weekly', parent_event_id: null }],
+      ['a materialized CHILD', { recurrence_rule: null, parent_event_id: 'root-1' }],
+      ['a VIRTUAL occurrence', { id: 'root-1_2026-07-29', recurrence_rule: 'weekly', parent_event_id: 'root-1', is_virtual: true }],
+    ] as const)('N: a completed REPEATING appointment (%s) keeps Edit and shows no line', async (_l, over) => {
+      const user = userEvent.setup();
+      const onEdit = vi.fn();
+      renderAppt(appt(over), onEdit);
+      expect(screen.queryByTestId('event-detail-locked-hint')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(onEdit).toHaveBeenCalledTimes(1);
+    });
+
+    it('N: a completed REPEATING task shows no line either', () => {
+      renderAppt(appt({ event_type: 'task', recurrence_rule: 'daily' }));
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByTestId('event-detail-locked-hint')).toBeNull();
+    });
+
+    it('N: a VIEW-ONLY member (canEdit false) sees no line: the line promises notes and the actions row is not theirs', () => {
+      const event = appt();
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+        <EventDetailModal
+          event={event}
+          careRecipientTimezone="America/New_York"
+          circleId="circle-1"
+          canEdit={false}
+          onClose={vi.fn()}
+          editActions={
+            <EventDetailActions
+              circleId="circle-1"
+              careRecipientTimezone="America/New_York"
+              onConfirmDose={vi.fn()}
+              event={event}
+              onEdit={vi.fn()}
+              onDelete={vi.fn()}
+              onDiscontinue={vi.fn()}
+            />
+          }
+        />
+        </QueryClientProvider>
+      );
+      expect(screen.getByText('Get the full experience.')).toBeInTheDocument();
+      expect(screen.queryByTestId('event-detail-locked-hint')).toBeNull();
+      expect(screen.queryByText(LINE)).toBeNull();
+    });
+
+    it('N: a medication (even with a completed_at) keeps Edit and shows no line', () => {
+      renderAppt(makeMed({ completed_at: '2026-07-29T15:00:00Z' }));
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(screen.queryByTestId('event-detail-locked-hint')).toBeNull();
+    });
   });
 
   it('an active medication opens the editor directly (no guard)', async () => {
@@ -1351,7 +1453,12 @@ describe('EventDetailActions', () => {
       // Below 480px the row stacks reversed: the FIRST child (Delete) is the LAST item visually.
       expect(row.className).toContain('max-[479px]:flex-col-reverse');
       // The row is flat: only buttons, no divider or border element between Delete and the rest.
-      expect(Array.from(row.children).every((c) => c.tagName === 'BUTTON')).toBe(true);
+      // (The one locked-record line, when present, is the only non-button child: plain text, no divider.)
+      expect(
+        Array.from(row.children).every(
+          (c) => c.tagName === 'BUTTON' || c.getAttribute('data-testid') === 'event-detail-locked-hint'
+        )
+      ).toBe(true);
       expect(row.className).not.toMatch(/(^|\s)(border|divide)-?/);
       // N2: never filled, never outlined, never next to the filled primary.
       expect(isFilled(del)).toBe(false);

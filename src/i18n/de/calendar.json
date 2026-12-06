@@ -87,7 +87,8 @@
     "seeAllVisits": "Alle Besuche ansehen",
     "when": "Wann",
     "where": "Wo",
-    "edit": "Bearbeiten"
+    "edit": "Bearbeiten",
+    "completedLocked": "Erledigte Einträge können nicht bearbeitet werden. Notizen können Sie weiterhin hinzufügen."
   },
   "recurrence": {
     "daily": "Täglich",

@@ -8,7 +8,8 @@
   },
   "eventDetail": {
     "skippedAt": "Saltado às {{time}}",
-    "skipDose": "Saltar dose"
+    "skipDose": "Saltar dose",
+    "completedLocked": "Os elementos concluídos não podem ser editados. Ainda pode adicionar notas."
   },
   "errors": {
     "permissionDenied": "Não tem permissão para fazer alterações neste círculo.",
