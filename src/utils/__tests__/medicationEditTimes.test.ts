@@ -198,3 +198,19 @@ describe('reactivatedEndDate (add back a time whose end has passed)', () => {
     expect(editTimesFacts([main, ended], main, TODAY)!.stopped[0].endDate).toBe('2026-11-01');
   });
 });
+
+describe('newTimeStartDate: 1.4.6 H20 schedule_anchor_date', () => {
+  it('P anchored cycle measures from the anchor (2026-11-15 + 28 = 2026-12-13), not the old start (-> 12-27)', () => {
+    expect(
+      newTimeStartDate({ startDate: '2026-11-01', anchorDate: '2026-11-15', rule: 'cycle:21:7', today: TODAY })
+    ).toBe('2026-12-13');
+  });
+  it('N no anchor (or null): exactly as before', () => {
+    expect(newTimeStartDate({ startDate: '2026-11-01', rule: 'cycle:21:7', today: TODAY })).toBe('2026-12-27');
+    expect(newTimeStartDate({ startDate: '2026-11-01', anchorDate: null, rule: 'cycle:21:7', today: TODAY })).toBe('2026-12-27');
+  });
+  it('P anchored every-other-day follows the anchor parity', () => {
+    // anchor 12-04: doses 12-04, 12-06 -> from today 12-05 the next is 12-06.
+    expect(newTimeStartDate({ startDate: '2026-12-01', anchorDate: '2026-12-04', rule: 'custom:2', today: TODAY })).toBe('2026-12-06');
+  });
+});

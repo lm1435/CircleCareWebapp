@@ -311,12 +311,15 @@ function doseDay(day: string, start: string, rule: string, days: readonly number
  */
 export function newTimeStartDate(input: {
   startDate: string;
+  /** The repeat's anchor (`schedule_anchor_date`), when the medication has one: the offsets measure from it, not from `startDate`. */
+  anchorDate?: string | null;
   rule: string | null | undefined;
   days?: readonly number[] | null;
   endDate?: string | null;
   today: string;
 }): string {
-  const { startDate, rule, days, endDate, today } = input;
+  const { rule, days, endDate, today } = input;
+  const startDate = input.anchorDate || input.startDate;
   const from = startDate > today ? startDate : today;
   if (!rule) return from;
   const cycle = /^cycle:(\d+):(\d+)$/.exec(rule);

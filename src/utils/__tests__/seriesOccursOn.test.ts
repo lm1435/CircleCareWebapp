@@ -98,3 +98,25 @@ describe('seriesOccursOn port: the backend fixture file', () => {
     expect(seriesLastPossibleDate({ ...root, recurrence_end_date: null })).toBeNull();
   });
 });
+
+describe('1.4.6 H20: schedule_anchor_date (the only key the API sends)', () => {
+  const root: ScheduleSeriesRoot = {
+    scheduled_date: '2026-11-01',
+    recurrence_rule: 'custom:2',
+    schedule_anchor_date: '2026-11-10',
+  };
+  it('P measures from the anchor: 11-10 and every other day after', () => {
+    expect(seriesOccursOn(root, '2026-11-10')).toBe(true);
+    expect(seriesOccursOn(root, '2026-11-12')).toBe(true);
+    expect(seriesOccursOn(root, '2026-11-11')).toBe(false);
+  });
+  it('N days before the anchor are never computed locally (the history is not on the client)', () => {
+    expect(seriesOccursOn(root, '2026-11-08')).toBe(false);
+    expect(seriesOccursOn(root, '2026-11-01')).toBe(false);
+  });
+  it('N no key: exactly the old rule from scheduled_date', () => {
+    const plain: ScheduleSeriesRoot = { scheduled_date: '2026-11-01', recurrence_rule: 'custom:2' };
+    expect(seriesOccursOn(plain, '2026-11-03')).toBe(true);
+    expect(seriesOccursOn(plain, '2026-11-02')).toBe(false);
+  });
+});

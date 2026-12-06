@@ -153,6 +153,8 @@ export interface CalendarEvent {
   parent_event_id?: string | null;
   /** Read-only, never sent. True day 1 of a rotation (recipient frame); null/absent = fall back to the root's date. */
   recurrence_anchor_date?: string | null;
+  /** Medication root only, read-only: the day the current repeat is measured from (YYYY-MM-DD). Absent = never changed. */
+  schedule_anchor_date?: string;
   is_virtual?: boolean;
 
   related_event_id?: string | null;
@@ -560,6 +562,7 @@ export type SeriesRoot = Pick<
   | 'recurrence_days'
   | 'recurrence_end_date'
   | 'recurrence_anchor_date'
+  | 'schedule_anchor_date'
 > &
   Partial<Pick<CalendarEvent, SeriesRootContentField>>;
 
@@ -621,6 +624,7 @@ export async function getSeriesRoot(circleId: string, eventId: string): Promise<
     recurrence_days: event.recurrence_days ?? null,
     recurrence_end_date: event.recurrence_end_date ?? null,
     recurrence_anchor_date: event.recurrence_anchor_date ?? null,
+    ...(event.schedule_anchor_date ? { schedule_anchor_date: event.schedule_anchor_date } : {}),
     // Series CONTENT (never the signed photo URL). Explicit keys, nulls
     // included, so "the root has no description" is told apart from "unknown".
     title: event.title,

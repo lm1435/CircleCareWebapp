@@ -194,6 +194,8 @@ export interface ScheduleSeriesRoot {
   recurrence_days?: number[] | null;
   recurrence_end_date?: string | null;
   recurrence_anchor_date?: string | null;
+  /** What the API sends in place of the two history columns (never sent): the repeat's anchor day, present only on an anchored root. */
+  schedule_anchor_date?: string | null;
   recurrence_history?: unknown;
 }
 
@@ -263,7 +265,7 @@ export function isRecurrenceDate(
 
 /** True when a schedule change ever touched this root (either column set). */
 function hasSchedulePeriods(root: ScheduleSeriesRoot): boolean {
-  return root.recurrence_anchor_date != null || root.recurrence_history != null;
+  return root.recurrence_anchor_date != null || root.schedule_anchor_date != null || root.recurrence_history != null;
 }
 
 /**
@@ -286,7 +288,8 @@ export function seriesOccursOn(
       false,
     );
   }
-  const currentFrom = root.recurrence_anchor_date ?? root.scheduled_date;
+  // A client never sees the history: days before `schedule_anchor_date` answer false here (never computed locally).
+  const currentFrom = root.recurrence_anchor_date ?? root.schedule_anchor_date ?? root.scheduled_date;
   const rowEnd = opts.ignoreEndDates ? null : root.recurrence_end_date;
   try {
     if (dateStr < root.scheduled_date) return false;
