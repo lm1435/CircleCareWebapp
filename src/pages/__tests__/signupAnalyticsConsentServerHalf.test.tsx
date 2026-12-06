@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import '@/i18n';
 import SignUpPage from '@/pages/SignUpPage';
-import { clearFirstRun, setFirstRunDraft } from '@/lib/firstRunDraft';
+import { clearFirstRun, setFirstRunDraft, setFirstRunItem } from '@/lib/firstRunDraft';
 
-// First run v2: the account form is step 2, after "Who are you caring for?"; start with an answer.
+// 1.4.6: the questions come first; start with them answered (the page opens on the account page). No usage-data
+// box any more: sign-up records "not agreed" (decision 4).
 beforeEach(() => {
   clearFirstRun();
   setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  setFirstRunItem(null);
 });
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
 import { apiClient } from '@/lib/api';
@@ -151,18 +153,17 @@ function signInAs(userId: string): void {
   );
 }
 
-const VALID = { firstName: 'Pat', lastName: 'Rivera', password: 'Secret#123' };
+const VALID = { firstName: 'Pat', password: 'Secret#123' };
 
 const termsCheckbox = () => screen.getByRole('checkbox', { name: /^I am 18 or older/ });
-const analyticsCheckbox = () => screen.getByRole('checkbox', { name: /^Share usage data/ });
 const submitButton = () => screen.getByRole('button', { name: 'Create account' });
 
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(termsCheckbox());
+  await user.click(screen.getByTestId('fr-account-email'));
   await user.type(screen.getByLabelText(/^First Name/), VALID.firstName);
-  await user.type(screen.getByLabelText(/^Last Name/), VALID.lastName);
   await user.type(screen.getByLabelText(/^Email/), NEW_USER.email);
   await user.type(screen.getByLabelText(/^Password/), VALID.password);
-  await user.click(termsCheckbox());
 }
 
 function renderSignUp() {
@@ -204,6 +205,9 @@ beforeEach(() => {
   vi.mocked(supabase.auth.exchangeCodeForSession).mockReset();
   localStorage.clear();
   sessionStorage.clear();
+  // The answered questions live in sessionStorage (1.4.6): put them back.
+  setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  setFirstRunItem(null);
   tokenAccessor.clear();
   __resetAnalyticsConsentCache();
   useAuthStore.setState({
@@ -271,21 +275,8 @@ describe('email/password signup — the server half', () => {
     await waitFor(() => expect(readMarker()).toBeNull());
   });
 
-  it('an acceptance reaches the server as a restore, never a withdrawal', async () => {
-    const user = userEvent.setup();
-    routePosts();
-    renderSignUp();
-
-    await fillValidForm(user);
-    await user.click(analyticsCheckbox());
-    await user.click(submitButton());
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
-
-    signInAs(NEW_USER.id);
-
-    await waitFor(() => expect(consentCalls()).toContain('/users/me/restore-analytics-consent'));
-    expect(consentCalls()).not.toContain('/users/me/withdraw-analytics-consent');
-  });
+  // 1.4.6: there is no usage-data box at sign-up, so a sign-up can no longer ACCEPT (restore) from here; the
+  // acceptance path is Profile > Privacy (covered there).
 
   /**
    * The two halves are written by different modules and fail in different

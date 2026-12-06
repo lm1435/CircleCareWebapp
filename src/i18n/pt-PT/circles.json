@@ -79,7 +79,34 @@
       "remindersWebSub": "Na app CircleCare",
       "inviteFree": "O seu plano gratuito inclui uma pessoa cuidadora.",
       "circleSub": "Ainda sem mais ninguém"
-    }
+    },
+    "v146": {
+      "who": {
+        "parent": "O meu pai ou a minha mãe",
+        "partner": "O meu companheiro ou companheira",
+        "child": "O meu filho ou filha",
+        "forMeSub": "Acompanhe os seus próprios cuidados. Convide alguém mais tarde."
+      },
+      "need": {
+        "title": "O que precisa de acompanhar primeiro?"
+      },
+      "item": {
+        "pickTime": "Escolha uma hora para o adicionar.",
+        "taskTitle": "O que é preciso fazer?",
+        "time": "Hora",
+        "skip": "Saltar por agora"
+      },
+      "account": {
+        "title": "Guarde o círculo de {{name}}",
+        "titleSelf": "Guarde o seu círculo",
+        "sub": "Assim fica disponível em qualquer telemóvel e as pessoas que convidar podem juntar-se."
+      },
+      "login": {
+        "startNew": "Criar um novo círculo de cuidados"
+      }
+    },
+    "existingNotAdded": "Já tem um círculo. {{item}} não foi adicionado.",
+    "existingNotAddedNoItem": "Já tem um círculo."
   },
   "accessLost": {
     "removedBody": "Já não tem acesso a este círculo. O proprietário pode tê-lo removido ou eliminado o círculo.",

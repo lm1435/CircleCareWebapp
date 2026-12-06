@@ -121,7 +121,7 @@ describe('VerifyEmailPage', () => {
     // Cookie-mode session in memory only; the body refresh token is discarded.
     expect(tokenAccessor.getAuthToken()).toBe('exchanged-access');
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter((k) => k !== 'cc.signedInBefore')).toEqual([]); // 1.4.6: only the no-personal-data landing flag may persist
     expect(sessionStorage.length).toBe(0);
   });
 

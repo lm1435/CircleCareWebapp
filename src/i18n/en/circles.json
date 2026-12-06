@@ -210,7 +210,53 @@
       "optional": "Optional",
       "inviteFree": "Your free plan includes one caregiver.",
       "copyInviteLink": "Copy invite link"
-    }
+    },
+    "v146": {
+      "landing": {
+        "getStarted": "Get started",
+        "haveAccount": "I already have an account"
+      },
+      "login": {
+        "startNew": "Start a new care circle"
+      },
+      "who": {
+        "parent": "A parent",
+        "partner": "My partner",
+        "child": "My child",
+        "someoneElse": "Someone else",
+        "forMeSub": "Track your own care. Invite help later."
+      },
+      "name": {
+        "title": "What is their first name?"
+      },
+      "need": {
+        "title": "What do you need to keep track of first?",
+        "medications": "Medications",
+        "appointments": "Appointments",
+        "tasks": "Tasks"
+      },
+      "item": {
+        "pickTime": "Pick a time to add it.",
+        "skip": "Skip for now",
+        "apptTitle": "What is {{name}}'s next appointment?",
+        "apptTitleSelf": "What is your next appointment?",
+        "taskTitle": "What needs doing?",
+        "day": "Day",
+        "time": "Time"
+      },
+      "ownName": {
+        "title": "What's your first name?"
+      },
+      "account": {
+        "title": "Save {{name}}'s circle",
+        "titleSelf": "Save your circle",
+        "sub": "So it is here on any phone, and people you invite can join.",
+        "useEmail": "Use email instead"
+      },
+      "progressLabel": "Setup progress"
+    },
+    "existingNotAdded": "You already have a circle. {{item}} was not added.",
+    "existingNotAddedNoItem": "You already have a circle."
   },
   "accessLost": {
     "removedTitle": "Access removed",

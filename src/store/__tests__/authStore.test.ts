@@ -106,7 +106,7 @@ describe('authStore', () => {
     expect(useAuthStore.getState().user).toEqual(testUser);
     expect(useAuthStore.getState().isBootstrapping).toBe(false);
     // Web threat model: nothing auth-related may touch JS-readable storage.
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter((k) => k !== 'cc.signedInBefore')).toEqual([]); // 1.4.6: only the no-personal-data landing flag may persist
     expect(sessionStorage.length).toBe(0);
   });
 
@@ -407,7 +407,7 @@ describe('authStore', () => {
       const { api, sd, off } = await withOpenDraft();
       await vi.mocked(api.setOnAuthFailure).mock.calls[0][0]?.();
       off();
-      expect(localStorage.length).toBe(0);
+      expect(Object.keys(localStorage).filter((k) => k !== 'cc.signedInBefore')).toEqual([]); // 1.4.6: only the no-personal-data landing flag may persist
       expect(sd.takeDraft('user-1', 'notes:create:c1')).toEqual({ body: 'secret' });
     });
 

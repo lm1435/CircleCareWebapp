@@ -5,6 +5,9 @@ import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import { cookieLogin, stubJson, uniq } from '../unhappy/auth-invites/_helpers';
 import { startFirstCircle } from '../firstRunV2';
 
+// RETIRED (1.4.6, commit 5): 1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).
+test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).');
+
 // 1.4.2 REWRITE (file name kept): the setup invite step is gone from first run; the invite question
 // is Today's next-step card. Against the real backend: a FREE owner's first circle -> first med ->
 // payoff -> Continue. NEGATIVE: no invite step appears (no "Invite someone to help" heading, no

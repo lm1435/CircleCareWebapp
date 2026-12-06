@@ -850,7 +850,7 @@ function PlansView({
   onDetailsToggled,
   secondsSinceView,
 }: PlansViewProps): ReactElement {
-  const { t, i18n } = useTranslation(['upgrade', 'common']);
+  const { t, i18n } = useTranslation(['upgrade', 'common', 'circles']);
 
   // Literal keys (the static key audit cannot resolve a template string).
   const contextHeadlines = {
@@ -1003,7 +1003,14 @@ function PlansView({
 
       {/* Eyebrow and ONE <h1>, centred under the hero. Onboarding has its own sentence; the
           generic contexts name the person cared for when known (design A). */}
-      <Eyebrow className="mt-4 block text-center font-semibold">{t('eyebrow')}</Eyebrow>
+      {/* 1.4.6 onboarding: the eyebrow says the circle is ready (the first run has no "All set" screen any more). */}
+      <Eyebrow className="mt-4 block text-center font-semibold" data-testid="upgrade-eyebrow">
+        {isOnboarding
+          ? circle.recipientName
+            ? t('circles:firstRun.ready.title', { name: circle.recipientName })
+            : t('circles:firstRun.ready.titleSelf')
+          : t('eyebrow')}
+      </Eyebrow>
       <Text variant="pageTitle" as="h1" className="mt-2 text-center">
         {headline}
       </Text>

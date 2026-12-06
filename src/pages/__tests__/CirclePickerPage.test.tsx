@@ -109,12 +109,14 @@ function renderPickerAt(entry: { pathname: string; search?: string; state?: unkn
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
+      <ToastProvider>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/circles" element={<CirclePickerPage />} />
           <Route path="/circles/:circleId" element={<OverviewNavigationProbe />} />
         </Routes>
       </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

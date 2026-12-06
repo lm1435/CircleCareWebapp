@@ -128,7 +128,6 @@ import { useLargeTextLayoutEvent } from '@/lib/largeText';
 import { TimeChips } from './TimeChips';
 import { tipTargetProps } from '@/tips/targets';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
-import { TipsOffer } from '@/tips/TipsOffer';
 import { TipsReplayButton } from '@/tips/TipsReplayButton';
 import type { GuideId } from '@/tips/guides';
 import { PickerTile } from '@/components/ui/PickerTile';
@@ -5923,7 +5922,6 @@ function AddEventForm({
           </div>
         )}
         {/* "Want tips as you go?": only on the REQUIRED first-run form, only in `ask` mode until answered. */}
-        {firstRunMode && firstRunRequired ? <TipsOffer surface="first_run" /> : null}
         {/* "Replay tips" (mode `on`, inside the server window): this form's guide again, from tip 1. Not on the first run. */}
         {!firstRun && !shiftMode ? <TipsReplayButton surface="form" guide={tipGuideId} className="self-start" /> : null}
         {firstRun && (

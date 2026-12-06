@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import SignUpPage from '@/pages/SignUpPage';
 import LoginPage from '@/pages/LoginPage';
-import { clearFirstRun, setFirstRunDraft } from '@/lib/firstRunDraft';
+import { clearFirstRun, setFirstRunDraft, setFirstRunItem } from '@/lib/firstRunDraft';
 import { setPendingInviteCode, clearPendingInviteCode } from '@/lib/pendingInviteCode';
 import { apiClient } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
@@ -18,7 +18,8 @@ import {
   setEmailPreferencesIntent,
 } from '@/lib/emailPreferencesSync';
 
-// Sign-up marketing-email consent box (1.4.4). Europe only; never pre-ticked; gates nothing.
+// Marketing email at sign-up. 1.4.6 (contract decision 4): NO box is shown; the answer is recorded as not agreed
+// (region kept), the same way the old unticked box recorded it.
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -41,7 +42,6 @@ function setDevice(timeZone: string, language: string): void {
 const europe = (): void => setDevice('Europe/Paris', 'fr-FR');
 const usa = (): void => setDevice('America/Denver', 'en-US');
 
-const box = (): HTMLElement => screen.getByRole('checkbox', { name: 'Send me tips on using CircleCare and news about Premium.' });
 const queryBox = (): HTMLElement | null =>
   screen.queryByRole('checkbox', { name: 'Send me tips on using CircleCare and news about Premium.' });
 
@@ -53,12 +53,19 @@ function renderSignUp(): ReturnType<typeof render> {
   );
 }
 
+/** The account page: tick the required boxes (Terms; in Europe also health). */
+async function tickRequired(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
+  const health = screen.queryByRole('checkbox', { name: /health information/ });
+  if (health) await user.click(health);
+}
+
 async function createAccount(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await tickRequired(user);
+  await user.click(screen.getByTestId('fr-account-email'));
   await user.type(screen.getByLabelText(/^First Name/), 'Pat');
-  await user.type(screen.getByLabelText(/^Last Name/), 'Rivera');
   await user.type(screen.getByLabelText(/^Email/), 'pat@example.com');
   await user.type(screen.getByLabelText(/^Password/), 'Secret#123');
-  await user.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
   await user.click(screen.getByRole('button', { name: 'Create account' }));
   await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
 }
@@ -67,108 +74,55 @@ let shownSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   clearFirstRun();
   setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  setFirstRunItem(null);
   clearPendingInviteCode();
   mockNavigate.mockReset();
   post.mockReset();
   put.mockReset();
   localStorage.clear();
   sessionStorage.clear();
+  // The answered questions live in sessionStorage (1.4.6): put them back.
+  setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  setFirstRunItem(null);
   clearEmailPreferences();
   __resetAnalyticsConsentCache();
   shownSpy = vi.spyOn(Analytics, 'marketingConsentShown').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('the box on the sign-up page', () => {
-  it('P: in Europe it renders ONE real checkbox, unticked, above the create-account buttons', () => {
+describe('no marketing box (1.4.6)', () => {
+  it('N: in Europe no marketing box renders and nothing is reported as shown', () => {
     europe();
     renderSignUp();
-    expect(box()).toHaveAttribute('type', 'checkbox');
-    expect(box()).not.toBeChecked();
-    expect(box()).not.toHaveAttribute('aria-required', 'true');
-    expect(screen.getAllByRole('checkbox', { name: /Send me tips/ })).toHaveLength(1);
-    const google = screen.getByRole('button', { name: /Continue with Google/ });
-    expect(box().compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(box().compareDocumentPosition(screen.getByRole('button', { name: 'Create account' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(queryBox()).toBeNull();
+    expect(shownSpy).not.toHaveBeenCalled();
   });
 
-  it('P: it is keyboard operable, and ticking it gates nothing', async () => {
+  it('N: on the invited path no marketing box renders either', () => {
     europe();
-    const user = userEvent.setup();
+    setPendingInviteCode('ABCD2345');
     renderSignUp();
-    box().focus();
-    await user.keyboard(' ');
-    expect(box()).toBeChecked();
-    await user.keyboard(' ');
-    expect(box()).not.toBeChecked();
-    await user.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled();
+    expect(queryBox()).toBeNull();
   });
 
-  it('P: on the invited path (a parked invite code) it renders unticked and reports path invited', () => {
-    europe();
-    setPendingInviteCode('ABCD1234');
-    renderSignUp();
-    expect(box()).not.toBeChecked();
-    expect(shownSpy).toHaveBeenCalledWith('invited');
-  });
-
-  it('P: shown fires once per visit with path email', () => {
-    europe();
-    const { rerender } = renderSignUp();
-    rerender(
-      <MemoryRouter initialEntries={['/signup']}>
-        <SignUpPage />
-      </MemoryRouter>
-    );
-    expect(shownSpy).toHaveBeenCalledTimes(1);
-    expect(shownSpy).toHaveBeenCalledWith('email');
-  });
-
-  it('N: outside Europe nothing renders and nothing is reported', () => {
+  it('N: outside Europe nothing renders', () => {
     usa();
     renderSignUp();
     expect(queryBox()).toBeNull();
-    expect(screen.queryByTestId('marketing-consent')).toBeNull();
-    expect(shownSpy).not.toHaveBeenCalled();
-  });
-
-  it('N: the sign-in page never shows it, even in Europe', () => {
-    europe();
-    render(
-      <MemoryRouter initialEntries={['/login']}>
-        <LoginPage />
-      </MemoryRouter>
-    );
-    expect(queryBox()).toBeNull();
-    expect(shownSpy).not.toHaveBeenCalled();
   });
 });
 
-describe('saving the answer', () => {
-  it('P: Europe, ticked: email sign-up queues consent true, sent once the account signs in', async () => {
-    europe();
-    post.mockResolvedValue(SIGNUP_OK as never);
-    put.mockResolvedValue({ data: { signup_region: 'europe', marketing_consent: true } } as never);
-    const user = userEvent.setup();
-    renderSignUp();
-    await user.click(box());
-    await createAccount(user);
-    // Nothing is sent before the account is authenticated (no session yet at /verify-email).
-    expect(put).not.toHaveBeenCalled();
-    await act(async () => flushEmailPreferences('new-user-1'));
-    expect(put).toHaveBeenCalledTimes(1);
-    expect(put).toHaveBeenCalledWith('/users/me/email-preferences', { signup_region: 'europe', marketing_consent: true });
-  });
-
-  it('P: Europe, left unticked: sends europe / false', async () => {
+describe('saving the answer (not agreed)', () => {
+  it('P: Europe: email sign-up queues europe / false, sent once the account signs in', async () => {
     europe();
     post.mockResolvedValue(SIGNUP_OK as never);
     put.mockResolvedValue({ data: {} } as never);
     const user = userEvent.setup();
     renderSignUp();
     await createAccount(user);
+    expect(put).not.toHaveBeenCalled();
     await act(async () => flushEmailPreferences('new-user-1'));
+    expect(put).toHaveBeenCalledTimes(1);
     expect(put).toHaveBeenCalledWith('/users/me/email-preferences', { signup_region: 'europe', marketing_consent: false });
   });
 
@@ -184,41 +138,39 @@ describe('saving the answer', () => {
   });
 
   it('N: a failed sign-up queues nothing (no account, no answer)', async () => {
-    europe();
+    usa();
     post.mockRejectedValue({ response: { status: 409, data: { error: { code: 'USER_EXISTS' } } } });
     const user = userEvent.setup();
     renderSignUp();
-    await user.click(box());
+    await tickRequired(user);
+    await user.click(screen.getByTestId('fr-account-email'));
     await user.type(screen.getByLabelText(/^First Name/), 'Pat');
-    await user.type(screen.getByLabelText(/^Last Name/), 'Rivera');
     await user.type(screen.getByLabelText(/^Email/), 'pat@example.com');
     await user.type(screen.getByLabelText(/^Password/), 'Secret#123');
-    await user.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     await screen.findByRole('alert');
     await act(async () => flushEmailPreferences('new-user-1'));
     expect(put).not.toHaveBeenCalled();
   });
 
-  it('P: Apple/Google park the answer before the redirect (path = provider), nothing is sent from the page', async () => {
+  it('P: Apple/Google park "not agreed" before the redirect (path = provider), nothing is sent from the page', async () => {
     europe();
     vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValue({ data: {}, error: null } as never);
     const user = userEvent.setup();
     renderSignUp();
-    await user.click(box());
-    await user.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
+    await tickRequired(user);
     await user.click(screen.getByRole('button', { name: /Continue with Apple/ }));
     await waitFor(() => expect(supabase.auth.signInWithOAuth).toHaveBeenCalled());
     expect(put).not.toHaveBeenCalled();
-    expect(consumeEmailPreferencesIntent()).toEqual({ region: 'europe', consent: true, path: 'apple' });
+    expect(consumeEmailPreferencesIntent()).toEqual({ region: 'europe', consent: false, path: 'apple' });
   });
 
   it('N: an OAuth handshake that fails before the redirect un-parks the answer', async () => {
-    europe();
+    usa();
     vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValue({ data: {}, error: new Error('x') } as never);
     const user = userEvent.setup();
     renderSignUp();
-    await user.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
+    await tickRequired(user);
     await user.click(screen.getByRole('button', { name: /Continue with Google/ }));
     await screen.findByRole('alert');
     expect(consumeEmailPreferencesIntent()).toBeNull();

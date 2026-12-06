@@ -23,6 +23,7 @@ import {
 import { formatRecurrenceLabel } from './recurrenceLabel';
 import { EventNotesPanel } from './EventNotesPanel';
 import { EntrySourceNote } from './EntrySourceNote';
+import { fullName } from '@/lib/personName';
 
 /** The section-color eyebrow accent per event type (matches `Eyebrow`'s palette). */
 const EVENT_TYPE_EYEBROW_COLOR = {
@@ -33,7 +34,7 @@ const EVENT_TYPE_EYEBROW_COLOR = {
 } as const;
 
 function memberDisplayName(member: CircleMember): string {
-  return [member.first_name, member.last_name].filter(Boolean).join(' ') || member.email;
+  return fullName(member.first_name, member.last_name) || member.email;
 }
 
 /** Titles longer than this step down from the large title size (the shift detail's rule). */
@@ -262,7 +263,7 @@ export function EventDetailModal({
   const completedByName = useMemo(() => {
     const embedded = event.completed_by_user;
     if (embedded) {
-      const name = [embedded.first_name, embedded.last_name].filter(Boolean).join(' ');
+      const name = fullName(embedded.first_name, embedded.last_name);
       if (name) return name;
       if (embedded.email) return embedded.email;
     }

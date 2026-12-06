@@ -210,7 +210,53 @@
       "optional": "Optional",
       "inviteFree": "Ihr kostenloser Tarif umfasst eine Pflegeperson.",
       "copyInviteLink": "Einladungslink kopieren"
-    }
+    },
+    "v146": {
+      "landing": {
+        "getStarted": "Los geht’s",
+        "haveAccount": "Ich habe bereits ein Konto"
+      },
+      "login": {
+        "startNew": "Neuen Pflegekreis starten"
+      },
+      "who": {
+        "parent": "Ein Elternteil",
+        "partner": "Mein Partner oder meine Partnerin",
+        "child": "Mein Kind",
+        "someoneElse": "Jemand anderes",
+        "forMeSub": "Behalten Sie Ihre eigene Pflege im Blick. Laden Sie später Hilfe ein."
+      },
+      "name": {
+        "title": "Wie lautet der Vorname?"
+      },
+      "need": {
+        "title": "Was möchten Sie zuerst im Blick behalten?",
+        "medications": "Medikamente",
+        "appointments": "Termine",
+        "tasks": "Aufgaben"
+      },
+      "item": {
+        "pickTime": "Wählen Sie eine Uhrzeit, um es hinzuzufügen.",
+        "skip": "Vorerst überspringen",
+        "apptTitle": "Was ist der nächste Termin von {{name}}?",
+        "apptTitleSelf": "Was ist Ihr nächster Termin?",
+        "taskTitle": "Was muss erledigt werden?",
+        "day": "Tag",
+        "time": "Uhrzeit"
+      },
+      "ownName": {
+        "title": "Wie lautet Ihr Vorname?"
+      },
+      "account": {
+        "title": "Kreis von {{name}} speichern",
+        "titleSelf": "Ihren Kreis speichern",
+        "sub": "So ist er auf jedem Telefon da, und Personen, die Sie einladen, können beitreten.",
+        "useEmail": "Stattdessen E-Mail verwenden"
+      },
+      "progressLabel": "Fortschritt der Einrichtung"
+    },
+    "existingNotAdded": "Sie haben bereits einen Kreis. {{item}} wurde nicht hinzugefügt.",
+    "existingNotAddedNoItem": "Sie haben bereits einen Kreis."
   },
   "accessLost": {
     "removedTitle": "Zugriff entzogen",

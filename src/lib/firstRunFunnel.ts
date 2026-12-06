@@ -75,7 +75,7 @@ export function durationBucket(ms: number): FirstRunDurationBucket {
 export function getFirstRunPath(): FirstRunPath {
   try {
     const stored = window.sessionStorage.getItem(PATH_KEY);
-    if (stored === 'apple' || stored === 'google' || stored === 'invited') return stored;
+    if (stored === 'apple' || stored === 'google' || stored === 'invited' || stored === 'unknown') return stored;
   } catch {
     // ignore
   }

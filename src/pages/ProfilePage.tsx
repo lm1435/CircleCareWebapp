@@ -80,6 +80,7 @@ import {
 } from '@/components/ui';
 import { blockOfflineWrite } from '@/lib/offlineWrite';
 import { clearParkedNoteDrafts } from '@/lib/parkedNoteDraft';
+import { fullName as joinName } from '@/lib/personName';
 
 // Stage 7, Task 7.3 — Profile & settings page. Built only on Stage 0 primitives
 // + the Stage 7 data layer (src/hooks/useProfile.ts + src/api/users.ts). Mirrors
@@ -566,7 +567,7 @@ export default function ProfilePage(): ReactElement {
   };
 
   // ── Derived display values ─────────────────────────────────────────────
-  const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const fullName = joinName(user.first_name, user.last_name);
   const quietEnabled = Boolean(user.quiet_hours_start && user.quiet_hours_end);
   const quietWarning = quietEnabled && quietHoursCoverAlmostAllDay(quietStart, quietEnd);
   // Shown while the units load (or if the read fails): the browser region's, not a hardcoded lbs.

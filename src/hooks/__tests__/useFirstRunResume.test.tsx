@@ -92,16 +92,19 @@ describe('negatives: never forced, never trapped', () => {
 });
 
 
-describe('derived path: no local marker (another device, the app, a cleared browser)', () => {
+describe('derived path RETIRED in 1.4.6: no local marker never forces (another device, the app, a cleared browser)', () => {
   const NEW = '2026-11-29T10:00:00Z';
   const derived = (over: Partial<FirstRunResumeInput> = {}): FirstRunResumeInput => ({ ...base(), circleCreatedAt: NEW, ...over });
   beforeEach(() => window.localStorage.clear());
 
-  it('P: owner + the only owned circle + empty + created after the cutoff -> forces, WRITES the marker, source other_device', async () => {
+  it('N (1.4.6, server-derived path retired): owner + only owned circle + empty + created after the cutoff, NO marker -> never forced, no read', async () => {
     renderHook(() => useFirstRunResume(derived()));
-    await waitFor(() => expect(onResume).toHaveBeenCalledTimes(1));
-    expect(readFirstRunRequired()).toBe('c1');
-    expect(resumed).toHaveBeenCalledWith('c1', 'other_device');
+    await flush();
+    await flush();
+    expect(onResume).not.toHaveBeenCalled();
+    expect(readFirstRunRequired()).toBeNull();
+    expect(getCirclesMock).not.toHaveBeenCalled();
+    expect(getPresence).not.toHaveBeenCalled();
   });
 
   it('P: marker AND derived condition both true -> ONE resume, source reload, no list read needed', async () => {

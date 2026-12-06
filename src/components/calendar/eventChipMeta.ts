@@ -1,4 +1,5 @@
 import type { CalendarEvent } from '@/api/calendarEvents';
+import { fullName } from '@/lib/personName';
 
 /**
  * Who an event is assigned to, as the calendar CHIP prints it. Same rule as
@@ -14,7 +15,7 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 export function eventAssigneeName(event: CalendarEvent): string | null {
   const user = event.assigned_to_user;
   if (!user) return null;
-  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const name = fullName(user.first_name, user.last_name);
   return name || user.email || null;
 }
 

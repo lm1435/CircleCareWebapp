@@ -7,13 +7,25 @@ import CirclePickerPage from '@/pages/CirclePickerPage';
 import { ToastProvider } from '@/components/ui';
 import { createCircle, getCircles, type Circle } from '@/api/circles';
 import { getPendingInvites, type PendingInvite } from '@/api/invites';
-import { clearFirstRun } from '@/lib/firstRunDraft';
+import {
+  clearFirstRun,
+  peekFirstRunDraft,
+  setFirstRunDraft,
+  setFirstRunItem,
+  updateFirstRunDraft,
+} from '@/lib/firstRunDraft';
+import { clearPendingInviteCode, setPendingInviteCode } from '@/lib/pendingInviteCode';
+import { apiClient } from '@/lib/api';
 import { resetFirstCircleCreateForTests } from '@/lib/firstRunCreate';
-import { resetNewAccountAskForTests, setNewAccountAsk } from '@/lib/newAccountAsk';
+import {
+  TERMS_ASK_PENDING_KEY,
+  forgetNewAccountAskMemoryForTests,
+  resetNewAccountAskForTests,
+  setNewAccountAsk,
+} from '@/lib/newAccountAsk';
 import { clearEmailPreferences } from '@/lib/emailPreferencesSync';
-import { __resetAnalyticsConsentCache, getAnalyticsConsentState } from '@/lib/analyticsConsent';
+import { __resetAnalyticsConsentCache } from '@/lib/analyticsConsent';
 import { isEuropeanBrowser } from '@/lib/marketingRegion';
-import { putEmailPreferences } from '@/api/users';
 import { useAuthStore } from '@/store/authStore';
 import { Analytics } from '@/lib/analytics';
 
@@ -73,6 +85,8 @@ function renderPicker(state: unknown = null): void {
           <Routes>
             <Route path="/circles" element={<CirclePickerPage />} />
             <Route path="/circles/:circleId" element={<div data-testid="overview-page" />} />
+            <Route path="/invites" element={<div data-testid="invites-page" />} />
+            <Route path="/invite/:code" element={<div data-testid="invite-landing" />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
@@ -88,6 +102,7 @@ describe('signed in with no circle', () => {
     vi.clearAllMocks();
     clearFirstRun();
     resetNewAccountAskForTests();
+    clearPendingInviteCode();
     resetFirstCircleCreateForTests();
     clearEmailPreferences();
     localStorage.clear();
@@ -130,7 +145,7 @@ describe('signed in with no circle', () => {
       return circle('new');
     });
     renderPicker(openCreate);
-    const forMe = await screen.findByTestId('first-run-who-for-me');
+    const forMe = await screen.findByTestId('fr-who-self');
     // Watching BEFORE the click: the list can refetch to one circle before the click even resolves.
     let opened = false;
     const watcher = new MutationObserver(() => {
@@ -138,6 +153,9 @@ describe('signed in with no circle', () => {
     });
     watcher.observe(document.body, { childList: true, subtree: true });
     await user.click(forMe);
+    // 1.4.6: need, then Skip for now.
+    await user.click(await screen.findByTestId('fr-need-task'));
+    await user.click(await screen.findByTestId('fr-item-skip'));
     // The moment refetches the list (now one circle) while it holds, then hands over.
     expect(await screen.findByTestId('overview-page', {}, { timeout: 5000 })).toBeInTheDocument();
     watcher.disconnect();
@@ -182,7 +200,9 @@ describe('signed in with no circle', () => {
     expect(createCircle).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Start a care circle' }));
-    await user.click(await screen.findByTestId('first-run-who-for-me'));
+    await user.click(await screen.findByTestId('fr-who-self'));
+    await user.click(await screen.findByTestId('fr-need-task'));
+    await user.click(await screen.findByTestId('fr-item-skip'));
     expect(await screen.findByTestId('first-run-circle-moment')).toBeInTheDocument();
     await waitFor(() => expect(createCircle).toHaveBeenCalledTimes(1));
   });
@@ -190,30 +210,139 @@ describe('signed in with no circle', () => {
   describe('account created from the login page', () => {
     beforeEach(() => setNewAccountAsk({ userId: 'user-1', provider: 'apple' }));
 
-    it('is asked for usage data, unticked; ticking records the grant. No marketing box outside Europe', async () => {
-      const user = userEvent.setup();
+    it('P3 NEGATIVE: no usage-data box and no marketing box (owner removed them), in or outside Europe', async () => {
+      vi.mocked(isEuropeanBrowser).mockReturnValue(true);
       renderPicker();
-      const box = await screen.findByRole('checkbox', { name: /usage|analytics/i });
-      expect(box).not.toBeChecked();
+      await screen.findByTestId('first-run-consents');
+      expect(screen.queryByRole('checkbox', { name: /usage|analytics/i })).not.toBeInTheDocument();
       expect(screen.queryByTestId('marketing-consent')).not.toBeInTheDocument();
-      await user.click(box);
-      expect(getAnalyticsConsentState()).toBe('granted');
     });
 
-    it('in Europe also asks for marketing email, and saves only what is ticked', async () => {
+    it('P2 POSITIVE: the 18+/Terms box is asked, unticked; ticked, the answer is recorded (accept-terms) before the question moves on', async () => {
+      const user = userEvent.setup();
+      vi.mocked(apiClient.post).mockResolvedValue({ success: true } as never);
+      renderPicker();
+      const terms = (await screen.findByTestId('fr-terms-box')).querySelector('input')!;
+      expect(terms).not.toBeChecked();
+      expect(screen.queryByTestId('fr-health-box')).not.toBeInTheDocument();
+      await user.click(terms);
+      await user.click(screen.getByTestId('fr-who-parent'));
+      await waitFor(() => expect(screen.getByTestId('fr-name-input')).toBeInTheDocument());
+      expect(apiClient.post).toHaveBeenCalledWith('/auth/accept-terms', {});
+    });
+
+    it('P2 NEGATIVE: unticked, picking a row stores nothing, records nothing and keeps the page with the error', async () => {
+      const user = userEvent.setup();
+      renderPicker();
+      await screen.findByTestId('fr-terms-box');
+      await user.click(screen.getByTestId('fr-who-parent'));
+      expect(await screen.findByTestId('signup-consent-error')).toBeInTheDocument();
+      expect(screen.getByTestId('first-run-who')).toBeInTheDocument();
+      expect(peekFirstRunDraft()).toBeNull();
+      expect(apiClient.post).not.toHaveBeenCalledWith('/auth/accept-terms', expect.anything());
+    });
+
+    it('P2 POSITIVE (Europe): the health box is required too, and healthDataConsent: true is sent', async () => {
       const user = userEvent.setup();
       vi.mocked(isEuropeanBrowser).mockReturnValue(true);
-      const shown = vi.spyOn(Analytics, 'marketingConsentShown').mockImplementation(() => {});
+      vi.mocked(apiClient.post).mockResolvedValue({ success: true } as never);
       renderPicker();
-      const box = (await screen.findByTestId('marketing-consent')).querySelector('input')!;
-      expect(box).not.toBeChecked();
-      expect(shown).toHaveBeenCalledWith('apple');
-      expect(putEmailPreferences).not.toHaveBeenCalled();
-      await user.click(box);
-      await waitFor(() =>
-        expect(putEmailPreferences).toHaveBeenCalledWith({ signup_region: 'europe', marketing_consent: true })
-      );
-      shown.mockRestore();
+      const terms = (await screen.findByTestId('fr-terms-box')).querySelector('input')!;
+      const health = screen.getByTestId('fr-health-box').querySelector('input')!;
+      await user.click(terms);
+      await user.click(screen.getByTestId('fr-who-self'));
+      expect(await screen.findByTestId('signup-consent-error')).toBeInTheDocument();
+      expect(apiClient.post).not.toHaveBeenCalledWith('/auth/accept-terms', expect.anything());
+      await user.click(health);
+      await user.click(screen.getByTestId('fr-who-self'));
+      await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/auth/accept-terms', { healthDataConsent: true }));
+    });
+
+    it('POSITIVE (closed tab): the next visit, memory gone, still asks the boxes; ticked and recorded, the ask is cleared', async () => {
+      const user = userEvent.setup();
+      forgetNewAccountAskMemoryForTests();
+      vi.mocked(apiClient.post).mockResolvedValue({ success: true } as never);
+      renderPicker();
+      const terms = (await screen.findByTestId('fr-terms-box')).querySelector('input')!;
+      await user.click(terms);
+      await user.click(screen.getByTestId('fr-who-parent'));
+      await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/auth/accept-terms', {}));
+      expect(localStorage.getItem(TERMS_ASK_PENDING_KEY)).toBeNull();
+    });
+
+    it('NEGATIVE (closed tab): failing to record keeps the ask stored for the next visit', async () => {
+      const user = userEvent.setup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(apiClient.post).mockRejectedValue(new Error('offline'));
+      renderPicker();
+      const terms = (await screen.findByTestId('fr-terms-box')).querySelector('input')!;
+      await user.click(terms);
+      await user.click(screen.getByTestId('fr-who-parent'));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(await screen.findByTestId('signup-consent-error')).toBeInTheDocument();
+      expect(localStorage.getItem(TERMS_ASK_PENDING_KEY)).toBe('user-1:apple');
+      vi.useRealTimers();
+    });
+
+    it('NEGATIVE (sign-out): local teardown clears the stored ask', async () => {
+      await useAuthStore.getState().signOut().catch(() => {});
+      expect(localStorage.getItem(TERMS_ASK_PENDING_KEY)).toBeNull();
+    });
+
+    it('Fable NEGATIVE: the invite-code door does nothing until the boxes are ticked; POSITIVE ticked, it opens', async () => {
+      const user = userEvent.setup();
+      vi.mocked(apiClient.post).mockResolvedValue({ success: true } as never);
+      renderPicker();
+      await screen.findByTestId('fr-terms-box');
+      await user.click(screen.getByTestId('first-run-invite-code'));
+      expect(await screen.findByTestId('signup-consent-error')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(apiClient.post).not.toHaveBeenCalledWith('/auth/accept-terms', expect.anything());
+      await user.click(screen.getByTestId('fr-terms-box').querySelector('input')!);
+      await user.click(screen.getByTestId('first-run-invite-code'));
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(apiClient.post).toHaveBeenCalledWith('/auth/accept-terms', {});
+    });
+
+    it('Fable NEGATIVE: with an invitation waiting, nothing redirects around the boxes; the banner sits behind them', async () => {
+      const user = userEvent.setup();
+      vi.mocked(getPendingInvites).mockResolvedValue([invite]);
+      vi.mocked(apiClient.post).mockResolvedValue({ success: true } as never);
+      renderPicker();
+      // The first run with the boxes, not the invitations list or the empty state.
+      await screen.findByTestId('fr-terms-box');
+      const banner = await screen.findByTestId('pending-invites-banner');
+      expect(screen.getAllByTestId('pending-invites-banner')).toHaveLength(1);
+      await user.click(banner);
+      expect(await screen.findByTestId('signup-consent-error')).toBeInTheDocument();
+      expect(screen.queryByTestId('invites-page')).not.toBeInTheDocument();
+      // POSITIVE: ticked, the invitations open.
+      await user.click(screen.getByTestId('fr-terms-box').querySelector('input')!);
+      await user.click(screen.getByTestId('pending-invites-banner'));
+      expect(await screen.findByTestId('invites-page')).toBeInTheDocument();
+    });
+
+    it('Fable NEGATIVE: a code parked by an invite link waits behind the boxes; POSITIVE ticked, the door goes back to it', async () => {
+      const user = userEvent.setup();
+      setPendingInviteCode('ABC234');
+      vi.mocked(apiClient.post).mockResolvedValue({ success: true } as never);
+      renderPicker();
+      await screen.findByTestId('fr-terms-box');
+      expect(screen.queryByTestId('invite-landing')).not.toBeInTheDocument();
+      await user.click(screen.getByTestId('fr-terms-box').querySelector('input')!);
+      await user.click(screen.getByTestId('first-run-invite-code'));
+      expect(await screen.findByTestId('invite-landing')).toBeInTheDocument();
+    });
+
+    it('Fable NEGATIVE: answers already complete (a draft) never make a circle before the boxes; the boxes come first', async () => {
+      setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+      updateFirstRunDraft({ need: 'task' });
+      setFirstRunItem(null); // Skip for now: the draft is complete
+      renderPicker();
+      await screen.findByTestId('fr-terms-box');
+      expect(screen.getByTestId('first-run-who')).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(createCircle).not.toHaveBeenCalled();
     });
 
     it('NEGATIVE: another account in the same page never sees the boxes', async () => {

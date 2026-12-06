@@ -1,5 +1,6 @@
+import { sqlExec } from '../../db';
 import type { Page } from '@playwright/test';
-import { answerFirstRunQuestion } from '../../firstRunV2';
+import { acceptAndUseEmail, answerFirstRunQuestion } from '../../firstRunV2';
 import { test, expect } from '../../fixtures';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -82,23 +83,21 @@ async function openSignup(page: Page): Promise<void> {
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });
   // First run v2: the account form is step 2, after "Who are you caring for?".
   await answerFirstRunQuestion(page);
-  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: the 18+/Terms box is ticked on the account page; then the email form (no last name).
+  await acceptAndUseEmail(page);
+  // 1.4.6 (mock 05): the email page is titled "Save <name>'s circle".
+  await expect(page.getByTestId('signup-email-form')).toBeVisible({ timeout: 20_000 });
 }
 
 async function fillSignup(
   page: Page,
-  v: { email: string; password?: string; terms?: boolean }
+  v: { email: string; password?: string }
 ): Promise<void> {
+  // 1.4.6: the 18+/Terms box was ticked on the account page (openSignup); it gates the email form itself.
   const password = v.password ?? GOOD_PASSWORD;
   await page.locator('#first_name').fill('Ada');
-  await page.locator('#last_name').fill('Unhappy');
   await page.locator('#email').fill(v.email);
   await page.locator('#password').fill(password);
-  if (v.terms ?? true) {
-    const terms = page.locator('#termsAccepted');
-    await terms.check({ force: true });
-    await expect(terms).toBeChecked();
-  }
 }
 
 /** Nothing about analytics consent may be written by a signup that created no account. */
@@ -157,9 +156,10 @@ test('USER_EXISTS: exact copy, no navigation, no consent answer stored', async (
     body: { success: false, error: { code: 'USER_EXISTS', message: 'An account with this email already exists.' } },
   });
   const posts = countRequests(page, 'POST', SIGNUP);
-  // Tick the OPTIONAL analytics box too: a failed attempt must record neither answer.
+  // 1.4.6: there is no analytics box (recorded as not agreed only once an account exists); a failed attempt
+  // records no answer at all.
   await fillSignup(page, { email: runScopedEmail(uniq('signup-exists')) });
-  await page.locator('#analyticsAccepted').check({ force: true });
+  await expect(page.locator('#analyticsAccepted')).toHaveCount(0);
   await page.getByRole('button', { name: 'Create account' }).click();
 
   await expect(page.getByRole('alert')).toHaveText(COPY.exists);
@@ -183,11 +183,12 @@ test('client-side validation sends no request: weak password, no confirm field, 
   await expect(page.locator('#confirmPassword')).toHaveCount(0);
   await page.locator('#password').fill(GOOD_PASSWORD);
 
-  // Terms unticked: the button disables, and a programmatic submit hits the form guard.
+  // 1.4.6: the terms box lives on the account page; unticked, "Use email instead" never opens this form.
+  await page.getByRole('button', { name: /Back/ }).first().click();
   await page.locator('#termsAccepted').uncheck({ force: true });
-  await expect(submit).toBeDisabled();
-  await page.locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit());
-  await expect(page.getByRole('alert')).toHaveText(COPY.terms);
+  await page.getByTestId('fr-account-email').click();
+  await expect(page.getByTestId('signup-consent-error')).toHaveText(COPY.terms);
+  await expect(page.getByTestId('signup-email-form')).toHaveCount(0);
 
   await posts.expectCount(0);
   expect(authUserCount(email)).toBe(0);
@@ -245,6 +246,8 @@ test('successful signup (stubbed 201) → /verify-email with the email in router
   const email = runScopedEmail(uniq('signup-ok'));
   const otp = await generateSignupOtp(email);
   const userId = authUser(email).id;
+  // The stub says Ada; give the real account that name, as /auth/signup would (else the moment asks for it, 1.4.6).
+  sqlExec(`update public.users set first_name = 'Ada' where id = ${sqlStr(userId)};`);
 
   await openSignup(page);
   await stubJson(page, 'POST', SIGNUP, {

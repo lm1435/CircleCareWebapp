@@ -185,12 +185,13 @@ test('P1 accepted: brand-new person from a LINK signs up, verifies, lands IN the
 
     const email = runScopedEmail(uniq('lnk-p1-new'));
     newEmail = email;
+    // 1.4.6: the account page (18+/Terms box), then "Use email instead"; no last name.
+    await guest.locator('#termsAccepted').check({ force: true, timeout: 20_000 });
+    await guest.getByTestId('fr-account-email').click();
     await expect(guest.getByRole('heading', { name: 'Create account' })).toBeVisible({ timeout: 20_000 });
     await guest.locator('#first_name').fill('Ada');
-    await guest.locator('#last_name').fill('Invitee');
     await guest.locator('#email').fill(email);
     await guest.locator('#password').fill(ACCOUNT_PASSWORD);
-    await guest.locator('#termsAccepted').check({ force: true });
     await shot(guest, 'P1-03-signup-form');
     await guest.getByRole('button', { name: 'Create account' }).click();
     await expect(guest.getByRole('heading', { name: 'Verify your email' })).toBeVisible({ timeout: 20_000 });

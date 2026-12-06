@@ -210,7 +210,53 @@
       "optional": "Facoltativo",
       "inviteFree": "Il tuo piano gratuito include un caregiver.",
       "copyInviteLink": "Copia link di invito"
-    }
+    },
+    "v146": {
+      "landing": {
+        "getStarted": "Inizia",
+        "haveAccount": "Ho già un account"
+      },
+      "login": {
+        "startNew": "Crea una nuova cerchia di cura"
+      },
+      "who": {
+        "parent": "Un genitore",
+        "partner": "Il mio partner",
+        "child": "Mio figlio o mia figlia",
+        "someoneElse": "Un’altra persona",
+        "forMeSub": "Tieni traccia delle tue cure. Invita qualcuno ad aiutarti più tardi."
+      },
+      "name": {
+        "title": "Qual è il suo nome?"
+      },
+      "need": {
+        "title": "Di cosa vuoi tenere traccia per prima cosa?",
+        "medications": "Farmaci",
+        "appointments": "Appuntamenti",
+        "tasks": "Attività"
+      },
+      "item": {
+        "pickTime": "Scegli un orario per aggiungerlo.",
+        "skip": "Salta per ora",
+        "apptTitle": "Qual è il prossimo appuntamento di {{name}}?",
+        "apptTitleSelf": "Qual è il tuo prossimo appuntamento?",
+        "taskTitle": "Cosa c’è da fare?",
+        "day": "Giorno",
+        "time": "Ora"
+      },
+      "ownName": {
+        "title": "Qual è il tuo nome?"
+      },
+      "account": {
+        "title": "Salva la cerchia di {{name}}",
+        "titleSelf": "Salva la tua cerchia",
+        "sub": "Così è disponibile su qualsiasi telefono e le persone che inviti possono unirsi.",
+        "useEmail": "Usa l’email"
+      },
+      "progressLabel": "Avanzamento della configurazione"
+    },
+    "existingNotAdded": "Hai già una cerchia. {{item}} non è stato aggiunto.",
+    "existingNotAddedNoItem": "Hai già una cerchia."
   },
   "accessLost": {
     "removedTitle": "Accesso rimosso",

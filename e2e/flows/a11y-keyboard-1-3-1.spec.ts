@@ -416,7 +416,8 @@ async function freeAccount(prefix: string) {
   return { email, password: ACCOUNT_PASSWORD, userId };
 }
 
-test.describe('first-run wizard, keyboard only', () => {
+// 1.4.6: the post-create wizard is retired (the item is asked before the circle); see 'first run 1.4.6, keyboard only'.
+test.describe.skip('first-run wizard, keyboard only', () => {
   test.setTimeout(120_000);
 
   test('first-item form: focus inside, Tab trapped both ways, the type switch by arrow keys, Escape is inert (the first item is required)', async ({
@@ -540,6 +541,36 @@ test.describe('first-run wizard, keyboard only', () => {
 });
 
 // ── 6. Email-link landing: the removed state ──────────────────────────────────
+
+test.describe('first run 1.4.6, keyboard only', () => {
+  test('who -> name -> need -> item -> account: each heading takes focus, Enter continues on the typing pages', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.slow();
+    const owner = await freeAccount('kbfr6');
+    await cookieLogin(context, owner, baseURL);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeFocused({ timeout: 20_000 });
+    // Tab reaches the first row; Enter picks it.
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('fr-who-parent')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'What is their first name?' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('fr-name-input')).toBeFocused();
+    await page.keyboard.type('Rosa');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeFocused();
+    await page.getByTestId('fr-need-task').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'What needs doing?' })).toBeFocused();
+    await page.getByTestId('fr-item-skip').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
+  });
+});
 
 test.describe('removed state, keyboard only', () => {
   test('inline: heading focused on arrival, Tab to OK, Enter dismisses and focus moves to the page heading', async ({

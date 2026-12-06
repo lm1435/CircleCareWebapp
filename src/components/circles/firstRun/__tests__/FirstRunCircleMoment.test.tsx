@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import '@/i18n';
 import { Analytics } from '@/lib/analytics';
-import { clearFirstRun, peekFirstRunDraft, setFirstRunDraft, type FirstRunDraft } from '@/lib/firstRunDraft';
+import { clearFirstRun, peekFirstRunDraft, type FirstRunDraft } from '@/lib/firstRunDraft';
 import { createFirstCircleOnce } from '@/lib/firstRunCreate';
+import { getCurrentUser } from '@/api/users';
 import { resetFirstRunFunnelForTests } from '@/lib/firstRunFunnel';
 import { peekOnboardingPaywallPending } from '@/lib/onboardingPaywall';
 import { useAuthStore } from '@/store/authStore';
@@ -13,7 +14,11 @@ import { FirstRunCircleMoment } from '../FirstRunCircleMoment';
 
 // M2, the circle forms: the automatic POST /circles once the session exists. Positive + negative.
 
-vi.mock('@/lib/firstRunCreate', () => ({ createFirstCircleOnce: vi.fn() }));
+vi.mock('@/lib/firstRunCreate', () => ({ createFirstCircleOnce: vi.fn(), sendFirstRunItems: vi.fn(async () => ({ sent: 0, itemType: null })) }));
+vi.mock('@/api/users', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/users')>();
+  return { ...actual, getCurrentUser: vi.fn(), updateProfile: vi.fn() };
+});
 const subscription = vi.hoisted(() => ({ tier: 'free' as string | undefined }));
 vi.mock('@/hooks/useSubscriptionStatus', () => ({
   useSubscriptionStatus: () => ({ data: subscription.tier ? { tier: subscription.tier } : undefined }),
@@ -35,6 +40,7 @@ beforeEach(() => {
   resetFirstRunFunnelForTests();
   subscription.tier = 'free';
   useAuthStore.setState({ user: { id: 'u1', first_name: 'Maria', last_name: 'Lopez' } as never });
+  vi.mocked(getCurrentUser).mockResolvedValue({ id: 'u1', first_name: 'Maria' } as never);
   autoCreated = vi.spyOn(Analytics, 'circleAutoCreated').mockImplementation(() => {});
   vi.spyOn(Analytics, 'circleCreated').mockImplementation(() => {});
   vi.spyOn(Analytics, 'firstRunCircleMoment').mockImplementation(() => {});
@@ -53,34 +59,45 @@ function renderMoment(draft: FirstRunDraft) {
 }
 
 const KEY = 'fr-key-0123456789abcdef';
-const ROSA: FirstRunDraft = { recipientName: 'Rosa', isSelfCare: false, savedAt: Date.now(), createKey: KEY };
+const BASE: FirstRunDraft = {
+  v: 2,
+  relationship: 'parent',
+  recipientName: 'Rosa',
+  isSelfCare: false,
+  need: 'task',
+  item: null,
+  itemSkipped: true,
+  savedAt: Date.now(),
+  createKey: KEY,
+  itemKeys: [],
+  sentCount: 0,
+};
+const ROSA: FirstRunDraft = BASE;
 
 describe('FirstRunCircleMoment', () => {
-  it('POSITIVE: a name creates a circle with that name, the title is announced, then Today opens with first-run state', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  it('POSITIVE: a name creates a circle with that name, the title is announced, then Today opens (no wizard state, 1.4.6)', async () => {
+    window.sessionStorage.setItem('cc.firstRun.draft', JSON.stringify(ROSA));
     mockCreate.mockResolvedValue({ circle: CIRCLE, existed: false });
     renderMoment(ROSA);
-    expect(mockCreate).toHaveBeenCalledWith({ recipient_name: 'Rosa', is_self_care: false }, KEY);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledWith({ recipient_name: 'Rosa', is_self_care: false }, KEY));
     expect(await screen.findByText("Rosa's circle is ready.")).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent("Rosa's circle is ready.");
     expect(autoCreated).toHaveBeenCalledWith(expect.objectContaining({ success: true, retried: false }));
-    // Read once and deleted.
+    // Deleted once everything is on the server.
     expect(peekFirstRunDraft()).toBeNull();
     // The paywall is OWED (first circle, free), not shown.
     expect(peekOnboardingPaywallPending()).toBe('c1');
     await waitFor(
       () =>
-        expect(navigate).toHaveBeenCalledWith('/circles/c1', {
-          replace: true,
-          state: { firstRun: true, firstRunRecipientName: 'Rosa', firstRunRequired: true },
-        }),
+        expect(navigate).toHaveBeenCalledWith('/circles/c1', { replace: true }),
       { timeout: 3000 }
     );
   });
 
   it('POSITIVE: "It\'s for me" creates a self-care circle in the owner\'s own name', async () => {
     mockCreate.mockResolvedValue({ circle: { ...(CIRCLE as object), recipient_name: 'Maria Lopez' } as never, existed: false });
-    renderMoment({ recipientName: null, isSelfCare: true, savedAt: Date.now(), createKey: KEY });
+    renderMoment({ ...BASE, recipientName: null, isSelfCare: true, relationship: 'self' });
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockCreate).toHaveBeenCalledWith({ recipient_name: 'Maria Lopez', is_self_care: true }, KEY);
     expect(await screen.findByText('Your circle is ready.')).toBeInTheDocument();
   });
@@ -88,13 +105,14 @@ describe('FirstRunCircleMoment', () => {
   it('NEGATIVE: the ring never reads ready before the create answers', async () => {
     mockCreate.mockReturnValue(new Promise(() => {}));
     renderMoment(ROSA);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(screen.getByTestId('first-run-circle-moment')).toHaveAttribute('data-state', 'forming');
     expect(screen.queryByText("Rosa's circle is ready.")).not.toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it('NEGATIVE: a failed create shows the existing copy with Retry, keeps the name, navigates nowhere; Retry succeeds as retried', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+    window.sessionStorage.setItem('cc.firstRun.draft', JSON.stringify(ROSA));
     mockCreate.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ circle: CIRCLE, existed: false });
     renderMoment(ROSA);
     expect(
@@ -115,7 +133,7 @@ describe('FirstRunCircleMoment', () => {
   it('POSITIVE (owner 2026-11-22): a refused create is a failed circle_created with its reason; Retry that lands completes it', async () => {
     const stepFailed = vi.spyOn(Analytics, 'firstRunStepFailed').mockImplementation(() => {});
     const stepCompleted = vi.spyOn(Analytics, 'firstRunStepCompleted').mockImplementation(() => {});
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+    window.sessionStorage.setItem('cc.firstRun.draft', JSON.stringify(ROSA));
     mockCreate
       .mockRejectedValueOnce({ success: false, error: { code: 'SERVER_ERROR', message: 'Rosa failed' } })
       .mockResolvedValueOnce({ circle: CIRCLE, existed: false });
@@ -141,5 +159,22 @@ describe('FirstRunCircleMoment', () => {
     await screen.findByText("Rosa's circle is ready.");
     expect(created).not.toHaveBeenCalled();
     expect(autoCreated).toHaveBeenCalledWith(expect.objectContaining({ success: true, retried: true }));
+  });
+
+  it('POSITIVE: no first name on the server asks for it (empty, autocomplete given-name) before any create', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue({ id: 'u1', first_name: '' } as never);
+    renderMoment(ROSA);
+    const input = await screen.findByTestId('fr-own-name-input');
+    expect(input).toHaveValue('');
+    expect(input).toHaveAttribute('autocomplete', 'given-name');
+    expect(input).toHaveAttribute('maxlength', '50');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('NEGATIVE: a first name on the server is never asked again', async () => {
+    mockCreate.mockReturnValue(new Promise(() => {}));
+    renderMoment(ROSA);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(screen.queryByTestId('fr-own-name-input')).not.toBeInTheDocument();
   });
 });

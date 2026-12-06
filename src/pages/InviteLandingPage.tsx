@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { newAccountAskFor } from '@/lib/newAccountAsk';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,7 @@ import type { AcceptInviteResponse } from '@/api/invites';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
 import { consumePendingInviteCode, setPendingInviteCode } from '@/lib/pendingInviteCode';
 import { firstRunFailReason, firstRunFunnel, getFirstRunPath, setFirstRunPath } from '@/lib/firstRunFunnel';
+import { clearFirstRun } from '@/lib/firstRunDraft';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
 import { Analytics } from '@/lib/analytics';
 import { failureContext, isUnreportedFailure } from '@/lib/apiErrors';
@@ -147,7 +149,10 @@ export default function InviteLandingPage(): ReactElement {
   const { t: tm } = useTranslation('members');
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
-  const { isAuthenticated, isBootstrapping } = useAuth();
+  const { isAuthenticated, isBootstrapping, user } = useAuth();
+  // 1.4.6 (Fable): an account created from the Login page has not ticked the required boxes yet. No exit skips
+  // them: the code is parked and the first run (/circles) asks first; ticked, the invite door brings it back here.
+  const termsAskPending = isAuthenticated && !isBootstrapping && newAccountAskFor(user?.id) !== null;
   const accept = useAcceptInviteByCode();
   const acceptGuard = useSubmitGuard();
   const openJoinedCircle = useOpenJoinedCircle();
@@ -333,6 +338,7 @@ export default function InviteLandingPage(): ReactElement {
   const autoAccepted = useRef(false);
   useEffect(() => {
     if (isBootstrapping || !isAuthenticated) return;
+    if (termsAskPending) return;
     // Wait for the preview, then (when it found an invite) for the viewer
     // lookup: the SENDER who signed in from their own link must not be
     // auto-"accepted" into the circle they own.
@@ -355,7 +361,12 @@ export default function InviteLandingPage(): ReactElement {
     invite,
     viewerLookup.isPending,
     ownInvite,
+    termsAskPending,
   ]);
+
+  useEffect(() => {
+    if (termsAskPending && !malformedCode) setPendingInviteCode(displayCode);
+  }, [termsAskPending, malformedCode, displayCode]);
 
   // Not signed in: route to signup, preserving this invite page as the return
   // destination. SignUpPage always hands off to /verify-email, which has no
@@ -368,6 +379,8 @@ export default function InviteLandingPage(): ReactElement {
   // (17 invite opens, 0 accepts) — one of them typed credentials for an account
   // that did not exist, got "Invalid email or password", and never came back.
   const handleCreateAccount = useCallback(() => {
+    // 1.4.6: an invitee never gets the care questions' answers made into a circle (contract: draft deleted).
+    clearFirstRun();
     setPendingInviteCode(displayCode);
     setFirstRunPath('invited');
     navigate('/signup', { state: { from: { pathname: `/invite/${displayCode}` } } });
@@ -379,6 +392,8 @@ export default function InviteLandingPage(): ReactElement {
   // AND sessionStorage for the paths where router state cannot survive (OAuth
   // full-page redirect, login → signup → verify-email).
   const handleSignIn = useCallback(() => {
+    // 1.4.6: an invitee never gets the care questions' answers made into a circle (contract: draft deleted).
+    clearFirstRun();
     setPendingInviteCode(displayCode);
     setFirstRunPath('invited');
     navigate('/login', { state: { from: { pathname: `/invite/${displayCode}` } } });
@@ -489,6 +504,8 @@ export default function InviteLandingPage(): ReactElement {
           recipientName: invite.circle.recipient_name,
         })
     : t('appDescription');
+
+  if (termsAskPending) return <Navigate to="/circles" replace />;
 
   return (
     <AuthShell>

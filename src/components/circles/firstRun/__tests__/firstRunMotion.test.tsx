@@ -48,11 +48,12 @@ describe('first run motion', () => {
     expect(screen.queryByTestId('circle-emblem-seat')).not.toBeInTheDocument();
   });
 
-  it('POSITIVE: progress is ONE progressbar ("Step 2 of 4"), segments not focusable', () => {
+  it('POSITIVE (1.4.6): progress is ONE thin bar named "Setup progress" with a percent, no step numbers, nothing focusable', () => {
     render(<FlowProgress current={2} />);
-    const bar = screen.getByRole('progressbar', { name: 'Step 2 of 4' });
-    expect(bar).toHaveAttribute('aria-valuenow', '2');
-    expect(bar.querySelectorAll('[data-filled="true"]')).toHaveLength(2);
+    const bar = screen.getByRole('progressbar', { name: 'Setup progress' });
+    expect(bar).toHaveAttribute('aria-valuenow', '40');
+    expect(bar).toHaveAttribute('aria-valuetext', '40%');
+    expect(bar).not.toHaveTextContent(/of/);
     expect(bar.querySelectorAll('[tabindex]')).toHaveLength(0);
   });
 });

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answerFirstRunQuestion } from '../firstRunV2';
+import { acceptAndUseEmail, answerFirstRunQuestion } from '../firstRunV2';
 import { test, expect } from '../fixtures';
 
 // SIGNUP LANGUAGE follows the browser locale through the locale registry.
@@ -53,14 +53,12 @@ async function submitSignup(page: Page): Promise<void> {
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });
   // First run v2: the account form is step 2, after the one question.
   await answerFirstRunQuestion(page);
+  // 1.4.6: the 18+/Terms box is on the account page, then "Use email instead"; no last name.
+  await acceptAndUseEmail(page);
   await expect(page.locator('#first_name')).toBeVisible({ timeout: 20_000 });
   await page.locator('#first_name').fill('Ada');
-  await page.locator('#last_name').fill('Lang');
   await page.locator('#email').fill('locale-check@example.com');
   await page.locator('#password').fill(PASSWORD);
-  const terms = page.locator('#termsAccepted');
-  await terms.check({ force: true });
-  await expect(terms).toBeChecked();
   await page.locator('form button[type="submit"]').click();
 }
 

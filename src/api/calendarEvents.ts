@@ -728,11 +728,16 @@ const updateKeys = new WeakMap<object, { key: string; eventId: string }>();
 
 export async function createEvent(
   circleId: string,
-  data: CreateEventRequest
+  data: CreateEventRequest,
+  /**
+   * A caller-held key (1.4.6 first run: minted with the draft and stored, so a reload or a second tab sends the
+   * SAME key with the same body). Default: one key per body object, as before.
+   */
+  opts: { idempotencyKey?: string } = {}
 ): Promise<CalendarEvent> {
   // One Idempotency-Key per save: a lost response is retried with it and the
   // backend replays the first answer instead of writing a second event.
-  const key = createKeys.get(data) ?? newIdempotencyKey();
+  const key = opts.idempotencyKey ?? createKeys.get(data) ?? newIdempotencyKey();
   createKeys.set(data, key);
   try {
     const response = (await sendIdempotentWrite(

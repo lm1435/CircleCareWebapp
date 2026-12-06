@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import { cookieLogin, uniq } from '../unhappy/auth-invites/_helpers';
-import { completeFirstItem, startFirstCircle } from '../firstRunV2';
+import { answerNeedAndItem, answerWho, completeFirstItem, startFirstCircle } from '../firstRunV2';
 
 // Onboarding 1.3.1 section 7, the NO-FIRST-MED path: a free owner who creates their first
 // circle and does NOT save a first MEDICATION (1.4.4: the first item is required, so now a task or an
@@ -44,12 +44,10 @@ const ls = (page: Page, key: string) => page.evaluate((k) => window.localStorage
 test.describe('onboarding paywall: no first med (web)', () => {
   test.setTimeout(90_000);
 
-  // 2026-11-28: the first item is REQUIRED. There is no x, no Skip and no Escape on the first-item form, so there is
-  // no "no first med" exit to this paywall any more; what is left to pin is that the form really has none and that
-  // the paywall stays OWED (not asked, nothing written) until the first item is saved
-  // (flows/first-item-required.spec.ts owns the rest of the required run; the paywall after saving is
-  // onboarding-paywall.spec.ts / first-run-paywall-variant.spec.ts).
-  test('NEGATIVE the first-item form has no x and no Skip: the paywall is owed, not asked, and nothing is saved', async ({
+  // 1.4.6 (owner, mock 04): the first item is optional again: "Skip for now" on the item page. Skipping still makes the
+  // circle, saves NOTHING, and the onboarding paywall shows ONCE (a reload never asks again). This replaces the
+  // 2026-11-28 "required, no Skip" negative.
+  test('POSITIVE Skip for now: the circle is made with nothing saved, the paywall shows once; NEGATIVE a reload never asks again', async ({
     page,
     context,
     baseURL,
@@ -57,22 +55,22 @@ test.describe('onboarding paywall: no first med (web)', () => {
     const a = await freeAccount('obsx');
     await cookieLogin(context, a, baseURL);
     const paths = trackPaths(page);
-    const circleId = await createFirstCircle(page, uniq('ObX'));
-    // Owed from creation, not yet asked.
-    expect(await ls(page, `${PENDING_KEY}:${a.userId}`)).not.toBeNull();
-    expect(await ls(page, `${SEEN_KEY}:${a.userId}`)).toBeNull();
-
-    await expect(page.getByRole('dialog').last().getByRole('button', { name: 'Close event form' })).toHaveCount(0);
-    await expect(page.getByTestId('first-run-skip')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(1_500);
-    await expect(page.getByTestId('first-run-form-heading')).toBeVisible();
-    expect(paths).not.toContain('/upgrade');
-    expect(await ls(page, `${SEEN_KEY}:${a.userId}`)).toBeNull();
-    expect(await ls(page, `${PENDING_KEY}:${a.userId}`)).not.toBeNull();
-    expect(
-      dbQuery(`select 1 from calendar_events where circle_id = ${sqlStr(circleId)}::uuid`)
-    ).toHaveLength(0);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    await answerWho(page, uniq('ObX'));
+    await answerNeedAndItem(page, 'medication');
+    await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
+    await expect(offerHeading(page)).toBeVisible();
+    expect(await ls(page, `${SEEN_KEY}:${a.userId}`)).toBe('1');
+    const circles = dbQuery<{ id: string }>(
+      `select id from care_circles where owner_id = ${sqlStr(a.userId)}::uuid`
+    );
+    expect(circles).toHaveLength(1);
+    expect(dbQuery(`select 1 from calendar_events where circle_id = ${sqlStr(circles[0].id)}::uuid`)).toHaveLength(0);
+    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1500);
+    expect(paths.filter((p) => p === '/upgrade')).toHaveLength(1);
   });
 
   test('POSITIVE saving the first item (a task) is the way out: the paywall once, Continue free lands on Today, a reload never asks again', async ({

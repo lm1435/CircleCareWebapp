@@ -437,7 +437,7 @@ describe('an account created from the login page (nothing parked, is_new_user)',
     expect(getAnalyticsConsentState()).toBe('declined');
     expect(consentPosts().length).toBeGreaterThan(0);
     expect(newAccountAskFor('user-1')).toEqual({ userId: 'user-1', provider: 'apple' });
-    expect(signedUp).toHaveBeenCalledWith('apple');
+    expect(signedUp).toHaveBeenCalledWith('apple', { healthConsent: false });
     expect(loggedIn).not.toHaveBeenCalled();
     signedUp.mockRestore();
     loggedIn.mockRestore();

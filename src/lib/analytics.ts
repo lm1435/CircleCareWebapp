@@ -19,6 +19,12 @@ import {
 export const FIRST_RUN_FUNNEL_STEPS = [
   'welcome',
   'who',
+  // 1.4.6 onboarding: their first name (skipped for self-care), what they need first, the person's OWN first name
+  // (only when the account has none), and the paywall. The order below is not the page order.
+  'name',
+  'need',
+  'own_name',
+  'paywall',
   'account',
   'code',
   'circle_created',
@@ -30,7 +36,8 @@ export const FIRST_RUN_FUNNEL_STEPS = [
   'invitee_welcome',
 ] as const;
 export type FirstRunFunnelStep = (typeof FIRST_RUN_FUNNEL_STEPS)[number];
-export const FIRST_RUN_PATHS = ['email', 'apple', 'google', 'invited'] as const;
+/** `unknown`: the 1.4.6 pages before the account, before a way to sign up was chosen. */
+export const FIRST_RUN_PATHS = ['email', 'apple', 'google', 'invited', 'unknown'] as const;
 export type FirstRunPath = (typeof FIRST_RUN_PATHS)[number];
 /**
  * `first_run_step_failed.reason` (owner 2026-11-22: "we have to know where we drop users"). A CLOSED
@@ -798,8 +805,18 @@ export function drugSearchDurationBucket(ms: number): '<500ms' | '500-1000ms' | 
 export const Analytics = {
   // --- Auth ---
   signupStarted: (method: AuthMethod) => capture('signup_started', { method }),
-  signupCompleted: (method: AuthMethod) =>
-    capture('signup_completed', { method, ...getSignupAttributionProps() }),
+  /**
+   * `health_consent` (1.4.6): the European health-data box was shown AND ticked. Omitted where the call site
+   * cannot know (an older path); false outside Europe, where the box is not shown.
+   */
+  signupCompleted: (method: AuthMethod, opts?: { healthConsent?: boolean }) =>
+    capture('signup_completed', {
+      method,
+      ...(typeof opts?.healthConsent === 'boolean' ? { health_consent: opts.healthConsent } : {}),
+      ...getSignupAttributionProps(),
+    }),
+  /** 1.4.6: the European health-data consent box was shown on a sign-up page. No properties. */
+  signupHealthConsentShown: () => capture('signup_health_consent_shown', {}),
   // `error` is expected to be a stable backend CODE; `sanitizeErrorText` is a
   // guard for future call sites that pass a raw message (see its doc comment).
   signupFailed: (method: AuthMethod, error: string) =>
@@ -2242,6 +2259,54 @@ export const Analytics = {
    * no ids, no counts, no text (mobile parity: `pending_invites_enter_code_tapped`).
    */
   pendingInvitesEnterCodeTapped: () => capture('pending_invites_enter_code_tapped', {}),
+
+  // --- 1.4.6 onboarding (contract "Analytics"): enums, booleans and counts ONLY. Never a name, a relationship,
+  // an item title, a dosage, a reason or an email. Pre-account events carry no id at all.
+
+  /** The first page a signed-out visitor sees: the new landing, or Sign in for someone signed in here before. */
+  firstRunLandingViewed: (variant: 'new' | 'returning') =>
+    capture('first_run_landing_viewed', { variant: pickEnum(variant, ['new', 'returning'] as const, 'new') }),
+
+  /** "What do you need to keep track of first?" was answered. */
+  firstRunNeedSelected: (itemType: FirstRunItemType) =>
+    capture('first_run_need_selected', {
+      item_type: pickEnum(itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+    }),
+
+  /** The first item was added to the draft (before the account). */
+  firstRunItemDrafted: (opts: { itemType: FirstRunItemType; hasTime: boolean; doseCount: number; asNeeded: boolean }) =>
+    capture('first_run_item_drafted', {
+      item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+      has_time: opts.hasTime === true,
+      dose_count: Number.isFinite(opts.doseCount) ? Math.max(0, Math.min(20, Math.round(opts.doseCount))) : 0,
+      as_needed: opts.asNeeded === true,
+    }),
+
+  /** The drafted item was sent after the circle existed (`failure_reason` is a closed-set code). */
+  firstRunItemSent: (opts: {
+    itemType: FirstRunItemType;
+    success: boolean;
+    failureReason: FirstRunFailReason | null;
+    retried: boolean;
+  }) =>
+    capture('first_run_item_sent', {
+      item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+      success: opts.success === true,
+      failure_reason: opts.failureReason === null ? null : pickEnum(opts.failureReason, FIRST_RUN_FAIL_REASONS, 'unknown'),
+      retried: opts.retried === true,
+    }),
+
+  /** "What's your first name?" was shown because the account has none. */
+  firstRunOwnNameAsked: (provider: 'apple' | 'google' | 'email') =>
+    capture('first_run_own_name_asked', {
+      provider: pickEnum(provider, ['apple', 'google', 'email'] as const, 'email'),
+    }),
+
+  /** An account that already had a circle signed in with a drafted item: it was NOT added (contract decision 6). */
+  firstRunExistingAccountItemDropped: (itemType: FirstRunItemType | null) =>
+    capture('first_run_existing_account_item_dropped', {
+      item_type: itemType === null ? null : pickEnum(itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+    }),
 
   firstRunAbandoned: (lastStep: FirstRunFunnelStep) =>
     capture('first_run_abandoned', { last_step: lastStep }),

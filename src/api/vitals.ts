@@ -54,7 +54,7 @@ export interface HealthVital {
   notes: string | null;
   created_at: string;
   updated_at: string;
-  users?: { first_name: string; last_name: string } | null;
+  users?: { first_name: string; last_name: string | null } | null;
 }
 
 export interface LatestVitals {

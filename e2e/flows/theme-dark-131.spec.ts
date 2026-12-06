@@ -120,7 +120,8 @@ test.describe('dark: onboarding', () => {
     await darkScan(page, 'invitee welcome', testInfo);
   });
 
-  test('first run v2: the one question, the first-item form, All set, the onboarding paywall, Today', async ({
+  // 1.4.6: the first-item form and All set are retired (the item is asked before the account).
+  test.skip('first run v2: the one question, the first-item form, All set, the onboarding paywall, Today', async ({
     page,
     context,
     baseURL,
@@ -197,7 +198,6 @@ async function freshOwnerWithFirstCircle(
   );
   await answerFirstRunQuestion(page, uniq(prefix).slice(0, 40));
   const circleId = await waitForNewCircle(page);
-  await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
   await circleLoaded;
   return { circleId };
 }

@@ -166,7 +166,7 @@ describe('a recorded answer belongs to one account', () => {
     expect(consent.getAnalyticsConsentState()).toBe('unasked');
     // The web threat model forbids the auth path from writing to JS-readable
     // storage; there is no answer here to own, so there is nothing to stamp.
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter((k) => k !== 'cc.signedInBefore')).toEqual([]); // 1.4.6: only the no-personal-data landing flag may persist
   });
 
   /**

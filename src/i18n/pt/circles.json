@@ -210,7 +210,53 @@
       "optional": "Opcional",
       "inviteFree": "Seu plano gratuito inclui uma pessoa cuidadora.",
       "copyInviteLink": "Copiar link do convite"
-    }
+    },
+    "v146": {
+      "landing": {
+        "getStarted": "Começar",
+        "haveAccount": "Já tenho uma conta"
+      },
+      "login": {
+        "startNew": "Criar um novo círculo de cuidado"
+      },
+      "who": {
+        "parent": "Meu pai ou minha mãe",
+        "partner": "Meu parceiro ou parceira",
+        "child": "Meu filho ou filha",
+        "someoneElse": "Outra pessoa",
+        "forMeSub": "Acompanhe seu próprio cuidado. Convide alguém depois."
+      },
+      "name": {
+        "title": "Qual é o primeiro nome?"
+      },
+      "need": {
+        "title": "O que você precisa acompanhar primeiro?",
+        "medications": "Medicamentos",
+        "appointments": "Consultas",
+        "tasks": "Tarefas"
+      },
+      "item": {
+        "pickTime": "Escolha um horário para adicionar.",
+        "skip": "Pular por enquanto",
+        "apptTitle": "Qual é a próxima consulta de {{name}}?",
+        "apptTitleSelf": "Qual é a sua próxima consulta?",
+        "taskTitle": "O que precisa ser feito?",
+        "day": "Dia",
+        "time": "Horário"
+      },
+      "ownName": {
+        "title": "Qual é o seu primeiro nome?"
+      },
+      "account": {
+        "title": "Salve o círculo de {{name}}",
+        "titleSelf": "Salve seu círculo",
+        "sub": "Assim ele fica disponível em qualquer celular, e as pessoas que você convidar podem entrar.",
+        "useEmail": "Usar e-mail"
+      },
+      "progressLabel": "Progresso da configuração"
+    },
+    "existingNotAdded": "Você já tem um círculo. {{item}} não foi adicionado.",
+    "existingNotAddedNoItem": "Você já tem um círculo."
   },
   "accessLost": {
     "removedTitle": "Acesso removido",

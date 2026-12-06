@@ -73,7 +73,10 @@ const offerHeading = (page: Page) => page.getByText('Share the care with everyon
 // The first item is REQUIRED (no Skip): "getting past the setup" now means saving a task (e2e/firstRunV2.ts).
 const skipSetup = (page: Page) => completeFirstItem(page);
 
-test.describe('onboarding paywall (web)', () => {
+// RETIRED (1.4.6, commit 5): these drove the post-create wizard (first-item form, All set) before the offer. The new path
+// (questions before the account, the offer straight after the circle, "<name>'s circle is ready") is covered by
+// flows/first-run-v2.spec.ts 'free owner: the onboarding paywall shows once'. Rewrite pending.
+test.describe.skip('onboarding paywall (web)', () => {
   test.setTimeout(90_000);
 
   test('free user, first circle: creation goes to the WIZARD (not /upgrade); finishing the first item then shows the offer once, flag written at the ask, Continue free lands on Today', async ({

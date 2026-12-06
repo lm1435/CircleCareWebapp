@@ -309,7 +309,8 @@ test('offline: join by code - an invite looked up online is not accepted offline
   }
 });
 
-test('offline: first run v2 - the first-item form\'s Add is aria-disabled and explains; Skip for now still closes; nothing sent', async ({
+// 1.4.6: no first-item form on Today any more (the item is drafted before the account, sent by the moment).
+test.skip('offline: first run v2 - the first-item form\'s Add is aria-disabled and explains; Skip for now still closes; nothing sent', async ({
   page,
   context,
   baseURL,

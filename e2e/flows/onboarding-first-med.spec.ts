@@ -7,6 +7,9 @@ import { refuseZoneSync } from '../helpers';
 import { cookieLogin, stubJson, uniq } from '../unhappy/auth-invites/_helpers';
 import { completeFirstItem, startFirstCircle } from '../firstRunV2';
 
+// RETIRED (1.4.6, commit 5): 1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).
+test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).');
+
 // Onboarding 1.3.1 (docs/plans/onboarding-1-3-1.md), the FIRST-MED path end to end against the
 // real backend: owner creates their first circle -> Setup (1) -> the ONE simple form in
 // first-run mode with a PAST time -> payoff "Already given today? Mark it" -> Continue -> the

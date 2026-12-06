@@ -12,8 +12,10 @@ import { flushAnalyticsConsentSync } from '@/lib/analyticsConsentSync';
 import { clearEmailPreferences, flushEmailPreferences } from '@/lib/emailPreferencesSync';
 import { reconcileAnalyticsConsentOwner } from '@/lib/analyticsConsent';
 import { identifyAfterServerReconcile } from '@/lib/analyticsConsentServerReconcile';
-import { clearFirstRun } from '@/lib/firstRunDraft';
+import { bindFirstRunDraft, clearFirstRun } from '@/lib/firstRunDraft';
+import { markSignedInBefore } from '@/lib/signedInBefore';
 import { clearFirstRunChoices } from '@/lib/firstRunChoice';
+import { clearNewAccountAsk } from '@/lib/newAccountAsk';
 import { clearPendingInviteCode } from '@/lib/pendingInviteCode';
 import { clearDailyUpdateStorage } from '@/lib/dailyUpdateStorage';
 import { Analytics } from '@/lib/analytics';
@@ -180,6 +182,7 @@ function clearLocalSession(): void {
   clearFirstRun();
   // The first-run paywall variant choices name circle ids: per account, gone with the session.
   clearFirstRunChoices();
+  clearNewAccountAsk();
   // BH-024: a care note parked after a failed post (memory only) belongs to this session's user;
   // the next account in this tab must never get it back.
   clearParkedNoteDrafts();
@@ -259,6 +262,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     reconcileAnalyticsConsentOwner(user.id);
     // PK9: a saved draft belongs to one user only; anyone else's is dropped.
     reconcileDrafts(user.id);
+    // 1.4.6: this browser lands on Sign in from now on (kept through sign-out), and a first-run draft typed
+    // before this sign-in is bound to this account (another account's draft is dropped).
+    markSignedInBefore();
+    bindFirstRunDraft(user.id);
     // IDENTIFY IS DEFERRED behind the account's OWN recorded answer.
     //
     // The owner check above settles whose the BROWSER's answer is. It cannot
@@ -327,6 +334,8 @@ export const useAuthStore = create<AuthState>((set) => ({
         // this app authenticates (reloading the page). See `signIn`.
         reconcileAnalyticsConsentOwner(user.id);
         reconcileDrafts(user.id);
+        markSignedInBefore();
+        bindFirstRunDraft(user.id);
         // Same deferral as `signIn`, but FREE here: `user` is the `/users/me`
         // document this path just fetched, and it already carries
         // `analytics_consent_withdrawn_at` / `analytics_consent_granted_at`.

@@ -210,7 +210,53 @@
       "optional": "Facultatif",
       "inviteFree": "Votre forfait gratuit inclut un aidant.",
       "copyInviteLink": "Copier le lien d’invitation"
-    }
+    },
+    "v146": {
+      "landing": {
+        "getStarted": "Commencer",
+        "haveAccount": "J’ai déjà un compte"
+      },
+      "login": {
+        "startNew": "Créer un nouveau cercle de soins"
+      },
+      "who": {
+        "parent": "Un parent",
+        "partner": "Mon ou ma partenaire",
+        "child": "Mon enfant",
+        "someoneElse": "Quelqu’un d’autre",
+        "forMeSub": "Suivez vos propres soins. Invitez de l’aide plus tard."
+      },
+      "name": {
+        "title": "Quel est son prénom ?"
+      },
+      "need": {
+        "title": "Que voulez-vous suivre en premier ?",
+        "medications": "Médicaments",
+        "appointments": "Rendez-vous",
+        "tasks": "Tâches"
+      },
+      "item": {
+        "pickTime": "Choisissez une heure pour l’ajouter.",
+        "skip": "Passer pour l’instant",
+        "apptTitle": "Quel est le prochain rendez-vous de {{name}} ?",
+        "apptTitleSelf": "Quel est votre prochain rendez-vous ?",
+        "taskTitle": "Que faut-il faire ?",
+        "day": "Jour",
+        "time": "Heure"
+      },
+      "ownName": {
+        "title": "Quel est votre prénom ?"
+      },
+      "account": {
+        "title": "Enregistrer le cercle de {{name}}",
+        "titleSelf": "Enregistrer votre cercle",
+        "sub": "Ainsi, il est là sur n’importe quel téléphone, et les personnes que vous invitez peuvent le rejoindre.",
+        "useEmail": "Utiliser plutôt l’e-mail"
+      },
+      "progressLabel": "Progression de la configuration"
+    },
+    "existingNotAdded": "Vous avez déjà un cercle. {{item}} n’a pas été ajouté.",
+    "existingNotAddedNoItem": "Vous avez déjà un cercle."
   },
   "accessLost": {
     "removedTitle": "Accès retiré",

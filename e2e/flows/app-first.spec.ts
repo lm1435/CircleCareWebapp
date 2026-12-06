@@ -2,6 +2,7 @@ import type { Browser } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
 import { cookieLogin, createCircle, createInvite, createScopedAccount, expireInvite, ownerApi } from '../unhappy/auth-invites/_helpers';
+import { acceptAndUseEmail, answerFirstRunQuestion } from '../firstRunV2';
 
 // APP FIRST (owner decision 2026-11-28): on a PHONE or TABLET user agent the web is the secondary path. The user agent
 // is set per context on the chromium project (the engine does not matter: the app reads navigator.userAgent), so this
@@ -157,10 +158,10 @@ test.describe('app first: phone and tablet', () => {
     await expect(page).toHaveURL(/\/login/);
 
     await page.goto('/signup', { waitUntil: 'domcontentloaded' });
-    // signup begins with the one question; the block is on the account step, so answer it first.
-    await page.locator('#first-run-recipient-name').fill('E2E Rosa');
-    await page.getByTestId('first-run-who-continue').click();
+    // 1.4.6: signup begins with the questions; the block is on the account page, so answer them first.
+    await answerFirstRunQuestion(page);
     await expect(page.getByTestId('app-first-signup')).toBeVisible({ timeout: 20_000 });
+    await acceptAndUseEmail(page);
     await expect(page.locator('#email')).toBeVisible();
     await expect(page.locator('#password')).toBeVisible();
     await context.close();
@@ -245,10 +246,8 @@ test.describe('app first: desktop is unchanged', () => {
     await expect(page.locator('#login-email')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('app-first-login')).toHaveCount(0);
     await page.goto('/signup', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#first-run-recipient-name')).toBeVisible({ timeout: 20_000 });
-    await page.locator('#first-run-recipient-name').fill('E2E Rosa');
-    await page.getByTestId('first-run-who-continue').click();
-    await expect(page.locator('#email')).toBeVisible({ timeout: 20_000 });
+    await answerFirstRunQuestion(page);
+    await expect(page.getByTestId('fr-account-email')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('app-first-signup')).toHaveCount(0);
   });
 

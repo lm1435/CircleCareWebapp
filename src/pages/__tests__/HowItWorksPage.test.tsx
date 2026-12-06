@@ -137,14 +137,9 @@ describe('HowItWorksPage', () => {
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeInTheDocument();
   });
 
-  it('Sign up links to the walkthrough with source signup', async () => {
-    const user = userEvent.setup();
+  it('NEGATIVE (1.4.6, Q7 "as mocked"): the first-run pages no longer link the walkthrough; /how-it-works itself stays', async () => {
     renderAt('/signup');
-    const link = screen.getByRole('link', { name: 'See how it works' });
-    expect(link).toHaveAttribute('href', '/how-it-works');
-    await user.click(link);
-    expect(await screen.findByTestId('preview-video')).toBeInTheDocument();
-    expect(opened).toHaveBeenCalledWith('signup');
+    expect(screen.queryByRole('link', { name: 'See how it works' })).not.toBeInTheDocument();
   });
 
   it('Log in links to the walkthrough with source login', async () => {

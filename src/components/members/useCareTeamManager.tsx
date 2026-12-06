@@ -33,14 +33,14 @@ import {
   viewerCanSuggestManager,
   viewerOwnsCircle,
 } from '@/lib/premiumOwnership';
+import { fullName } from '@/lib/personName';
 
 /** `circle.declined_invites` is ABSENT when there are none (1.4.3). Module-level: a stable ref. */
 const EMPTY_DECLINED: DeclinedCircleInvite[] = [];
 const EMPTY_PENDING: PendingCircleInvite[] = [];
 
 export function memberDisplayName(member: CircleMember): string {
-  const name = [member.first_name, member.last_name].filter(Boolean).join(' ');
-  return name || member.email;
+  return fullName(member.first_name, member.last_name) || member.email;
 }
 
 export interface CareTeamManager {

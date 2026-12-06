@@ -811,6 +811,22 @@ const DESIGN_PASS_144_DEAD_KEYS = [
     // `dobPrompt.add`). The generic keys stay (append-only locale files; a key's
     // value is never repurposed, and `designFixPassLabels.test.ts` pins them).
     ...DESIGN_PASS_144_DEAD_KEYS,
+    // 1.4.6 onboarding: the one-question who page, the last-name field and the old "or sign up with email" /
+    // "Create account" rows are gone on web. The keys stay (append-only locale files) and the 1.4.3 who-page copy
+    // stays pinned by firstRunCopyParity.json (mobile twin) until mobile retires it too.
+    'auth:login.createAccount',
+    'auth:login.noAccount',
+    'auth:signup.errors.lastNameRequired',
+    'auth:signup.lastNameLabel',
+    'auth:signup.lastNamePlaceholder',
+    'auth:signup.orSignUpWithEmail',
+    'auth:signup.subtitleForName',
+    'auth:signup.subtitleSelf',
+    'circles:firstRun.who.label',
+    'circles:firstRun.who.preview',
+    'circles:firstRun.who.previewSub',
+    'circles:firstRun.who.progress',
+    'circles:firstRun.who.sub',
   ];
 
   it('N: every 1.4.4 allowlisted key really has zero callers (a revived key must leave the list)', () => {

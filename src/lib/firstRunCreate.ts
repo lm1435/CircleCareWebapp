@@ -1,4 +1,8 @@
 import { createCircle, getCircles, type Circle, type CreateCircleRequest } from '@/api/circles';
+import { createEvent } from '@/api/calendarEvents';
+import { newIdempotencyKey } from '@/lib/idempotentWrite';
+import { peekFirstRunDraft, updateFirstRunDraft, type FirstRunItemDraft } from '@/lib/firstRunDraft';
+import { bodyAt, effectiveSendDate, localDateIn, requestCount } from '@/lib/firstRunItem';
 
 /**
  * The automatic first-circle create (first run v2, plan.md "Double taps and retries").
@@ -41,7 +45,81 @@ export function createFirstCircleOnce(
   return inflight;
 }
 
+/** A create that landed but whose `circleId` write did not (a reload in between) is still this run's: mobile twin. */
+export const ADOPT_SKEW_MS = 5 * 60 * 1000;
+
+/**
+ * THIS RUN'S circle, found without its id (mobile `services/firstRunCircle.ts` adoptable()): the account's ONLY
+ * circle, owned, created no earlier than the draft's last write (less a 5 min clock skew). Anything else is an
+ * existing account's circle and the answers are not added to it.
+ */
+export function adoptableFirstRunCircle(
+  circles: readonly Circle[],
+  draft: { savedAt: number }
+): Circle | null {
+  if (circles.length !== 1) return null;
+  const only = circles[0];
+  if (!only || only.role !== 'owner') return null;
+  const created = Date.parse(only.created_at);
+  if (!Number.isFinite(created) || created < draft.savedAt - ADOPT_SKEW_MS) return null;
+  return only;
+}
+
 /** Tests only. */
 export function resetFirstCircleCreateForTests(): void {
   inflight = null;
+}
+
+/**
+ * 1.4.6: SEND THE FIRST ITEM after the circle exists. One request per stored key, in order, resuming at
+ * `sentCount` (a reload, a Retry or a second tab never sends a request twice: the same key and the same body, so
+ * the server replays its first answer). Progress is written after EVERY success, and the draft is only deleted by
+ * the caller once this resolves. Single-flight per page, like the circle create.
+ */
+let sendInflight: Promise<{ sent: number; itemType: FirstRunItemDraft['type'] | null }> | null = null;
+
+export function sendFirstRunItems(
+  circleId: string,
+  today: string = localDateIn()
+): Promise<{ sent: number; itemType: FirstRunItemDraft['type'] | null }> {
+  if (sendInflight) return sendInflight;
+  sendInflight = (async () => {
+    let draft = peekFirstRunDraft();
+    if (!draft || !draft.item) return { sent: 0, itemType: null };
+    const item = draft.item;
+    const total = requestCount(item);
+    // Freeze the day (and bind the circle) BEFORE the first request: every retry builds the same body.
+    if (!draft.sendDate || draft.circleId !== circleId) {
+      draft = updateFirstRunDraft({
+        sendDate: draft.sendDate ?? effectiveSendDate(item, today),
+        circleId,
+      });
+    }
+    const keys = [...draft.itemKeys];
+    while (keys.length < total) keys.push(newIdempotencyKey());
+    if (keys.length !== draft.itemKeys.length) draft = updateFirstRunDraft({ itemKeys: keys });
+    for (let i = draft.sentCount; i < total; i += 1) {
+      const body = bodyAt(item, draft.sendDate as string, i, draft.primaryEventId);
+      const created = await createEvent(circleId, body, { idempotencyKey: keys[i] });
+      draft = updateFirstRunDraft({
+        sentCount: i + 1,
+        ...(i === 0 ? { primaryEventId: created.id } : {}),
+      });
+    }
+    return { sent: total, itemType: item.type };
+  })();
+  sendInflight.then(
+    () => {
+      sendInflight = null;
+    },
+    () => {
+      sendInflight = null;
+    }
+  );
+  return sendInflight;
+}
+
+/** Tests only. */
+export function resetFirstRunSendForTests(): void {
+  sendInflight = null;
 }

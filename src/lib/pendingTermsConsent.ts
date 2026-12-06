@@ -19,15 +19,22 @@
 // PRIVACY: the stored value is the literal string '1' — no PII.
 
 const STORAGE_KEY = 'cc_pending_terms_consent';
+/**
+ * 1.4.6 (Fable): the Login page's legal line is NOT a tick. It is parked as 'login' so the callback relays it
+ * only for a RETURNING account (fills a NULL, as before); a NEW account records Terms only once its box is
+ * ticked on the first run (mobile does the same).
+ */
+const LOGIN_VALUE = 'login';
+export type PendingTermsSource = 'signup' | 'login';
 
 /**
  * Park the checkbox acceptance before handing off to the provider redirect.
  * Safari private mode throws on storage access — degrade to a no-op (the
  * consent simply isn't relayed; the column stays NULL like a legacy signup).
  */
-export function setPendingTermsConsent(): void {
+export function setPendingTermsConsent(source: PendingTermsSource = 'signup'): void {
   try {
-    sessionStorage.setItem(STORAGE_KEY, '1');
+    sessionStorage.setItem(STORAGE_KEY, source === 'login' ? LOGIN_VALUE : '1');
   } catch {
     // Storage unavailable — degrade silently.
   }
@@ -40,13 +47,18 @@ export function setPendingTermsConsent(): void {
  * unavailable.
  */
 export function consumePendingTermsConsent(): boolean {
+  return consumePendingTermsConsentSource() === 'signup';
+}
+
+/** Read AND clear, saying where the acceptance came from: the sign-up box, the Login legal line, or nothing. */
+export function consumePendingTermsConsentSource(): PendingTermsSource | null {
   try {
     const stored = sessionStorage.getItem(STORAGE_KEY);
-    if (stored === null) return false;
+    if (stored === null) return null;
     sessionStorage.removeItem(STORAGE_KEY);
-    return stored === '1';
+    return stored === '1' ? 'signup' : stored === LOGIN_VALUE ? 'login' : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

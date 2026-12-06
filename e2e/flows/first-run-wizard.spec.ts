@@ -11,6 +11,9 @@ import {
   type ScopedAccount,
 } from '../unhappy/auth-invites/_helpers';
 
+// RETIRED (1.4.6, commit 5): 1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).
+test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).');
+
 // K8 (docs/plans/web-test-gaps-2026-09-29-reviewed.md): the first-run wizard
 // END TO END against the real backend, plus the open "clipped autocomplete"
 // bug (memory project_first_run_wizard_autocomplete_clip.md).

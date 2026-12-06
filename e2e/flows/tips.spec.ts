@@ -260,16 +260,18 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     });
     await cookieLogin(context, owner, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-    await page.locator('#first-run-recipient-name').fill('E2E Rosa');
-    await page.getByTestId('first-run-who-continue').click();
-    await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-    await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
+    // 1.4.6: the required first run is the questions BEFORE the circle (Today has no first-run form any more), so
+    // that is where nothing may show: the who page, after a reload mid-run, and the need page.
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2_500);
     await expect(tipOverlay(page)).toHaveCount(0);
-    // After a reload mid-run it is the same.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2_500);
+    await expect(tipOverlay(page)).toHaveCount(0);
+    await page.getByTestId('fr-who-self').click();
+    await expect(page.getByTestId('first-run-need')).toBeVisible();
+    await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0);
   });
 

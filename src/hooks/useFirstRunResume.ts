@@ -2,11 +2,8 @@ import { useEffect, useRef } from 'react';
 import { addDays } from '@/components/calendar/dateMath';
 import { getEventsPresence } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
-import { getCircles } from '@/api/circles';
 import {
   clearFirstRunRequired,
-  createdOnOrAfterRequiredSince,
-  markFirstRunRequired,
   readFirstRunRequired,
 } from '@/lib/firstRunRequired';
 import { firstItemKind } from '@/lib/todayCoaching';
@@ -27,7 +24,7 @@ import { getDateInTimezone } from '@/utils/timezone';
  */
 export interface FirstRunResumeInput {
   circleId: string;
-  /** `circle.created_at`: the server-derived path only applies to circles made on/after FIRST_ITEM_REQUIRED_SINCE. */
+  /** `circle.created_at`: unused since 1.4.6 (the server-derived path is retired); kept so callers compile. */
   circleCreatedAt?: string | null;
   /** The circle has loaded and is this one. */
   circleLoaded: boolean;
@@ -52,7 +49,7 @@ function isCompletePresence(value: unknown): boolean {
 }
 
 export function useFirstRunResume(input: FirstRunResumeInput): void {
-  const { circleId, circleCreatedAt, circleLoaded, isOwner, canEdit, viewOnly, timezone, suppressed, onResume } = input;
+  const { circleId, circleLoaded, isOwner, canEdit, viewOnly, timezone, suppressed, onResume } = input;
   const attemptedForRef = useRef<string | null>(null);
   const aliveRef = useRef(true);
   const onResumeRef = useRef(onResume);
@@ -70,19 +67,14 @@ export function useFirstRunResume(input: FirstRunResumeInput): void {
     if (!isOwner || !canEdit || viewOnly) return;
     if (attemptedForRef.current === circleId) return;
     attemptedForRef.current = circleId;
+    // 1.4.6: Skip is allowed and nothing is forced on a new circle. The SERVER-DERIVED path (no marker, a circle
+    // made after the cutoff) is retired; only a marker left by a 1.4.5 first run in this browser still resumes.
     const hasMarker = readFirstRunRequired() === circleId;
-    // SERVER-DERIVED path (another device, the app, a cleared browser): no local marker, but a circle made on/after the cutoff.
-    if (!hasMarker && !createdOnOrAfterRequiredSince(circleCreatedAt)) return;
+    if (!hasMarker) return;
 
     const today = getDateInTimezone(timezone);
     void (async () => {
       try {
-        if (!hasMarker) {
-          // Only the circle this user owns (a second circle by an existing owner stays optional). Unknown = no force.
-          const circles = await getCircles();
-          const owned = circles.filter((c) => (c as { role?: string }).role === 'owner');
-          if (!aliveRef.current || owned.length !== 1 || owned[0]?.id !== circleId) return;
-        }
         const presence = await getEventsPresence(circleId, {
           start_date: addDays(today, -30),
           end_date: addDays(today, 180),
@@ -90,16 +82,14 @@ export function useFirstRunResume(input: FirstRunResumeInput): void {
         if (!aliveRef.current || !isCompletePresence(presence)) return;
         if (firstItemKind(presence) !== null) {
           // Added elsewhere (or the marker outlived its purpose): nothing is owed.
-          if (hasMarker) clearFirstRunRequired();
+          clearFirstRunRequired();
           return;
         }
-        // Without a marker the derived condition forced it: write it, so clear-on-save behaves the same.
-        if (!hasMarker) markFirstRunRequired(circleId);
-        Analytics.firstRunResumed(circleId, hasMarker ? 'reload' : 'other_device');
+        Analytics.firstRunResumed(circleId, 'reload');
         onResumeRef.current();
       } catch {
         // Unknown never forces, and is not retried.
       }
     })();
-  }, [circleId, circleCreatedAt, circleLoaded, isOwner, canEdit, viewOnly, timezone, suppressed]);
+  }, [circleId, circleLoaded, isOwner, canEdit, viewOnly, timezone, suppressed]);
 }

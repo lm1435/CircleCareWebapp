@@ -53,9 +53,12 @@ describe('AuthGuard', () => {
     expect(screen.queryByText(/login page/)).not.toBeInTheDocument();
   });
 
-  it('redirects unauthenticated users to /login preserving the intended location', () => {
+  it('redirects unauthenticated users who signed in here before to /login preserving the intended location', () => {
+    // 1.4.6: a never-signed-in visitor at /circles gets the landing instead (pages/__tests__/WelcomePage.test.tsx).
+    localStorage.setItem('cc.signedInBefore', '1');
     useAuthStore.setState({ isBootstrapping: false, isAuthenticated: false, user: null });
     renderGuarded();
+    localStorage.removeItem('cc.signedInBefore');
 
     expect(screen.getByText('login page (from /circles)')).toBeInTheDocument();
     expect(screen.queryByText('protected content')).not.toBeInTheDocument();

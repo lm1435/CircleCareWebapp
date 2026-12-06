@@ -127,7 +127,9 @@ describe('LoginPage', () => {
     // signIn ran: access token in memory only, never in storage
     expect(tokenAccessor.getAuthToken()).toBe('access-token');
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(localStorage.length).toBe(0);
+    // 1.4.6: only the no-personal-data landing flag `cc.signedInBefore` = '1' may persist; never a token.
+    expect(Object.keys(localStorage)).toEqual(['cc.signedInBefore']);
+    expect(localStorage.getItem('cc.signedInBefore')).toBe('1');
     expect(sessionStorage.length).toBe(0);
   });
 
@@ -425,8 +427,9 @@ describe('LoginPage', () => {
     expect(sessionStorage.getItem('cc_pending_auth_method')).toBe('google');
   });
 
-  // 1.4.6: the line under the buttons says continuing accepts the Terms and Privacy Policy.
-  it('parks the terms acceptance with the OAuth handshake, and drops a stale sign-up analytics answer', async () => {
+  // 1.4.6 (Fable): the line under the buttons is parked as 'login', never as a tick ('1'): the callback relays it
+  // for a returning account only; a new account is asked on its first run.
+  it('parks the Login line (source login, NOT a tick) with the OAuth handshake, and drops a stale sign-up analytics answer', async () => {
     vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValueOnce({
       data: { provider: 'apple', url: 'x' },
       error: null,
@@ -435,7 +438,8 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderLogin();
     await user.click(screen.getByRole('button', { name: 'Continue with Apple' }));
-    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBe('1');
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBe('login');
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).not.toBe('1');
     expect(sessionStorage.getItem('cc_pending_analytics_consent')).toBeNull();
   });
 
