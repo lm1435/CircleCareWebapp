@@ -9,6 +9,7 @@ import { TipsProvider } from '@/tips/TipsProvider';
 import { AddMenuContext, type AddMenuEntry, type OpenAddMenuOptions } from './AddMenuContext';
 import { TranslateLanguageBanner } from '@/components/TranslateLanguageBanner';
 import { StoreReviewBanner } from '@/components/StoreReviewBanner';
+import { WhatsNewNotice } from '@/components/WhatsNewNotice';
 import { NeedsCircleSelectionBanner } from '@/components/NeedsCircleSelectionBanner';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { AIChatModal } from '@/components/ai/AIChatModal';
@@ -351,6 +352,7 @@ export function AppLayout(): ReactElement {
           <NeedsCircleSelectionBanner />
           <TranslateLanguageBanner />
           <StoreReviewBanner />
+          <WhatsNewNotice />
           {/* Page-level boundary: a single page's render error shows the fallback
               inside <main> while the header + sidebar stay usable. Keyed by path
               so navigating to another route auto-clears a caught error. */}

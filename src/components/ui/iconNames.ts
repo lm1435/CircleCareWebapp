@@ -62,6 +62,7 @@ import iconTimeOutline from '../../../node_modules/ionicons/dist/svg/time-outlin
 import iconLocationOutline from '../../../node_modules/ionicons/dist/svg/location-outline.svg?raw';
 import iconHelpCircleOutline from '../../../node_modules/ionicons/dist/svg/help-circle-outline.svg?raw';
 import iconCloudOfflineOutline from '../../../node_modules/ionicons/dist/svg/cloud-offline-outline.svg?raw';
+import iconCloudUploadOutline from '../../../node_modules/ionicons/dist/svg/cloud-upload-outline.svg?raw';
 import iconLogoApple from '../../../node_modules/ionicons/dist/svg/logo-apple.svg?raw';
 import iconLogoGoogle from '../../../node_modules/ionicons/dist/svg/logo-google.svg?raw';
 import iconLogOutOutline from '../../../node_modules/ionicons/dist/svg/log-out-outline.svg?raw';
@@ -138,6 +139,7 @@ export const ICON_NAMES = [
   'location-outline',
   'help-circle-outline',
   'cloud-offline-outline',
+  'cloud-upload-outline',
   'logo-apple',
   'logo-google',
   'log-out-outline', // mobile ProfileScreen sign-out row
@@ -215,6 +217,7 @@ export const ICON_FILES: Record<IconName, string> = {
   'location-outline': iconLocationOutline,
   'help-circle-outline': iconHelpCircleOutline,
   'cloud-offline-outline': iconCloudOfflineOutline,
+  'cloud-upload-outline': iconCloudUploadOutline,
   'logo-apple': iconLogoApple,
   'logo-google': iconLogoGoogle,
   'log-out-outline': iconLogOutOutline,

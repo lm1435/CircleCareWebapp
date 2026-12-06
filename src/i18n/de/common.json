@@ -504,5 +504,17 @@
       "sectionContacts": "Die Personen, die zuerst angerufen werden sollen, und ihre Beziehung.",
       "sectionInsurance": "Versicherungen und Policennummern, bereit für die Aufnahme im Krankenhaus."
     }
+  },
+  "whatsNew": {
+    "badge": "Neu in {{version}}",
+    "gotIt": "Verstanden",
+    "title": "Medikamente und Vitalwerte",
+    "editTimesTitle": "Alle Uhrzeiten an einem Ort bearbeiten",
+    "editTimesBody": "Hinzufügen, absetzen oder die Häufigkeit ändern, für alle Uhrzeiten auf einmal.",
+    "doseReportTitle": "Dosisänderungen im Arztbericht",
+    "doseReportBody": "Er zeigt, wann sich eine Dosis geändert hat, etwa 10 mg → 20 mg.",
+    "vitalsTitle": "Schneller zwischen Vitalwerten wechseln",
+    "vitalsBody": "Wähle jeden Messwert in einem Menü aus.",
+    "privacyNotice": "Wir haben unsere Datenschutzerklärung aktualisiert, einschließlich Änderungsverlauf und Nutzungsdaten."
   }
 }

@@ -1,6 +1,6 @@
 import { useId, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Eyebrow, Icon, Text } from '@/components/ui';
+import { Card, Eyebrow, Icon, Text } from '@/components/ui';
 import type { DocumentCategory } from '@/api/documents';
 
 /**
@@ -102,17 +102,21 @@ export function DocumentStarterKit({ onPick, onOther }: DocumentStarterKitProps)
               </button>
             </li>
           ))}
+          <li className="border-t border-line-2">
+            <button
+              type="button"
+              onClick={onOther}
+              data-testid="documents-starter-other"
+              className="flex min-h-[56px] w-full items-center gap-3 rounded-md bg-transparent px-1 py-3 text-left text-md font-semibold text-moss transition-colors duration-fast hover:bg-bg-2"
+            >
+              <Icon name="cloud-upload-outline" size="row" className="shrink-0" />
+              <span className="min-w-0 flex-1">{t('starter.other')}</span>
+              <Icon name="chevron-forward" size="inline" className="shrink-0 text-ink-3" />
+            </button>
+          </li>
         </ul>
       </Card>
 
-      <Button
-        variant="ghost"
-        onClick={onOther}
-        rightIcon={<Icon name="chevron-forward" size="row" />}
-        className="self-start"
-      >
-        {t('starter.other')}
-      </Button>
     </section>
   );
 }

@@ -504,5 +504,17 @@
       "sectionContacts": "Las personas a quienes llamar primero, y su parentesco.",
       "sectionInsurance": "Planes de seguro y números de póliza, listos para la recepción del hospital."
     }
+  },
+  "whatsNew": {
+    "badge": "Nuevo en {{version}}",
+    "gotIt": "Entendido",
+    "title": "Medicamentos y signos vitales",
+    "editTimesTitle": "Edita todos los horarios en un solo lugar",
+    "editTimesBody": "Agrega, suspende o cambia la frecuencia, para todos los horarios a la vez.",
+    "doseReportTitle": "Cambios de dosis en el informe del médico",
+    "doseReportBody": "Muestra cuándo cambió una dosis, como 10 mg → 20 mg.",
+    "vitalsTitle": "Cambia de signo vital más rápido",
+    "vitalsBody": "Elige cualquier medición desde un solo menú.",
+    "privacyNotice": "Actualizamos nuestra Política de Privacidad, incluidos el historial de cambios y los datos de uso."
   }
 }

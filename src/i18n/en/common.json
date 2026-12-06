@@ -504,5 +504,17 @@
       "sectionContacts": "The people to call first, and how they are related.",
       "sectionInsurance": "Insurance plans and policy numbers, ready for the hospital desk."
     }
+  },
+  "whatsNew": {
+    "badge": "New in {{version}}",
+    "gotIt": "Got it",
+    "title": "Medications and vitals",
+    "editTimesTitle": "Edit all times in one place",
+    "editTimesBody": "Add, discontinue or change how often, for every time at once.",
+    "doseReportTitle": "Dose changes in the doctor report",
+    "doseReportBody": "It shows when a dose changed, like 10 mg → 20 mg.",
+    "vitalsTitle": "Switch vitals faster",
+    "vitalsBody": "Pick any reading from one menu.",
+    "privacyNotice": "We updated our Privacy Policy, including change history and usage data."
   }
 }

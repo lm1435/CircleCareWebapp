@@ -504,5 +504,17 @@
       "sectionContacts": "Le persone da chiamare per prime e il loro legame.",
       "sectionInsurance": "Piani assicurativi e numeri di polizza, pronti per l’accettazione dell’ospedale."
     }
+  },
+  "whatsNew": {
+    "badge": "Novità della {{version}}",
+    "gotIt": "Ho capito",
+    "title": "Farmaci e parametri vitali",
+    "editTimesTitle": "Modifica tutti gli orari in un unico posto",
+    "editTimesBody": "Aggiungi, interrompi o cambia la frequenza, per tutti gli orari insieme.",
+    "doseReportTitle": "Le modifiche di dose nel rapporto per il medico",
+    "doseReportBody": "Mostra quando una dose è cambiata, ad esempio 10 mg → 20 mg.",
+    "vitalsTitle": "Passa più in fretta tra i parametri vitali",
+    "vitalsBody": "Scegli qualsiasi misurazione da un unico menu.",
+    "privacyNotice": "Abbiamo aggiornato la nostra Informativa sulla privacy, inclusi la cronologia delle modifiche e i dati di utilizzo."
   }
 }

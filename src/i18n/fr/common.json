@@ -504,5 +504,17 @@
       "sectionContacts": "Les personnes à appeler en premier, et leur lien de parenté.",
       "sectionInsurance": "Les assurances et numéros de contrat, prêts pour l’accueil de l’hôpital."
     }
+  },
+  "whatsNew": {
+    "badge": "Nouveau dans la {{version}}",
+    "gotIt": "Compris",
+    "title": "Médicaments et signes vitaux",
+    "editTimesTitle": "Modifiez toutes les heures au même endroit",
+    "editTimesBody": "Ajoutez, arrêtez ou changez la fréquence, pour toutes les heures à la fois.",
+    "doseReportTitle": "Les changements de dose dans le rapport médical",
+    "doseReportBody": "Il indique quand une dose a changé, par exemple 10 mg → 20 mg.",
+    "vitalsTitle": "Passez d’un signe vital à l’autre plus vite",
+    "vitalsBody": "Choisissez n’importe quelle mesure dans un seul menu.",
+    "privacyNotice": "Nous avons mis à jour notre Politique de confidentialité, y compris l’historique des modifications et les données d’utilisation."
   }
 }

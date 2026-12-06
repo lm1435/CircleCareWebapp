@@ -21,6 +21,9 @@ import MedicationsPage from '@/pages/MedicationsPage';
 vi.mock('@/components/StoreReviewBanner', () => ({
   StoreReviewBanner: () => null,
 }));
+vi.mock('@/components/WhatsNewNotice', () => ({
+  WhatsNewNotice: () => null,
+}));
 
 vi.mock('@/hooks/usePremiumGate', () => ({ usePremiumGate: () => ({ promptUpgrade: vi.fn() }) }));
 vi.mock('@/components/NeedsCircleSelectionBanner', () => ({ NeedsCircleSelectionBanner: () => null }));

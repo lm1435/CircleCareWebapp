@@ -2981,6 +2981,11 @@ export const Analytics = {
     }),
   storeReviewAskResolved: (action: 'rated' | 'dismissed', platform: 'ios' | 'android') =>
     capture('store_review_ask_resolved', { action, platform }),
+  /** The What's New note (components/WhatsNewNotice) opened; `version` is the release it describes. Same event names as mobile. */
+  whatsNewShown: (version: string) => capture('whats_new_shown', { version }),
+  whatsNewDismissed: (action: 'got_it' | 'close') => capture('whats_new_dismissed', { action }),
+  /** The Privacy Policy line on the note was followed (the note stays up). No properties. */
+  whatsNewPrivacyLinkTapped: () => capture('whats_new_privacy_link_tapped'),
   /** Browser auto-translate detected; banner offered switching the account language. */
   translatePromptShown: (suggested: string) => capture('translate_prompt_shown', { suggested }),
   translatePromptResolved: (action: 'accepted' | 'dismissed', suggested: string) =>
