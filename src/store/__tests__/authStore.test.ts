@@ -3,8 +3,7 @@
 // test setup; modules are re-imported per test so module-level state
 // (BroadcastChannel, bootstrap single-flight) starts fresh.
 
-// Mock the identify/reset helpers so we can assert the store passes the user's
-// ID — and only the id, never the email — to identifyUser (signIn + bootstrap).
+// Mock the identify/reset helpers: the store must NEVER identify the account (anonymous for everyone, 1.4.6).
 // The real helpers would silently no-op here anyway (no VITE_POSTHOG_KEY in the
 // test env).
 vi.mock('@/lib/posthog', () => ({
@@ -15,9 +14,6 @@ vi.mock('@/lib/posthog', () => ({
 // Consent-sync flush is fire-and-forget from signIn/bootstrap; mock it so we
 // can assert it's called with the right user id without touching real storage
 // or the network.
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  flushAnalyticsConsentSync: vi.fn(() => Promise.resolve()),
-}));
 
 // The store resolves the session-established language off the live i18n
 // instance; stub it so tests can drive the tag (including region-qualified
@@ -42,9 +38,8 @@ async function loadModules() {
   const { tokenAccessor } = await import('@/lib/tokenAccessor');
   const { queryClient } = await import('@/lib/queryClient');
   const posthogLib = await import('@/lib/posthog');
-  const consentSyncLib = await import('@/lib/analyticsConsentSync');
   const { useAuthStore } = await import('@/store/authStore');
-  return { api, tokenAccessor, queryClient, posthogLib, consentSyncLib, useAuthStore };
+  return { api, tokenAccessor, queryClient, posthogLib, useAuthStore };
 }
 
 const testUser = {
@@ -94,28 +89,15 @@ describe('authStore', () => {
 
     expect(tokenAccessor.getAuthToken()).toBe('tok-123');
     expect(tokenAccessor.getExpiresAt()).toBe(1234567890);
-    // The analytics identity is the opaque id and NOTHING else (no email, no
-    // person traits) — and it is attached only AFTER the account's own consent
-    // record has been reconciled, so a browser holding a stale "granted" cannot
-    // re-create the PostHog person of someone who withdrew elsewhere. See
-    // lib/analyticsConsentServerReconcile.ts and the dedicated ordering tests
-    // in authStoreConsentServerReconcile.test.ts.
+    // Anonymous analytics for everyone (1.4.6): the auth store never identifies the account.
     await flushMicrotasks();
-    expect(posthogLib.identifyUser).toHaveBeenCalledWith('user-1');
+    expect(posthogLib.identifyUser).not.toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
     expect(useAuthStore.getState().user).toEqual(testUser);
     expect(useAuthStore.getState().isBootstrapping).toBe(false);
     // Web threat model: nothing auth-related may touch JS-readable storage.
     expect(Object.keys(localStorage).filter((k) => k !== 'cc.signedInBefore')).toEqual([]); // 1.4.6: only the no-personal-data landing flag may persist
     expect(sessionStorage.length).toBe(0);
-  });
-
-  it('signIn flushes any pending analytics-consent decision for the signed-in user', async () => {
-    const { consentSyncLib, useAuthStore } = await loadModules();
-
-    useAuthStore.getState().signIn({ access_token: 'tok-123' }, testUser);
-
-    expect(consentSyncLib.flushAnalyticsConsentSync).toHaveBeenCalledWith('user-1');
   });
 
   it('signIn reports session-established with the active language', async () => {
@@ -200,41 +182,6 @@ describe('authStore', () => {
     expect(channel.postMessage).toHaveBeenCalledWith({ type: 'logout' });
   });
 
-  it('signOut flushes the signing-out user\'s pending analytics consent BEFORE clearing local state', async () => {
-    // C2: on a shared browser, the flush must run while THIS account's token
-    // is still live — one more delivery attempt before tokenAccessor/state get
-    // wiped — otherwise an undelivered decision just sits there (or worse,
-    // risks being touched by whichever account signs in next).
-    const { api, tokenAccessor, consentSyncLib, useAuthStore } = await loadModules();
-    vi.mocked(api.apiClient.post).mockResolvedValue({ success: true } as never);
-
-    const callOrder: string[] = [];
-    vi.mocked(consentSyncLib.flushAnalyticsConsentSync).mockImplementation(async () => {
-      // Token must still be set when the flush fires.
-      callOrder.push(tokenAccessor.getAuthToken() ? 'flush-with-token' : 'flush-without-token');
-    });
-
-    useAuthStore.getState().signIn({ access_token: 'tok-123' }, testUser);
-    vi.mocked(consentSyncLib.flushAnalyticsConsentSync).mockClear(); // drop the signIn call
-    callOrder.length = 0; // mockClear() resets call history, not this closure array
-    await useAuthStore.getState().signOut();
-
-    expect(consentSyncLib.flushAnalyticsConsentSync).toHaveBeenCalledWith('user-1');
-    expect(callOrder).toEqual(['flush-with-token']);
-    // Local teardown still completes after the flush.
-    expect(tokenAccessor.getAuthToken()).toBeNull();
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-  });
-
-  it('signOut never flushes analytics consent when no user was signed in', async () => {
-    const { api, consentSyncLib, useAuthStore } = await loadModules();
-    vi.mocked(api.apiClient.post).mockResolvedValue({ success: true } as never);
-
-    await useAuthStore.getState().signOut();
-
-    expect(consentSyncLib.flushAnalyticsConsentSync).not.toHaveBeenCalled();
-  });
-
   it('signOut still clears local state when the server logout fails', async () => {
     const { api, tokenAccessor, useAuthStore } = await loadModules();
     vi.mocked(api.apiClient.post).mockRejectedValue(new Error('network down'));
@@ -316,7 +263,7 @@ describe('authStore', () => {
     expect(api.apiClient.post).toHaveBeenCalledWith('/auth/refresh', {});
     expect(api.apiClient.get).toHaveBeenCalledWith('/users/me');
     expect(tokenAccessor.getAuthToken()).toBe('boot-token');
-    expect(posthogLib.identifyUser).toHaveBeenCalledWith('user-1');
+    expect(posthogLib.identifyUser).not.toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
     expect(useAuthStore.getState().user).toEqual(testUser);
     expect(useAuthStore.getState().isBootstrapping).toBe(false);

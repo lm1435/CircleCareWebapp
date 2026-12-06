@@ -14,7 +14,6 @@ import {
   collectionAllowed,
   currentAnalyticsMode,
   identifyAllowed,
-  resolveAnalyticsMode,
 } from './analyticsMode';
 import {
   clearPendingQueue,
@@ -446,18 +445,10 @@ export function initAnalytics(): void {
     discardBootErrors();
     return;
   }
-  // THE CONSENT GATE. Consent defaults OFF, and a visitor who has not
-  // consented — whether they declined or has never been asked; the two are
-  // distinct records now but resolve to the same mode, see
-  // `GRANDFATHER_UNASKED_WEB_USERS` in analyticsMode.ts — lands in the DECLINED
-  // mode, whatever that currently resolves to.
-  //
-  // 'off' constructs NOTHING — not even the SDK fetch below. 'anonymous' (the
-  // declined mode while ANONYMOUS_ANALYTICS_WHEN_DECLINED is on) constructs the
-  // client and captures events, but `identifyUser` below refuses, so nothing
-  // is ever joined to an account, and `before_send` strips the stable ids.
-  // `persistence: 'memory'` already applies in every mode, so nothing is
-  // written to the device either way.
+  // ANONYMOUS FOR EVERYONE (1.4.6, no usage-data consent): the client is always
+  // constructed, `identifyUser` below refuses, so nothing is ever joined to an
+  // account, and `before_send` strips the stable ids. `persistence: 'memory'`
+  // means nothing is written to the device.
   const mode = currentAnalyticsMode();
   if (!collectionAllowed(mode)) {
     // The visitor declined (or never opted in): the boot buffer is DISCARDED,
@@ -542,15 +533,6 @@ export function resetAnalytics(): void {
   // Bailing here also means a declined visitor's logout never triggers the
   // SDK fetch at all.
   if (!getLoadedPosthogModule()) return;
-  // Evaluated NOW, not when this eventually runs against the loaded SDK — a
-  // queued reset must re-assert (or not) the consent state that held at the
-  // moment `resetAnalytics` was actually called, not whatever it drifts to
-  // while the SDK is still loading.
-  //
-  // False in 'full' AND in 'anonymous': a declined visitor's logout is a plain
-  // reset — fresh random distinct id, identity (never set) gone, capture
-  // continues anonymously. Only 'off' (flag off) has an opt-out to re-assert.
-  const shouldStayOptedOut = !analyticsCollectionAllowed();
   withPosthog((posthog) => {
     posthog.reset();
     // RE-REGISTER THE PRIVACY SUPER PROPERTIES. `reset()` clears persistence,
@@ -558,86 +540,6 @@ export function resetAnalytics(): void {
     // — `$pageview`, `login_started`, `login_completed`, all of which would
     // otherwise carry a real IP. See `registerPrivacySuperProperties`.
     registerPrivacySuperProperties(posthog);
-    // RE-ASSERT THE OPT-OUT AFTER RESETTING.
-    //
-    // posthog-js's `reset()` runs `consent.reset()`, which DELETES the
-    // `__ph_opt_in_out_<token>` key. `disableAnalytics` already accounts for that
-    // by resetting BEFORE opting out — but this path is LOGOUT, and it hit the
-    // same bare `reset()` with nothing after it. So: opt out -> log out -> the
-    // opt-out is gone and the SDK is opted back IN, while the Privacy toggle
-    // still reads off.
-    //
-    // Re-asserting only when consent is actually withheld keeps a consenting
-    // user's logout from opting them out of their own choice.
-    // (mobile-63 hit this identically; @posthog/core's reset keeps only the Queue
-    // and nulls every other persisted property, including OptedOut.)
-    if (shouldStayOptedOut) {
-      try {
-        posthog.opt_out_capturing();
-      } catch {
-        /* best-effort */
-      }
-    }
-  }, 'consentControl');
-}
-
-/**
- * Withdraw consent mid-session: drop the identity and anything buffered but not
- * yet sent, then continue in whatever the DECLINED mode is.
- *
- * `reset` drops the queue and the distinct id so the batch leading up to the
- * withdrawal — the worst possible one — is never transmitted under the known
- * identity, and a later opt-in starts a fresh identity rather than resuming
- * the old one.
- *
- *   'anonymous' (flag on): reset ONLY. Opting out would silence the anonymous
- *     client until the next page load — the exact cohort the flag exists to
- *     keep visible. Capture continues under the fresh random id; `identifyUser`
- *     refuses from here on (`identifyAllowed`), and `before_send` strips ids.
- *   'off' (flag off): reset, then opt out, so FUTURE events stop too.
- *
- * Called BEFORE the toggle persists the new consent value (ProfilePage tears
- * down first so the queue is dropped before anything else runs), so the mode
- * is resolved from the answer the visitor is GIVING — `resolveAnalyticsMode
- * (false)` — not read from storage, which still says "consented" at this point.
- *
- * Best-effort: a failure here must not break the settings page the user is
- * standing on.
- */
-export function disableAnalytics(): void {
-  if (!env.VITE_POSTHOG_KEY) return;
-  // NOTHING TO DISABLE if the SDK has never even loaded — same reasoning as
-  // `resetAnalytics`'s identical guard: queuing this against an unloaded SDK
-  // risks the closure surviving into a LATER, different consent era.
-  if (!getLoadedPosthogModule()) return;
-  const keepCollecting = collectionAllowed(resolveAnalyticsMode(false));
-  // ORDER IS LOAD-BEARING on the opt-out branch: reset FIRST, opt out SECOND.
-  //
-  // posthog-js's `reset()` calls `consent.reset()`, which DELETES the
-  // `__ph_opt_in_out_<token>` key — so opting out and then resetting throws the
-  // opt-out away and leaves the SDK opted back IN. Verified in
-  // posthog-js@1.386.6: `reset(t){…this.consent.reset(),…}` and the consent
-  // object's own `reset(){this.nr.q(this.sr,…)}` removes the key.
-  //
-  // Doing it the other way round keeps both properties: the queue and identity
-  // built up before the opt-out are dropped, AND the opt-out is what survives.
-  withPosthog((posthog) => {
-    try {
-      posthog.reset();
-    } catch {
-      /* best-effort */
-    }
-    // RE-REGISTER THE PRIVACY SUPER PROPERTIES, on BOTH branches. In the
-    // 'anonymous' declined mode the client keeps capturing after this — and the
-    // person it would start recording an IP for is the one who just withdrew.
-    // In 'off' mode nothing more is sent, so this is merely harmless.
-    registerPrivacySuperProperties(posthog);
-    if (keepCollecting) return;
-    try {
-      posthog.opt_out_capturing();
-    } catch {
-      /* best-effort */
-    }
   }, 'consentControl');
 }
 

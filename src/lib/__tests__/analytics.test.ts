@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 import { FAILURE_FALLBACK_CODES, classifyFailureCode } from '../apiErrors';
 
 // Unit tests for the web analytics wrapper (lib/analytics.ts) + the identify /
@@ -64,34 +63,6 @@ async function loadWithKey(key: string | undefined) {
   };
 }
 
-type AnalyticsModeModule = typeof import('@/lib/analyticsMode');
-
-/**
- * Force the DECLINED mode to 'off' — what ANONYMOUS_ANALYTICS_WHEN_DECLINED=false
- * resolves to — without editing the constant. The flag is ON in the shipped
- * build (analyticsMode.test.ts pins it), but the 'off' branches in
- * lib/posthog.ts are kept correct so it can be turned back off in one line;
- * these overrides keep those branches under test. Call BEFORE `loadWithKey`
- * and `vi.doUnmock('@/lib/analyticsMode')` in `afterEach`.
- */
-function forceDeclinedModeOff(): void {
-  vi.doMock('@/lib/analyticsMode', async (importOriginal) => {
-    const actual = await importOriginal<AnalyticsModeModule>();
-    const resolveAnalyticsMode = (consented: boolean): 'full' | 'off' =>
-      consented ? 'full' : 'off';
-    // Read consent through the SAME fresh module instance posthog.ts will use.
-    const consent = await import('@/lib/analyticsConsent');
-    const currentAnalyticsMode = () => resolveAnalyticsMode(consent.getAnalyticsConsent());
-    return {
-      ...actual,
-      ANONYMOUS_ANALYTICS_WHEN_DECLINED: false,
-      resolveAnalyticsMode,
-      currentAnalyticsMode,
-      analyticsCollectionAllowed: () => actual.collectionAllowed(currentAnalyticsMode()),
-    };
-  });
-}
-
 beforeEach(() => {
   capture.mockClear();
   identify.mockClear();
@@ -99,11 +70,6 @@ beforeEach(() => {
   init.mockClear();
   register.mockClear();
   captureExceptionSpy.mockClear();
-  // `capture` is now gated on CONSENT as well as on the key, so that an opt-out
-  // takes effect immediately rather than at the next page load. These cases are
-  // about what a captured event CONTAINS, so they need a consenting visitor.
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 
 afterEach(() => {
@@ -1169,7 +1135,6 @@ describe('onboarding 1.3.1 events (spec analytics contract)', () => {
 describe('initAnalytics — privacy super properties', () => {
   it('registers $ip: null alongside platform/app_env so no IP or GeoIP is captured', async () => {
     // initAnalytics is now consent-gated: a key alone no longer starts it.
-    setAnalyticsConsent(true);
     const { initAnalytics } = await loadWithKey('phc_test_key');
     initAnalytics();
     expect(register).toHaveBeenCalledTimes(1);
@@ -1478,14 +1443,13 @@ describe('captureException', () => {
 });
 
 describe('identify / reset (active path)', () => {
-  it('identifyUser without an email calls posthog.identify with ONLY the user id', async () => {
+  it('NEGATIVE: identifyUser never calls posthog.identify (anonymous for everyone, 1.4.6)', async () => {
     const { identifyUser } = await loadWithKey('phc_test_key');
     identifyUser('user-42');
-    expect(identify).toHaveBeenCalledTimes(1);
-    expect(identify).toHaveBeenCalledWith('user-42');
+    expect(identify).not.toHaveBeenCalled();
   });
 
-  it('drops an email a caller still passes — NO person property ever reaches PostHog', async () => {
+  it('N: an email a caller still passes goes nowhere — NO person property ever reaches PostHog', async () => {
     // Founder decision 2026-09-10: web matches mobile and identifies by opaque
     // id only. Called through a loose reference on purpose, so the removed
     // parameter is EXERCISED at runtime rather than merely rejected by tsc —
@@ -1493,8 +1457,7 @@ describe('identify / reset (active path)', () => {
     const { identifyUser } = await loadWithKey('phc_test_key');
     const loose = identifyUser as unknown as (id: string, email?: string) => void;
     loose('user-42', 'pat@example.com');
-    expect(identify).toHaveBeenCalledTimes(1);
-    expect(identify.mock.calls).toEqual([['user-42']]);
+    expect(identify).not.toHaveBeenCalled();
     expect(JSON.stringify(identify.mock.calls)).not.toContain('pat@example.com');
   });
 
@@ -1510,17 +1473,16 @@ describe('identify / reset (active path)', () => {
  * mobile and used to initialise on nothing but the presence of an API key —
  * while the marketing site has required an explicit "accepted" since launch.
  */
-describe('initAnalytics — consent gate', () => {
+describe('initAnalytics — anonymous for everyone', () => {
   beforeEach(() => {
     // Scoped to this describe: the posthog-js doubles are module-level, so
     // without a reset an assertion here can pass on a call made by the
     // previous test rather than by the code under test.
     vi.clearAllMocks();
     localStorage.clear();
-    __resetAnalyticsConsentCache();
   });
 
-  it('initialises an ANONYMOUS client without consent (flag on): init, no opt-in, no identify', async () => {
+  it('initialises an ANONYMOUS client for everyone: init, no opt-in, no identify', async () => {
     // Declined resolves to 'anonymous' while ANONYMOUS_ANALYTICS_WHEN_DECLINED
     // is on (decision 2026-09-07): the client is constructed so the declined
     // cohort's failures stay visible, but it is never opted in (nothing to
@@ -1533,24 +1495,6 @@ describe('initAnalytics — consent gate', () => {
     expect(identify).not.toHaveBeenCalled();
   });
 
-  it('constructs NOTHING without consent while the flag is off', async () => {
-    forceDeclinedModeOff();
-    try {
-      const { initAnalytics } = await loadWithKey('phc_test_key');
-      initAnalytics();
-      expect(init).not.toHaveBeenCalled();
-    } finally {
-      vi.doUnmock('@/lib/analyticsMode');
-    }
-  });
-
-  it('initialises once consent is given', async () => {
-    setAnalyticsConsent(true);
-    const { initAnalytics } = await loadWithKey('phc_test_key');
-    initAnalytics();
-    expect(init).toHaveBeenCalledTimes(1);
-  });
-
   /**
    * The privacy policy states "We do not use session recording in the apps".
    * Without `disable_session_recording: true`, that claim was only true
@@ -1559,7 +1503,6 @@ describe('initAnalytics — consent gate', () => {
    * makes the promise code-enforced instead of config-enforced.
    */
   it('disables session recording at the SDK, not just via masked inputs', async () => {
-    setAnalyticsConsent(true);
     const { initAnalytics } = await loadWithKey('phc_test_key');
     initAnalytics();
 
@@ -1570,137 +1513,18 @@ describe('initAnalytics — consent gate', () => {
     expect(options.session_recording).toEqual({ maskAllInputs: true });
   });
 
-  /**
-   * `opt_out_capturing()` is REMEMBERED by posthog-js. A visitor who turned
-   * analytics off and later back on would otherwise get a toggle reading "on"
-   * over a client that captures nothing — the worst kind of broken, because
-   * the user and the data both think everything is fine.
-   */
-  it('opts back IN on init, so re-enabling actually re-enables', async () => {
-    setAnalyticsConsent(true);
-    const { initAnalytics } = await loadWithKey('phc_test_key');
-    initAnalytics();
-    expect(optIn).toHaveBeenCalled();
-  });
-
-  it('does not opt in when there is no consent', async () => {
+  it('never opts in (nothing to un-remember under memory persistence)', async () => {
     const { initAnalytics } = await loadWithKey('phc_test_key');
     initAnalytics();
     expect(optIn).not.toHaveBeenCalled();
   });
 
-  /**
-   * Withdrawing lands the visitor in the DECLINED mode — 'anonymous' with the
-   * flag on. reset drops the queue and the distinct id so the batch built up
-   * under the known identity is never transmitted; opting out would silence
-   * the anonymous client until the next page load — the exact cohort the flag
-   * exists to keep visible — so it must NOT happen.
-   */
-  it('resets but does NOT opt out when consent is withdrawn (anonymous fallback)', async () => {
-    setAnalyticsConsent(true);
-    const { disableAnalytics } = await loadWithKey('phc_test_key');
-    disableAnalytics();
-    expect(reset).toHaveBeenCalledTimes(1);
-    expect(optOut).not.toHaveBeenCalled();
-  });
-});
-
-describe('withdrawing consent drops the identity, not the collection', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    localStorage.clear();
-    __resetAnalyticsConsentCache();
-  });
-
-  afterEach(() => {
-    vi.doUnmock('@/lib/analyticsMode');
-  });
-
-  /**
-   * The 'off' branch (flag off). posthog-js's `reset()` calls
-   * `consent.reset()`, which DELETES the `__ph_opt_in_out_<token>` key. Opting
-   * out and THEN resetting therefore throws the opt-out away and leaves the
-   * SDK opted back in — so the order here is the fix, not a style choice.
-   */
-  it('OFF mode: resets BEFORE opting out, so the opt-out is what survives', async () => {
-    forceDeclinedModeOff();
-    const { disableAnalytics } = await loadWithKey('phc_test');
-    disableAnalytics();
-
-    expect(reset).toHaveBeenCalled();
-    expect(optOut).toHaveBeenCalled();
-    const resetOrder = reset.mock.invocationCallOrder[0];
-    const optOutOrder = optOut.mock.invocationCallOrder[0];
-    expect(
-      resetOrder,
-      'reset() must run first — it clears the opt-out key posthog-js stores'
-    ).toBeLessThan(optOutOrder);
-  });
-
-  /**
-   * The Profile toggle tears down FIRST (`disableAnalytics`) and persists the
-   * new consent SECOND — mirrored here. In anonymous mode the client keeps
-   * capturing after both steps, under the fresh id `reset` produced.
-   */
-  it('keeps capturing after withdrawal — anonymously, not silently', async () => {
-    const { Analytics, disableAnalytics } = await loadWithKey('phc_test');
-    // `loadWithKey` calls vi.resetModules(), so the consent module the freshly
-    // imported analytics sees is a DIFFERENT instance (with its own cache) than
-    // the one imported at the top of this file. Drive the one it actually uses.
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    Analytics.circleCreated(true);
-    expect(capture).toHaveBeenCalledTimes(1);
-
-    capture.mockClear();
-    disableAnalytics();
-    consent.setAnalyticsConsent(false);
-    Analytics.circleCreated(true);
-    expect(reset).toHaveBeenCalledTimes(1);
-    expect(optOut).not.toHaveBeenCalled();
-    expect(capture).toHaveBeenCalledTimes(1);
-  });
-
-  it('OFF mode: suppresses captures immediately after withdrawal, without a reload', async () => {
-    forceDeclinedModeOff();
-    const { Analytics, disableAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    Analytics.circleCreated(true);
-    expect(capture).toHaveBeenCalledTimes(1);
-
-    capture.mockClear();
-    disableAnalytics();
-    consent.setAnalyticsConsent(false);
-    Analytics.circleCreated(true);
-    expect(optOut).toHaveBeenCalledTimes(1);
-    expect(capture).not.toHaveBeenCalled();
-  });
-
-  it('refuses identify after withdrawal and re-attaches it on re-consent', async () => {
-    const { identifyUser, disableAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    identifyUser('user-1');
-    expect(identify).toHaveBeenCalledTimes(1);
-
-    identify.mockClear();
-    disableAnalytics();
-    consent.setAnalyticsConsent(false);
-    identifyUser('user-1'); // e.g. a re-bootstrap
-    expect(identify).not.toHaveBeenCalled();
-
-    consent.setAnalyticsConsent(true); // the toggle back ON, then ProfilePage re-identifies
-    identifyUser('user-1');
-    expect(identify).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('anonymous mode strips stable identifiers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    __resetAnalyticsConsentCache();
   });
 
   type BeforeSend = (e: { event: string; properties: Record<string, unknown> }) => {
@@ -1792,8 +1616,6 @@ describe('anonymous mode strips stable identifiers', () => {
 
   it('before_send in ANONYMOUS mode masks circle UUIDs in $current_url / $pathname / $referrer and inside $exception_list', async () => {
     const { initAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
     initAnalytics();
 
     const out = installedBeforeSend()({ event: '$exception', properties: { ...URL_SAMPLE } });
@@ -1820,8 +1642,6 @@ describe('anonymous mode strips stable identifiers', () => {
     // The memory-mode distinct id is a random UUID; masking it to "[id]" would
     // hand ingestion an event with no usable distinct_id at all.
     const { initAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
     initAnalytics();
 
     const out = installedBeforeSend()({ event: 'probe_event', properties: { ...URL_SAMPLE } });
@@ -1829,27 +1649,8 @@ describe('anonymous mode strips stable identifiers', () => {
     expect(out?.properties.$session_id).toBe(OTHER);
   });
 
-  it('before_send in FULL mode leaves the circle UUID in $current_url and $exception_list in place', async () => {
-    const { initAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    initAnalytics();
-
-    const out = installedBeforeSend()({ event: 'probe_event', properties: { ...URL_SAMPLE } });
-    expect(out?.properties).toMatchObject({
-      $current_url: `https://my.circlecare.app/circles/${CIRCLE}/calendar`,
-      $pathname: `/circles/${CIRCLE}/calendar`,
-      $referrer: `https://my.circlecare.app/circles/${CIRCLE}`,
-      distinct_id: OTHER,
-    });
-    const list = out?.properties.$exception_list as Array<{ value: string }>;
-    expect(list[0].value).toContain(CIRCLE);
-  });
-
   it('before_send in ANONYMOUS mode strips circle_id (and still redacts)', async () => {
     const { initAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
     initAnalytics();
 
     const out = installedBeforeSend()({ event: 'calendar_viewed', properties: { ...SAMPLE } });
@@ -1864,82 +1665,12 @@ describe('anonymous mode strips stable identifiers', () => {
     expect(String(out?.properties.$current_url)).not.toContain('ABC123');
   });
 
-  it('before_send in FULL mode leaves circle_id in place (byte-identical to before)', async () => {
-    const { initAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    initAnalytics();
-
-    const out = installedBeforeSend()({ event: 'calendar_viewed', properties: { ...SAMPLE } });
-    expect(out?.properties).toMatchObject({
-      circle_id: 'c-1',
-      event_id: 'e-1',
-      $device_id: 'random-device',
-      destination: 'calendar',
-      count: 3,
-    });
-    expect(String(out?.properties.$current_url)).not.toContain('ABC123');
-  });
-
-  it('a mid-session withdrawal strips from the NEXT event on, without re-init', async () => {
-    const { initAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    initAnalytics();
-    const beforeSend = installedBeforeSend();
-
-    expect(beforeSend({ event: 'x', properties: { circle_id: 'c-1' } })?.properties).toHaveProperty(
-      'circle_id'
-    );
-    consent.setAnalyticsConsent(false);
-    expect(
-      beforeSend({ event: 'x', properties: { circle_id: 'c-1' } })?.properties
-    ).not.toHaveProperty('circle_id');
-  });
-});
-
-describe('IP suppression covers the opt-in event too', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    localStorage.clear();
-    __resetAnalyticsConsentCache();
-  });
-
-  /**
-   * `$ip: null` is registered as a SUPER PROPERTY so it applies to every event.
-   * That is only true if it is registered before anything can be captured —
-   * and `opt_in_capturing()` captures an event of its own. Opting in first sent
-   * exactly one IP-bearing, GeoIP-enriched event per consenting boot.
-   */
-  it('registers $ip: null BEFORE opting in', async () => {
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    const { initAnalytics } = await loadWithKey('phc_test');
-    initAnalytics();
-
-    expect(register).toHaveBeenCalledWith(expect.objectContaining({ $ip: null }));
-    expect(optIn).toHaveBeenCalled();
-    expect(
-      register.mock.invocationCallOrder[0],
-      '$ip: null must be registered before opt_in_capturing can emit $opt_in'
-    ).toBeLessThan(optIn.mock.invocationCallOrder[0]);
-  });
-
-  it('suppresses the $opt_in event itself', async () => {
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    const { initAnalytics } = await loadWithKey('phc_test');
-    initAnalytics();
-
-    expect(optIn).toHaveBeenCalledWith(expect.objectContaining({ captureEventName: null }));
-  });
 });
 
 describe('identify requires PERMISSION, not just a key', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    __resetAnalyticsConsentCache();
   });
 
   /**
@@ -1950,31 +1681,7 @@ describe('identify requires PERMISSION, not just a key', () => {
    */
   it('does NOT identify a user who declined', async () => {
     const { identifyUser } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
 
-    identifyUser('user-1');
-    expect(identify).not.toHaveBeenCalled();
-  });
-
-  it('identifies a user who consented', async () => {
-    const { identifyUser } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-
-    identifyUser('user-1');
-    expect(identify.mock.calls).toEqual([['user-1']]);
-  });
-
-  it('stops identifying the moment consent is withdrawn mid-session', async () => {
-    const { identifyUser } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    identifyUser('user-1');
-    expect(identify).toHaveBeenCalledTimes(1);
-
-    identify.mockClear();
-    consent.setAnalyticsConsent(false);
     identifyUser('user-1');
     expect(identify).not.toHaveBeenCalled();
   });
@@ -1987,8 +1694,6 @@ describe('identify requires PERMISSION, not just a key', () => {
    */
   it('DOES send crash reports for a visitor who declined — anonymously', async () => {
     const { captureException, identifyUser } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
 
     identifyUser('user-1');
     captureException(new Error('boom'), 'AppBoundary');
@@ -1996,60 +1701,12 @@ describe('identify requires PERMISSION, not just a key', () => {
     expect(identify).not.toHaveBeenCalled();
   });
 
-  /**
-   * The 'off' branch (flag off): nothing at all. `not.toHaveBeenCalled()` on
-   * its own is satisfied by a captureException that NEVER works — a wrong
-   * early return, a broken import, a renamed export all pass it — so the
-   * consenting case right below is its control: the same spy, installed in
-   * the `posthog-js` module mock at the top of this file, must fire there.
-   */
-  it('OFF mode: does not send crash reports for a visitor who declined', async () => {
-    forceDeclinedModeOff();
-    try {
-      const { captureException } = await loadWithKey('phc_test');
-      const consent = await import('@/lib/analyticsConsent');
-      consent.setAnalyticsConsent(false);
-
-      captureException(new Error('boom'), 'AppBoundary');
-      expect(captureExceptionSpy).not.toHaveBeenCalled();
-    } finally {
-      vi.doUnmock('@/lib/analyticsMode');
-    }
-  });
-
-  it('DOES send crash reports once consent is granted', async () => {
-    const { captureException } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-
-    const error = new Error('boom');
-    captureException(error, 'AppBoundary');
-    expect(captureExceptionSpy).toHaveBeenCalledTimes(1);
-    expect(captureExceptionSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'boom' }),
-      expect.objectContaining({ boundary: 'AppBoundary', platform: 'web' })
-    );
-  });
-
-  it('keeps sending crash reports after consent is withdrawn mid-session (anonymous mode)', async () => {
-    const { captureException } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-    captureException(new Error('first'), 'AppBoundary');
-    expect(captureExceptionSpy).toHaveBeenCalledTimes(1);
-
-    captureExceptionSpy.mockClear();
-    consent.setAnalyticsConsent(false);
-    captureException(new Error('second'), 'AppBoundary');
-    expect(captureExceptionSpy).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('logout does not resurrect analytics for someone who opted out', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    __resetAnalyticsConsentCache();
   });
 
   afterEach(() => {
@@ -2061,10 +1718,8 @@ describe('logout does not resurrect analytics for someone who opted out', () => 
    * distinct id, queue dropped — and capture continues anonymously. Opting out
    * here would silence the anonymous client until the next page load.
    */
-  it('resets to a fresh anonymous id and does NOT opt out, when consent is withheld', async () => {
+  it('resets to a fresh anonymous id and does NOT opt out', async () => {
     const { resetAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
 
     resetAnalytics();
 
@@ -2072,40 +1727,6 @@ describe('logout does not resurrect analytics for someone who opted out', () => 
     expect(optOut).not.toHaveBeenCalled();
   });
 
-  /**
-   * The 'off' branch (flag off). `posthog.reset()` deletes the opt-out key
-   * posthog-js persists, so a bare reset on logout silently re-enables
-   * collection: opt out -> log out -> next session is opted back IN with the
-   * Privacy toggle still reading off. `disableAnalytics` already ordered
-   * around this; the LOGOUT path did not.
-   */
-  it('OFF mode: re-asserts the opt-out after resetting, when consent is withheld', async () => {
-    forceDeclinedModeOff();
-    const { resetAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(false);
-
-    resetAnalytics();
-
-    expect(reset).toHaveBeenCalled();
-    expect(optOut).toHaveBeenCalled();
-    expect(
-      reset.mock.invocationCallOrder[0],
-      'the opt-out must be re-asserted AFTER the reset that cleared it'
-    ).toBeLessThan(optOut.mock.invocationCallOrder[0]);
-  });
-
-  it('does NOT opt out a consenting user just because they logged out', async () => {
-    // The control: logging out is not a privacy decision.
-    const { resetAnalytics } = await loadWithKey('phc_test');
-    const consent = await import('@/lib/analyticsConsent');
-    consent.setAnalyticsConsent(true);
-
-    resetAnalytics();
-
-    expect(reset).toHaveBeenCalled();
-    expect(optOut).not.toHaveBeenCalled();
-  });
 });
 
 describe('auth credentials never reach PostHog', () => {

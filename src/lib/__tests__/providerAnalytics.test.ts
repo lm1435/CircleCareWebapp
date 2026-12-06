@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Notes by doctor (docs/plans/notes-by-doctor.md): `provider_visits_opened`,
 // `provider_linked`, `provider_unlinked`. Enums, a count and a boolean ONLY:
@@ -37,8 +36,6 @@ async function load() {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

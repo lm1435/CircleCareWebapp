@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // note_screen_opened / note_details_toggled / note_sheet_opened (owner 2026-11-30): enums and booleans
 // only, never note text. Same names + props as mobile (docs/mocks-144/notes-composer/strings.md).
@@ -36,8 +35,6 @@ async function load() {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

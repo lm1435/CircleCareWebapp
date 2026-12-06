@@ -10,7 +10,6 @@ import { setPendingInviteCode, clearPendingInviteCode } from '@/lib/pendingInvit
 import { apiClient } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { Analytics } from '@/lib/analytics';
-import { __resetAnalyticsConsentCache } from '@/lib/analyticsConsent';
 import {
   clearEmailPreferences,
   consumeEmailPreferencesIntent,
@@ -85,7 +84,6 @@ beforeEach(() => {
   setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
   setFirstRunItem(null);
   clearEmailPreferences();
-  __resetAnalyticsConsentCache();
   shownSpy = vi.spyOn(Analytics, 'marketingConsentShown').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());

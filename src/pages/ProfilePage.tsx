@@ -15,9 +15,6 @@ import { queryKeys } from '@/lib/queryKeys';
 import { parseHue } from '@/lib/avatarHue';
 import { browserDefaultUnits, resolveTemperatureUnit } from '@/lib/vitals';
 import { failureContext, isUnreportedFailure } from '@/lib/apiErrors';
-import { getAnalyticsConsent } from '@/lib/analyticsConsent';
-import { recordAnalyticsConsentDecision } from '@/lib/analyticsConsentDecision';
-import { syncAnalyticsConsent } from '@/lib/analyticsConsentSync';
 import { Analytics } from '@/lib/analytics';
 import {
   NOTIFICATION_GROUP_ORDER,
@@ -197,10 +194,6 @@ export default function ProfilePage(): ReactElement {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const signOut = useAuthStore((s) => s.signOut);
-  // Fallback for the analytics-consent sync below: userQuery may not have
-  // resolved yet at the instant the toggle is flipped, but the auth store's
-  // in-memory user is populated the moment a session exists.
-  const authUserId = useAuthStore((s) => s.user?.id);
 
   const userQuery = useQuery({ queryKey: queryKeys.currentUser, queryFn: getCurrentUser });
   const unitsQuery = useQuery({
@@ -325,13 +318,6 @@ export default function ProfilePage(): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.first_name, user?.last_name, user?.quiet_hours_start, user?.quiet_hours_end]);
 
-  // MUST sit above the loading early-return below: a hook declared after a
-  // conditional return runs on some renders and not others, which React
-  // rejects outright ("Rendered more hooks than during the previous render").
-  const [analyticsEnabled, setAnalyticsEnabledState] = useState<boolean>(() =>
-    getAnalyticsConsent(),
-  );
-
   if (unknownSection) return <Navigate to="/profile" replace />;
   // Rows the list hides have no page either (same gates as the list below).
   if (section === 'appearance' && !isDarkModeEnabled()) return <Navigate to="/profile" replace />;
@@ -436,35 +422,6 @@ export default function ProfilePage(): ReactElement {
       confirmed: false,
     });
     setPendingMedicationsOff(null);
-  };
-
-  const handleAnalyticsToggle = (next: boolean): void => {
-    // The CLIENT half — tear down before persisting (PostHog batches, and the
-    // queue built up before someone opts out is the worst possible one to
-    // transmit), persist, then re-init and re-identify on an opt-in — now
-    // lives in `recordAnalyticsConsentDecision`, shared with the signup
-    // consent moment so the two surfaces cannot drift on a sequence whose
-    // every failure is silent. The current user is passed so an opt-in
-    // re-attaches the identity immediately: `identifyUser` runs from the auth
-    // store on sign-in, which for a visitor who had analytics OFF was refused
-    // by the `identifyAllowed` gate, and the teardown deliberately resets the
-    // distinct id.
-    const current = userQuery.data;
-    recordAnalyticsConsentDecision(
-      next,
-      current?.id ? { id: current.id } : undefined
-    );
-    setAnalyticsEnabledState(next);
-    // Tell the SERVER half of this decision too. Stopping local collection is
-    // only half of honouring a withdrawal — the privacy policy promises that
-    // turning analytics off "deletes the usage data previously collected from
-    // you", and only the backend can do that (it stamps
-    // `analytics_consent_withdrawn_at`, which also suppresses every
-    // server-side capture, and deletes the PostHog person + events).
-    // Fire-and-forget: the toggle above already reflects the choice, and
-    // `syncAnalyticsConsent` persists a retry marker if this fails.
-    const userId = userQuery.data?.id ?? authUserId;
-    if (userId) void syncAnalyticsConsent(next, userId);
   };
 
   const handleQuietEnabledToggle = (next: boolean): void => {
@@ -594,7 +551,6 @@ export default function ProfilePage(): ReactElement {
     units: t('settingsList.rows.units'),
     timezone: t('account.timezone'),
     tips: tCommon('tips.switch.label'),
-    privacy: t('settingsList.rows.privacySecurity'),
     data: t('dataExport.cta'),
     account: t('sections.account'),
   };
@@ -754,7 +710,6 @@ export default function ProfilePage(): ReactElement {
       key: 'privacyAccount',
       title: t('settingsList.groups.privacyAccount'),
       rows: [
-        { id: 'privacy', label: pageTitles.privacy, to: settingsPath('privacy') },
         { id: 'data', label: pageTitles.data, to: settingsPath('data') },
         // The existing help center; the hub reports `help_center_opened` with this source.
         {
@@ -1221,31 +1176,6 @@ export default function ProfilePage(): ReactElement {
 
         {/* ── Appearance (System / Light / Dark) ─────────────────────────── */}
         {section === 'appearance' ? <ThemePreferenceSelector hideTitle /> : null}
-
-        {/* ── Privacy ───────────────────────────────────────────────────── */}
-        {/*
-          The opt-in the privacy policy has always described, and the place to
-          CHANGE an answer — the signup flow is where it is first asked
-          (pages/SignUpPage.tsx). Both write through
-          `recordAnalyticsConsentDecision`, so this toggle always reflects
-          whatever the signup checkbox recorded. Defaults OFF: web does not
-          grandfather an unasked visitor into full analytics — see
-          `GRANDFATHER_UNASKED_WEB_USERS` in lib/analyticsMode.
-        */}
-        {section === 'privacy' ? (
-          <SettingsSheetSection description={t('analytics.description')}>
-            <SheetRow>
-              <div className="w-full">
-                <Toggle
-                  checked={analyticsEnabled}
-                  onChange={handleAnalyticsToggle}
-                  label={t('analytics.enable')}
-                  hint={t('analytics.hint')}
-                />
-              </div>
-            </SheetRow>
-          </SettingsSheetSection>
-        ) : null}
 
         {/* ── Weekly care summary (email digest) ────────────────────────── */}
         {section === 'digest' && showDigestSection ? (

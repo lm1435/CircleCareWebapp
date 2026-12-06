@@ -42,7 +42,7 @@ type BeforeSend = (event: CaptureEvent | null) => CaptureEvent | null;
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Boot the real lib/posthog.ts with a key and the given consent; return its `before_send`. */
-async function beforeSendFor(consented: boolean): Promise<BeforeSend> {
+async function beforeSendFor(): Promise<BeforeSend> {
   init.mockClear();
   localStorage.clear();
   vi.resetModules();
@@ -54,10 +54,8 @@ async function beforeSendFor(consented: boolean): Promise<BeforeSend> {
       VITE_POSTHOG_KEY: 'phc_test_key',
     },
   }));
-  const consent = await import('@/lib/analyticsConsent');
   const posthog = await import('@/lib/posthog');
   const loader = await import('@/lib/posthogLoader');
-  consent.setAnalyticsConsent(consented);
   posthog.initAnalytics();
   await loader.loadPosthogModule();
   await flush();
@@ -83,13 +81,10 @@ function expectNoSecrets(value: unknown, secrets: string[] = SECRETS): void {
   for (const secret of secrets) expect(json, `leaked ${secret}`).not.toContain(secret);
 }
 
-describe.each([
-  ['consenting (full)', true],
-  ['declined (anonymous)', false],
-])('before_send URL credential redaction — %s', (_label, consented) => {
+describe('before_send URL credential redaction (anonymous for everyone)', () => {
   let beforeSend: BeforeSend;
   beforeEach(async () => {
-    beforeSend = await beforeSendFor(consented);
+    beforeSend = await beforeSendFor();
   });
 
   it('$identify: top-level $set_once.$initial_current_url / $current_url are redacted (query AND hash)', () => {
@@ -257,7 +252,7 @@ describe('anonymous-mode UUID masking still applies alongside URL redaction', ()
   const CIRCLE = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
 
   it('declined: UUIDs masked and *_id stripped in properties; UUIDs masked on $set_once; tokens redacted', async () => {
-    const beforeSend = await beforeSendFor(false);
+    const beforeSend = await beforeSendFor();
     const url = `https://my.circlecare.app/circles/${CIRCLE}/calendar?token=${FAKE_REFRESH}&tab=meds`;
     const out = beforeSend({
       event: 'custom',
@@ -276,12 +271,12 @@ describe('anonymous-mode UUID masking still applies alongside URL redaction', ()
     );
   });
 
-  it('consenting: the circle UUID is kept (full mode) while the token is redacted', async () => {
-    const beforeSend = await beforeSendFor(true);
+  it('NEGATIVE: the circle UUID and circle_id never survive (no consented mode exists)', async () => {
+    const beforeSend = await beforeSendFor();
     const url = `https://my.circlecare.app/circles/${CIRCLE}/calendar?token=${FAKE_REFRESH}`;
     const out = beforeSend({ event: 'custom', properties: { circle_id: CIRCLE, $current_url: url } });
     const props = out!.properties as Record<string, string>;
-    expect(props.circle_id).toBe(CIRCLE);
-    expect(props.$current_url).toBe(`https://my.circlecare.app/circles/${CIRCLE}/calendar?token=[redacted]`);
+    expect(props.circle_id).toBeUndefined();
+    expect(JSON.stringify(out)).not.toContain(CIRCLE);
   });
 });

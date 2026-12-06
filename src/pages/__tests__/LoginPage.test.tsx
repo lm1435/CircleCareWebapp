@@ -429,18 +429,17 @@ describe('LoginPage', () => {
 
   // 1.4.6 (Fable): the line under the buttons is parked as 'login', never as a tick ('1'): the callback relays it
   // for a returning account only; a new account is asked on its first run.
-  it('parks the Login line (source login, NOT a tick) with the OAuth handshake, and drops a stale sign-up analytics answer', async () => {
+  it('parks the Login line (source login, NOT a tick) with the OAuth handshake, and replaces a stale sign-up tick', async () => {
     vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValueOnce({
       data: { provider: 'apple', url: 'x' },
       error: null,
     } as never);
-    sessionStorage.setItem('cc_pending_analytics_consent', '0');
+    sessionStorage.setItem('cc_pending_terms_consent', '1'); // left by an abandoned sign-up attempt
     const user = userEvent.setup();
     renderLogin();
     await user.click(screen.getByRole('button', { name: 'Continue with Apple' }));
     expect(sessionStorage.getItem('cc_pending_terms_consent')).toBe('login');
     expect(sessionStorage.getItem('cc_pending_terms_consent')).not.toBe('1');
-    expect(sessionStorage.getItem('cc_pending_analytics_consent')).toBeNull();
   });
 
   it('NEGATIVE: records no acceptance when the handshake never starts, or for an email sign-in', async () => {

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Medication lifecycle events after the link rule (owner decision 2026-12-02):
 // delete / discontinue / reactivate carry the SERVER's `series_count` and a
@@ -45,8 +44,6 @@ function propsOf(event: string): Record<string, unknown> {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

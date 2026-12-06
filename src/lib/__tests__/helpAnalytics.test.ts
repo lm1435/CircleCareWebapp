@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // In-app help vocabulary (docs/plans/in-app-help.md): enums and article slugs only,
 // NEVER the search query, NEVER a circle id.
@@ -38,8 +37,6 @@ async function load() {
 beforeEach(() => {
   capture.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => vi.resetModules());
 
@@ -63,9 +60,8 @@ describe('in-app help analytics', () => {
     ]);
   });
 
-  it('sends nothing when analytics consent is not granted and the mode is off', async () => {
+  it('only ever sends the slug (anonymous pipeline, no identifying property)', async () => {
     const A = await load();
-    setAnalyticsConsent(false);
     capture.mockReset();
     A.helpVideoStarted('invite-family');
     // Declined visitors go through the anonymous pipeline: the event may still

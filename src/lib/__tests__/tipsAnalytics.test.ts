@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Tips events (docs/plans/tips-whole-picture.md "Analytics") and the `tips_enabled` boolean the coordinator asked for on the
 // funnel events that measure the effect of tips. Same names and props as mobile. Enums, counts and booleans ONLY.
@@ -40,8 +39,6 @@ async function load() {
 beforeEach(() => {
   capture.mockClear();
   window.localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

@@ -8,7 +8,6 @@ import {
   identifierKeys,
   readStorage,
   recordStorageAtDocumentStart,
-  setServerConsent,
 } from './_helpers';
 
 // ===========================================================================
@@ -18,8 +17,7 @@ import {
 // Signed in as this worker's account (two circles), server consent pinned to
 // 'unasked' so the local record decides. Every "absence" below sits next to a
 // positive control in the same test: $pageview and circle_viewed (an event
-// whose call site passes circle_id — granted-identify.consent.spec.ts proves it
-// arrives WITH circle_id in full mode) must be captured first.
+// whose call site passes circle_id — (the legacy granted value changes nothing since 1.4.6)) must be captured first.
 // ===========================================================================
 
 test.describe.configure({ timeout: 90_000 });
@@ -29,7 +27,7 @@ test.afterEach(() => {
   while (restores.length > 0) restores.pop()!();
 });
 
-for (const state of ['declined', 'unasked'] as const) {
+for (const state of ['declined', 'unasked', 'granted'] as const) {
   test(`${state} visitor: captured anonymously — no $identify, no ids, no email, nothing stored by PostHog`, async ({
     page,
     posthog,
@@ -37,8 +35,7 @@ for (const state of ['declined', 'unasked'] as const) {
     circleId,
     secondCircleId,
   }) => {
-    restores.push(setServerConsent(account.userId, 'unasked'));
-    await presetAnalyticsConsent(page, state, state === 'declined' ? account.userId : undefined);
+    await presetAnalyticsConsent(page, state, state === 'unasked' ? undefined : account.userId);
     await recordStorageAtDocumentStart(page);
 
     await page.goto('/circles');

@@ -131,11 +131,6 @@
     "success": "A sua conta foi excluída.",
     "error": "Não foi possível excluir a sua conta. A sua conta não foi alterada — tente novamente ou envie um e-mail para support@circlecare.app."
   },
-  "analytics": {
-    "description": "Controle quais dados de uso compartilha conosco.",
-    "enable": "Compartilhar dados de uso",
-    "hint": "Vinculado à sua conta. Ajuda a melhorar o CircleCare — nunca inclui as suas leituras, os nomes dos medicamentos nem o conteúdo das mensagens. Com esta opção desativada, ainda coletamos dados anônimos de uso e de falhas, apenas da sessão, que nunca são vinculados a você."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alertas",
       "units": "Unidades",
-      "privacySecurity": "Privacidade e segurança",
       "help": "Ajuda e suporte",
       "myCircles": "Meus círculos"
     },

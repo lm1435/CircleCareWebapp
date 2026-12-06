@@ -13,9 +13,7 @@ import {
   hasRefreshCookie,
   localItems,
   passwordGrant,
-  rewriteJson,
   sessionItems,
-  stubJson,
   type ScopedAccount,
 } from './_helpers';
 import {
@@ -53,7 +51,6 @@ async function parkLikeSignup(page: Page): Promise<void> {
   await expect(page.getByTestId('fr-account-email')).toBeVisible({ timeout: 20_000 });
   await page.evaluate((k) => {
     sessionStorage.setItem(k.terms, '1');
-    sessionStorage.setItem(k.analytics, '0');
     sessionStorage.setItem(k.authMethod, 'google');
   }, PARKED);
 }
@@ -213,30 +210,6 @@ test('RETURNING user via Sign-up Google: signed in, parked DECLINE is NOT applie
   expect(provider.challenge, 'the app sent an S256 challenge to /authorize').not.toBeNull();
   expect(provider.exchanges.map((e) => e.status)).toEqual([200]);
   expect((await sessionItems(page, [PKCE_VERIFIER_KEY]))[PKCE_VERIFIER_KEY]).toBeNull();
-});
-
-test('proof: if oauth-session said is_new_user:true, the same flow WOULD withdraw consent', async ({
-  page,
-  baseURL,
-}) => {
-  // Falsifies the test above: rewrite only the flag (real exchange otherwise).
-  // The withdraw is answered locally, so no backend/PostHog side effect.
-  const acct = await createScopedAccount('oauth-falsify');
-  backdateAuthUser(acct.userId);
-  const consentBefore = consentRow(acct.userId);
-  await rewriteJson(page, 'POST', EXCHANGE, (json) => ({
-    ...json,
-    data: { ...(json.data as Record<string, unknown>), is_new_user: true },
-  }));
-  const withdraw = await stubJson(page, 'POST', WITHDRAW, { body: { success: true } });
-  const withdraws = countRequests(page, 'POST', WITHDRAW);
-
-  await oauthViaSignupButton(page, acct, baseURL ?? 'http://localhost:5173');
-  await expect(page).toHaveURL(/\/circles$/, { timeout: 20_000 });
-  await withdraws.expectCount(1, { settleMs: 2_000 });
-  expect(withdraw.requests).toHaveLength(1);
-  expect((await localItems(page, CONSENT_LOCAL_KEYS)).cc_analytics_enabled).toBe('false');
-  expect(consentRow(acct.userId), 'stubbed: the real row is untouched').toEqual(consentBefore);
 });
 
 test(

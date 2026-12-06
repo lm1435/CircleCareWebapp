@@ -131,11 +131,6 @@
     "success": "Votre compte a été supprimé.",
     "error": "Nous n’avons pas pu supprimer votre compte. Votre compte n’a pas été modifié : réessayez, ou écrivez à support@circlecare.app."
   },
-  "analytics": {
-    "description": "Contrôlez les données d’utilisation que vous partagez avec nous.",
-    "enable": "Partager les données d’utilisation",
-    "hint": "Liées à votre compte. Elles nous aident à améliorer CircleCare et n’incluent jamais vos mesures, les noms de vos médicaments ni le contenu de vos messages. Si cette option est désactivée, nous collectons tout de même des données anonymes d’utilisation et de plantage, limitées à la session, qui ne sont jamais liées à vous."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alertes",
       "units": "Unités",
-      "privacySecurity": "Confidentialité et sécurité",
       "help": "Aide et assistance",
       "myCircles": "Mes cercles"
     },

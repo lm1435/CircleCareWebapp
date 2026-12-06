@@ -1,6 +1,6 @@
 import { consentTest as test, expect, presetAnalyticsConsent } from '../consent';
 import { POSTHOG_URL_RE, type CapturedEvent } from '../unhappy';
-import { openAccountMenuItem, setServerConsent } from './_helpers';
+import { openAccountMenuItem } from './_helpers';
 
 // ===========================================================================
 // POSTHOG CAPTURE PROOF — runs only in the `consent` project, against the Vite
@@ -14,7 +14,7 @@ import { openAccountMenuItem, setServerConsent } from './_helpers';
 // posthog-js batches (~3s flush) and the SDK loads after first paint.
 test.describe.configure({ timeout: 60_000 });
 
-test('consented: $identify carries the user id, payloads decode, nothing leaves the browser', async ({
+test('legacy "granted" value: NO $identify, anonymous id, no circle id; payloads decode, nothing leaves the browser', async ({
   page,
   posthog,
   account,
@@ -28,10 +28,11 @@ test('consented: $identify carries the user id, payloads decode, nothing leaves 
   await presetAnalyticsConsent(page, 'granted', account.userId);
   await page.goto(`/circles/${circleId}/notes`);
 
-  const identify = await posthog.waitForEvent('$identify', { timeoutMs: 20_000 });
-  expect(identify.distinctId).toBe(account.userId);
-
   const pageview = await posthog.waitForEvent('$pageview', { timeoutMs: 20_000 });
+  expect(pageview.distinctId).toBeTruthy();
+  expect(pageview.distinctId).not.toBe(account.userId);
+  expect(JSON.stringify(pageview.properties)).not.toContain(circleId);
+  await posthog.expectNoEvent('$identify', { settleMs: 5_000 });
   expect(pageview.properties.platform).toBe('web');
   expect(pageview.properties).toHaveProperty('$ip', null);
 
@@ -81,7 +82,6 @@ for (const state of ['granted', 'declined'] as const) {
     account,
   }) => {
     test.setTimeout(120_000);
-    const restore = setServerConsent(account.userId, state === 'granted' ? 'granted' : 'unasked');
     try {
       // Context-level: any PostHog response that came from a real server address.
       const fromNetwork: Array<Promise<string | null>> = [];
@@ -130,7 +130,7 @@ for (const state of ['granted', 'declined'] as const) {
       expect(await posthog.integrityProblems(2_000), 'no PostHog request escaped the route; all decoded').toEqual([]);
       expect((await Promise.all(fromNetwork)).filter(Boolean), 'no PostHog response came from a real server').toEqual([]);
     } finally {
-      restore();
+      // nothing to restore (no server-side consent pin since 1.4.6)
     }
   });
 }

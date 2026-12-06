@@ -131,11 +131,6 @@
     "success": "Your account has been deleted.",
     "error": "We couldn't delete your account. Your account is unchanged — please try again, or email support@circlecare.app."
   },
-  "analytics": {
-    "description": "Control what usage data you share with us.",
-    "enable": "Share usage data",
-    "hint": "Linked to your account. Helps us improve CircleCare — never includes your readings, medication names, or message content. With this off, we still collect anonymous, session-only usage and crash data that is never linked to you."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alerts",
       "units": "Units",
-      "privacySecurity": "Privacy & security",
       "help": "Help & support",
       "myCircles": "My circles"
     },

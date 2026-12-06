@@ -260,11 +260,6 @@ test('successful signup (stubbed 201) → /verify-email with the email in router
       },
     },
   });
-  // The recorded DECLINE is delivered after sign-in; answer it locally so no
-  // outbound PostHog deletion runs from the backend.
-  const withdraw = await stubJson(page, 'POST', '/api/users/me/withdraw-analytics-consent', {
-    body: { success: true },
-  });
   await fillSignup(page, { email });
   await page.getByRole('button', { name: 'Create account' }).click();
 
@@ -277,10 +272,10 @@ test('successful signup (stubbed 201) → /verify-email with the email in router
   expect(await page.evaluate(() => (window.history.state as { usr?: { email?: string } } | null)?.usr?.email)).toBe(
     email
   );
-  // Only a signup that CREATED an account records the answer — and under its id.
+  // 1.4.6: no usage-data answer exists, so nothing analytics-related is stored.
   const local = await localItems(page, CONSENT_LOCAL_KEYS);
-  expect(local.cc_analytics_enabled).toBe('false');
-  expect(local.cc_analytics_consent_user).toBe(userId);
+  expect(local.cc_analytics_enabled).toBeNull();
+  expect(local.cc_analytics_consent_user).toBeNull();
 
   const oauthExchanges = countRequests(page, 'POST', '/api/auth/oauth-session');
   await typeOtp(page, otp);
@@ -290,7 +285,6 @@ test('successful signup (stubbed 201) → /verify-email with the email in router
   await oauthExchanges.expectCount(1);
   expect(await hasRefreshCookie(context)).toBe(true);
   expect(authUser(email).email_confirmed_at).not.toBeNull();
-  await expect.poll(() => withdraw.requests.length, { timeout: 10_000 }).toBe(1);
 });
 
 test('browser-back from /verify-email redirects straight back (no blank form, no second signup), parked email survives', async ({

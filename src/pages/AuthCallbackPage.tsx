@@ -9,12 +9,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
 import { consumePendingReturnPath } from '@/lib/returnPath';
 import { consumePendingAuthMethod } from '@/lib/pendingAuthMethod';
-import { clearPendingTermsConsent, consumePendingTermsConsentSource } from '@/lib/pendingTermsConsent';
+import {
+  clearPendingTermsConsent,
+  consumePendingTermsConsentSource,
+  peekPendingTermsConsentSource,
+} from '@/lib/pendingTermsConsent';
 import { clearPendingHealthConsent, consumePendingHealthConsent } from '@/lib/pendingHealthConsent';
-import { consumePendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
 import { consumeEmailPreferencesIntent, queueEmailPreferencesForSignup } from '@/lib/emailPreferencesSync';
-import { recordAnalyticsConsentDecision } from '@/lib/analyticsConsentDecision';
-import { queueAnalyticsConsentForSignup } from '@/lib/analyticsConsentSync';
 import { Analytics } from '@/lib/analytics';
 import { authFailureCode } from '@/lib/apiErrors';
 import { firstRunFailReason, firstRunFunnel, setFirstRunPath } from '@/lib/firstRunFunnel';
@@ -96,14 +97,8 @@ export default function AuthCallbackPage(): ReactElement {
       // to a later, unrelated sign-in.
       const pendingMethod = consumePendingAuthMethod();
       const method = pendingMethod ?? 'oauth';
-      // Same read-and-clear contract for the parked ANALYTICS answer, and for
-      // the same reason: no account was created here, so nothing is recorded —
-      // but the parked value must not survive to be attributed to a later,
-      // unrelated sign-in (this browser can be signed in as a different
-      // account minutes from now). A retry re-renders the signup page with the
-      // box unticked and parks a fresh answer.
-      // A parked answer means the handshake started on /signup: a failed first-run ACCOUNT step.
-      const fromSignup = consumePendingAnalyticsConsent() !== null;
+      // A parked Sign-up terms acceptance means the handshake started on /signup: a failed first-run ACCOUNT step.
+      const fromSignup = peekPendingTermsConsentSource() === 'signup';
       // …and for the parked TERMS acceptance. Left behind, the next successful
       // callback in this tab (e.g. a returning user's OAuth LOGIN from /login,
       // which parks no terms of its own) consumed it and relayed
@@ -162,12 +157,8 @@ export default function AuthCallbackPage(): ReactElement {
       const termsAccepted = termsSource === 'signup';
       // 1.4.6: parked only when the European box was shown AND ticked; otherwise the key is never sent.
       const healthDataConsent = consumePendingHealthConsent();
-      // Consumed HERE, before the exchange, so it is cleared on every outcome
-      // — a failed exchange must not leave an answer parked for a later,
-      // unrelated sign-in. Held in a local and only RECORDED below, on
-      // success: no account, no decision. `null` means nothing was parked (an
-      // OAuth LOGIN, not a signup).
-      const analyticsAnswer = consumePendingAnalyticsConsent();
+      // The handshake started on the Sign-up page (its terms box is parked as 'signup').
+      const startedOnSignup = termsSource === 'signup';
       // The sign-up marketing-consent answer: consumed here on every outcome, queued below ONLY for an account
       // this sign-in created (a returning user who tapped "Sign up with Google" must never have it applied).
       const emailPrefsAnswer = consumeEmailPreferencesIntent();
@@ -188,7 +179,7 @@ export default function AuthCallbackPage(): ReactElement {
           consumePendingAuthMethod() ?? 'oauth',
           authFailureCode(exchangeErr, undefined, 'OAUTH_CODE_EXCHANGE_FAILED')
         );
-        if (analyticsAnswer !== null) firstRunFunnel.failed('account', firstRunFailReason(exchangeErr));
+        if (startedOnSignup) firstRunFunnel.failed('account', firstRunFailReason(exchangeErr));
         setFailure('error');
         return;
       } finally {
@@ -203,55 +194,15 @@ export default function AuthCallbackPage(): ReactElement {
           ...(termsAccepted ? { termsAccepted: true as const } : {}),
           ...(healthDataConsent ? { healthDataConsent: true as const } : {}),
         });
-        // RECORD THE PARKED ANALYTICS ANSWER BEFORE `signIn`. The store's
-        // `signIn` calls `identifyUser`, and `identifyUser` refuses unless the
-        // mode is 'full' — so recording after it would leave a brand-new
-        // CONSENTING user unidentified for the rest of the session, silently,
-        // with the Profile toggle reading ON. `null` means nothing was parked
-        // (an OAuth LOGIN, not a signup): record nothing and leave whatever
-        // decision this browser already holds alone.
-        //
-        // …AND ONLY FOR AN ACCOUNT THIS SIGN-IN CREATED. The Sign-up page's
-        // provider buttons work for EXISTING accounts too, and its analytics
-        // box defaults to unticked, so a returning user who taps "Sign up with
-        // Google" arrives here with a parked DECLINE they never chose. Recorded,
-        // its server half withdraws their consent and deletes their PostHog
-        // person and events — including a mobile user grandfathered ON. The
-        // backend decides new-vs-returning from GoTrue's own timestamps; only
-        // an explicit `true` counts. A missing field (a backend older than the
-        // flag) is treated as RETURNING: losing a new user's answer is
-        // recoverable from Profile, deleting a returning user's history is not.
-        // The parked value was already consumed above, so it is cleared either
-        // way and cannot leak into a later sign-in.
-        if (analyticsAnswer !== null && response.data.is_new_user === true) {
-          recordAnalyticsConsentDecision(analyticsAnswer, {
-            id: response.data.user.id,
-          });
-          // The SERVER half of the same answer, and it has to be written HERE,
-          // before `signIn`: `signIn` runs `flushAnalyticsConsentSync`, which
-          // is what DELIVERS this marker. Recorded after it (or written
-          // asynchronously and not awaited) the decision races its own flush
-          // and is dropped for exactly the signups that go through a provider —
-          // mobile shipped that bug and found it by mutation.
-          //
-          // Queued rather than POSTed from here: `signIn` has not run yet, so
-          // this page's own request would carry whatever token the browser
-          // already holds — and /auth/callback is public, so on a shared
-          // browser that is somebody else's account. Delivery happens one line
-          // below under the arriving user's own token.
-          queueAnalyticsConsentForSignup(analyticsAnswer, response.data.user.id);
-        }
         if (emailPrefsAnswer && response.data.is_new_user === true) {
           queueEmailPreferencesForSignup(response.data.user.id, emailPrefsAnswer);
         }
         const parkedMethod = consumePendingAuthMethod();
-        // CREATED FROM THE LOGIN PAGE (1.4.6): a new account with no parked analytics answer was never shown
-        // the sign-up page's boxes. Record what an unticked box records there (analytics declined, marketing
-        // region without consent) and have the first run ask. Before `signIn`, which delivers both.
-        if (analyticsAnswer === null && response.data.is_new_user === true) {
+        // CREATED FROM THE LOGIN PAGE (1.4.6): a new account whose handshake did not start on the sign-up page was
+        // never shown its boxes. Record what an unticked marketing box records there (region without consent) and
+        // have the first run ask. Before `signIn`, which delivers it.
+        if (!startedOnSignup && response.data.is_new_user === true) {
           const id = response.data.user.id;
-          recordAnalyticsConsentDecision(false, { id });
-          queueAnalyticsConsentForSignup(false, id);
           if (parkedMethod === 'apple' || parkedMethod === 'google') {
             queueEmailPreferencesForSignup(id, {
               region: isEuropeanBrowser() ? 'europe' : 'other',
@@ -317,7 +268,7 @@ export default function AuthCallbackPage(): ReactElement {
           consumePendingAuthMethod() ?? 'oauth',
           authFailureCode(err, getApiError(err)?.code, 'OAUTH_SESSION_FAILED')
         );
-        if (analyticsAnswer !== null) firstRunFunnel.failed('account', firstRunFailReason(err));
+        if (startedOnSignup) firstRunFunnel.failed('account', firstRunFailReason(err));
         setFailure('error');
       }
     })();

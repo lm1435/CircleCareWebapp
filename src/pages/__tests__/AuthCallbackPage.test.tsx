@@ -8,7 +8,6 @@ import { setPendingAuthMethod } from '@/lib/pendingAuthMethod';
 import { newAccountAskFor, resetNewAccountAskForTests } from '@/lib/newAccountAsk';
 import { setPendingTermsConsent } from '@/lib/pendingTermsConsent';
 import { setPendingHealthConsent } from '@/lib/pendingHealthConsent';
-import { setPendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
 import { Analytics } from '@/lib/analytics';
 import { tokenAccessor } from '@/lib/tokenAccessor';
 import { useAuthStore } from '@/store/authStore';
@@ -818,16 +817,13 @@ describe('AuthCallbackPage — stale visit (bare /auth/callback re-opened)', () 
     expect(window.location.search).toBe('');
   });
 
-  it('still read-and-clears the parked terms and analytics answers', async () => {
+  it('still read-and-clears the parked terms answer', async () => {
     setPendingTermsConsent();
-    setPendingAnalyticsConsent(false);
 
     renderCallback();
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true }));
     expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
-    expect(sessionStorage.getItem('cc_pending_analytics_consent')).toBeNull();
-    expect(localStorage.getItem('cc_pending_analytics_consent')).toBeNull();
   });
 });
 
@@ -876,7 +872,7 @@ describe('AuthCallbackPage — first run funnel (account)', () => {
 
   it('POSITIVE: a SIGN-UP cancelled at the provider is a failed account with cancelled', async () => {
     setPendingAuthMethod('google');
-    setPendingAnalyticsConsent(true);
+    setPendingTermsConsent(); // the sign-up page parks its terms box: the handshake started there
     window.history.replaceState(null, '', '/auth/callback#error=access_denied');
     renderCallback();
     await screen.findByText("No problem — you can sign in whenever you're ready.");
@@ -894,7 +890,7 @@ describe('AuthCallbackPage — first run funnel (account)', () => {
 
   it('POSITIVE: a sign-up whose session exchange the server refuses is a failed account (server)', async () => {
     setPendingAuthMethod('apple');
-    setPendingAnalyticsConsent(false);
+    setPendingTermsConsent();
     arriveWithCode();
     mockedPost.mockRejectedValueOnce({ success: false, error: { code: 'SERVER_ERROR', message: 'x' } });
     renderCallback();

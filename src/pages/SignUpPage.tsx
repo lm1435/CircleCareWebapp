@@ -9,13 +9,6 @@ import { setPendingReturnPath } from '@/lib/returnPath';
 import { peekPendingSignupEmail, setPendingSignupEmail } from '@/lib/pendingSignupEmail';
 import { setPendingTermsConsent, clearPendingTermsConsent } from '@/lib/pendingTermsConsent';
 import { clearPendingHealthConsent, setPendingHealthConsent } from '@/lib/pendingHealthConsent';
-import {
-  setPendingAnalyticsConsent,
-  clearPendingAnalyticsConsent,
-} from '@/lib/pendingAnalyticsConsent';
-import { recordAnalyticsConsentDecision } from '@/lib/analyticsConsentDecision';
-import { setAnalyticsConsentOwner } from '@/lib/analyticsConsent';
-import { queueAnalyticsConsentForSignup } from '@/lib/analyticsConsentSync';
 import { Analytics, type MarketingConsentPath } from '@/lib/analytics';
 import { isEuropeanBrowser } from '@/lib/marketingRegion';
 import {
@@ -235,13 +228,10 @@ export default function SignUpPage(): ReactElement {
         termsAccepted: true,
         ...(healthGiven ? { healthDataConsent: true as const } : {}),
       });
-      // Usage data is not asked at sign-up (decision 4): recorded as not agreed, under the NEW account's id, only
-      // once an account provably exists (a blocked domain gets a fake 200 with no data).
+      // Marketing email: recorded under the NEW account's id, only once an account provably exists (a blocked
+      // domain gets a fake 200 with no data). Usage data is not asked anywhere (removed in 1.4.6).
       const newUserId = response?.data?.user?.id;
       if (newUserId) {
-        recordAnalyticsConsentDecision(false);
-        setAnalyticsConsentOwner(newUserId);
-        queueAnalyticsConsentForSignup(false, newUserId);
         queueEmailPreferencesForSignup(newUserId, marketingAnswer(invited ? 'invited' : 'email'));
       }
       Analytics.signupCompleted('email', { healthConsent: healthGiven });
@@ -291,7 +281,6 @@ export default function SignUpPage(): ReactElement {
     setPendingTermsConsent();
     if (healthGiven) setPendingHealthConsent();
     else clearPendingHealthConsent();
-    setPendingAnalyticsConsent(false);
     setEmailPreferencesIntent(marketingAnswer(invited ? 'invited' : provider));
     Analytics.signupStarted(provider);
     if (!invited) setFirstRunPath(provider);
@@ -301,7 +290,6 @@ export default function SignUpPage(): ReactElement {
       provider === 'google' ? t('login.errors.googleFailed') : t('login.errors.appleFailed');
     // The handshake never started: unpark everything, so a later sign-in in this tab cannot consume it.
     const unparkHandshake = (): void => {
-      clearPendingAnalyticsConsent();
       clearPendingTermsConsent();
       clearPendingHealthConsent();
       clearEmailPreferencesIntent();

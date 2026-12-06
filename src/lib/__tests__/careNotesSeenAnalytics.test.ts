@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // The "Seen by" event: `count` and NOTHING else (no ids, names, circle id or text).
 
@@ -36,8 +35,6 @@ async function load() {
 describe('Analytics.careNotesSeenRecorded', () => {
   beforeEach(() => {
     capture.mockReset();
-    __resetAnalyticsConsentCache();
-    setAnalyticsConsent(true);
   });
 
   it('P4: fires care_notes_seen_recorded with the count', async () => {
@@ -60,8 +57,6 @@ describe('Analytics.careNotesSeenRecorded', () => {
 describe('Analytics.careNoteSeenByExpanded', () => {
   beforeEach(() => {
     capture.mockReset();
-    __resetAnalyticsConsentCache();
-    setAnalyticsConsent(true);
   });
 
   it('fires care_note_seen_by_expanded with reader_count', async () => {

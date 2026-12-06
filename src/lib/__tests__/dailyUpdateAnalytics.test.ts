@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Daily update analytics (plan §7): booleans and enums only. NEVER a circle id,
 // a name, or a count. Emitted only through the consent-gated `capture`.
@@ -36,8 +35,6 @@ async function load(key: string | null = 'phc_test') {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

@@ -1,8 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  setAnalyticsConsent,
-  __resetAnalyticsConsentCache,
-} from '@/lib/analyticsConsent';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { type ReactElement } from 'react';
@@ -65,8 +61,6 @@ function renderAt(initialEntry: string): void {
 
 beforeEach(() => {
   // Pageviews are gated on consent as well as on the key.
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
   capture.mockClear();
 });
 

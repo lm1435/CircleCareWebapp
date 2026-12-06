@@ -86,9 +86,6 @@ vi.mock('@/store/authStore', () => ({
   ) => selector({ signOut: () => Promise.resolve(), user: { id: 'u1' } }),
 }));
 
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  syncAnalyticsConsent: () => Promise.resolve(),
-}));
 
 vi.mock('@/lib/analytics', () => ({
   Analytics: {

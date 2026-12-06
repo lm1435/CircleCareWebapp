@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // The shifts analytics vocabulary (docs/plans/care-shifts.md, Analytics): enums,
 // booleans and count buckets only, whitelisted. NEVER a circle id, a name or a time.
@@ -38,8 +37,6 @@ async function load() {
 beforeEach(() => {
   capture.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => vi.resetModules());
 

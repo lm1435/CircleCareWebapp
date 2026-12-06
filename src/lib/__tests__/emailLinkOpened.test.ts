@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Unit tests for the email click signal (docs/plans/email-lifecycle-overhaul.md,
 // "CTA URLs and click measurement"): `Analytics.emailLinkOpened`. The landing
@@ -49,8 +48,6 @@ async function loadAnalytics() {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 
 afterEach(() => {

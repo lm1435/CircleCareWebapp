@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // The Today / add-menu analytics contract (docs/plans/simple-ui-1-3-1.md,
 // "Analytics contract"): the same names and props as mobile; enums, counts and
@@ -39,8 +38,6 @@ async function load(key: string | null = 'phc_test') {
 beforeEach(() => {
   capture.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => vi.resetModules());
 

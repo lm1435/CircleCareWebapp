@@ -131,11 +131,6 @@
     "success": "Tu cuenta ha sido eliminada.",
     "error": "No pudimos eliminar tu cuenta. Tu cuenta sigue igual: inténtalo de nuevo o escribe a support@circlecare.app."
   },
-  "analytics": {
-    "description": "Controla qué datos de uso compartes con nosotros.",
-    "enable": "Compartir datos de uso",
-    "hint": "Vinculado a tu cuenta. Nos ayuda a mejorar CircleCare: nunca incluye tus mediciones, nombres de medicamentos ni el contenido de los mensajes. Con esto desactivado, seguimos recopilando datos anónimos de uso y errores solo de esta sesión, que nunca se vinculan a ti."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alertas",
       "units": "Unidades",
-      "privacySecurity": "Privacidad y seguridad",
       "help": "Ayuda y soporte",
       "myCircles": "Mis círculos"
     },

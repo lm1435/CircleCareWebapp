@@ -24,7 +24,6 @@ import {
   setNewAccountAsk,
 } from '@/lib/newAccountAsk';
 import { clearEmailPreferences } from '@/lib/emailPreferencesSync';
-import { __resetAnalyticsConsentCache } from '@/lib/analyticsConsent';
 import { isEuropeanBrowser } from '@/lib/marketingRegion';
 import { useAuthStore } from '@/store/authStore';
 import { Analytics } from '@/lib/analytics';
@@ -106,7 +105,6 @@ describe('signed in with no circle', () => {
     resetFirstCircleCreateForTests();
     clearEmailPreferences();
     localStorage.clear();
-    __resetAnalyticsConsentCache();
     vi.mocked(getCircles).mockResolvedValue([]);
     vi.mocked(getPendingInvites).mockResolvedValue([]);
     vi.mocked(isEuropeanBrowser).mockReturnValue(false);

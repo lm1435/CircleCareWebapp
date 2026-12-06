@@ -24,7 +24,6 @@ export const SETTINGS_ROWS = [
   'units',
   'timezone',
   'tips',
-  'privacy',
   'data',
   'help',
   'account',
@@ -44,7 +43,6 @@ export const SETTINGS_PAGES = [
   'units',
   'timezone',
   'tips',
-  'privacy',
   'data',
   'account',
 ] as const satisfies readonly SettingsRowId[];

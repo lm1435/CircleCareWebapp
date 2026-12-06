@@ -63,10 +63,22 @@ export function consumePendingTermsConsentSource(): PendingTermsSource | null {
 }
 
 /**
+ * Read WITHOUT clearing: where the parked acceptance came from. The callback uses 'signup' as the marker that the
+ * handshake started on the Sign-up page (the first-run account step), now that no usage-data answer is parked.
+ */
+export function peekPendingTermsConsentSource(): PendingTermsSource | null {
+  try {
+    const stored = sessionStorage.getItem(STORAGE_KEY);
+    return stored === '1' ? 'signup' : stored === LOGIN_VALUE ? 'login' : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Drop the parked acceptance without reading it — for the signup paths where
- * the provider handshake never started (see
- * `clearPendingAnalyticsConsent` for the full reasoning; this is the same
- * seam).
+ * the provider handshake never started (the
+ * provider handshake never started, so nothing may stay parked for a later sign-in).
  *
  * A leftover would stamp `users.terms_accepted_at` on a later, unrelated
  * sign-in that showed neither the line nor the checkbox.

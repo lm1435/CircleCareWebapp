@@ -6,7 +6,6 @@ import { useAuthStore } from '@/store/authStore';
 import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
 import { setPendingAuthMethod } from '@/lib/pendingAuthMethod';
 import { clearPendingTermsConsent, setPendingTermsConsent } from '@/lib/pendingTermsConsent';
-import { clearPendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
 import { clearPendingHealthConsent } from '@/lib/pendingHealthConsent';
 import { setPendingReturnPath, toReturnPath } from '@/lib/returnPath';
 import { markEmailLinkNeededLogin } from '@/lib/emailLinkLanding';
@@ -185,9 +184,7 @@ export default function LoginPage(): ReactElement {
     // These buttons also CREATE accounts. The line under them is not a tick (Fable, 1.4.6): it is parked as
     // 'login', so /auth/callback relays it for a RETURNING account only (the backend fills a NULL, as before);
     // a NEW account is asked the required boxes on its first run and records them once ticked.
-    // No analytics answer is given here: one left by an abandoned sign-up attempt is dropped.
     setPendingTermsConsent('login');
-    clearPendingAnalyticsConsent();
     // Sign in asks no health question: a box ticked on an abandoned sign-up must not be relayed from here.
     clearPendingHealthConsent();
     const failureMessage =

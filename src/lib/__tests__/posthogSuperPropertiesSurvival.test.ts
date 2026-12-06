@@ -78,10 +78,9 @@ async function loadFresh() {
   const loader = await import('@/lib/posthogLoader');
   loader.__primePosthogForTests(posthogModule.default);
 
-  const consent = await import('@/lib/analyticsConsent');
   const analytics = await import('@/lib/analytics');
   const posthog = await import('@/lib/posthog');
-  return { ...consent, Analytics: analytics.Analytics, ...posthog };
+  return { Analytics: analytics.Analytics, ...posthog };
 }
 
 /** The last event handed to posthog.capture, with super properties merged in. */
@@ -112,8 +111,7 @@ afterEach(() => {
 
 describe('privacy super properties survive every reset()', () => {
   it('keeps $ip/platform/app_env on events captured after a LOGOUT reset', async () => {
-    const { setAnalyticsConsent, initAnalytics, resetAnalytics, Analytics } = await loadFresh();
-    setAnalyticsConsent(true);
+    const { initAnalytics, resetAnalytics, Analytics } = await loadFresh();
     initAnalytics();
 
     // Baseline: before any reset the invariant holds.
@@ -131,23 +129,8 @@ describe('privacy super properties survive every reset()', () => {
     expectPrivacyPropertiesOn(lastEvent());
   });
 
-  it('keeps $ip/platform/app_env on events captured after a CONSENT WITHDRAWAL reset', async () => {
-    const { setAnalyticsConsent, initAnalytics, disableAnalytics, Analytics } = await loadFresh();
-    setAnalyticsConsent(true);
-    initAnalytics();
-
-    // Withdrawal: the declined mode is 'anonymous', so the client keeps
-    // capturing — under a fresh random id, and it must still suppress the IP.
-    disableAnalytics();
-    setAnalyticsConsent(false);
-
-    Analytics.loginStarted('email');
-    expectPrivacyPropertiesOn(lastEvent());
-  });
-
   it('re-registers after EVERY reset, not just the first', async () => {
-    const { setAnalyticsConsent, initAnalytics, resetAnalytics, Analytics } = await loadFresh();
-    setAnalyticsConsent(true);
+    const { initAnalytics, resetAnalytics, Analytics } = await loadFresh();
     initAnalytics();
 
     resetAnalytics();
@@ -162,8 +145,7 @@ describe('privacy super properties survive every reset()', () => {
 describe('theme super properties', () => {
   it('registers theme + theme_preference at init and keeps them after a reset()', async () => {
     localStorage.setItem('cc.themePreference.v1', 'dark');
-    const { setAnalyticsConsent, initAnalytics, resetAnalytics, Analytics } = await loadFresh();
-    setAnalyticsConsent(true);
+    const { initAnalytics, resetAnalytics, Analytics } = await loadFresh();
     initAnalytics();
 
     Analytics.loginCompleted('email');
@@ -175,8 +157,7 @@ describe('theme super properties', () => {
   });
 
   it('defaults to theme_preference system, with theme following the device', async () => {
-    const { setAnalyticsConsent, initAnalytics, Analytics } = await loadFresh();
-    setAnalyticsConsent(true);
+    const { initAnalytics, Analytics } = await loadFresh();
     initAnalytics();
     Analytics.loginCompleted('email');
     // jsdom has no matchMedia: the device reads as light.

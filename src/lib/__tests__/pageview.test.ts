@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Unit tests for lib/pageview.ts — sanitizePath masking rules and the
 // trackPageview capture (optional-key no-op + hash/search never captured).
@@ -40,8 +39,6 @@ async function loadWithKey(key: string | undefined) {
 
 beforeEach(() => {
   // trackPageview is gated on consent as well as on the key.
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
   capture.mockClear();
 });
 

@@ -131,11 +131,6 @@
     "success": "Ihr Konto wurde gelöscht.",
     "error": "Wir konnten Ihr Konto nicht löschen. Ihr Konto ist unverändert – bitte versuchen Sie es erneut oder schreiben Sie an support@circlecare.app."
   },
-  "analytics": {
-    "description": "Legen Sie fest, welche Nutzungsdaten Sie mit uns teilen.",
-    "enable": "Nutzungsdaten teilen",
-    "hint": "Mit Ihrem Konto verknüpft. Hilft uns, CircleCare zu verbessern – enthält niemals Ihre Messwerte, Medikamentennamen oder Nachrichteninhalte. Wenn dies ausgeschaltet ist, erfassen wir weiterhin anonyme, nur sitzungsbezogene Nutzungs- und Absturzdaten, die nie mit Ihnen verknüpft werden."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Hinweise",
       "units": "Einheiten",
-      "privacySecurity": "Datenschutz & Sicherheit",
       "help": "Hilfe & Support",
       "myCircles": "Meine Kreise"
     },

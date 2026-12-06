@@ -131,11 +131,6 @@
     "success": "Il tuo account è stato eliminato.",
     "error": "Non siamo riusciti a eliminare il tuo account. Il tuo account non è cambiato: riprova, oppure scrivi a support@circlecare.app."
   },
-  "analytics": {
-    "description": "Controlla quali dati di utilizzo condividi con noi.",
-    "enable": "Condividi i dati di utilizzo",
-    "hint": "Collegati al tuo account. Ci aiutano a migliorare CircleCare e non includono mai le tue misurazioni, i nomi dei farmaci o il contenuto dei messaggi. Se disattivi questa opzione, raccogliamo comunque dati anonimi di utilizzo e di arresto anomalo, solo per la sessione, che non sono mai collegati a te."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Avvisi",
       "units": "Unità",
-      "privacySecurity": "Privacy e sicurezza",
       "help": "Aiuto e supporto",
       "myCircles": "Le mie cerchie"
     },
