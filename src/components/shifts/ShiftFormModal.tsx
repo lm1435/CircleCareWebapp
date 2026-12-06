@@ -79,6 +79,7 @@ import {
   shiftReminderLeads,
   shiftReminderStateFrom,
   shiftRemindersForSave,
+  shiftOwnId,
   shiftRootId,
   type ShiftReminders,
   type ShiftReminderState,
@@ -520,7 +521,7 @@ function ShiftFormBody({
       // reminders are sent. Never the date, the time, the duration, the repeat or the assignee, not even
       // unchanged: the server refuses those from this viewer (403 SHIFT_EDIT_FORBIDDEN).
       if (heldLocked) {
-        const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shift.id;
+        const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shiftOwnId(shift);
         try {
           await updateShift.mutateAsync({
             eventId,
@@ -611,7 +612,7 @@ function ShiftFormBody({
       if (futureEdit) data.from_date = shift.scheduled_date;
       // A virtual / physical id edits ONLY that occurrence; the root id edits the
       // series (today and future).
-      const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shift.id;
+      const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shiftOwnId(shift);
       try {
         await updateShift.mutateAsync({ eventId, data });
         Analytics.shiftEdited({
