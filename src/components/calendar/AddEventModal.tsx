@@ -66,6 +66,7 @@ import {
   type EditTimesFacts,
   type PendingTimes,
   type TimesPlan,
+  scheduleAnchorFor,
 } from '@/utils/medicationEditTimes';
 import { EditSummaryRow } from './EditSummaryRow';
 import { MedicationTimesEditor } from './MedicationTimesEditor';
@@ -2617,7 +2618,7 @@ function AddEventForm({
       serverStartDay ??
       newTimeStartDate({
         startDate: data.scheduled_date ?? scheduleSource?.scheduled_date ?? recipientStartDate ?? today,
-        anchorDate: scheduleSource?.schedule_anchor_date ?? null,
+        anchorDate: scheduleAnchorFor(scheduleSource),
         rule,
         days,
         endDate: rule ? end : null,

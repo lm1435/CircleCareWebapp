@@ -112,6 +112,26 @@ describe('getSeriesRoot', () => {
   });
 });
 
+describe('getSeriesRoot schedule_anchor_date', () => {
+  const reply = (extra: Record<string, unknown>) =>
+    mockGet.mockResolvedValue({
+      success: true,
+      data: { event: { id: 'root-1', scheduled_date: '2026-06-15', ...extra } },
+    } as never);
+
+  it('P: copies the key when the server sent it', async () => {
+    reply({ schedule_anchor_date: '2026-06-10' });
+    expect(await getSeriesRoot(CIRCLE_ID, 'root-1')).toMatchObject({ schedule_anchor_date: '2026-06-10' });
+  });
+
+  it('N: an untouched medication (no key, or null) carries no key at all', async () => {
+    reply({});
+    expect(await getSeriesRoot(CIRCLE_ID, 'root-1')).not.toHaveProperty('schedule_anchor_date');
+    reply({ schedule_anchor_date: null });
+    expect(await getSeriesRoot(CIRCLE_ID, 'root-1')).not.toHaveProperty('schedule_anchor_date');
+  });
+});
+
 describe('deleteEvent', () => {
   it('DELETEs with no query params when no scope is given', async () => {
     mockDelete.mockResolvedValue({ success: true } as never);

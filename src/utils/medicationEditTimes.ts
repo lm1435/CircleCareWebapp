@@ -304,6 +304,17 @@ function doseDay(day: string, start: string, rule: string, days: readonly number
 }
 
 /**
+ * The repeat anchor (`schedule_anchor_date`) a new time is measured from: the first source that has one (the series
+ * ROOT first), else null (a medication nobody has edited the repeat of).
+ */
+export function scheduleAnchorFor(
+  ...sources: ReadonlyArray<{ schedule_anchor_date?: string | null } | null | undefined>
+): string | null {
+  for (const s of sources) if (s?.schedule_anchor_date) return s.schedule_anchor_date;
+  return null;
+}
+
+/**
  * The day a NEW time starts (mobile `newTimeStartDate`): the medication's first dose day from today on, on the opened
  * time's own pattern and start day, so it doses on the same days as the others. Never before today (no past "not
  * marked" doses); the server still rolls a today start whose time has passed to the next dose. A cycle starts with

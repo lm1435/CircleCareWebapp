@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import {
@@ -9,6 +11,7 @@ import {
   hasPendingTimes,
   newTimePayload,
   newTimeStartDate,
+  scheduleAnchorFor,
   planTimes,
   reactivatedEndDate,
   timeAlreadySaved,
@@ -212,5 +215,21 @@ describe('newTimeStartDate: 1.4.6 H20 schedule_anchor_date', () => {
   it('P anchored every-other-day follows the anchor parity', () => {
     // anchor 12-04: doses 12-04, 12-06 -> from today 12-05 the next is 12-06.
     expect(newTimeStartDate({ startDate: '2026-12-01', anchorDate: '2026-12-04', rule: 'custom:2', today: TODAY })).toBe('2026-12-06');
+  });
+});
+
+describe('scheduleAnchorFor and its wiring in AddEventModal', () => {
+  const src = readFileSync(resolve(__dirname, '../../components/calendar/AddEventModal.tsx'), 'utf8');
+
+  it('P: an anchored root gives its anchor', () => {
+    expect(scheduleAnchorFor({ schedule_anchor_date: '2026-12-04' })).toBe('2026-12-04');
+  });
+  it('N: an untouched medication gives null (never the scheduled date)', () => {
+    expect(scheduleAnchorFor({ schedule_anchor_date: null })).toBeNull();
+    expect(scheduleAnchorFor({})).toBeNull();
+    expect(scheduleAnchorFor(null)).toBeNull();
+  });
+  it('the new time start takes the anchor from the series root (scheduleSource), nothing else', () => {
+    expect(src).toContain('anchorDate: scheduleAnchorFor(scheduleSource),');
   });
 });
