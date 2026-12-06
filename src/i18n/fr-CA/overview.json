@@ -1,5 +1,13 @@
 {
   "quickAccess": {
     "vitals": "Signes vitaux"
+  },
+  "today": {
+    "howToEmails": {
+      "question": "Recevoir des guides par courriel ?",
+      "yes": "Oui, par courriel",
+      "doneYes": "C’est fait. Vous recevrez des guides par courriel. Modifiable dans Paramètres.",
+      "doneNo": "D’accord, pas de courriels. Vous pouvez changer cela dans Paramètres."
+    }
   }
 }

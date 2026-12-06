@@ -19,6 +19,10 @@ import type { DoseAlertsState } from '@/api/doseAlerts';
 //  - the SLOT landing (?slot_date=&slot_time=) from a grouped dose alert / "doses taken" summary;
 //  - the quiet-circle notice as the ONE coaching element.
 
+// 1.4.6: the how-to-emails slot is covered by tips/__tests__/howToEmailSlot.test.tsx; here it passes the Tips row through.
+vi.mock('@/tips/HowToEmailSlot', () => ({
+  HowToEmailSlot: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('@/hooks/useCircle', () => ({ useCircle: vi.fn() }));
 vi.mock('@/hooks/useEarnedUpsell', () => ({ useEarnedUpsell: vi.fn() }));
 vi.mock('@/hooks/useNextUp', () => ({ useNextUp: vi.fn() }));

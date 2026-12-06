@@ -106,6 +106,7 @@ export function LinkedMedicationActionDialog({
           surface,
           scope: 'medication',
           historyKept: pass.historyKept,
+          keptPastDays: pass.keptPastDays,
           seriesCount: pass.deletedSeries,
         });
       }

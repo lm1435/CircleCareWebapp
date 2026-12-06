@@ -64,6 +64,7 @@ import {
 import { Analytics } from '@/lib/analytics';
 import { isDoseConfirmable } from '@/utils/timezone';
 import { TipsRow } from '@/tips/TipsRow';
+import { HowToEmailSlot } from '@/tips/HowToEmailSlot';
 import { AppFirstPanel } from '@/components/appFirst/AppFirstPanel';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
 
@@ -488,7 +489,9 @@ export default function OverviewPage(): ReactElement {
           Gated on the recipient's zone (its date IS the query key). `max-sm:pt-6` keeps the card's
           "Hide until tomorrow" X below the phone page toast (Toast.tsx, bottom edge at 186px);
           e2e/unhappy/writes/toast-page-gate-overlap.spec.ts, Overview (evening). */}
-      <TipsRow />
+      <HowToEmailSlot viewOnly={circle ? viewOnly : undefined}>
+        <TipsRow />
+      </HowToEmailSlot>
 
       {/* APP FIRST: phone and tablet browsers are steered to the app (once a week at most, never when the account
           already has it); a desktop gets the QR card only in a young account. Waits while a tips guide is up. */}

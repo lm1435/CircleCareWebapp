@@ -421,8 +421,8 @@
     "scopeSingle": "This dose only",
     "scopeFuture": "This and all future doses",
     "deleted": "Medication deleted",
-    "wholeMessage": "Delete \"{{title}}\"? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.",
-    "singleTimeMessage": "Delete {{name}} at {{time}}? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.",
+    "wholeMessage": "Delete \"{{title}}\"? It will be removed from your medication list and its reminders will stop. Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.",
+    "singleTimeMessage": "Delete {{name}} at {{time}}? It will be removed from your medication list and its reminders will stop. Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.",
     "discontinueHint": "To keep it in your Inactive list so you can turn it back on later, use Discontinue instead."
   },
   "deleteTask": {
@@ -435,7 +435,11 @@
     "title": "Delete appointment",
     "scopeSingle": "This appointment only",
     "scopeFuture": "This and all future appointments",
-    "deleted": "Appointment deleted"
+    "deleted": "Appointment deleted",
+    "notesWarning_one": "It has {{count}} visit note. It'll be deleted too and won't appear in the doctor report.",
+    "notesWarning_other": "It has {{count}} visit notes. They'll be deleted too and won't appear in the doctor report.",
+    "notesRepeating": "Visit notes are deleted too and won't appear in the doctor report.",
+    "notesUnknown": "Any visit notes are deleted too and won't appear in the doctor report."
   },
   "entrySource": {
     "addedByVoice": "Added by voice"
@@ -454,6 +458,7 @@
     "discontinuedToast": "Medication discontinued",
     "reactivatedToast": "Medication reactivated",
     "inactiveBadge": "Inactive",
+    "deletedBadge": "Deleted",
     "endedOn": "Ended {{date}}",
     "inactiveCalendarNote": "This medication is inactive. Doses from before it was discontinued stay on the calendar, and you can still mark one taken or skipped — a dose that was really given should be recorded. Reactivate the medication to change its details or resume reminders.",
     "editInactiveTitle": "Medication is inactive",
@@ -571,7 +576,7 @@
     "deleteTitleBoth": "Delete both times?",
     "deleteTitleAll": "Delete all {{total}} times?",
     "discontinueNote": "Upcoming doses leave the calendar and move to Inactive. Past history is kept.",
-    "deleteNote": "Doses already recorded stay in adherence reports. This can't be undone.",
+    "deleteNote": "Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.",
     "mainKept": "{{time}} moves to Inactive instead of being deleted, so the times linked to it keep working.",
     "someFailed": "Done, except for {{times}}. Those times did not change.",
     "rosterFailed": "Couldn't check this medication's other times. Close this and try again.",

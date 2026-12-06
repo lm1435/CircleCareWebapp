@@ -140,6 +140,14 @@
       "editCircle": "Editar círculo",
       "deleteCircle": "Excluir círculo"
     },
-    "circleSettings": "Configurações do círculo"
+    "circleSettings": "Configurações do círculo",
+    "howToEmails": {
+      "question": "Receber guias por e-mail?",
+      "line": "Guias curtos para usar o CircleCare. Você pode mudar isso quando quiser em Configurações.",
+      "yes": "Sim, por e-mail",
+      "no": "Não, obrigado",
+      "doneYes": "Pronto. Você vai receber guias por e-mail. Mude isso em Configurações.",
+      "doneNo": "Tudo bem, sem e-mails. Você pode mudar isso em Configurações."
+    }
   }
 }

@@ -22,5 +22,9 @@
     "rows": {
       "help": "Aide et soutien"
     }
+  },
+  "howToEmails": {
+    "row": "Guides par courriel",
+    "rowDescription": "De courts guides pour utiliser CircleCare, par courriel. Les courriels de soin (codes, invitations, votre résumé hebdomadaire) ne sont pas concernés."
   }
 }

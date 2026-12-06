@@ -53,6 +53,11 @@
       "leaveNote": "Deixar uma nota",
       "seeCareTeam": "Ver a equipa de cuidado",
       "dismiss": "Percebi"
+    },
+    "howToEmails": {
+      "line": "Guias curtos para usar o CircleCare. Pode mudar isto quando quiser nas Definições.",
+      "doneYes": "Feito. Vai receber guias por e-mail. Mude isto nas Definições.",
+      "doneNo": "Está bem, sem e-mails. Pode mudar isto nas Definições."
     }
   },
   "quickAccess": {

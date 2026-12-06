@@ -622,7 +622,7 @@ describe('DeleteEventDialog', () => {
       expect(screen.getByRole('heading', { name: 'Eliminar medicamento' })).toBeInTheDocument();
       // The time is written by the page's own formatter in the viewer's language ("8:00 a. m.").
       expect(screen.getByTestId('delete-whole-message')).toHaveTextContent(
-        '¿Eliminar Metformin (8:00 a. m.)? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.'
+        '¿Eliminar Metformin (8:00 a. m.)? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.'
       );
       expect(
         screen.getByText(

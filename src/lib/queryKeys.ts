@@ -6,6 +6,8 @@
 export interface CalendarEventsRange {
   start_date: string; // YYYY-MM-DD in care recipient's timezone
   end_date: string; // YYYY-MM-DD in care recipient's timezone
+  /** 1.4.6: the Calendar's window also holds a deleted medication's past days (a separate cache entry). */
+  include_deleted_past?: 1;
 }
 
 export const queryKeys = {

@@ -82,6 +82,49 @@ describe('medication_deleted', () => {
   });
 });
 
+describe('1.4.6 delete-keep events', () => {
+  it('POSITIVE medication_deleted carries kept_past_days as a boolean', async () => {
+    const Analytics = await load();
+    Analytics.medicationDeleted('circle-1', { surface: 'calendar', scope: 'series', keptPastDays: true });
+    expect(propsOf('medication_deleted')).toMatchObject({ kept_past_days: true });
+  });
+
+  it('POSITIVE answered without keeping: kept_past_days is false', async () => {
+    const Analytics = await load();
+    Analytics.medicationDeleted('circle-1', { surface: 'calendar', scope: 'series', keptPastDays: false });
+    expect(propsOf('medication_deleted')).toMatchObject({ kept_past_days: false });
+  });
+
+  it('NEGATIVE no server answer: kept_past_days is not sent at all', async () => {
+    const Analytics = await load();
+    Analytics.medicationDeleted('circle-1', { surface: 'calendar', scope: 'single' });
+    expect(propsOf('medication_deleted')).not.toHaveProperty('kept_past_days');
+  });
+
+  it('POSITIVE appointment_deleted: scope enum, booleans and a count only', async () => {
+    const Analytics = await load();
+    Analytics.appointmentDeleted({ scope: 'future', hadNotes: true, noteCount: 3, warningShown: true });
+    expect(propsOf('appointment_deleted')).toEqual({
+      scope: 'future',
+      had_notes: true,
+      note_count: 3,
+      warning_shown: true,
+    });
+  });
+
+  it('NEGATIVE no circle id, no free text, a bad count is clamped', async () => {
+    const Analytics = await load();
+    Analytics.appointmentDeleted({ scope: 'one_off', hadNotes: false, noteCount: -2, warningShown: false });
+    const props = propsOf('appointment_deleted');
+    expect(props).not.toHaveProperty('circle_id');
+    expect(props.note_count).toBe(0);
+    Analytics.deletedMedicationPastDoseOpened({ status: 'taken' });
+    expect(propsOf('deleted_medication_past_dose_opened')).toEqual({ status: 'taken' });
+    Analytics.appointmentDeleteWarningCancelled({ repeating: true });
+    expect(propsOf('appointment_delete_warning_cancelled')).toEqual({ repeating: true });
+  });
+});
+
 describe('medication_discontinued / medication_reactivated', () => {
   it('POSITIVE discontinue of three linked times: series_count 3, multi_time true', async () => {
     const Analytics = await load();

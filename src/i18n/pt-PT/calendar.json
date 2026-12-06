@@ -120,8 +120,8 @@
   "deleteMedication": {
     "title": "Eliminar medicamento",
     "deleted": "Medicamento eliminado",
-    "wholeMessage": "Eliminar \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
-    "singleTimeMessage": "Eliminar {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita."
+    "wholeMessage": "Eliminar \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+    "singleTimeMessage": "Eliminar {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita."
   },
   "deleteTask": {
     "title": "Eliminar tarefa",
@@ -129,12 +129,18 @@
   },
   "deleteAppointment": {
     "title": "Eliminar consulta",
-    "deleted": "Consulta eliminada"
+    "deleted": "Consulta eliminada",
+    "notesWarning_zero": "Tem {{count}} notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+    "notesWarning_one": "Tem {{count}} nota de consulta. Também será eliminada e não aparecerá no relatório para o médico.",
+    "notesWarning_other": "Tem {{count}} notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+    "notesRepeating": "As notas de consulta também são eliminadas e não aparecem no relatório para o médico.",
+    "notesUnknown": "Quaisquer notas de consulta também são eliminadas e não aparecem no relatório para o médico."
   },
   "discontinueMed": {
     "confirmMessage": "Suspender {{name}}? Isto aplica-se ao medicamento inteiro. Todas as próximas doses saem do calendário e o medicamento passa para inativos. O histórico anterior é mantido. Pode reativá-lo quando quiser.",
     "confirmSingleTimeMessage": "Suspender {{name}} ({{time}})? Todas as próximas doses saem do calendário e o medicamento passa para inativos. O histórico anterior é mantido. Pode reativá-lo quando quiser.",
     "working": "A guardar…",
+    "deletedBadge": "Eliminado",
     "inactiveCalendarNote": "Este medicamento está inativo. As doses de antes da suspensão continuam no calendário e ainda pode marcar uma como tomada ou saltada: uma dose que foi realmente dada deve ser registada. Reative o medicamento para alterar os detalhes ou retomar os lembretes."
   },
   "notes": {
@@ -143,7 +149,10 @@
     "deleteTitle": "Eliminar nota",
     "deleteConfirm": "Eliminar esta nota? Isto não pode ser desfeito.",
     "errorSaving": "Não foi possível guardar a sua nota. Tente novamente.",
-    "saveNote": "Guardar nota"
+    "saveNote": "Guardar nota",
+    "noteCount_zero": "{{count}} notas",
+    "noteCount_one": "{{count}} nota",
+    "noteCount_other": "{{count}} notas"
   },
   "permissionDenied": "Não tem permissão para fazer alterações neste círculo.",
   "eventTypes": {

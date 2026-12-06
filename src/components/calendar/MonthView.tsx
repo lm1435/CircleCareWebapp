@@ -224,7 +224,7 @@ export function MonthView({
                   // marked "Inactive" in TEXT (never color alone — WCAG 1.4.1)
                   // and the same word joins the row's accessible name.
                   const inactive = isInactiveMedication(event);
-                  const inactiveLabel = t('calendar:discontinueMed.inactiveBadge');
+                  const inactiveLabel = (event.deleted ? t('calendar:discontinueMed.deletedBadge') : t('calendar:discontinueMed.inactiveBadge'));
                   // Mobile's month (and day) list card marks an event that has
                   // notes with the document icon; no assignee there, so none
                   // here either. Web prints the count beside the icon (the same

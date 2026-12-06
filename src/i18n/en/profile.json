@@ -215,7 +215,13 @@
       "allOn": "All on",
       "someOff": "Some off",
       "allOff": "All off",
-      "off": "Off"
+      "off": "Off",
+      "on": "On"
     }
+  },
+  "howToEmails": {
+    "row": "How-to emails",
+    "rowDescription": "Short guides on using CircleCare, by email. Care emails (codes, invites, your weekly summary) are not affected.",
+    "saveFailed": "Could not save. Please try again."
   }
 }

@@ -297,6 +297,8 @@ export default function CalendarPage(): ReactElement {
     prefetchAdjacent: true,
     // The Shifts view has its own query; Schedule is not fetched behind it.
     enabled: !shiftsMode,
+    // 1.4.6 (H17f): a deleted medication's past days, read-only. The Calendar is the only surface that asks.
+    includeDeletedPast: true,
   });
   const { events } = eventsQuery;
 

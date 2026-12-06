@@ -79,5 +79,9 @@
     "values": {
       "free": "Gratuito"
     }
+  },
+  "howToEmails": {
+    "rowDescription": "Guias curtos para usar o CircleCare, por e-mail. Os e-mails de cuidado (códigos, convites, o seu resumo semanal) não são afetados.",
+    "saveFailed": "Não foi possível guardar. Tente novamente."
   }
 }

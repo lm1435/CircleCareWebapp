@@ -298,6 +298,7 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-06-07',
       end_date: '2026-06-13',
+    include_deleted_past: 1,
     });
     expect(screen.getByRole('heading', { name: 'Jun 7 – Jun 13, 2026' })).toBeInTheDocument();
   });
@@ -322,10 +323,12 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-05-31',
       end_date: '2026-06-06',
+    include_deleted_past: 1,
     });
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-06-14',
       end_date: '2026-06-20',
+    include_deleted_past: 1,
     });
   });
 
@@ -344,6 +347,7 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-05-31',
       end_date: '2026-07-11',
+    include_deleted_past: 1,
     });
   });
 
@@ -450,6 +454,7 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-06-14',
       end_date: '2026-06-20',
+    include_deleted_past: 1,
     });
 
     await user.click(screen.getByRole('button', { name: 'Previous week' }));
@@ -577,6 +582,7 @@ describe('CalendarPage', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
         start_date: '2026-06-12',
         end_date: '2026-06-12',
+      include_deleted_past: 1,
       });
       expect(screen.getByTestId('day-view-title')).toHaveTextContent('Today, Friday');
 
@@ -596,6 +602,7 @@ describe('CalendarPage', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
         start_date: '2026-06-13',
         end_date: '2026-06-13',
+      include_deleted_past: 1,
       });
       await waitFor(() =>
         expect(screen.getByTestId('day-view-title')).toHaveTextContent('Tomorrow, Saturday')
@@ -626,6 +633,7 @@ describe('CalendarPage', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
         start_date: '2026-06-10',
         end_date: '2026-06-10',
+      include_deleted_past: 1,
       });
     });
 

@@ -7,8 +7,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getCurrentUser,
   getUnitPreferences,
+  putTipsEmails,
   updateProfile as updateProfileRequest,
   type NotificationPreferences,
+  type User,
   type UpdateProfileRequest,
 } from '@/api/users';
 import { queryKeys } from '@/lib/queryKeys';
@@ -277,6 +279,41 @@ export default function ProfilePage(): ReactElement {
     },
   });
 
+  // 1.4.6 how-to emails switch: optimistic, reverted with a toast when the write fails.
+  const setHowToEmails = useMutation({
+    mutationFn: (enabled: boolean) => putTipsEmails(enabled),
+    onMutate: async (enabled: boolean) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.currentUser });
+      const previous = queryClient.getQueryData<User>(queryKeys.currentUser);
+      queryClient.setQueryData<User | undefined>(queryKeys.currentUser, (u) =>
+        u ? { ...u, tips_emails_enabled: enabled } : u
+      );
+      return { previous };
+    },
+    onSuccess: (res, enabled) => {
+      // Only a saved change is measured (the write can fail and revert).
+      Analytics.howToEmailSettingChanged({ enabled });
+      queryClient.setQueryData<User | undefined>(queryKeys.currentUser, (u) =>
+        u
+          ? {
+              ...u,
+              tips_emails_enabled: res?.tips_emails_enabled ?? u.tips_emails_enabled,
+              ...(res?.tips_email_question !== undefined
+                ? { tips_email_question: res.tips_email_question }
+                : {}),
+            }
+          : u
+      );
+    },
+    onError: (_error, _enabled, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.currentUser, context.previous);
+      showToast(t('howToEmails.saveFailed'), 'error');
+    },
+  });
+  const handleHowToEmails = (next: boolean): void => {
+    setHowToEmails.mutate(next);
+  };
+
   // ── Quiet hours local state (start/end live behind an enable toggle) ────
   const [quietStart, setQuietStart] = useState('22:00');
   const [quietEnd, setQuietEnd] = useState('07:00');
@@ -322,6 +359,9 @@ export default function ProfilePage(): ReactElement {
   // Rows the list hides have no page either (same gates as the list below).
   if (section === 'appearance' && !isDarkModeEnabled()) return <Navigate to="/profile" replace />;
   if (section === 'digest' && circles && !showDigestSection) {
+    return <Navigate to="/profile" replace />;
+  }
+  if (section === 'howToEmails' && user && user.tips_emails_enabled === undefined) {
     return <Navigate to="/profile" replace />;
   }
 
@@ -546,6 +586,7 @@ export default function ProfilePage(): ReactElement {
     alerts: t('settingsList.rows.alerts'),
     quietHours: t('sections.quietHours'),
     digest: t('emailDigest.premiumFeature'),
+    howToEmails: t('howToEmails.row'),
     appearance: t('appearance.title'),
     language: t('sections.language'),
     units: t('settingsList.rows.units'),
@@ -656,6 +697,17 @@ export default function ProfilePage(): ReactElement {
                 label: pageTitles.digest,
                 value: digestValue,
                 to: settingsPath('digest'),
+              },
+            ]
+          : []),
+        // 1.4.6: the how-to emails switch, last in the group, for everyone (hidden by a backend that predates it).
+        ...(user.tips_emails_enabled !== undefined
+          ? [
+              {
+                id: 'howToEmails' as const,
+                label: pageTitles.howToEmails,
+                value: user.tips_emails_enabled ? t('settingsList.values.on') : offLabel,
+                to: settingsPath('howToEmails'),
               },
             ]
           : []),
@@ -1224,6 +1276,22 @@ export default function ProfilePage(): ReactElement {
                 </div>
               </SheetRow>
             ) : null}
+          </SettingsSheetSection>
+        ) : null}
+
+        {/* ── How-to emails (1.4.6) ─────────────────────────────────────── */}
+        {section === 'howToEmails' && user.tips_emails_enabled !== undefined ? (
+          <SettingsSheetSection description={t('howToEmails.rowDescription')}>
+            <SheetRow>
+              <div className="w-full">
+                <Toggle
+                  checked={user.tips_emails_enabled === true}
+                  onChange={handleHowToEmails}
+                  busy={setHowToEmails.isPending}
+                  label={t('howToEmails.row')}
+                />
+              </div>
+            </SheetRow>
           </SettingsSheetSection>
         ) : null}
 

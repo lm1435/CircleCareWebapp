@@ -96,6 +96,11 @@ export interface CalendarEvent {
    * their confirmation state and render with an "Inactive" text marker.
    */
   discontinued_at?: string | null;
+  /**
+   * 1.4.6 (H17f): a DELETED medication's kept past day, read-only. Only on rows from a request that passed
+   * `include_deleted_past` (the Calendar). Absent everywhere else.
+   */
+  deleted?: boolean;
 
   /**
    * AS-NEEDED (PRN) medication (docs/plans/prn-medications.md). True = no
@@ -272,6 +277,11 @@ export interface GetEventsParams {
    * read is unchanged. Only the Shifts view passes it.
    */
   includeShifts?: boolean;
+  /**
+   * 1.4.6 (H17f): also return a deleted medication's days BEFORE its delete day, each `deleted: true`. Sent by
+   * the Calendar's window reads ONLY (never Today, Meds, widgets or reminders). Serialized as `1`.
+   */
+  include_deleted_past?: 1;
 }
 
 interface EventsEnvelope {
@@ -296,6 +306,7 @@ export async function getEvents(
     if (params.includeInactiveRoots) requestParams.includeInactiveRoots = 'true';
     if (params.includeAsNeeded) requestParams.includeAsNeeded = 'true';
     if (params.includeShifts) requestParams.includeShifts = 'true';
+    if (params.include_deleted_past) requestParams.include_deleted_past = '1';
   }
   // apiClient's response interceptor unwraps axios' response.data, so the
   // resolved value IS the `{ success, data }` envelope.
@@ -798,6 +809,8 @@ export async function updateEvent(
 export interface DeleteEventResult {
   /** True when a whole-medication delete kept its recorded doses for the reports. */
   historyKept: boolean;
+  /** 1.4.6: a medication delete left its past days on the calendar (`data.kept_past_days`). */
+  keptPastDays?: boolean;
   /**
    * How many dose-time series a medication delete removed (the server's
    * additive `series_count`). Absent on a backend that predates it and on every
@@ -822,14 +835,35 @@ export async function deleteEvent(
   const qs = params.toString();
   const response = (await apiClient.delete(
     `/circles/${circleId}/events/${eventId}${qs ? `?${qs}` : ''}`
-  )) as unknown as { data?: { history_kept?: boolean; series_count?: number } } | undefined;
+  )) as unknown as { data?: { history_kept?: boolean; kept_past_days?: boolean; series_count?: number } } | undefined;
   // PK3: the server answers `data.history_kept: true` when a whole-medication delete kept
   // the recorded doses (soft delete). Absent on an older server and on every other delete.
   const seriesCount = response?.data?.series_count;
   return {
     historyKept: response?.data?.history_kept === true,
+    // Only when the server answered with a body: true = kept, false = answered without keeping.
+    ...(response?.data ? { keptPastDays: response.data.kept_past_days === true } : {}),
     ...(typeof seriesCount === 'number' ? { seriesCount } : {}),
   };
+}
+
+/**
+ * GET /circles/:circleId/events/:eventId/delete-impact — how many visit notes the same DELETE would remove
+ * (tasks and appointments only; 1.4.6). `scheduledDate` is required for both scopes.
+ */
+export async function getDeleteImpact(
+  circleId: string,
+  eventId: string,
+  options: { deleteScope: 'single' | 'future'; scheduledDate: string },
+  signal?: AbortSignal
+): Promise<number> {
+  const response = (await apiClient.get(`/circles/${circleId}/events/${eventId}/delete-impact`, {
+    params: { deleteScope: options.deleteScope, scheduledDate: options.scheduledDate },
+    signal,
+  })) as unknown as { data?: { note_count?: number } };
+  const n = response?.data?.note_count;
+  if (typeof n !== 'number') throw new Error('delete-impact: no count');
+  return n;
 }
 
 /**

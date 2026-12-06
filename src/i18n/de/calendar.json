@@ -421,8 +421,8 @@
     "scopeSingle": "Nur diese Dosis",
     "scopeFuture": "Diese und alle künftigen Dosen",
     "deleted": "Medikament gelöscht",
-    "wholeMessage": "„{{title}}“ löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Bereits eingetragene Dosen bleiben in den Berichten zur Einnahmetreue enthalten. Das kann nicht rückgängig gemacht werden.",
-    "singleTimeMessage": "{{name}} ({{time}}) löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Bereits eingetragene Dosen bleiben in den Berichten zur Einnahmetreue enthalten. Das kann nicht rückgängig gemacht werden.",
+    "wholeMessage": "„{{title}}“ löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Vergangene Tage bleiben im Kalender, und eingetragene Dosen bleiben in den Berichten zur Einnahmetreue. Das kann nicht rückgängig gemacht werden.",
+    "singleTimeMessage": "{{name}} ({{time}}) löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Vergangene Tage bleiben im Kalender, und eingetragene Dosen bleiben in den Berichten zur Einnahmetreue. Das kann nicht rückgängig gemacht werden.",
     "discontinueHint": "Wenn Sie es in der Liste der inaktiven Medikamente behalten möchten, um es später wieder einzuschalten, wählen Sie stattdessen „Absetzen“."
   },
   "deleteTask": {
@@ -435,7 +435,11 @@
     "title": "Termin löschen",
     "scopeSingle": "Nur diesen Termin",
     "scopeFuture": "Diesen und alle künftigen Termine",
-    "deleted": "Termin gelöscht"
+    "deleted": "Termin gelöscht",
+    "notesWarning_one": "Er enthält {{count}} Besuchsnotiz. Sie wird ebenfalls gelöscht und erscheint nicht im Arztbericht.",
+    "notesWarning_other": "Er enthält {{count}} Besuchsnotizen. Sie werden ebenfalls gelöscht und erscheinen nicht im Arztbericht.",
+    "notesRepeating": "Besuchsnotizen werden ebenfalls gelöscht und erscheinen nicht im Arztbericht.",
+    "notesUnknown": "Vorhandene Besuchsnotizen werden ebenfalls gelöscht und erscheinen nicht im Arztbericht."
   },
   "entrySource": {
     "addedByVoice": "Per Sprache hinzugefügt"
@@ -454,6 +458,7 @@
     "discontinuedToast": "Medikament abgesetzt",
     "reactivatedToast": "Medikament reaktiviert",
     "inactiveBadge": "Inaktiv",
+    "deletedBadge": "Gelöscht",
     "endedOn": "Beendet: {{date}}",
     "inactiveCalendarNote": "Dieses Medikament ist inaktiv. Dosen aus der Zeit vor dem Absetzen bleiben im Kalender, und Sie können weiterhin eine als eingenommen oder ausgelassen eintragen – eine tatsächlich gegebene Dosis sollte erfasst werden. Aktivieren Sie das Medikament wieder, um Details zu ändern oder Erinnerungen fortzusetzen.",
     "editInactiveTitle": "Medikament ist inaktiv",
@@ -571,7 +576,7 @@
     "deleteTitleBoth": "Beide Zeiten löschen?",
     "deleteTitleAll": "Alle {{total}} Zeiten löschen?",
     "discontinueNote": "Kommende Dosen verschwinden aus dem Kalender und werden inaktiv. Der Verlauf bleibt erhalten.",
-    "deleteNote": "Bereits erfasste Dosen bleiben in den Einnahmeberichten. Das kann nicht rückgängig gemacht werden.",
+    "deleteNote": "Vergangene Tage bleiben im Kalender, und eingetragene Dosen bleiben in den Berichten zur Einnahmetreue. Das kann nicht rückgängig gemacht werden.",
     "mainKept": "{{time}} wird inaktiv statt gelöscht, damit die damit verknüpften Zeiten weiter funktionieren.",
     "someFailed": "Erledigt, außer {{times}}. Diese Zeiten wurden nicht geändert.",
     "rosterFailed": "Die anderen Zeiten dieses Medikaments konnten nicht geprüft werden. Schließe dies und versuche es erneut.",

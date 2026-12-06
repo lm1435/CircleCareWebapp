@@ -165,7 +165,7 @@ test.describe('Meds page card → Delete (audit #1)', () => {
       // Since 2026-12-02 the confirmation names the medication's dose and time ("... 10mg at 8:00 AM?"): one
       // medication = the times added together, and this one has a single time.
       await expect(dialog).toContainText(
-        `Delete ${s.name} 10mg at 8:00 AM? It will be removed from your medication list and its reminders will stop. Doses already recorded stay in adherence reports. This can't be undone.`
+        `Delete ${s.name} 10mg at 8:00 AM? It will be removed from your medication list and its reminders will stop. Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.`
       );
       await expect(dialog).toContainText(
         'To keep it in your Inactive list so you can turn it back on later, use Discontinue instead.'

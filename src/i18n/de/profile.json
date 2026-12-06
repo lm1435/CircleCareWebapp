@@ -215,7 +215,13 @@
       "allOn": "Alle an",
       "someOff": "Einige aus",
       "allOff": "Alle aus",
-      "off": "Aus"
+      "off": "Aus",
+      "on": "An"
     }
+  },
+  "howToEmails": {
+    "row": "Anleitungen per E-Mail",
+    "rowDescription": "Kurze Anleitungen zur Nutzung von CircleCare, per E-Mail. Pflege-E-Mails (Codes, Einladungen, Ihre Wochenübersicht) sind nicht betroffen.",
+    "saveFailed": "Speichern nicht möglich. Bitte versuchen Sie es erneut."
   }
 }

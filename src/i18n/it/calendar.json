@@ -421,8 +421,8 @@
     "scopeSingle": "Solo questa dose",
     "scopeFuture": "Questa e tutte le prossime dosi",
     "deleted": "Farmaco eliminato",
-    "wholeMessage": "Eliminare \"{{title}}\"? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. Le dosi già registrate restano nei report sull'aderenza. Non si può annullare.",
-    "singleTimeMessage": "Eliminare {{name}} ({{time}})? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. Le dosi già registrate restano nei report sull'aderenza. Non si può annullare.",
+    "wholeMessage": "Eliminare \"{{title}}\"? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. I giorni passati restano nel calendario e le dosi registrate restano nei report sull'aderenza. Non si può annullare.",
+    "singleTimeMessage": "Eliminare {{name}} ({{time}})? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. I giorni passati restano nel calendario e le dosi registrate restano nei report sull'aderenza. Non si può annullare.",
     "discontinueHint": "Per tenerlo nell'elenco dei farmaci non attivi e poterlo riattivare in seguito, usa invece Interrompi."
   },
   "deleteTask": {
@@ -435,7 +435,11 @@
     "title": "Elimina appuntamento",
     "scopeSingle": "Solo questo appuntamento",
     "scopeFuture": "Questo e tutti i prossimi appuntamenti",
-    "deleted": "Appuntamento eliminato"
+    "deleted": "Appuntamento eliminato",
+    "notesWarning_one": "Contiene {{count}} nota di visita. Verrà eliminata anch'essa e non comparirà nel report per il medico.",
+    "notesWarning_other": "Contiene {{count}} note di visita. Verranno eliminate anch'esse e non compariranno nel report per il medico.",
+    "notesRepeating": "Anche le note di visita vengono eliminate e non compaiono nel report per il medico.",
+    "notesUnknown": "Anche le eventuali note di visita vengono eliminate e non compaiono nel report per il medico."
   },
   "entrySource": {
     "addedByVoice": "Aggiunta a voce"
@@ -454,6 +458,7 @@
     "discontinuedToast": "Farmaco interrotto",
     "reactivatedToast": "Farmaco riattivato",
     "inactiveBadge": "Non attivo",
+    "deletedBadge": "Eliminato",
     "endedOn": "Interrotto il {{date}}",
     "inactiveCalendarNote": "Questo farmaco non è attivo. Le dosi precedenti all'interruzione restano nel calendario e puoi ancora segnarne una come presa o saltata: una dose somministrata davvero va registrata. Riattiva il farmaco per modificarne i dettagli o far ripartire i promemoria.",
     "editInactiveTitle": "Il farmaco non è attivo",
@@ -571,7 +576,7 @@
     "deleteTitleBoth": "Eliminare entrambi gli orari?",
     "deleteTitleAll": "Eliminare tutti i {{total}} orari?",
     "discontinueNote": "Le prossime dosi escono dal calendario e passano tra gli inattivi. La cronologia resta.",
-    "deleteNote": "Le dosi già registrate restano nei report di aderenza. L'operazione non si può annullare.",
+    "deleteNote": "I giorni passati restano nel calendario e le dosi registrate restano nei report sull'aderenza. L'operazione non si può annullare.",
     "mainKept": "{{time}} passa tra gli inattivi invece di essere eliminato, così gli orari collegati continuano a funzionare.",
     "someFailed": "Fatto, tranne {{times}}. Questi orari non sono cambiati.",
     "rosterFailed": "Impossibile controllare gli altri orari di questo farmaco. Chiudi e riprova.",

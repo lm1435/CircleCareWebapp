@@ -303,7 +303,7 @@ export function WeekView({
     // are labelled "Inactive" in TEXT (never color alone: WCAG 2.1 AA 1.4.1),
     // both visibly in the chip and in the accessible name.
     const inactive = isInactiveMedication(event);
-    const inactiveLabel = t('calendar:discontinueMed.inactiveBadge');
+    const inactiveLabel = (event.deleted ? t('calendar:discontinueMed.deletedBadge') : t('calendar:discontinueMed.inactiveBadge'));
     // Mobile TimelineEventBlock parity: who the event is assigned to and how
     // many notes it has. Both are ALWAYS in the accessible name (mobile's
     // a11yLabel order: name, time, assignee, notes), even when the chip is too

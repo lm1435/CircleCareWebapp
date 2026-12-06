@@ -137,6 +137,14 @@
       "editCircle": "Edit circle",
       "deleteCircle": "Delete circle"
     },
-    "circleSettings": "Circle settings"
+    "circleSettings": "Circle settings",
+    "howToEmails": {
+      "question": "Get how-to emails?",
+      "line": "Short guides on using CircleCare. You can change this anytime in Settings.",
+      "yes": "Yes, email me",
+      "no": "No thanks",
+      "doneYes": "Done. You will get how-to emails. Change this in Settings.",
+      "doneNo": "Okay, no emails. You can change this in Settings."
+    }
   }
 }

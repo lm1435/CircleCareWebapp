@@ -215,7 +215,13 @@
       "allOn": "Todas activadas",
       "someOff": "Algunas desactivadas",
       "allOff": "Todas desactivadas",
-      "off": "Desactivado"
+      "off": "Desactivado",
+      "on": "Activado"
     }
+  },
+  "howToEmails": {
+    "row": "Guías por correo",
+    "rowDescription": "Guías cortas para usar CircleCare, por correo. Los correos de cuidado (códigos, invitaciones, tu resumen semanal) no cambian.",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo."
   }
 }

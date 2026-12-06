@@ -1354,6 +1354,16 @@ export const Analytics = {
     capture('tip_back', { guide: tipGuide(props.guide), from_index: tipCount(props.fromIndex) }),
   /** The note "Tips are off. Turn them back on in Settings." was shown (the period ended by itself). */
   tipsPeriodEndedNoteShown: () => capture('tips_period_ended_note_shown', {}),
+  /** 1.4.6 European how-to-emails question: the Today card appeared (once per page session). No properties. */
+  howToEmailQuestionShown: () => capture('how_to_email_question_shown', {}),
+  /** The question was answered (`yes` / `no`) or lapsed unanswered (`ignored`, recorded by the server). */
+  howToEmailAnswered: (props: { answer: 'yes' | 'no' | 'ignored' }) =>
+    capture('how_to_email_answered', {
+      answer: props.answer === 'yes' || props.answer === 'no' ? props.answer : 'ignored',
+    }),
+  /** The Settings > How-to emails switch was changed. */
+  howToEmailSettingChanged: (props: { enabled: boolean }) =>
+    capture('how_to_email_setting_changed', { enabled: props.enabled === true }),
   tipsNoteAction: (props: { action: 'open_settings' | 'dismiss' }) =>
     capture('tips_note_action', { action: props.action === 'open_settings' ? 'open_settings' : 'dismiss' }),
   tipsToggled: (props: { enabled: boolean; surface: 'today' | 'settings' | 'first_run' }) =>
@@ -1949,6 +1959,8 @@ export const Analytics = {
       scope: MedicationDeleteScope;
       /** PK3: the whole-medication delete kept its recorded doses (soft delete). */
       historyKept?: boolean;
+      /** 1.4.6: the delete left the medication's past days on the calendar (server `kept_past_days`). */
+      keptPastDays?: boolean;
       /**
        * How many dose-time series the delete removed: the SERVER's
        * `series_count`, never a client count (it sees linked times this client
@@ -1963,9 +1975,36 @@ export const Analytics = {
       surface: opts.surface,
       scope: opts.scope,
       ...(opts.historyKept !== undefined ? { history_kept: opts.historyKept } : {}),
+      ...(typeof opts.keptPastDays === 'boolean' ? { kept_past_days: opts.keptPastDays } : {}),
       ...(typeof opts.seriesCount === 'number'
         ? { series_count: opts.seriesCount, multi_time: opts.seriesCount > 1 }
         : {}),
+    }),
+
+  /**
+   * 1.4.6: an appointment delete went through. Enums, counts and booleans only: no id, no title.
+   * `scope`: 'one_off' (no picker), 'single' (this appointment only), 'future' (this and all future).
+   * `note_count`: the visit notes that went with it (0 when none or when the count was unavailable).
+   */
+  appointmentDeleted: (opts: {
+    scope: 'one_off' | 'single' | 'future';
+    hadNotes: boolean;
+    noteCount: number;
+    warningShown: boolean;
+  }) =>
+    capture('appointment_deleted', {
+      scope: opts.scope,
+      had_notes: opts.hadNotes === true,
+      note_count: Math.max(0, Math.floor(opts.noteCount) || 0),
+      warning_shown: opts.warningShown === true,
+    }),
+  /** 1.4.6: the appointment delete dialog that showed the visit-notes warning was cancelled. */
+  appointmentDeleteWarningCancelled: (opts: { repeating: boolean }) =>
+    capture('appointment_delete_warning_cancelled', { repeating: opts.repeating === true }),
+  /** 1.4.6: a deleted medication's kept past dose was opened (read-only). Enum only. */
+  deletedMedicationPastDoseOpened: (opts: { status: 'taken' | 'skipped' | 'not_marked' }) =>
+    capture('deleted_medication_past_dose_opened', {
+      status: pickEnum(opts.status, ['taken', 'skipped', 'not_marked'] as const, 'not_marked'),
     }),
 
   /**

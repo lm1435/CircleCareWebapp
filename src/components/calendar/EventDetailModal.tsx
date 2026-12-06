@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { shiftTaskMeta } from '@/components/shifts/shiftTasks';
 import type { CalendarEvent } from '@/api/calendarEvents';
@@ -19,11 +19,13 @@ import {
   getMedicationStatus,
   hidesUnloggedDoseTime,
   isInactiveMedication,
+  isDeletedMedication,
 } from './eventStyles';
 import { formatRecurrenceLabel } from './recurrenceLabel';
 import { EventNotesPanel } from './EventNotesPanel';
 import { EntrySourceNote } from './EntrySourceNote';
 import { fullName } from '@/lib/personName';
+import { Analytics } from '@/lib/analytics';
 
 /** The section-color eyebrow accent per event type (matches `Eyebrow`'s palette). */
 const EVENT_TYPE_EYEBROW_COLOR = {
@@ -179,7 +181,7 @@ export function EventDetailModal({
   circleId,
   members,
 }: EventDetailModalProps): ReactElement {
-  const { t, i18n } = useTranslation(['calendar', 'common', 'shifts']);
+  const { t, i18n } = useTranslation(['calendar', 'common', 'shifts', 'meds']);
   const locale = i18n.language;
   // Viewer's 12h/24h clock — every rendered time goes through it.
   const hourCycle = useHourCycle();
@@ -193,6 +195,20 @@ export function EventDetailModal({
   // doses keep their confirmation status — the badge below (plus the note in
   // the body) is a TEXT cue, never a color-only one.
   const isInactiveMed = isInactiveMedication(event);
+  // 1.4.6 (H17f): a DELETED medication's kept past day. Read-only: "Deleted" badge instead of "Inactive",
+  // the shared "Kept for reference" line, no footer actions, notes shown but never written.
+  const isDeletedMed = isDeletedMedication(event);
+  const deletedDoseStatus: 'taken' | 'skipped' | 'not_marked' =
+    event.confirmation?.status === 'taken' || event.confirmation?.status === 'taken_late'
+      ? 'taken'
+      : event.confirmation?.status === 'skipped'
+        ? 'skipped'
+        : 'not_marked';
+  // One event per opening of a deleted medication's kept dose (enum only; no id, no name).
+  useEffect(() => {
+    if (isDeletedMed) Analytics.deletedMedicationPastDoseOpened({ status: deletedDoseStatus });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDeletedMed, event.id, event.scheduled_date]);
 
   // scheduled_date is a NAIVE date in the care recipient's timezone — format
   // via the UTC-noon pattern, never new Date(scheduled_date) device-local.
@@ -474,7 +490,9 @@ export function EventDetailModal({
         </Eyebrow>
         {isInactiveMed && (
           <Badge variant="default" size="sm">
-            {t('calendar:discontinueMed.inactiveBadge')}
+            {isDeletedMed
+              ? t('calendar:discontinueMed.deletedBadge')
+              : t('calendar:discontinueMed.inactiveBadge')}
           </Badge>
         )}
       </div>
@@ -500,8 +518,7 @@ export function EventDetailModal({
   // arrive. No Done/Close button here: the Modal's × already closes this
   // read-only-or-editing view and neither branch has unsaved state to
   // protect, so a second dismiss button was redundant with it.
-  const footer =
-    canEdit && editActions ? (
+  const footer = isDeletedMed ? undefined : canEdit && editActions ? (
       editActions
     ) : (
       <Card variant="filled" padding="sm" className="w-full">
@@ -536,8 +553,10 @@ export function EventDetailModal({
           adherence report. Only the medication's own state is inactive — that
           is what the badge and this note say, in TEXT, never colour alone. */}
       {isInactiveMed && (
-        <Card variant="filled" padding="sm" className="mt-4">
-          <p className="m-0 text-sm text-ink-2">{t('calendar:discontinueMed.inactiveCalendarNote')}</p>
+        <Card variant="filled" padding="sm" className="mt-4" data-testid={isDeletedMed ? 'deleted-med-note' : undefined}>
+          <p className="m-0 text-sm text-ink-2">
+            {isDeletedMed ? t('meds:page.inactiveHint') : t('calendar:discontinueMed.inactiveCalendarNote')}
+          </p>
         </Card>
       )}
 
@@ -560,6 +579,7 @@ export function EventDetailModal({
         <EventNotesPanel
           circleId={circleId ?? event.circle_id}
           eventId={event.id}
+          readOnly={isDeletedMed}
           scheduledDate={
             event.is_virtual || event.parent_event_id || event.recurrence_rule
               ? event.scheduled_date

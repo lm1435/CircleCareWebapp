@@ -57,6 +57,13 @@ export interface User {
   tips_note_until?: string | null;
   tips_offer_open?: boolean;
   /**
+   * 1.4.6 European how-to-emails question. `GET /users/me` ONLY. `ask` = show the Today card, `expired` = unanswered
+   * past its window, null/absent = nothing (outside Europe, answered, or a backend that predates it).
+   * `tips_emails_enabled` absent = an older backend: the Settings row is hidden.
+   */
+  tips_email_question?: 'ask' | 'expired' | null;
+  tips_emails_enabled?: boolean;
+  /**
    * The member's chosen avatar colour: a palette KEY, never a hex. NULL /
    * absent = no choice, so avatars keep the name-derived gradient. A backend
    * that predates the column omits it.
@@ -299,6 +306,30 @@ export interface EmailPreferencesBody {
 export async function putEmailPreferences(body: EmailPreferencesBody): Promise<EmailPreferencesBody> {
   const response = (await apiClient.put('/users/me/email-preferences', body)) as unknown as {
     data: EmailPreferencesBody;
+  };
+  return response.data;
+}
+
+export type HowToEmailAction = 'shown' | 'yes' | 'no' | 'ignored';
+
+export interface HowToEmailState {
+  recorded?: boolean;
+  tips_email_question: 'ask' | 'expired' | null;
+  tips_emails_enabled: boolean;
+}
+
+/** POST /users/me/tips-email-question: idempotent, first write wins on the server. Throws (the caller retries). */
+export async function postTipsEmailQuestion(action: HowToEmailAction): Promise<HowToEmailState> {
+  const response = (await apiClient.post('/users/me/tips-email-question', { action })) as unknown as {
+    data: HowToEmailState;
+  };
+  return response.data;
+}
+
+/** PUT /users/me/tips-emails: the Settings switch for how-to emails. Throws. */
+export async function putTipsEmails(enabled: boolean): Promise<HowToEmailState> {
+  const response = (await apiClient.put('/users/me/tips-emails', { enabled })) as unknown as {
+    data: HowToEmailState;
   };
   return response.data;
 }

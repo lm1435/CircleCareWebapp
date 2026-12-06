@@ -25,6 +25,10 @@ import {
 // ONE-coaching-element priority (next-step > shifts > dose hint), the
 // today_viewed event, the first-run hand-off and the section order. Every
 // block's own behaviour has its own suite, so the heavy children are stubbed.
+// 1.4.6: the how-to-emails slot is covered by tips/__tests__/howToEmailSlot.test.tsx; here it passes the Tips row through.
+vi.mock('@/tips/HowToEmailSlot', () => ({
+  HowToEmailSlot: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('@/hooks/useCircle', () => ({ useCircle: vi.fn() }));
 // ShiftsTeaserDialog reads the viewer's 12h/24h clock (a React Query read) since 975b2c3.
 vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));

@@ -421,8 +421,8 @@
     "scopeSingle": "Solo esta dosis",
     "scopeFuture": "Esta y todas las dosis futuras",
     "deleted": "Medicamento eliminado",
-    "wholeMessage": "¿Eliminar \"{{title}}\"? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
-    "singleTimeMessage": "¿Eliminar {{name}} ({{time}})? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+    "wholeMessage": "¿Eliminar \"{{title}}\"? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+    "singleTimeMessage": "¿Eliminar {{name}} ({{time}})? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
     "discontinueHint": "Para conservarlo en tu lista de inactivos y poder reactivarlo después, usa «Suspender»."
   },
   "deleteTask": {
@@ -435,7 +435,11 @@
     "title": "Eliminar cita",
     "scopeSingle": "Solo esta cita",
     "scopeFuture": "Esta y todas las citas futuras",
-    "deleted": "Cita eliminada"
+    "deleted": "Cita eliminada",
+    "notesWarning_one": "Tiene {{count}} nota de visita. También se eliminará y no aparecerá en el informe para el médico.",
+    "notesWarning_other": "Tiene {{count}} notas de visita. También se eliminarán y no aparecerán en el informe para el médico.",
+    "notesRepeating": "Las notas de visita también se eliminan y no aparecen en el informe para el médico.",
+    "notesUnknown": "Cualquier nota de visita también se elimina y no aparece en el informe para el médico."
   },
   "entrySource": {
     "addedByVoice": "Se agregó por voz"
@@ -454,6 +458,7 @@
     "discontinuedToast": "Medicamento suspendido",
     "reactivatedToast": "Medicamento reactivado",
     "inactiveBadge": "Inactivo",
+    "deletedBadge": "Eliminado",
     "endedOn": "Finalizó el {{date}}",
     "inactiveCalendarNote": "Este medicamento está inactivo. Las dosis anteriores a la suspensión se conservan en el calendario y todavía puedes marcarlas como tomadas u omitidas: una dosis que sí se dio debe quedar registrada. Reactiva el medicamento para cambiar sus datos o reanudar los recordatorios.",
     "editInactiveTitle": "El medicamento está inactivo",
@@ -571,7 +576,7 @@
     "deleteTitleBoth": "¿Eliminar los dos horarios?",
     "deleteTitleAll": "¿Eliminar los {{total}} horarios?",
     "discontinueNote": "Las dosis futuras salen del calendario y pasan a la lista de inactivos. El historial se conserva.",
-    "deleteNote": "Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+    "deleteNote": "Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
     "mainKept": "{{time}} pasa a la lista de inactivos en vez de eliminarse, para que los horarios vinculados sigan funcionando.",
     "someFailed": "Listo, excepto {{times}}. Esos horarios no cambiaron.",
     "rosterFailed": "No se pudieron revisar los otros horarios de este medicamento. Cierra esto e inténtalo de nuevo.",

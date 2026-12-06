@@ -1,0 +1,88 @@
+{
+  "_note": "Identical copy lives in mobile and webapp. Keys are the WEB key paths; mobile maps them in the test.",
+  "strings": {
+    "en": {
+      "deleteAppointment.notesWarning_one": "It has {{count}} visit note. It'll be deleted too and won't appear in the doctor report.",
+      "deleteAppointment.notesWarning_other": "It has {{count}} visit notes. They'll be deleted too and won't appear in the doctor report.",
+      "deleteAppointment.notesRepeating": "Visit notes are deleted too and won't appear in the doctor report.",
+      "deleteAppointment.notesUnknown": "Any visit notes are deleted too and won't appear in the doctor report.",
+      "deleteMedication.wholeMessage": "Delete \"{{title}}\"? It will be removed from your medication list and its reminders will stop. Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.",
+      "deleteMedication.singleTimeMessage": "Delete {{name}} at {{time}}? It will be removed from your medication list and its reminders will stop. Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.",
+      "linkedAction.deleteNote": "Past days stay on the calendar, and recorded doses stay in adherence reports. This can't be undone.",
+      "notes.noteCount_one": "{{count}} note",
+      "notes.noteCount_other": "{{count}} notes",
+      "discontinueMed.deletedBadge": "Deleted"
+    },
+    "es": {
+      "deleteAppointment.notesWarning_one": "Tiene {{count}} nota de visita. También se eliminará y no aparecerá en el informe para el médico.",
+      "deleteAppointment.notesWarning_other": "Tiene {{count}} notas de visita. También se eliminarán y no aparecerán en el informe para el médico.",
+      "deleteAppointment.notesRepeating": "Las notas de visita también se eliminan y no aparecen en el informe para el médico.",
+      "deleteAppointment.notesUnknown": "Cualquier nota de visita también se elimina y no aparece en el informe para el médico.",
+      "deleteMedication.wholeMessage": "¿Eliminar \"{{title}}\"? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+      "deleteMedication.singleTimeMessage": "¿Eliminar {{name}} ({{time}})? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+      "linkedAction.deleteNote": "Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.",
+      "notes.noteCount_one": "{{count}} nota",
+      "notes.noteCount_other": "{{count}} notas",
+      "discontinueMed.deletedBadge": "Eliminado"
+    },
+    "fr": {
+      "deleteAppointment.notesWarning_one": "Il contient {{count}} note de visite. Elle sera aussi supprimée et n’apparaîtra pas dans le rapport pour le médecin.",
+      "deleteAppointment.notesWarning_other": "Il contient {{count}} notes de visite. Elles seront aussi supprimées et n’apparaîtront pas dans le rapport pour le médecin.",
+      "deleteAppointment.notesRepeating": "Les notes de visite sont aussi supprimées et n’apparaissent pas dans le rapport pour le médecin.",
+      "deleteAppointment.notesUnknown": "Les éventuelles notes de visite sont aussi supprimées et n’apparaissent pas dans le rapport pour le médecin.",
+      "deleteMedication.wholeMessage": "Supprimer « {{title}} » ? Il sera retiré de votre liste de médicaments et ses rappels s’arrêteront. Les jours passés restent dans le calendrier et les doses enregistrées restent dans les rapports d’observance. Cette action est irréversible.",
+      "deleteMedication.singleTimeMessage": "Supprimer {{name}} ({{time}}) ? Il sera retiré de votre liste de médicaments et ses rappels s’arrêteront. Les jours passés restent dans le calendrier et les doses enregistrées restent dans les rapports d’observance. Cette action est irréversible.",
+      "linkedAction.deleteNote": "Les jours passés restent dans le calendrier et les doses enregistrées restent dans les rapports d’observance. Cette action est irréversible.",
+      "notes.noteCount_one": "{{count}} note",
+      "notes.noteCount_other": "{{count}} notes",
+      "discontinueMed.deletedBadge": "Supprimé"
+    },
+    "de": {
+      "deleteAppointment.notesWarning_one": "Er enthält {{count}} Besuchsnotiz. Sie wird ebenfalls gelöscht und erscheint nicht im Arztbericht.",
+      "deleteAppointment.notesWarning_other": "Er enthält {{count}} Besuchsnotizen. Sie werden ebenfalls gelöscht und erscheinen nicht im Arztbericht.",
+      "deleteAppointment.notesRepeating": "Besuchsnotizen werden ebenfalls gelöscht und erscheinen nicht im Arztbericht.",
+      "deleteAppointment.notesUnknown": "Vorhandene Besuchsnotizen werden ebenfalls gelöscht und erscheinen nicht im Arztbericht.",
+      "deleteMedication.wholeMessage": "„{{title}}“ löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Vergangene Tage bleiben im Kalender, und eingetragene Dosen bleiben in den Berichten zur Einnahmetreue. Das kann nicht rückgängig gemacht werden.",
+      "deleteMedication.singleTimeMessage": "{{name}} ({{time}}) löschen? Es wird aus Ihrer Medikamentenliste entfernt, und die Erinnerungen enden. Vergangene Tage bleiben im Kalender, und eingetragene Dosen bleiben in den Berichten zur Einnahmetreue. Das kann nicht rückgängig gemacht werden.",
+      "linkedAction.deleteNote": "Vergangene Tage bleiben im Kalender, und eingetragene Dosen bleiben in den Berichten zur Einnahmetreue. Das kann nicht rückgängig gemacht werden.",
+      "notes.noteCount_one": "{{count}} Notiz",
+      "notes.noteCount_other": "{{count}} Notizen",
+      "discontinueMed.deletedBadge": "Gelöscht"
+    },
+    "it": {
+      "deleteAppointment.notesWarning_one": "Contiene {{count}} nota di visita. Verrà eliminata anch'essa e non comparirà nel report per il medico.",
+      "deleteAppointment.notesWarning_other": "Contiene {{count}} note di visita. Verranno eliminate anch'esse e non compariranno nel report per il medico.",
+      "deleteAppointment.notesRepeating": "Anche le note di visita vengono eliminate e non compaiono nel report per il medico.",
+      "deleteAppointment.notesUnknown": "Anche le eventuali note di visita vengono eliminate e non compaiono nel report per il medico.",
+      "deleteMedication.wholeMessage": "Eliminare \"{{title}}\"? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. I giorni passati restano nel calendario e le dosi registrate restano nei report sull'aderenza. Non si può annullare.",
+      "deleteMedication.singleTimeMessage": "Eliminare {{name}} ({{time}})? Verrà rimosso dall'elenco dei farmaci e i suoi promemoria si fermeranno. I giorni passati restano nel calendario e le dosi registrate restano nei report sull'aderenza. Non si può annullare.",
+      "linkedAction.deleteNote": "I giorni passati restano nel calendario e le dosi registrate restano nei report sull'aderenza. L'operazione non si può annullare.",
+      "notes.noteCount_one": "{{count}} nota",
+      "notes.noteCount_other": "{{count}} note",
+      "discontinueMed.deletedBadge": "Eliminato"
+    },
+    "pt": {
+      "deleteAppointment.notesWarning_one": "Tem {{count}} nota de consulta. Ela também será excluída e não aparecerá no relatório para o médico.",
+      "deleteAppointment.notesWarning_other": "Tem {{count}} notas de consulta. Elas também serão excluídas e não aparecerão no relatório para o médico.",
+      "deleteAppointment.notesRepeating": "As notas de consulta também são excluídas e não aparecem no relatório para o médico.",
+      "deleteAppointment.notesUnknown": "Quaisquer notas de consulta também são excluídas e não aparecem no relatório para o médico.",
+      "deleteMedication.wholeMessage": "Excluir \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+      "deleteMedication.singleTimeMessage": "Excluir {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+      "linkedAction.deleteNote": "Os dias passados continuam no calendário e as doses registradas continuam nos relatórios de adesão. Isso não pode ser desfeito.",
+      "notes.noteCount_one": "{{count}} nota",
+      "notes.noteCount_other": "{{count}} notas",
+      "discontinueMed.deletedBadge": "Excluído"
+    },
+    "pt-PT": {
+      "deleteAppointment.notesWarning_one": "Tem {{count}} nota de consulta. Também será eliminada e não aparecerá no relatório para o médico.",
+      "deleteAppointment.notesWarning_other": "Tem {{count}} notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+      "deleteAppointment.notesRepeating": "As notas de consulta também são eliminadas e não aparecem no relatório para o médico.",
+      "deleteAppointment.notesUnknown": "Quaisquer notas de consulta também são eliminadas e não aparecem no relatório para o médico.",
+      "deleteMedication.wholeMessage": "Eliminar \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+      "deleteMedication.singleTimeMessage": "Eliminar {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+      "notes.noteCount_one": "{{count}} nota",
+      "notes.noteCount_other": "{{count}} notas",
+      "discontinueMed.deletedBadge": "Eliminado"
+    }
+  }
+}

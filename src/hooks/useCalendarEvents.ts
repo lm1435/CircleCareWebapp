@@ -85,6 +85,11 @@ export interface UseCalendarEventsOptions {
   prefetchAdjacent?: boolean;
   /** Default true. The Calendar turns it off while the Shifts view is showing. */
   enabled?: boolean;
+  /**
+   * 1.4.6 (H17f): ask for a deleted medication's past days too (`include_deleted_past=1`). ONLY the Calendar
+   * passes it. It joins the query key, so no other surface's cache or request changes.
+   */
+  includeDeletedPast?: boolean;
 }
 
 /**
@@ -103,13 +108,15 @@ export function useCalendarEvents(
   const queryClient = useQueryClient();
   const enabled = !!circleId && !!startDate && !!endDate && options.enabled !== false;
   const prefetchAdjacent = options.prefetchAdjacent === true;
+  const kept = options.includeDeletedPast === true ? ({ include_deleted_past: 1 } as const) : {};
 
   const query = useQuery({
     queryKey: queryKeys.calendarEventsRange(circleId, {
       start_date: startDate,
       end_date: endDate,
+      ...kept,
     }),
-    queryFn: () => getEvents(circleId, { start_date: startDate, end_date: endDate }),
+    queryFn: () => getEvents(circleId, { start_date: startDate, end_date: endDate, ...kept }),
     enabled,
   });
 
@@ -124,11 +131,13 @@ export function useCalendarEvents(
     ];
     for (const range of adjacent) {
       void queryClient.prefetchQuery({
-        queryKey: queryKeys.calendarEventsRange(circleId, range),
-        queryFn: () => getEvents(circleId, range),
+        queryKey: queryKeys.calendarEventsRange(circleId, { ...range, ...kept }),
+        queryFn: () => getEvents(circleId, { ...range, ...kept }),
       });
     }
-  }, [prefetchAdjacent, enabled, isSuccess, circleId, startDate, endDate, queryClient]);
+    // `kept` is rebuilt each render from a boolean: depend on the boolean.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefetchAdjacent, enabled, isSuccess, circleId, startDate, endDate, queryClient, options.includeDeletedPast]);
 
   return { ...query, events: query.data ?? EMPTY_EVENTS };
 }

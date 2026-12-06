@@ -284,3 +284,32 @@ describe('useEventsPresence', () => {
     await waitFor(() => expect(result.current.data?.medication).toBe(true));
   });
 });
+
+// 1.4.6 H17f: only the Calendar asks for a deleted medication's past days.
+describe('include_deleted_past is opt-in (Calendar only)', () => {
+  const eventCalls = () => get.mock.calls.filter(([url]) => url === EVENTS_URL);
+
+  it('N a default read (Today, Meds, widgets) never sends it', async () => {
+    get.mockReset();
+    get.mockResolvedValue({ success: true, data: { events: [] } });
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useCalendarEvents(CIRCLE, WEEK.start_date, WEEK.end_date), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(eventCalls()).toHaveLength(1);
+    expect(eventCalls()[0][1].params).not.toHaveProperty('include_deleted_past');
+  });
+
+  it('P the Calendar option sends it, on the window and on the prefetched neighbours, under its own cache key', async () => {
+    get.mockReset();
+    get.mockResolvedValue({ success: true, data: { events: [] } });
+    const { wrapper, queryClient } = setup();
+    const { result } = renderHook(
+      () => useCalendarEvents(CIRCLE, WEEK.start_date, WEEK.end_date, { prefetchAdjacent: true, includeDeletedPast: true }),
+      { wrapper }
+    );
+    await waitFor(() => expect(eventCalls()).toHaveLength(3));
+    for (const [, config] of eventCalls()) expect(config.params.include_deleted_past).toBe('1');
+    expect(result.current.isSuccess).toBe(true);
+    expect(queryClient.getQueryData(queryKeys.calendarEventsRange(CIRCLE, WEEK))).toBeUndefined();
+  });
+});

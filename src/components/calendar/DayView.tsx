@@ -226,7 +226,7 @@ export function DayView({
                 const typeLabel = typeLabels[event.event_type];
                 // Owner 2026-11-12: "Pending" says nothing on a dose not due yet; no label (mobile parity).
                 const statusLabel = status && status !== 'pending' ? statusLabels[status] : null;
-                const inactiveLabel = t('calendar:discontinueMed.inactiveBadge');
+                const inactiveLabel = (event.deleted ? t('calendar:discontinueMed.deletedBadge') : t('calendar:discontinueMed.inactiveBadge'));
                 const noteLabel =
                   noteCount > 0 ? t('calendar:notes.noteCount', { count: noteCount }) : null;
                 const ariaLabel = [

@@ -421,8 +421,8 @@
     "scopeSingle": "Somente esta dose",
     "scopeFuture": "Esta e todas as próximas doses",
     "deleted": "Medicamento excluído",
-    "wholeMessage": "Excluir \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
-    "singleTimeMessage": "Excluir {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+    "wholeMessage": "Excluir \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+    "singleTimeMessage": "Excluir {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registradas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
     "discontinueHint": "Para mantê-lo na lista de Inativos e poder reativá-lo depois, use Suspender."
   },
   "deleteTask": {
@@ -435,7 +435,12 @@
     "title": "Excluir consulta",
     "scopeSingle": "Somente esta consulta",
     "scopeFuture": "Esta e todas as próximas consultas",
-    "deleted": "Consulta excluída"
+    "deleted": "Consulta excluída",
+    "notesWarning_zero": "Tem {{count}} notas de consulta. Elas também serão excluídas e não aparecerão no relatório para o médico.",
+    "notesWarning_one": "Tem {{count}} nota de consulta. Ela também será excluída e não aparecerá no relatório para o médico.",
+    "notesWarning_other": "Tem {{count}} notas de consulta. Elas também serão excluídas e não aparecerão no relatório para o médico.",
+    "notesRepeating": "As notas de consulta também são excluídas e não aparecem no relatório para o médico.",
+    "notesUnknown": "Quaisquer notas de consulta também são excluídas e não aparecem no relatório para o médico."
   },
   "entrySource": {
     "addedByVoice": "Adição por voz"
@@ -454,6 +459,7 @@
     "discontinuedToast": "Medicamento suspenso",
     "reactivatedToast": "Medicamento reativado",
     "inactiveBadge": "Inativo",
+    "deletedBadge": "Excluído",
     "endedOn": "Encerrado em {{date}}",
     "inactiveCalendarNote": "Este medicamento está inativo. As doses de antes da suspensão continuam no calendário e você ainda pode marcar uma como tomada ou pulada: uma dose que foi realmente dada deve ser registrada. Reative o medicamento para alterar os detalhes ou retomar os lembretes.",
     "editInactiveTitle": "O medicamento está inativo",
@@ -475,7 +481,8 @@
     "loadError": "Não foi possível carregar as notas.",
     "errorSaving": "Não foi possível salvar sua nota. Tente novamente.",
     "errorOccurrenceRemoved": "Este evento foi removido do calendário para esse dia.",
-    "noteCount_one": "Notas: {{count}}",
+    "noteCount_zero": "{{count}} notas",
+    "noteCount_one": "{{count}} nota",
     "noteCount_other": "{{count}} notas",
     "saveNote": "Salvar nota"
   },
@@ -571,7 +578,7 @@
     "deleteTitleBoth": "Excluir os dois horários?",
     "deleteTitleAll": "Excluir todos os {{total}} horários?",
     "discontinueNote": "As próximas doses saem do calendário e vão para Inativos. O histórico é mantido.",
-    "deleteNote": "As doses já registradas continuam nos relatórios de adesão. Isso não pode ser desfeito.",
+    "deleteNote": "Os dias passados continuam no calendário e as doses registradas continuam nos relatórios de adesão. Isso não pode ser desfeito.",
     "mainKept": "{{time}} vai para Inativos em vez de ser excluído, para que os horários ligados a ele continuem funcionando.",
     "someFailed": "Pronto, exceto {{times}}. Esses horários não mudaram.",
     "rosterFailed": "Não foi possível verificar os outros horários deste medicamento. Feche e tente de novo.",
