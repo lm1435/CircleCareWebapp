@@ -5,6 +5,10 @@ import { Analytics } from '@/lib/analytics';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import { AddEventModal } from '../AddEventModal';
 import { changeEditTime } from '@/test/editMedicationRows';
+import { queryClient } from '@/lib/queryClient';
+import { queryKeys } from '@/lib/queryKeys';
+import { useAuthStore } from '@/store/authStore';
+import type { CircleDetail } from '@/api/circleMembers';
 
 /**
  * EDIT MEDICATION = V2 (1.4.6, owner approval 12-05, docs/mocks-146/edit-times/). Mobile parity:
@@ -82,6 +86,7 @@ vi.mock('@/hooks/useCircle', () => ({
   }),
 }));
 vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+vi.mock('@/lib/webBillingConfig', () => ({ isWebBillingConfigured: () => true }));
 const showToast = vi.fn();
 vi.mock('@/components/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/ui')>()),
@@ -147,7 +152,10 @@ beforeEach(() => {
     choice: vi.spyOn(Analytics, 'medicationLinkedChoice').mockImplementation(() => {}),
   };
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  queryClient.clear();
+});
 
 function openEdit(event: CalendarEvent = roster[2]) {
   const user = userEvent.setup();
@@ -547,6 +555,72 @@ describe('partial failure', () => {
     expect(action.label).toBe('Retry');
     expect(spies.failed).toHaveBeenCalledWith({ failed: 1, total: 1 });
     expect(showToast).not.toHaveBeenCalledWith(expect.any(String), 'success');
+  });
+
+  it('P: a 403 SUBSCRIPTION_REQUIRED on the Discontinue step (a request with no hook) shows the lapse notice, no Retry', async () => {
+    setStatus.mockRejectedValue({ error: { code: 'SUBSCRIPTION_REQUIRED' } });
+    const user = openEdit();
+    await discontinue(user, '12:00 PM');
+    await save(user);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/subscription has ended|ended/i), 'info'));
+    expect(showToast.mock.calls.some((c) => c[2] && (c[2] as { label?: string }).label === 'Retry')).toBe(false);
+    expect(setStatus).toHaveBeenCalledTimes(1);
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalledWith(expect.any(String), 'success');
+  });
+
+  it('P: the OWNER refused on a hook-less step is told the subscription ended, with the Upgrade action', async () => {
+    queryClient.setQueryData(queryKeys.circleDetail(CIRCLE_ID), {
+      id: CIRCLE_ID,
+      owner_id: 'owner-1',
+      members: [{ user_id: 'owner-1', role: 'owner', first_name: 'Ana' }],
+    } as unknown as CircleDetail);
+    useAuthStore.setState({ user: { id: 'owner-1', email: 'o@example.com', first_name: null, last_name: null } });
+    setStatus.mockRejectedValue({ error: { code: 'SUBSCRIPTION_REQUIRED' } });
+    const user = openEdit();
+    await discontinue(user, '12:00 PM');
+    await save(user);
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(expect.any(String), 'info', expect.objectContaining({ label: expect.any(String) }))
+    );
+    expect(showToast.mock.calls.some((c) => c[2] && (c[2] as { label?: string }).label === 'Retry')).toBe(false);
+  });
+
+  it('N: a MEMBER refused on a hook-less step gets the read-only note naming the owner, NO action', async () => {
+    queryClient.setQueryData(queryKeys.circleDetail(CIRCLE_ID), {
+      id: CIRCLE_ID,
+      owner_id: 'owner-1',
+      members: [
+        { user_id: 'owner-1', role: 'owner', first_name: 'Ana' },
+        { user_id: 'member-1', role: 'member', first_name: 'Luis' },
+      ],
+    } as unknown as CircleDetail);
+    useAuthStore.setState({ user: { id: 'member-1', email: 'm@example.com', first_name: null, last_name: null } });
+    setStatus.mockRejectedValue({ error: { code: 'SUBSCRIPTION_REQUIRED' } });
+    const user = openEdit();
+    await discontinue(user, '12:00 PM');
+    await save(user);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining('Ana'), 'info'));
+  });
+
+  it('P: a VIEW_ONLY refusal on an added time (a hook write, which toasts itself) offers no Retry and saves nothing more', async () => {
+    mutateCreate.mockRejectedValue({ error: { code: 'VIEW_ONLY' } });
+    const user = openEdit();
+    await addPreset(user, 'bedtime');
+    await save(user);
+    await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(showToast.mock.calls.some((c) => c[2] && (c[2] as { label?: string }).label === 'Retry')).toBe(false);
+    expect(mutateCreate).toHaveBeenCalledTimes(1);
+    expect(showToast).not.toHaveBeenCalledWith(expect.any(String), 'success');
+  });
+
+  it('N: a 500 on the Discontinue step still offers Retry', async () => {
+    setStatus.mockRejectedValueOnce({ error: { code: 'SERVER_ERROR' } });
+    const user = openEdit();
+    await discontinue(user, '12:00 PM');
+    await save(user);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error', expect.objectContaining({ label: 'Retry' })));
   });
 
   it('N: Retry first checks what already saved: a time that landed is not created twice', async () => {

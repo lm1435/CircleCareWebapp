@@ -119,7 +119,9 @@ import { useProviders } from '@/hooks/useProviders';
 import type { Provider } from '@/api/providers';
 import { WEB_ENTRY_SOURCE } from '@/utils/entrySource';
 import { useCircle } from '@/hooks/useCircle';
-import { apiErrorStatus, classifyFailureCode } from '@/lib/apiErrors';
+import { apiErrorStatus, classifyFailureCode, isPermissionDeniedError, isSubscriptionRequiredError } from '@/lib/apiErrors';
+import { invalidateCircleAccessFlags } from '@/lib/circleAccessFlags';
+import { usePremiumGate } from '@/hooks/usePremiumGate';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { useGuardedSubmit } from '@/hooks/useGuardedSubmit';
 import { queryClient } from '@/lib/queryClient';
@@ -775,6 +777,9 @@ function AddEventForm({
 }): ReactElement | null {
   const { t, i18n } = useTranslation(['calendar', 'common']);
   const { showToast } = useToast();
+  // The lapsed-circle notice (owner: Upgrade action; member: read-only note) for a refused hook-less step.
+  const { promptLapsed } = usePremiumGate('capacity', { circleId });
+  const directRefusals = useRef(new WeakSet<object>());
   const { circle, timezone, canEdit, members } = useCircle(circleId);
   // On a phone the on-screen keyboard covers half the screen: the footer's
   // "what is missing" line steps aside (kept for screen readers) while it is up.
@@ -2790,6 +2795,14 @@ function AddEventForm({
     );
   }
 
+  /** Marks a rejection of a request sent WITHOUT a mutation hook: no hook toasted it, the save's catch must. */
+  function markDirect<T>(request: Promise<T>): Promise<T> {
+    return request.catch((err: unknown) => {
+      if (err !== null && typeof err === 'object') directRefusals.current.add(err);
+      throw err;
+    });
+  }
+
   async function persist(
     built: CreateEventRequest,
     withExtraDoses = false,
@@ -2858,7 +2871,7 @@ function AddEventForm({
             },
             {
               setStatus: async (rootId, discontinued) => {
-                await setMedicationStatus(circleId, rootId, discontinued, 'series');
+                await markDirect(setMedicationStatus(circleId, rootId, discontinued, 'series'));
               },
               createTime: async (clock) => {
                 if (!timesCtx) throw new Error('no times context');
@@ -2871,9 +2884,11 @@ function AddEventForm({
               findLiveTime: async (clock) =>
                 liveTimeInLink(await reloadMedicationRoster(), times?.facts.groupId ?? '', clock),
               patchEvent: (rootId, patch) =>
-                updateEventRequest(circleId, rootId, saveIntentRef.current.stable(`patch:${rootId}`, patch) as never),
+                markDirect(
+                  updateEventRequest(circleId, rootId, saveIntentRef.current.stable(`patch:${rootId}`, patch) as never)
+                ),
               patchOpened: () => updateEvent.mutateAsync({ eventId: targetEventId, data: patchBody }),
-              schedule: (body) => changeMedicationSchedule(circleId, targetEventId, body),
+              schedule: (body) => markDirect(changeMedicationSchedule(circleId, targetEventId, body)),
               uploadPhoto: async (rootId) => {
                 if (await runPhoto(rootId, photoFile, false)) throw new Error('photo');
               },
@@ -2892,7 +2907,14 @@ function AddEventForm({
               },
             },
             {
-              onFail: (step: EditSaveStepId, items: string[]) => {
+              onFail: (step: EditSaveStepId, items: string[], cause: unknown) => {
+                // A refusal Retry can never fix (lapsed owner subscription, read-only / view-only member): hand it to
+                // the catch below instead of a Retry toast. Network, 5xx and timeouts keep the Retry toast.
+                if (isPermissionDeniedError(cause)) {
+                  // Earlier steps may already have gone through: refresh the list. The form stays for a later Save.
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+                  throw cause;
+                }
                 if (step === 'reactivate' || step === 'discontinue' || step === 'create') {
                   Analytics.medicationTimeSaveFailed({
                     failed: items.length,
@@ -3163,7 +3185,16 @@ function AddEventForm({
         onClose();
       }
     } catch (error) {
-      // The mutation hooks surface their own permission/subscription/save toasts.
+      // The mutation hooks surface their own permission/subscription/save toasts. A refusal from a request that
+      // has no hook (the stepped save's status / schedule / link PATCH) gets the same notice here.
+      if (error !== null && typeof error === 'object' && directRefusals.current.has(error) && isPermissionDeniedError(error)) {
+        if (isSubscriptionRequiredError(error)) {
+          promptLapsed(circleId);
+        } else {
+          showToast(t('calendar:errors.permissionDenied'), 'error');
+        }
+        invalidateCircleAccessFlags(queryClient, circleId);
+      }
       // A REAL failure (the API refused or was unreachable): `error_code` is
       // the closed-set classifier, never a message.
       const httpStatus = apiErrorStatus(error);
