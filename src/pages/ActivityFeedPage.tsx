@@ -1,12 +1,12 @@
 import { useEffect, useMemo, type ReactElement } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ActivityFeedItem } from '@/api/activityFeed';
 import { lastPageAllHidden, visibleActivities } from '@/components/activity/activityVisibility';
 import { ActivityItem } from '@/components/activity/ActivityItem';
 import { LatestHero } from '@/components/activity/LatestHero';
 import { formatDayLabel, getLocalDateKey } from '@/components/activity/activityFormat';
-import { Button, Card, EmptyState, Icon, Skeleton, Text } from '@/components/ui';
+import { Button, Card, StartHere, Icon, Skeleton, Text } from '@/components/ui';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { HOLD, activitySummary } from '@/lib/pageSummaries';
 import { useActivityFeed } from '@/hooks/useActivityFeed';
@@ -28,6 +28,7 @@ interface DayGroup {
 
 export default function ActivityFeedPage(): ReactElement {
   const { circleId = '' } = useParams<{ circleId: string }>();
+  const navigate = useNavigate();
   const { t } = useTranslation(['activity', 'common', 'dailyUpdate']);
   const dailyUpdatePath = useLatestDailyUpdatePath(circleId);
   // `canEdit` gates the empty-state invite CTA — view-only members can't invite.
@@ -180,22 +181,30 @@ export default function ActivityFeedPage(): ReactElement {
 
       {!showLoading && !isError && activities.length === 0 && (
         <div className="px-5">
-          <EmptyState
-            tone="dusk"
-            icon="pulse-outline"
-            title={t('activity:noActivity')}
-            description={
+          <StartHere
+            testId="activity-start-here"
+            surface="activity"
+            title={t('common:startHere.activity.title')}
+            body={
               circle?.is_self_care || !circle?.recipient_name?.trim()
                 ? t('activity:noActivityHintSelf')
-                : t('activity:noActivityHint', { name: circle.recipient_name.trim() })
+                : t('common:startHere.activity.body', { name: circle.recipient_name.trim() })
             }
-          >
-            {canEdit ? (
-              <Button as={Link} to={`/circles/${circleId}/members`} variant="ghost">
-                {t('activity:inviteCta')}
-              </Button>
-            ) : null}
-          </EmptyState>
+            viewOnlyBody={
+              circle?.is_self_care || !circle?.recipient_name?.trim()
+                ? t('activity:noActivityHintSelf')
+                : t('common:startHere.activity.viewBody', { name: circle.recipient_name.trim() })
+            }
+            viewOnly={!canEdit}
+            examples={[
+              { title: t('common:startHere.activity.exTitle'), meta: t('common:startHere.activity.exMeta'), tone: 'clay' },
+            ]}
+            cta={{
+              label: t('activity:goToCalendar'),
+              testId: 'activity-empty-calendar',
+              onClick: () => navigate(`/circles/${circleId}/calendar`),
+            }}
+          />
         </div>
       )}
 

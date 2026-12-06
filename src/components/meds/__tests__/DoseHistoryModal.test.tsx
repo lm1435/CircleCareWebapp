@@ -168,7 +168,7 @@ describe('DoseHistoryModal', () => {
 
   it('N1: a view-only member sees the calm empty message and no give action', async () => {
     renderModal({ doses: [], canEdit: false, onGive: vi.fn() });
-    expect(await screen.findByTestId('dose-history-empty')).toHaveTextContent('No doses logged yet');
+    expect(await screen.findByTestId('dose-history-empty')).toHaveTextContent('When it was given, and by whom');
     expect(screen.queryByRole('button', { name: 'Gave a dose' })).toBeNull();
     expect(screen.queryByTestId('dose-history-give')).toBeNull();
   });
@@ -187,7 +187,7 @@ describe('DoseHistoryModal', () => {
 
   it('empty log: "No doses logged yet"', async () => {
     renderModal({ doses: [] });
-    expect(await screen.findByTestId('dose-history-empty')).toHaveTextContent('No doses logged yet');
+    expect(await screen.findByTestId('dose-history-empty')).toHaveTextContent('When it was given, and by whom');
   });
 
   it('Spanish: "Dada por", "Quitada por", Remove in Spanish', async () => {

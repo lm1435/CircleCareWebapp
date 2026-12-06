@@ -1,3 +1,4 @@
+import { Analytics, type VitalsPickerType } from '@/lib/analytics';
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useMemo, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
@@ -7,9 +8,9 @@ import {
   Accordion,
   Button,
   Card,
-  ChipSelect,
   ConfirmDialog,
   EmptyState,
+  StartHere,
   Eyebrow,
   Icon,
   IconTile,
@@ -27,6 +28,7 @@ import {
   type IconName,
   type IconTileTone,
 } from '@/components/ui';
+import { recipientNameOf } from '@/lib/recipientName';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { AddVitalModal } from '@/components/vitals/AddVitalModal';
 import { EditVitalModal } from '@/components/vitals/EditVitalModal';
@@ -477,7 +479,7 @@ export default function VitalsPage(): ReactElement {
   const { t } = useTranslation(['vitals', 'common']);
   const { showToast } = useToast();
 
-  const { canEdit, timezone } = useCircle(circleId);
+  const { canEdit, timezone, circle } = useCircle(circleId);
   const hourCycle = useHourCycle();
   const { data: unitPrefs } = useUnitPreferences();
   // No profile units yet (loading / failed read): the browser region's, never a hardcoded lbs.
@@ -658,17 +660,6 @@ export default function VitalsPage(): ReactElement {
   // objects, for the same reason `trendVsTexts` above is: `t(dynamicKey)`
   // would register as a new call site in `translationKeys.test.ts`'s pinned
   // dynamic-site count. Mirrors mobile's `emptyNeverTitles`/`emptyRangeTitles`.
-  const emptyNeverTitles: Record<VitalType, string> = useMemo(
-    () => ({
-      blood_pressure: t('emptyState.neverLogged.title.blood_pressure'),
-      heart_rate: t('emptyState.neverLogged.title.heart_rate'),
-      glucose: t('emptyState.neverLogged.title.glucose'),
-      weight: t('emptyState.neverLogged.title.weight'),
-      temperature: t('emptyState.neverLogged.title.temperature'),
-      oxygen_saturation: t('emptyState.neverLogged.title.oxygen_saturation'),
-    }),
-    [t]
-  );
   const emptyNeverCtas: Record<VitalType, string> = useMemo(
     () => ({
       blood_pressure: t('emptyState.neverLogged.cta.blood_pressure'),
@@ -736,6 +727,10 @@ export default function VitalsPage(): ReactElement {
     [t]
   );
   const rangeLabel = rangeOptions.find((option) => option.value === range)?.label ?? '';
+  const typeLabel = typeOptions.find((option) => option.value === typeFilter)?.label ?? '';
+  const typesLoggedCount = VITAL_TYPES.filter(
+    (type) => (latestQuery.data as Record<string, unknown> | undefined)?.[type] != null,
+  ).length;
 
   // ── Chart series (the selected type's readings, oldest → newest) ──────────
   const chart = useMemo(() => {
@@ -889,22 +884,21 @@ export default function VitalsPage(): ReactElement {
     // cannot act on is just noise (mobile parity).
     const neverType = emptyState.type;
     body = (
-      <Card padding="none">
-        <EmptyState
-          tone={TYPE_CONFIG[neverType].tone}
-          icon={TYPE_CONFIG[neverType].icon}
-          title={emptyNeverTitles[neverType]}
-          description={canEdit ? t('emptyState.neverLogged.description') : undefined}
-          actions={
-            <>
-              {canEdit ? (
-                <Button onClick={() => setShowAdd(true)} offlineKind="change">{emptyNeverCtas[neverType]}</Button>
-              ) : null}
-              <HowDoesThisWork slug="vitals" />
-            </>
-          }
-        />
-      </Card>
+      <StartHere
+        testId="vitals-start-here"
+        surface="vitals"
+        helpSlug="vitals"
+        title={t('common:startHere.vitals.title', { name: recipientNameOf(circle) })}
+        body={t('common:startHere.vitals.body')}
+        viewOnlyBody={t('common:startHere.vitals.viewBody')}
+        viewOnly={!canEdit}
+        examples={
+          neverType === 'blood_pressure'
+            ? [{ title: t('common:startHere.vitals.exTitle'), meta: t('common:startHere.vitals.exMeta'), tone: 'moss' }]
+            : undefined
+        }
+        cta={{ label: emptyNeverCtas[neverType], testId: 'vitals-empty-add', onClick: () => setShowAdd(true) }}
+      />
     );
   } else if (groups.length === 0 && emptyState.kind === 'range') {
     // A reading exists (for the selected type, or the most recent across all
@@ -1024,7 +1018,7 @@ export default function VitalsPage(): ReactElement {
               })
         }
         backTo={`/circles/${circleId}`}
-        {...(canEdit
+        {...(canEdit && !(groups.length === 0 && emptyState.kind === 'neverLogged' && !vitalsQuery.isLoading && !vitalsQuery.isError)
           ? {
               rightAction: {
                 name: 'add-outline' as const,
@@ -1037,14 +1031,40 @@ export default function VitalsPage(): ReactElement {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-5">
-        <ChipSelect
-          id="vitals-type-filter"
-          label={t('filter.typeLabel')}
-          options={typeOptions}
-          value={typeFilter}
-          onChange={(next) => setTypeFilter((next as VitalType | 'all') ?? 'all')}
-          allowDeselect={false}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <MoreMenu
+            items={typeOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+              onSelect: () => {
+                Analytics.vitalsTypeSelected?.(option.value as VitalsPickerType);
+                setTypeFilter(option.value as VitalType | 'all');
+              },
+            }))}
+            renderTrigger={(props) => (
+              // card-shell-ok: the type pill is a control, not a card surface (1.4.6 picker, mobile option A).
+              <button
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-cream px-4 text-sm text-ink"
+                type="button"
+                data-testid="vitals-type-pill"
+                aria-label={`${t('filter.typeLabel')}: ${typeLabel}`}
+                {...props}
+                onClick={() => {
+                  Analytics.vitalsTypePickerOpened?.();
+                  props.onClick?.();
+                }}
+              >
+                {typeLabel}
+                <Icon name="chevron-down" size="inline" />
+              </button>
+            )}
+          />
+          <span className="text-sm text-ink-2" data-testid="vitals-type-caption">
+            {typesLoggedCount > 0
+              ? t('picker.typesLogged', { count: typesLoggedCount, total: VITAL_TYPES.length })
+              : t('picker.typesToChoose', { total: VITAL_TYPES.length })}
+          </span>
+        </div>
         <MoreMenu
           items={rangeOptions.map((option) => ({
             id: option.value,

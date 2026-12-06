@@ -484,7 +484,8 @@ describe('MedicationsPage', () => {
   it('shows the empty state when there are no medications', () => {
     mockUseMedicationRoster.mockReturnValue(rosterResult([]));
     renderPage();
-    expect(screen.getByText('No medications yet')).toBeInTheDocument();
+    expect(screen.getByTestId('meds-start-here')).toBeInTheDocument();
+    expect(screen.getByTestId('meds-empty-add')).toBeInTheDocument();
   });
 
   // A circle READ that fails (a removed member's 403, a 5xx) leaves `timezone` null with no

@@ -12,7 +12,6 @@
   "downloadToEdit": "Baixe o app CircleCare para adicionar ou editar estas informações.",
   "downloadCta": "Baixar o app",
   "emptyTitle": "Ainda não há informações de emergência",
-  "emptyHint": "Deixe em um só lugar os dados de que os socorristas precisam para o seu ente querido: alergias, médicos, plano de saúde e quem chamar. Adicione-os no app CircleCare e eles aparecerão aqui.",
   "primary": "Principal",
   "callAria": "Ligar para {{name}}",
   "atAGlance": {
@@ -57,11 +56,7 @@
     "rxGroup": "Rx Group"
   },
   "empty": {
-    "medicalInfo": "Adicione tipo sanguíneo, alergias e condições de saúde para que os socorristas conheçam seu ente querido em segundos.",
-    "doctors": "Adicione os médicos que cuidam do seu ente querido para que o círculo possa falar com eles rapidamente.",
-    "contacts": "Adicione as pessoas a quem ligar primeiro em uma emergência, para que ninguém fique na dúvida.",
-    "insurance": "Adicione os dados do plano de saúde para que a cobertura esteja pronta quando o cuidado não puder esperar.",
-    "noMedications": "Nenhum medicamento atual"
+    "medicalInfo": "Adicione tipo sanguíneo, alergias e condições de saúde para que os socorristas conheçam seu ente querido em segundos."
   },
   "edit": {
     "add": "Adicionar",
@@ -422,7 +417,6 @@
       "showEarlier": "Mostrar visitas mais antigas",
       "earlierLoaded": "Visitas mais antigas carregadas.",
       "earlierFailed": "Não foi possível carregar as visitas mais antigas. Tente novamente.",
-      "emptyTitle": "Ainda não há visitas com {{name}}",
       "emptyBody": "As visitas aparecerão aqui quando você escolher {{name}} como médico em uma consulta.",
       "addAppointment": "Adicionar consulta",
       "unnamedAuthor": "Alguém"

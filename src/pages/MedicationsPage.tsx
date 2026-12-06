@@ -1,4 +1,3 @@
-import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
@@ -8,7 +7,6 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import {
   Button,
   Card,
-  EmptyState,
   Icon,
   MoreMenu,
   SectionHeader,
@@ -26,9 +24,11 @@ import {
   careCardTopRow,
   STATUS_PILL,
   type MoreMenuEntry,
+  StartHere,
 } from '@/components/ui';
 import { RemovedState } from '@/components/RemovedState';
 import { doctorReportPath } from '@/lib/doctorReport';
+import { recipientNameOf } from '@/lib/recipientName';
 import { useEmailLinkLanding } from '@/lib/emailLinkLanding';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { CareTabs } from '@/components/layout/CareTabs';
@@ -1106,6 +1106,7 @@ export default function MedicationsPage(): ReactElement {
 
   // "{{name}}'s meds" (self-care: "My meds"); the plain title until the circle answers.
   const recipientName = circle?.recipient_name?.trim() || '';
+  const startName = recipientNameOf(circle);
   const pageTitle = circle?.is_self_care
     ? t('meds:page.titleSelf')
     : recipientName
@@ -1156,6 +1157,7 @@ export default function MedicationsPage(): ReactElement {
   const isError = rosterQuery.isError;
   const isEmpty = active.length === 0 && inactive.length === 0;
 
+  const startHereShowing = !(timezone === null && circleReadFailed) && !(isLoading || timezone === null) && !isError && isEmpty;
   let roster: ReactElement;
   // `timezone === null` joins the skeleton branch rather than defaulting: every
   // card below renders its dose times with a zone SUFFIX ("8:00 AM MT"), so a
@@ -1200,27 +1202,25 @@ export default function MedicationsPage(): ReactElement {
     );
   } else if (isEmpty) {
     roster = (
-      <EmptyState
-        tone="clay"
-        icon="medkit-outline"
-        title={t('meds:page.empty.title')}
-        description={canEdit ? t('meds:page.empty.hint') : t('meds:page.empty.hintReadOnly')}
-        actions={
-          <>
-            {canEdit ? (
-              <Button
-                onClick={() => {
-                  setAddEntry('empty_state');
-                  setShowAdd(true);
-                }}
-                offlineKind="change"
-              >
-                {t('meds:page.empty.cta')}
-              </Button>
-            ) : null}
-            <HowDoesThisWork slug="add-a-medication" />
-          </>
-        }
+      <StartHere
+        testId="meds-start-here"
+        surface="medications"
+        helpSlug="add-a-medication"
+        title={t('common:startHere.meds.title', { name: startName })}
+        body={t('common:startHere.meds.body')}
+        viewOnlyBody={t('common:startHere.meds.viewBody')}
+        viewOnly={!canEdit}
+        examples={[
+          { title: t('common:startHere.meds.exTitle'), meta: t('common:startHere.meds.exMeta'), tone: 'clay' },
+        ]}
+        cta={{
+          label: t('meds:page.empty.cta'),
+          testId: 'meds-empty-add',
+          onClick: () => {
+            setAddEntry('empty_state');
+            setShowAdd(true);
+          },
+        }}
       />
     );
   } else {
@@ -1377,7 +1377,7 @@ export default function MedicationsPage(): ReactElement {
         title={pageTitle}
         subtitle={mastheadSubtitle}
         rightAction={
-          canEdit
+          canEdit && !startHereShowing
             ? {
                 name: 'add-outline',
                 label: t('meds:page.add'),

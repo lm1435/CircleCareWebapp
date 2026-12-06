@@ -28,7 +28,7 @@ test.describe('empty states (list endpoints stubbed empty)', () => {
     );
     const path = `/circles/${circleId}/tasks`;
     await page.goto(path, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('No open tasks')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('tasks-start-here')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
     await checkA11y(page, path, testInfo);
   });
@@ -52,7 +52,7 @@ test.describe('empty states (list endpoints stubbed empty)', () => {
     );
     const path = `/circles/${circleId}/vitals`;
     await page.goto(path, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('No readings yet')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('vitals-start-here')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
     await checkA11y(page, path, testInfo);
   });
@@ -84,29 +84,19 @@ test.describe('empty states (list endpoints stubbed empty)', () => {
     await page.route(/\/api\/circles\/[^/]+\/events(\?|$)/, (r) =>
       r.fulfill(emptyJson({ success: true, data: { events: [] } }))
     );
+    await page.route(/\/api\/circles\/[^/]+\/events\/presence(\?|$)/, (r) =>
+      r.fulfill(emptyJson({ success: true, data: { medication: false, appointment: false, task: false } }))
+    );
     const path = `/circles/${circleId}/calendar`;
     await page.goto(path, { waitUntil: 'domcontentloaded' });
 
-    // The EMPTY STATE rendered (CalendarPage.tsx: EmptyState with
-    // calendar:noEventsWeek, shown only once events resolved to []).
-    const emptyTitle = page.getByRole('heading', { name: 'No events this week' });
-    await expect(emptyTitle).toBeVisible({ timeout: 20_000 });
+    // 1.4.6: a circle with nothing scheduled ANYWHERE (GET /events/presence, a wide window) shows the Start here
+    // block, not the per-week empty card. The title-row Add hides while it shows: ONE "Add event" button.
+    await expect(page.getByTestId('calendar-start-here')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('grid')).toHaveCount(0);
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
-
-    // "Add event" exists twice on an empty, editable calendar: the masthead's
-    // icon button (DOM-first) and the empty state's own CTA. The CTA is the one
-    // under test, so scope to the innermost element holding BOTH the empty
-    // title and an Add event button — the EmptyState itself, which the masthead
-    // button is outside of.
-    await expect(page.getByRole('button', { name: 'Add event' })).toHaveCount(2);
-    const emptyState = page
-      .locator('div')
-      .filter({ has: emptyTitle })
-      .filter({ has: page.getByRole('button', { name: 'Add event' }) })
-      .last();
-    const addBtn = emptyState.getByRole('button', { name: 'Add event' });
-    await expect(addBtn).toHaveCount(1);
+    const addBtn = page.getByTestId('calendar-start-here').getByRole('button', { name: 'Add event' });
+    await expect(page.getByRole('button', { name: 'Add event' })).toHaveCount(1);
     await expect(addBtn).toBeVisible();
     // The CTA opens the New menu (owner 2026-11-08, mobile parity), not a form; Escape closes it.
     await addBtn.click();
@@ -141,18 +131,17 @@ test.describe('empty states (list endpoints stubbed empty)', () => {
     const path = `/circles/${circleId}/meds`;
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     // The masthead summary line also reads "No medications yet." (d0f033c), so name the heading.
-    await expect(page.getByRole('heading', { name: 'No medications yet' })).toBeVisible({
+    await expect(page.getByTestId('meds-start-here')).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
 
-    // Two "Add medication" buttons exist on an empty, editable circle (the
-    // masthead's and the empty-state's; meds:page.add and meds:page.empty.cta
-    // are byte-identical copy) and BOTH open the same full AddEventModal. The
-    // empty-state one renders later in the DOM, so `.last()` targets it.
+    // 1.4.6: the Start here block carries the ONE "Add medication" button; the title-row Add hides while it
+    // shows (a second filled button would break the one-filled-button rule). It opens the full AddEventModal.
     const addButtons = page.getByRole('button', { name: 'Add medication' });
-    await expect(addButtons).toHaveCount(2);
-    await addButtons.last().click();
+    await expect(addButtons).toHaveCount(1);
+    await expect(page.getByTestId('meds-start-here').getByTestId('meds-empty-add')).toBeVisible();
+    await addButtons.first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Cancel' }).first().click();

@@ -99,7 +99,7 @@ function noteDraftSource(source: unknown): NoteDraftSource {
 
 // The new-note / edit-note screen and the note sheet (owner 2026-11-30, mobile parity). Enums and booleans only.
 export const NOTE_SCREEN_MODES = ['new', 'edit'] as const;
-export const NOTE_SCREEN_FROMS = ['entry_line', 'plus', 'sheet', 'deep_link'] as const;
+export const NOTE_SCREEN_FROMS = ['entry_line', 'plus', 'sheet', 'deep_link', 'empty_state'] as const;
 export const NOTE_SHEET_FROMS = ['card', 'ellipsis'] as const;
 function oneOf<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
   return list.includes(value as T) ? (value as T) : fallback;
@@ -616,6 +616,17 @@ const EMAIL_LINK_TARGETS = [
 function sanitizeCoarseCode(code: unknown): string {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,31}$/.test(code) ? code : 'UNKNOWN';
 }
+
+// 1.4.6 "Start here" empty states. Closed enums only: no ids, no free text.
+export const START_HERE_SURFACES = [
+  'calendar', 'tasks', 'medications', 'notes', 'vitals', 'shifts', 'care_team', 'activity',
+  'doctor_visits', 'pending_invites', 'notifications', 'as_needed_history', 'emergency',
+] as const;
+export type StartHereSurface = (typeof START_HERE_SURFACES)[number];
+export const VITALS_PICKER_TYPES = [
+  'all', 'blood_pressure', 'heart_rate', 'glucose', 'weight', 'temperature', 'oxygen_saturation',
+] as const;
+export type VitalsPickerType = (typeof VITALS_PICKER_TYPES)[number];
 
 /** Coerce an unknown value to one of a fixed set; anything else gets the fallback. */
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -1612,6 +1623,18 @@ export const Analytics = {
       surface: 'circle_list',
       has_pending_invite: hasPendingInvite === true,
     }),
+
+  // --- 1.4.6 "Start here" empty states --- same names/props as mobile.
+  startHereViewed: (surface: StartHereSurface, viewOnly: boolean) =>
+    capture('start_here_viewed', {
+      surface: pickEnum(surface, START_HERE_SURFACES, 'calendar'),
+      view_only: viewOnly === true,
+    }),
+  startHereActionTapped: (surface: StartHereSurface) =>
+    capture('start_here_action_tapped', { surface: pickEnum(surface, START_HERE_SURFACES, 'calendar') }),
+  vitalsTypePickerOpened: () => capture('vitals_type_picker_opened', {}),
+  vitalsTypeSelected: (type: VitalsPickerType) =>
+    capture('vitals_type_selected', { type: pickEnum(type, VITALS_PICKER_TYPES, 'all') }),
 
   // --- Onboarding 1.3.1 (invitee welcome) --- same names/props as mobile.
   // Enums and counts only: never names, circle_id or the invite code.

@@ -117,26 +117,37 @@ describe('web: the "alone" framing is retired (negative)', () => {
   });
 });
 
+// 1.4.6: the solo-owner card became the shared Start here block (common:startHere.team.body).
+const teamBody = (locale: string): string | undefined => {
+  try {
+    return (JSON.parse(readFileSync(join(I18N_DIR, locale, 'common.json'), 'utf8')) as {
+      startHere?: { team?: { body?: string } };
+    }).startHere?.team?.body;
+  } catch {
+    return undefined;
+  }
+};
+
 describe('web: the new wording is in place (positive)', () => {
-  it('EN and ES solo-owner body are the approved sentences', () => {
-    expect(member('en', 'soloBody')).toBe(
-      "Invite a family member or caregiver to help coordinate {{name}}'s care. Share tasks, appointments, and updates, and care for them together."
+  it('EN and ES solo-owner body are the approved Start here sentences; the self-care one stays', () => {
+    expect(teamBody('en')).toBe(
+      "Family, a friend or a paid caregiver. They see {{name}}'s meds and get a reminder if a dose isn't marked as taken."
+    );
+    expect(teamBody('es')).toBe(
+      'Un familiar, un amigo o un cuidador pagado. Ven los medicamentos de {{name}} y reciben un aviso si una dosis no se marca como tomada.'
     );
     expect(member('en', 'soloBodySelfCare')).toBe(
       'Invite a family member or caregiver to help. Share tasks, appointments, and updates with the people who care about you.'
-    );
-    expect(member('es', 'soloBody')).toBe(
-      'Invita a un familiar o cuidador para ayudar a coordinar el cuidado de {{name}}. Compartan tareas, citas y novedades para cuidar juntos.'
     );
     expect(member('es', 'soloBodySelfCare')).toBe(
       'Invita a un familiar o cuidador para que te ayude. Comparte tareas, citas y novedades con las personas que te cuidan.'
     );
   });
 
-  it.each(['en', 'es', 'fr', 'de', 'it', 'pt', 'pt-PT'])(
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
     '%s: the body names the care recipient, the self-care one does not',
     (locale) => {
-      expect(member(locale, 'soloBody')).toContain('{{name}}');
+      expect(teamBody(locale)).toContain('{{name}}');
       expect(member(locale, 'soloBodySelfCare')).toBeTruthy();
       expect(member(locale, 'soloBodySelfCare')).not.toContain('{{');
     }

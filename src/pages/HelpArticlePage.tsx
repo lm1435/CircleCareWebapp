@@ -2,7 +2,7 @@ import { useEffect, type ReactElement } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, EmptyState, Icon, Text } from '@/components/ui';
+import { Button, Card, Icon, Text } from '@/components/ui';
 import { HelpArticleList } from '@/components/help/HelpArticleList';
 import { HelpMarkdown } from '@/components/help/HelpMarkdown';
 import { HelpVideo } from '@/components/help/HelpVideo';
@@ -53,12 +53,13 @@ export default function HelpArticlePage(): ReactElement {
           <title>{`${t('center.notFoundTitle')} · CircleCare`}</title>
         </Helmet>
         {backLink}
-        <EmptyState
-          icon="help-circle-outline"
-          titleAs="h1"
-          title={t('center.notFoundTitle')}
-          description={t('center.notFoundBody')}
-        />
+        {/* 1.4.6: not a first-use state, so a short left-aligned line (no icon tile, no example). */}
+        <div data-testid="help-not-found">
+          <Text variant="sheetTitle" as="h1">
+            {t('center.notFoundTitle')}
+          </Text>
+          <p className="m-0 mt-1.5 text-md leading-6 text-ink-2">{t('center.notFoundBody')}</p>
+        </div>
       </section>
     );
   }

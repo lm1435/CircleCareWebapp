@@ -76,10 +76,7 @@
     "errorTitle": "Impossibile caricare i membri",
     "errorBody": "Controlla la connessione e riprova.",
     "empty": "Ancora nessun membro in questa cerchia.",
-    "soloTitle": "Insieme è più facile prendersi cura",
-    "soloBody": "Invita un familiare o un caregiver ad aiutarti a coordinare la cura di {{name}}. Condividete incarichi, appuntamenti e aggiornamenti e prendetevene cura insieme.",
-    "soloBodySelfCare": "Invita un familiare o un caregiver ad aiutarti. Condividi incarichi, appuntamenti e aggiornamenti con le persone che ti vogliono bene.",
-    "soloCta": "Invita il tuo primo caregiver"
+    "soloBodySelfCare": "Invita un familiare o un caregiver ad aiutarti. Condividi incarichi, appuntamenti e aggiornamenti con le persone che ti vogliono bene."
   },
   "errors": {
     "permissionDenied": "Non hai il permesso di fare questa modifica.",
@@ -226,8 +223,6 @@
     "accept": "Accetta",
     "accepting": "Ingresso in corso…",
     "ignoreHint": "Non vuoi entrare adesso? Puoi lasciare l'invito qui: non succede nulla finché non lo accetti.",
-    "emptyTitle": "Nessun invito in sospeso",
-    "emptyBody": "Quando qualcuno ti inviterà in una cerchia di cura, lo vedrai qui.",
     "errorTitle": "Impossibile caricare gli inviti",
     "errorBody": "Controlla la connessione e riprova.",
     "banner": {

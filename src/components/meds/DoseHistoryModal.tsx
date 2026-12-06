@@ -1,7 +1,7 @@
 import { baseLanguage } from '@/i18n/locales';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, ConfirmDialog, Modal, Skeleton, Text, useToast } from '@/components/ui';
+import { Button, ConfirmDialog, Modal, Skeleton, StartHere, Text, useToast } from '@/components/ui';
 import type { AsNeededDose } from '@/api/medicationAsNeeded';
 import { isAsNeededAlreadyRemovedError, isAsNeededNotFoundError } from '@/api/medicationAsNeeded';
 import { fullNameOf, formatInstantClock, minutesAgo, removedAgeBucket } from '@/lib/asNeeded';
@@ -173,19 +173,19 @@ export function DoseHistoryModal({
           </Button>
         </div>
       ) : groups.length === 0 ? (
-        <div className="text-center" data-testid="dose-history-empty">
-          <p className="m-0 font-medium text-ink">{t('asNeeded.history.empty')}</p>
-          <p className="m-0 mt-1 text-sm text-ink-3">{t('asNeeded.history.emptyHint')}</p>
-          {canEdit && onGive && (
-            <Button
-              className="mt-4"
-              onClick={onGive}
-              offlineKind="mark"
-              data-testid="dose-history-give"
-            >
-              {t('asNeeded.card.give')}
-            </Button>
-          )}
+        <div data-testid="dose-history-empty">
+          <StartHere
+            testId="dose-history-start-here"
+            surface="as_needed_history"
+            title={t('common:startHere.asNeeded.title')}
+            body={t('common:startHere.asNeeded.body')}
+            viewOnlyBody={t('common:startHere.asNeeded.viewBody')}
+            viewOnly={!(canEdit && onGive)}
+            examples={[
+              { title: t('common:startHere.asNeeded.exTitle'), meta: t('common:startHere.asNeeded.exMeta'), tone: 'clay' },
+            ]}
+            cta={{ label: t('asNeeded.card.give'), testId: 'dose-history-give', onClick: () => onGive?.() }}
+          />
         </div>
       ) : (
         <div className="flex flex-col gap-5">

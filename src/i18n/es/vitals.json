@@ -93,15 +93,6 @@
   },
   "emptyState": {
     "neverLogged": {
-      "title": {
-        "blood_pressure": "Aún no hay lecturas de presión arterial",
-        "heart_rate": "Aún no hay lecturas de frecuencia cardíaca",
-        "glucose": "Aún no hay lecturas de glucosa",
-        "weight": "Aún no hay lecturas de peso",
-        "temperature": "Aún no hay lecturas de temperatura",
-        "oxygen_saturation": "Aún no hay lecturas de oxígeno en sangre"
-      },
-      "description": "Registra lecturas para detectar cambios antes de la próxima cita.",
       "cta": {
         "blood_pressure": "Registrar presión arterial",
         "heart_rate": "Registrar frecuencia cardíaca",
@@ -153,5 +144,9 @@
     "lastYesterday": "Última lectura: {{type}}, ayer {{time}}",
     "lastOn": "Última lectura: {{type}}, {{date}} {{time}}",
     "none": "Nada registrado todavía"
+  },
+  "picker": {
+    "typesLogged": "{{count}} de {{total}} tipos registrados",
+    "typesToChoose": "{{total}} tipos para elegir"
   }
 }

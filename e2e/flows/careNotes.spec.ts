@@ -90,7 +90,7 @@ test('compose, edit, and delete a daily care note', async ({ page, circleId }) =
   await expect(
     page
       .locator('section[aria-label] li')
-      .or(page.getByRole('heading', { name: 'No notes yet' }))
+      .or(page.getByTestId('notes-start-here'))
       .first(),
     'the notes list (or its empty state) rendered after the reload'
   ).toBeVisible({ timeout: 20_000 });

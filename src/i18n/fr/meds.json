@@ -74,9 +74,6 @@
       "daysLeft_other": "{{count}} jours restants"
     },
     "empty": {
-      "title": "Aucun médicament pour l’instant",
-      "hint": "Ajoutez un médicament pour que tout le cercle sache quoi donner et quand.",
-      "hintReadOnly": "Les médicaments ajoutés par l’équipe d’aidants apparaîtront ici.",
       "cta": "Ajouter un médicament"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Toutes les doses enregistrées pour {{name}}, de la plus récente à la plus ancienne.",
       "loading": "Chargement des doses…",
       "error": "Impossible de charger l’historique des doses",
-      "empty": "Aucune dose enregistrée",
-      "emptyHint": "Les doses apparaissent ici au fur et à mesure de leur enregistrement.",
       "givenBy": "Donnée par {{name}}",
       "given": "Donnée",
       "timeBy": "{{time}} · par {{name}}",

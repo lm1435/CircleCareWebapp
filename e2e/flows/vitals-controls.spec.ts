@@ -26,7 +26,7 @@ const TYPE_LABELS = [
 const RANGE_LABELS = ['Last 7 days', 'Last 30 days', 'Last 90 days', 'Last 30 days'];
 
 // The body is one of: a grouped list (<ul>) of readings, or the empty-state copy
-// ("No readings yet"). Either proves the page rendered a non-error result.
+// (the Start here block, "Keep track of ... readings"). Either proves the page rendered a non-error result.
 async function expectHealthyBody(page: import('@playwright/test').Page): Promise<void> {
   // ErrorBoundary must not have replaced the page.
   await expect(page.getByText(ERROR_FALLBACK)).toHaveCount(0);
@@ -36,7 +36,7 @@ async function expectHealthyBody(page: import('@playwright/test').Page): Promise
   });
   // A readings list OR the empty-state message is present.
   const list = page.locator('ul.list-none');
-  const emptyState = page.getByText('No readings yet');
+  const emptyState = page.getByTestId('vitals-start-here');
   await expect(async () => {
     const listCount = await list.count();
     const emptyVisible = await emptyState.isVisible().catch(() => false);
@@ -47,14 +47,17 @@ async function expectHealthyBody(page: import('@playwright/test').Page): Promise
 test('type filter cycles through options without error', async ({ page, circleId }) => {
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
 
-  const typeFilter = page.locator('#vitals-type-filter');
-  await expect(typeFilter).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: ONE type pill opening a menu (no chip row). Its name is "Type: <current selection>".
+  const typePill = page.getByTestId('vitals-type-pill');
+  await expect(typePill).toBeVisible({ timeout: 20_000 });
   await expectHealthyBody(page);
 
   for (const label of TYPE_LABELS) {
-    const chip = typeFilter.getByRole('radio', { name: label, exact: true });
-    await chip.click();
-    await expect(chip).toBeChecked();
+    await page.getByTestId('vitals-type-pill').click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible({ timeout: 10_000 });
+    await menu.getByRole('menuitem', { name: label, exact: true }).click();
+    await expect(page.getByTestId('vitals-type-pill')).toContainText(label);
     await expectHealthyBody(page);
   }
 });

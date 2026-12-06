@@ -37,6 +37,8 @@ export interface MastheadAction {
    * "busy" rather than an unexplained dead control.
    */
   busy?: boolean;
+  /** The labelled desktop button's look. `outline` while a page's own Start here block carries the one filled button. */
+  variant?: 'primary' | 'outline';
   /**
    * The action WRITES or opens a create/edit flow (Add, Edit, Upload, Invite):
    * while offline both renderings are `aria-disabled` and a press explains with
@@ -301,7 +303,7 @@ export function PageMasthead({
               </Button>
             ) : (
               <Button
-                variant="primary"
+                variant={rightAction.variant ?? 'primary'}
                 size="sm"
                 {...guard(rightAction)}
                 {...(rightAction.tipTarget ? tipTargetProps(rightAction.tipTarget) : {})}

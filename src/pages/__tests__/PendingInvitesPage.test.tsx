@@ -118,7 +118,7 @@ describe('PendingInvitesPage', () => {
   it('renders an empty state when there are no invites', () => {
     usePendingInvitesResult.data = [];
     renderPage();
-    expect(screen.getByText('No pending invitations')).toBeInTheDocument();
+    expect(screen.getByText("Join someone's care circle")).toBeInTheDocument();
     expect(screen.getByTestId('how-does-this-work-join-a-circle')).toBeInTheDocument();
   });
 

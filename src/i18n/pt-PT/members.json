@@ -35,9 +35,7 @@
   "list": {
     "you": "(eu)",
     "errorBody": "Verifique a sua ligação e tente novamente.",
-    "soloBody": "Convide um familiar ou cuidador para ajudar a coordenar o cuidado de {{name}}. Partilhem tarefas, consultas e atualizações e cuidem juntos.",
-    "soloBodySelfCare": "Convide um familiar ou cuidador para ajudar. Partilhe tarefas, consultas e atualizações com as pessoas que se preocupam consigo.",
-    "soloCta": "Convidar o seu primeiro cuidador"
+    "soloBodySelfCare": "Convide um familiar ou cuidador para ajudar. Partilhe tarefas, consultas e atualizações com as pessoas que se preocupam consigo."
   },
   "errors": {
     "permissionDenied": "Não tem permissão para fazer esta alteração.",

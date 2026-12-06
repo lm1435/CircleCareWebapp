@@ -74,9 +74,6 @@
       "daysLeft_other": "{{count}} dias restantes"
     },
     "empty": {
-      "title": "Nenhum medicamento ainda",
-      "hint": "Adicione um medicamento para que todo o círculo saiba o que é necessário e quando.",
-      "hintReadOnly": "Quando a equipe de cuidado adicionar medicamentos, eles aparecerão aqui.",
       "cta": "Adicionar medicamento"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Todas as doses registradas de {{name}}, da mais recente para a mais antiga.",
       "loading": "Carregando doses…",
       "error": "Não foi possível carregar o histórico de doses",
-      "empty": "Nenhuma dose registrada ainda",
-      "emptyHint": "As doses aparecem aqui conforme são registradas.",
       "givenBy": "Administrada por {{name}}",
       "given": "Dada",
       "timeBy": "{{time}} · por {{name}}",

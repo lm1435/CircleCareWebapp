@@ -555,7 +555,7 @@ test('N7 wrong account declines an EMAIL invite addressed to someone else: refus
   const { ctx, page } = await signedInPage(browser, baseURL, wrong);
   try {
     await page.goto('/invites', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('No pending invitations')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('pending-invites-start-here')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: `Decline invite to ${circleName}` })).toHaveCount(0);
     await shot(page, 'N7-wrong-account-sees-no-invite');
   } finally {

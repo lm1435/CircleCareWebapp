@@ -211,7 +211,7 @@ describe('MembersPage — owner management', () => {
     setCircle([makeMember({ id: 'u-owner', role: 'owner' })]);
     renderPage();
     expect(screen.getByText('Care is easier together')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Invite your first caregiver' }));
+    await user.click(within(screen.getByTestId('care-team-start-here')).getByRole('button', { name: 'Invite member' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Invite a member');
   });
 
@@ -229,7 +229,7 @@ describe('MembersPage — owner management', () => {
     setCircle([makeMember({ id: 'u-owner', role: 'owner' })]);
     renderPage();
     expect(screen.getByTestId('care-team-solo-body')).toHaveTextContent(
-      "Invite a family member or caregiver to help coordinate Rose's care. Share tasks, appointments, and updates, and care for them together."
+      "Family, a friend or a paid caregiver. They see Rose's meds and get a reminder if a dose isn't marked as taken."
     );
   });
 

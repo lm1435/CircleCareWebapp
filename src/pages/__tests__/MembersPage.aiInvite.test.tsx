@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import i18n from 'i18next';
 import '@/i18n';
@@ -174,13 +174,13 @@ describe('MembersPage — read-only (lapsed) circle never opens the invite dialo
   it('N: the solo-owner "invite your first caregiver" card is not offered when read-only', () => {
     setCircle([makeMember({ id: 'u-owner', role: 'owner' })], { can_edit: false });
     renderWithState(null);
-    expect(screen.queryByText(i18n.t('members:list.soloCta'))).not.toBeInTheDocument();
+    expect(screen.queryByTestId('care-team-start-here')).not.toBeInTheDocument();
   });
 
   it('P: the solo-owner card opens the dialog on an editable circle', async () => {
     setCircle([makeMember({ id: 'u-owner', role: 'owner' })]);
     renderWithState(null);
-    fireEvent.click(screen.getByText(i18n.t('members:list.soloCta')));
+    fireEvent.click(within(screen.getByTestId('care-team-start-here')).getByRole('button'));
     expect(await screen.findByRole('dialog', { name: inviteTitle() })).toBeInTheDocument();
   });
 });

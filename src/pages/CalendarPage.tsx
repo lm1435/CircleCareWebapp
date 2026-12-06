@@ -11,6 +11,7 @@ import {
   Card,
   CircleButton,
   EmptyState,
+  StartHere,
   Icon,
   SegmentedControl,
   UnderlineTabs,
@@ -42,7 +43,7 @@ import {
 } from '@/components/calendar/dateMath';
 import { EVENT_TYPE_DOT_CLASS } from '@/components/calendar/eventStyles';
 import type { EventType } from '@/api/calendarEvents';
-import { useCalendarEvents, useCareRecipientTimezone } from '@/hooks/useCalendarEvents';
+import { useCalendarEvents, useCareRecipientTimezone, useEventsPresence } from '@/hooks/useCalendarEvents';
 import { Analytics } from '@/lib/analytics';
 import { useCircleAsNeededDoses } from '@/hooks/useAsNeeded';
 import { DoseHistoryModal } from '@/components/meds/DoseHistoryModal';
@@ -59,6 +60,7 @@ import { useEmailLinkLanding } from '@/lib/emailLinkLanding';
 import { ShiftsWeekView } from '@/components/shifts/ShiftsWeekView';
 import { ShiftsLegend, ShiftsMonthView } from '@/components/shifts/ShiftsMonthView';
 import { ShiftsEmptyState } from '@/components/shifts/ShiftsEmptyState';
+import { recipientNameOf } from '@/lib/recipientName';
 import { openShiftsPaywall } from '@/lib/shiftsPaywall';
 import { canCoverShifts, shiftsPageSummary } from '@/components/shifts/shiftUtils';
 
@@ -297,6 +299,22 @@ export default function CalendarPage(): ReactElement {
     enabled: !shiftsMode,
   });
   const { events } = eventsQuery;
+
+  // CIRCLE-WIDE PRESENCE (1.4.6): is anything scheduled in the circle at all (today -180 -> +180 days, the
+  // server ceiling is 366)? One cheap GET /events/presence, no rows. Only a settled answer of "nothing" shows
+  // the Start here block; pending, failed or unknown reads keep the per-window states. Shifts have their own view.
+  const presence = useEventsPresence(
+    circleId,
+    todayStr ? addDays(todayStr, -180) : '',
+    todayStr ? addDays(todayStr, 180) : ''
+  );
+  const circleEmpty =
+    !shiftsMode &&
+    presence.isSuccess &&
+    !!presence.data &&
+    !presence.data.appointment &&
+    !presence.data.medication &&
+    !presence.data.task;
 
   // Shifts mode: its own bounded range query, only while selected.
   const shiftsQuery = useShiftsByRange(
@@ -594,7 +612,7 @@ export default function CalendarPage(): ReactElement {
         subtitle={shiftsMode ? shiftsHeaderSummary : scheduleHeaderSummary}
         tight
         rightAction={
-          (shiftsMode ? shiftsCanWrite : canEdit)
+          (shiftsMode ? shiftsCanWrite : canEdit && !circleEmpty)
             ? {
                 name: 'add-outline',
                 label: shiftsMode ? t('shifts:addShift') : t('calendar:addEvent.addEvent'),
@@ -799,6 +817,7 @@ export default function CalendarPage(): ReactElement {
             timezone &&
             todayStr &&
             !shiftsMode &&
+            !circleEmpty &&
             view !== 'day' &&
             events.length === 0 &&
             asNeededByDay.size === 0 && (
@@ -884,7 +903,28 @@ export default function CalendarPage(): ReactElement {
             )
           )}
 
+          {circleEmpty && !isLoading && !isError && (
+            <StartHere
+              testId="calendar-start-here"
+              surface="calendar"
+              title={t('common:startHere.calendar.title', { name: recipientNameOf(circle) })}
+              body={t('common:startHere.calendar.body')}
+              viewOnlyBody={t('common:startHere.calendar.viewBody')}
+              viewOnly={!canEdit}
+              examples={[
+                { title: t('common:startHere.calendar.exTitle'), meta: t('common:startHere.calendar.exMeta'), tone: 'dusk' },
+              ]}
+              helpSlug="appointments"
+              cta={{
+                label: t('calendar:addEvent.addEvent'),
+                testId: 'calendar-empty-add',
+                onClick: () => openAddEvent('empty_state'),
+              }}
+            />
+          )}
+
           {!shiftsMode &&
+            !circleEmpty &&
             !isLoading &&
             !isError &&
             range &&

@@ -74,9 +74,6 @@
       "daysLeft_other": "{{count}} giorni rimasti"
     },
     "empty": {
-      "title": "Ancora nessun farmaco",
-      "hint": "Aggiungi un farmaco, così tutta la cerchia sa cosa serve e quando.",
-      "hintReadOnly": "Quando chi si occupa della cura aggiunge dei farmaci, compariranno qui.",
       "cta": "Aggiungi farmaco"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Tutte le dosi registrate per {{name}}, dalla più recente.",
       "loading": "Caricamento delle dosi…",
       "error": "Impossibile caricare la cronologia delle dosi",
-      "empty": "Ancora nessuna dose registrata",
-      "emptyHint": "Le dosi compaiono qui man mano che vengono registrate.",
       "givenBy": "Somministrata da {{name}}",
       "given": "Somministrata",
       "timeBy": "{{time}} · da {{name}}",

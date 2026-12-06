@@ -76,10 +76,7 @@
     "errorTitle": "Não foi possível carregar os membros",
     "errorBody": "Verifique sua conexão e tente novamente.",
     "empty": "Ainda não há membros neste círculo.",
-    "soloTitle": "O cuidado é mais fácil em conjunto",
-    "soloBody": "Convide um familiar ou cuidador para ajudar a coordenar o cuidado de {{name}}. Compartilhem tarefas, consultas e atualizações e cuidem juntos.",
-    "soloBodySelfCare": "Convide um familiar ou cuidador para ajudar. Compartilhe tarefas, consultas e atualizações com as pessoas que se importam com você.",
-    "soloCta": "Convidar seu primeiro cuidador"
+    "soloBodySelfCare": "Convide um familiar ou cuidador para ajudar. Compartilhe tarefas, consultas e atualizações com as pessoas que se importam com você."
   },
   "errors": {
     "permissionDenied": "Você não tem permissão para fazer esta alteração.",
@@ -226,8 +223,6 @@
     "accept": "Aceitar",
     "accepting": "Entrando…",
     "ignoreHint": "Ainda não quer participar? É só deixar o convite aqui — nada acontece até aceitar.",
-    "emptyTitle": "Nenhum convite pendente",
-    "emptyBody": "Quando alguém fizer um convite para um círculo de cuidado, ele aparecerá aqui.",
     "errorTitle": "Não foi possível carregar os convites",
     "errorBody": "Verifique sua conexão e tente novamente.",
     "banner": {

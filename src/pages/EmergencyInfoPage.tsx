@@ -38,7 +38,7 @@ import {
   CHIP_UNSELECTED,
   Card,
   ConfirmDialog,
-  EmptyState,
+  StartHere,
   Skeleton,
 } from '@/components/ui';
 import { PageMasthead, type MastheadAction } from '@/components/layout/PageMasthead';
@@ -551,21 +551,19 @@ export default function EmergencyInfoPage(): ReactElement {
       <section className="mx-auto max-w-5xl pb-10">
         <EmergencyMasthead title={t('title')} subtitle={t('subtitle')} />
         <div className="px-5">
-          <Card padding="lg" className="mt-6 border-dashed">
-            <EmptyState
-              tone="terracotta"
-              icon="medical-outline"
-              title={t('emptyTitle')}
-              description={t('emptyHint')}
-            >
-              <a
-                href="https://circlecare.app"
-                className="font-medium text-moss-deep underline underline-offset-2 hover:text-ink"
-              >
-                {t('downloadCta')}
-              </a>
-            </EmptyState>
-          </Card>
+          {/* 1.4.6: the shared Start here block (view-only wording, no button). The "Download the app"
+              card text is gone: the read-only notice on a filled page already says it. */}
+          <div className="mt-6">
+            <StartHere
+              testId="emergency-start-here"
+              surface="emergency"
+              title={t('common:startHere.emergency.title')}
+              body={t('common:startHere.emergency.body')}
+              viewOnlyBody={t('common:startHere.emergency.viewBody')}
+              viewOnly
+              examples={[{ title: t('common:startHere.emergency.exTitle'), meta: t('common:startHere.emergency.exMeta'), tone: 'terracotta' }]}
+            />
+          </div>
         </div>
       </section>
     );
@@ -587,7 +585,7 @@ export default function EmergencyInfoPage(): ReactElement {
       <EmergencyMasthead
         title={t('title')}
         subtitle={t('subtitle')}
-        rightAction={canEdit ? editMedicalAction : exportAction}
+        rightAction={canEdit ? (isFullyEmpty ? { ...editMedicalAction, variant: 'outline' } : editMedicalAction) : exportAction}
         // Share rides beside Edit in the masthead's own action row.
         // Without edit rights it IS the right action, so nothing doubles up.
         // The masthead marks both slots `data-print-hide` (spec §6.6), so
@@ -614,6 +612,24 @@ export default function EmergencyInfoPage(): ReactElement {
             ))}
           </ul>
         </nav>
+
+        {isFullyEmpty && canEdit && (
+          <div className="no-print mt-6">
+            <StartHere
+              testId="emergency-start-here"
+              surface="emergency"
+              title={t('common:startHere.emergency.title')}
+              body={t('common:startHere.emergency.body')}
+              viewOnlyBody={t('common:startHere.emergency.viewBody')}
+              examples={[{ title: t('common:startHere.emergency.exTitle'), meta: t('common:startHere.emergency.exMeta'), tone: 'terracotta' }]}
+              cta={{
+                label: t('common:startHere.emergency.cta'),
+                testId: 'emergency-empty-add-contact',
+                onClick: () => setOpenModal({ kind: 'contact' }),
+              }}
+            />
+          </div>
+        )}
 
         {/* Read-only notice only when the requester can't edit. */}
         {!canEdit && (
@@ -684,7 +700,7 @@ export default function EmergencyInfoPage(): ReactElement {
                 canEdit={canEdit}
                 onAdd={() => setOpenModal({ kind: 'doctor', target: undefined })}
                 addLabel={t('edit.addDoctor')}
-                emptyMessage={t('empty.doctors')}
+                emptyMessage={t('common:startHere.emergency.sectionDoctors')}
               />
             </div>
 
@@ -697,7 +713,7 @@ export default function EmergencyInfoPage(): ReactElement {
                 canEdit={canEdit}
                 onAdd={() => setOpenModal({ kind: 'contact' })}
                 addLabel={t('edit.addContact')}
-                emptyMessage={t('empty.contacts')}
+                emptyMessage={t('common:startHere.emergency.sectionContacts')}
               />
             </div>
 
@@ -710,7 +726,7 @@ export default function EmergencyInfoPage(): ReactElement {
                 canEdit={canEdit}
                 onAdd={() => setOpenModal({ kind: 'insurance' })}
                 addLabel={t('edit.addInsurance')}
-                emptyMessage={t('empty.insurance')}
+                emptyMessage={t('common:startHere.emergency.sectionInsurance')}
               />
             </div>
           </div>

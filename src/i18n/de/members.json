@@ -76,10 +76,7 @@
     "errorTitle": "Mitglieder konnten nicht geladen werden",
     "errorBody": "Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     "empty": "In diesem Kreis gibt es noch keine Mitglieder.",
-    "soloTitle": "Gemeinsam ist Pflege leichter",
-    "soloBody": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, die Pflege von {{name}} mitzukoordinieren. Teilen Sie Aufgaben, Termine und Neuigkeiten und kümmern Sie sich gemeinsam.",
-    "soloBodySelfCare": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, Sie zu unterstützen. Teilen Sie Aufgaben, Termine und Neuigkeiten mit den Menschen, denen Sie am Herzen liegen.",
-    "soloCta": "Erste Pflegeperson einladen"
+    "soloBodySelfCare": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, Sie zu unterstützen. Teilen Sie Aufgaben, Termine und Neuigkeiten mit den Menschen, denen Sie am Herzen liegen."
   },
   "errors": {
     "permissionDenied": "Sie haben keine Berechtigung für diese Änderung.",
@@ -226,8 +223,6 @@
     "accept": "Annehmen",
     "accepting": "Beitritt läuft …",
     "ignoreHint": "Noch nicht bereit beizutreten? Lassen Sie die Einladung einfach hier – es passiert nichts, bis Sie sie annehmen.",
-    "emptyTitle": "Keine ausstehenden Einladungen",
-    "emptyBody": "Wenn Sie jemand in einen Pflegekreis einlädt, erscheint die Einladung hier.",
     "errorTitle": "Einladungen konnten nicht geladen werden",
     "errorBody": "Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     "banner": {

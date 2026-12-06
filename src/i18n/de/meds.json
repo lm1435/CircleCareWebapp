@@ -74,9 +74,6 @@
       "daysLeft_other": "Noch {{count}} Tage"
     },
     "empty": {
-      "title": "Noch keine Medikamente",
-      "hint": "Fügen Sie ein Medikament hinzu, damit der ganze Kreis weiß, was wann gebraucht wird.",
-      "hintReadOnly": "Sobald das Pflegeteam Medikamente hinzufügt, erscheinen sie hier.",
       "cta": "Medikament hinzufügen"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Jede für {{name}} eingetragene Dosis, die neueste zuerst.",
       "loading": "Dosen werden geladen …",
       "error": "Der Dosisverlauf konnte nicht geladen werden",
-      "empty": "Noch keine Dosen eingetragen",
-      "emptyHint": "Dosen erscheinen hier, sobald sie eingetragen werden.",
       "givenBy": "Gegeben von {{name}}",
       "given": "Gegeben",
       "timeBy": "{{time}} · von {{name}}",

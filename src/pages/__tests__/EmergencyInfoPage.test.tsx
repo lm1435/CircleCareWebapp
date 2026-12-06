@@ -385,10 +385,10 @@ describe('EmergencyInfoPage', () => {
 
     // The other three sections show their (purpose-driven) empty states
     expect(
-      screen.getByText('Add the people to call first in an emergency so no one is left guessing.')
+      screen.getByText('The people to call first, and how they are related.')
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Add insurance details so coverage is ready when care can't wait.")
+      screen.getByText('Insurance plans and policy numbers, ready for the hospital desk.')
     ).toBeInTheDocument();
     // No code-status empty state / CTA (the section is gone, decision T1).
     expect(screen.queryByText(/code status/i)).not.toBeInTheDocument();
@@ -398,19 +398,25 @@ describe('EmergencyInfoPage', () => {
     mockApi(null);
     renderPage();
 
-    expect(await screen.findByText('No emergency information yet')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Keep the details first responders need — allergies, doctors, insurance, and who to call — ready in one place for your loved one. Add them in the CircleCare app and they'll appear here."
-      )
-    ).toBeInTheDocument();
+    expect(await screen.findByText('What first responders need')).toBeInTheDocument();
+    // 1.4.6: view-only wording, no button, and no "Download the app" text.
+    expect(screen.getByText('Emergency details the care team adds will show up here.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add emergency contact' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Download/i)).not.toBeInTheDocument();
     // No sections or export action in the fully-empty state — the only h2 on
     // the page is the EmptyState's own title (EmptyState now renders a real
     // <h2>, so this asserts exactly one rather than none).
     expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveTextContent('No emergency information yet');
+    expect(headings[0]).toHaveTextContent('What first responders need');
+  });
+
+  it('POSITIVE: an editor with no record gets the block with its one Add emergency contact button', async () => {
+    mockApi(null, true);
+    renderPage();
+    expect(await screen.findByText('Allergies, doctors, insurance and who to call, in one place.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add emergency contact' })).toBeInTheDocument();
   });
 
   // ── Share opens the unified "Report for the doctor" page ─────────────────────────────────
@@ -701,7 +707,7 @@ describe('EmergencyInfoPage', () => {
     );
     renderPage();
 
-    expect(await screen.findByText('No emergency information yet')).toBeInTheDocument();
+    expect(await screen.findByText('What first responders need')).toBeInTheDocument();
     expect(screen.queryByText('Living will on file')).not.toBeInTheDocument();
   });
 
@@ -786,17 +792,17 @@ describe('EmergencyInfoPage', () => {
     expect(within(section as HTMLElement).getByText('Recent (last 30 days)')).toBeInTheDocument();
   });
 
-  it('NEGATIVE: a viewer gets no Add medication; an empty list reads "No current medications"', async () => {
+  it('NEGATIVE: a viewer gets no Add medication; an empty list reads the medications sentence"', async () => {
     mockApi(fullInfo, false);
     renderPage();
-    expect(await screen.findByText('No current medications')).toBeInTheDocument();
+    expect(await screen.findByText('The medications they take now, so responders know what is in their system.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add medication' })).toBeNull();
   });
 
   it('POSITIVE: an editor can add a medication from the section', async () => {
     mockApi(fullInfo, true);
     renderPage();
-    expect(await screen.findByText('No current medications')).toBeInTheDocument();
+    expect(await screen.findByText('The medications they take now, so responders know what is in their system.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add medication' })).toBeInTheDocument();
   });
 

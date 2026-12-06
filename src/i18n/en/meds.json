@@ -74,9 +74,6 @@
       "daysLeft_other": "{{count}} days left"
     },
     "empty": {
-      "title": "No medications yet",
-      "hint": "Add a medication so the whole circle knows what's needed and when.",
-      "hintReadOnly": "When the care team adds medications, they'll show up here.",
       "cta": "Add medication"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Every dose logged for {{name}}, newest first.",
       "loading": "Loading doses…",
       "error": "Couldn't load the dose history",
-      "empty": "No doses logged yet",
-      "emptyHint": "Doses appear here as they are logged.",
       "givenBy": "Given by {{name}}",
       "given": "Given",
       "timeBy": "{{time}} · by {{name}}",

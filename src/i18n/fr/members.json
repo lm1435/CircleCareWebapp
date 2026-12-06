@@ -76,10 +76,7 @@
     "errorTitle": "Impossible de charger les membres",
     "errorBody": "Vérifiez votre connexion et réessayez.",
     "empty": "Aucun membre dans ce cercle pour l’instant.",
-    "soloTitle": "Prendre soin est plus simple à plusieurs",
-    "soloBody": "Invitez un proche ou un autre aidant pour coordonner les soins pour {{name}}. Partagez tâches, rendez-vous et nouvelles, et prenez soin de votre proche ensemble.",
-    "soloBodySelfCare": "Invitez un proche ou un aidant à vous aider. Partagez tâches, rendez-vous et nouvelles avec les personnes qui tiennent à vous.",
-    "soloCta": "Inviter votre premier aidant"
+    "soloBodySelfCare": "Invitez un proche ou un aidant à vous aider. Partagez tâches, rendez-vous et nouvelles avec les personnes qui tiennent à vous."
   },
   "errors": {
     "permissionDenied": "Vous n’avez pas l’autorisation d’effectuer cette modification.",
@@ -226,8 +223,6 @@
     "accept": "Accepter",
     "accepting": "Connexion au cercle…",
     "ignoreHint": "Vous hésitez à rejoindre le cercle ? Laissez simplement l’invitation ici : rien ne se passe tant que vous n’acceptez pas.",
-    "emptyTitle": "Aucune invitation en attente",
-    "emptyBody": "Quand quelqu’un vous invite dans un cercle de soins, l’invitation apparaît ici.",
     "errorTitle": "Impossible de charger les invitations",
     "errorBody": "Vérifiez votre connexion et réessayez.",
     "banner": {

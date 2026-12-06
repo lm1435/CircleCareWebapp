@@ -182,7 +182,7 @@ describe('header and states', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Call/ })).toBeNull();
     // Empty state for a removed doctor: no way to start a new link to them.
-    expect(screen.getByText(/No visits with Dr\. Patel \(removed\) yet/)).toBeInTheDocument();
+    expect(screen.getByText('Every visit, and what was said')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add an appointment' })).toBeNull();
   });
 
@@ -218,8 +218,7 @@ describe('empty state', () => {
   it('invites an editor to add an appointment, with this doctor preselected', async () => {
     mockVisits.mockResolvedValue(page({ provider: provider({ name: 'Dr. Kim', id: 'p2' }) }));
     renderPage();
-    expect(await screen.findByText('No visits with Dr. Kim yet')).toBeInTheDocument();
-    expect(screen.getByText(/Visits show up here once you choose Dr\. Kim as the doctor on an appointment/)).toBeInTheDocument();
+    expect(await screen.findByText('Every visit, and what was said')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add an appointment' }));
     expect(screen.getByRole('dialog', { name: 'add-event-stub' })).toHaveTextContent('appointment:p2');
   });
@@ -228,7 +227,7 @@ describe('empty state', () => {
     circle.canEdit = false;
     mockVisits.mockResolvedValue(page());
     renderPage();
-    expect(await screen.findByText('No visits with Dr. Patel yet')).toBeInTheDocument();
+    expect(await screen.findByText('Every visit, and what was said')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add an appointment' })).toBeNull();
   });
 });

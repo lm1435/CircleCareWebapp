@@ -410,5 +410,99 @@
   },
   "boot": {
     "tagline": "Gemeinsam umsorgen"
+  },
+  "startHere": {
+    "eyebrow": "Hier beginnen",
+    "nothingYet": "Noch nichts hier",
+    "example": "Beispiel",
+    "forExample": "Zum Beispiel",
+    "calendar": {
+      "title": "Was bei {{name}} ansteht",
+      "body": "Termine, Dosen und Aufgaben in einem Kalender, den alle Helfenden sehen.",
+      "viewBody": "Medikamente, Termine und Aufgaben, die das Pflegeteam hinzufügt, erscheinen hier.",
+      "exTitle": "Dr. Patel, Kardiologie",
+      "exMeta": "Termin · 10:30"
+    },
+    "tasks": {
+      "title": "Wer macht was",
+      "body": "Besorgungen, Nachbestellungen und Nachfragen. Weise jede einer Person zu oder lass sie offen.",
+      "viewBody": "Aufgaben, die das Pflegeteam hinzufügt, erscheinen hier.",
+      "exTitle": "Nachbestellung abholen",
+      "exMeta": "Ana · Heute, 17:00"
+    },
+    "meds": {
+      "title": "Was {{name}} nimmt, und wann",
+      "body": "Alle im Kreis können eine Dosis als genommen markieren, damit nichts doppelt oder vergessen wird.",
+      "viewBody": "Medikamente, die das Pflegeteam hinzufügt, erscheinen hier.",
+      "exTitle": "Metformin",
+      "exMeta": "08:00 · 500 mg · Täglich"
+    },
+    "notes": {
+      "title": "Ein paar Zeilen über den Tag",
+      "body": "Wie {{name}} gegessen, geschlafen und sich gefühlt hat. Alle im Kreis können es lesen.",
+      "viewBody": "Notizen, die das Pflegeteam schreibt, erscheinen hier.",
+      "exTitle": "Hat durchgeschlafen. Haferbrei und eine halbe Banane.",
+      "exMeta": "Ana · 08:15",
+      "cta": "Erste Notiz schreiben"
+    },
+    "vitals": {
+      "title": "Messwerte von {{name}} im Blick behalten",
+      "body": "Erfasse Messwerte, um Trends vor dem nächsten Termin zu erkennen.",
+      "viewBody": "Messwerte, die das Pflegeteam erfasst, erscheinen hier.",
+      "exTitle": "128/82 mmHg",
+      "exMeta": "Blutdruck · Heute, 08:05"
+    },
+    "shifts": {
+      "viewBody": "Schichten, die das Pflegeteam hinzufügt, erscheinen hier.",
+      "exTitle": "Wochentags morgens",
+      "exMeta": "08:00 – 12:00 · Ana"
+    },
+    "team": {
+      "title": "Gemeinsam ist Pflege leichter",
+      "body": "Familie, Freunde oder bezahlte Pflegekräfte. Sie sehen die Medikamente von {{name}} und werden erinnert, wenn eine Dosis nicht als genommen markiert ist."
+    },
+    "activity": {
+      "title": "Was bisher passiert ist",
+      "body": "Markierte Dosen, geschriebene Notizen und erledigte Aufgaben für {{name}} erscheinen hier sofort.",
+      "viewBody": "Was das Pflegeteam für {{name}} tut, erscheint hier.",
+      "exTitle": "Metformin als genommen markiert",
+      "exMeta": "Ana · 08:30"
+    },
+    "visits": {
+      "title": "Jeder Besuch und was besprochen wurde",
+      "viewBody": "Besuche bei {{name}}, die das Pflegeteam hinzufügt, erscheinen hier.",
+      "goneBody": "Dieser Arzt wurde entfernt, daher können keine neuen Besuche hinzugefügt werden.",
+      "exTitle": "Kontrolltermin",
+      "exMeta": "14. Okt. · Notizen vom Besuch"
+    },
+    "invites": {
+      "title": "Dem Pflegekreis einer Person beitreten",
+      "body": "Einladungen an Ihre E-Mail erscheinen hier. Haben Sie stattdessen einen Code? Geben Sie ihn ein.",
+      "exTitle": "Maria hat Sie eingeladen, bei der Pflege von Rosa zu helfen",
+      "exMeta": "Einladung per E-Mail"
+    },
+    "notifications": {
+      "eyebrow": "Alles erledigt",
+      "title": "Was hier ankommt"
+    },
+    "asNeeded": {
+      "title": "Wann sie gegeben wurde und von wem",
+      "body": "Jede Dosis zeigt Uhrzeit und wer sie gegeben hat, damit alle prüfen können, bevor eine weitere gegeben wird.",
+      "viewBody": "Dosen, die das Pflegeteam erfasst, erscheinen hier.",
+      "exTitle": "14:15 · 1 Tablette",
+      "exMeta": "Gegeben von Ana"
+    },
+    "emergency": {
+      "title": "Was Rettungskräfte brauchen",
+      "body": "Allergien, Ärzte, Versicherung und wen man anrufen soll, an einem Ort.",
+      "viewBody": "Notfalldaten, die das Pflegeteam hinzufügt, erscheinen hier.",
+      "exTitle": "Maria Lopez",
+      "exMeta": "Tochter · (555) 010-0123",
+      "cta": "Notfallkontakt hinzufügen",
+      "sectionMeds": "Die Medikamente, die aktuell genommen werden, damit Rettungskräfte wissen, was im Körper ist.",
+      "sectionDoctors": "Die Ärzte, die die Vorgeschichte kennen, mit einer Rufnummer.",
+      "sectionContacts": "Die Personen, die zuerst angerufen werden sollen, und ihre Beziehung.",
+      "sectionInsurance": "Versicherungen und Policennummern, bereit für die Aufnahme im Krankenhaus."
+    }
   }
 }

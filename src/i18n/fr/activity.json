@@ -112,5 +112,6 @@
     "weekMore_one": "{{count}}+ mise à jour cette semaine",
     "weekMore_other": "{{count}}+ mises à jour cette semaine",
     "none": "Aucune mise à jour cette semaine"
-  }
+  },
+  "goToCalendar": "Aller au calendrier"
 }

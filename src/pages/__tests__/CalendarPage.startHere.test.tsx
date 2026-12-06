@@ -1,0 +1,121 @@
+// 1.4.6: the Calendar's circle-wide "Start here" block. Judged by GET /events/presence (a wide window,
+// no rows), not by the week/month on screen. Positive and negative cases, plus the analytics it fires.
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import '@/i18n';
+import CalendarPage from '../CalendarPage';
+import { ToastProvider } from '@/components/ui';
+import { AddMenuContext } from '@/components/layout/AddMenuContext';
+import { getCircleDetail, getEvents, getEventsPresence } from '@/api/calendarEvents';
+import { Analytics } from '@/lib/analytics';
+
+vi.mock('@/api/calendarEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/calendarEvents')>()),
+  getEvents: vi.fn(),
+  getEventsPresence: vi.fn(),
+  getCircleDetail: vi.fn(),
+}));
+vi.mock('@/api/circleMembers', () => ({ getCircleDetail: vi.fn() }));
+vi.mock('@/api/circles', () => ({ getCircles: vi.fn() }));
+vi.mock('@/api/emergencyInfo', () => ({ getEmergencyInfo: vi.fn().mockResolvedValue(null) }));
+vi.mock('@/lib/analytics', () => ({
+  Analytics: {
+    startHereViewed: vi.fn(),
+    startHereActionTapped: vi.fn(),
+    calendarViewed: vi.fn(),
+    navSelected: vi.fn(),
+  },
+}));
+vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+  timeZone: 'America/New_York',
+} as Intl.ResolvedDateTimeFormatOptions);
+
+import { getCircleDetail as getMembersCircleDetail } from '@/api/circleMembers';
+
+const TZ = 'America/Chicago';
+const CIRCLE = {
+  id: 'circle-1', name: "Mom's Care", recipient_name: 'Mom', care_recipient_timezone: TZ,
+  can_edit: false, view_only: false,
+};
+const DETAIL = {
+  ...CIRCLE, recipient_photo_url: null, recipient_dob: null, recipient_conditions: null, owner_id: 'u1',
+  created_at: '2026-01-01T00:00:00Z', is_self_care: false, members: [], access_level: 'view' as const,
+  is_premium_circle: false,
+};
+const openAddMenu = vi.fn();
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <AddMenuContext.Provider value={{ openAddMenu }}>
+          <MemoryRouter initialEntries={['/circles/circle-1/calendar']}>
+            <Routes>
+              <Route path="/circles/:circleId/calendar" element={<CalendarPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AddMenuContext.Provider>
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+}
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-06-12T15:30:00Z'));
+});
+afterAll(() => vi.useRealTimers());
+beforeEach(() => {
+  vi.mocked(getCircleDetail).mockResolvedValue(CIRCLE as never);
+  vi.mocked(getMembersCircleDetail).mockResolvedValue({ ...DETAIL, can_edit: true } as never);
+  vi.mocked(getEvents).mockResolvedValue([]);
+  vi.mocked(getEventsPresence).mockReset();
+  vi.mocked(Analytics.startHereViewed).mockClear();
+  vi.mocked(Analytics.startHereActionTapped).mockClear();
+  openAddMenu.mockClear();
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+describe('Calendar Start here (circle-wide)', () => {
+  it('positive: nothing anywhere in the circle shows the block with ONE button, and the title Add is hidden', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue({ medication: false, appointment: false, task: false });
+    renderPage();
+    const block = await screen.findByTestId('calendar-start-here');
+    expect(block).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add event' })).toHaveLength(1);
+    expect(Analytics.startHereViewed).toHaveBeenCalledWith('calendar', false);
+    await userEvent.setup().click(screen.getByTestId('calendar-empty-add'));
+    expect(Analytics.startHereActionTapped).toHaveBeenCalledWith('calendar');
+    expect(openAddMenu).toHaveBeenCalled();
+  });
+
+  it('negative: an event OUTSIDE the visible week still means the circle is not empty (no block)', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue({ medication: false, appointment: true, task: false });
+    renderPage();
+    await waitFor(() => expect(getEventsPresence).toHaveBeenCalled());
+    expect(await screen.findByText('No events this week')).toBeInTheDocument();
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+    expect(Analytics.startHereViewed).not.toHaveBeenCalled();
+  });
+
+  it('negative: a failed presence read never shows the block', async () => {
+    vi.mocked(getEventsPresence).mockRejectedValue({ success: false, error: { code: 'SERVER_ERROR' } });
+    renderPage();
+    await screen.findByText('No events this week');
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+  });
+
+  it('negative: the presence window is wide (not the visible week) and the view-only member gets no button', async () => {
+    vi.mocked(getMembersCircleDetail).mockResolvedValue({ ...DETAIL, can_edit: false } as never);
+    vi.mocked(getEventsPresence).mockResolvedValue({ medication: false, appointment: false, task: false });
+    renderPage();
+    await screen.findByTestId('calendar-start-here');
+    expect(screen.queryByTestId('calendar-empty-add')).not.toBeInTheDocument();
+    const [, params] = vi.mocked(getEventsPresence).mock.calls[0]!;
+    expect(params).toEqual({ start_date: '2025-12-14', end_date: '2026-12-09' });
+    expect(Analytics.startHereViewed).toHaveBeenCalledWith('calendar', true);
+  });
+});

@@ -1,4 +1,3 @@
-import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +10,7 @@ import { groupVisitsByYear } from '@/components/providers/visitFormat';
 import {
   Button,
   Card,
-  EmptyState,
+  StartHere,
   Icon,
   Skeleton,
   Text,
@@ -248,26 +247,29 @@ export default function ProviderVisitsPage(): ReactElement {
 
         {/* Help only while the doctor has no visits (owner 2026-11-08, mobile parity). */}
         {isEmpty ? (
-          <div className="mt-1">
-            <HowDoesThisWork slug="doctor-visits-and-notes" />
+          <div className="mt-6" data-testid="provider-visits-empty">
+            <StartHere
+              testId="provider-visits-start-here"
+              surface="doctor_visits"
+              helpSlug="doctor-visits-and-notes"
+              title={t('common:startHere.visits.title')}
+              body={t('providers.visits.emptyBody', { name: provider.name })}
+              viewOnlyBody={t(provider.archived_at ? 'common:startHere.visits.goneBody' : 'common:startHere.visits.viewBody', {
+                name: provider.name,
+              })}
+              viewOnly={!(canEdit && !provider.archived_at)}
+              examples={
+                provider.archived_at
+                  ? undefined
+                  : [{ title: t('common:startHere.visits.exTitle'), meta: t('common:startHere.visits.exMeta'), tone: 'dusk' }]
+              }
+              cta={{
+                label: t('providers.visits.addAppointment'),
+                testId: 'provider-visits-empty-cta',
+                onClick: () => setAdding(true),
+              }}
+            />
           </div>
-        ) : null}
-
-        {isEmpty ? (
-          <Card padding="lg" className="mt-6 border-dashed" data-testid="provider-visits-empty">
-            <EmptyState
-              tone="moss"
-              icon="document-text-outline"
-              title={t('providers.visits.emptyTitle', { name: providerDisplayName(provider, removedLabel) })}
-              description={t('providers.visits.emptyBody', { name: provider.name })}
-            >
-              {canEdit && !provider.archived_at && (
-                <Button variant="secondary" size="sm" onClick={() => setAdding(true)} offlineKind="change">
-                  {t('providers.visits.addAppointment')}
-                </Button>
-              )}
-            </EmptyState>
-          </Card>
         ) : (
           <>
             {upcomingVisits.length > 0 && (

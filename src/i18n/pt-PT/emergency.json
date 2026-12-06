@@ -4,7 +4,6 @@
   "readOnlyNotice": "Esta página é apenas de leitura.",
   "downloadToEdit": "Transfira a app CircleCare para adicionar ou editar estas informações.",
   "downloadCta": "Transferir a app",
-  "emptyHint": "Deixe num só lugar os dados de que os socorristas precisam para o seu ente querido: alergias, médicos, seguro de saúde e a quem ligar. Adicione-os na app CircleCare e eles aparecerão aqui.",
   "atAGlance": {
     "primaryContact": "Contacto de emergência"
   },
@@ -20,9 +19,7 @@
     "groupNumber": "N.º do grupo"
   },
   "empty": {
-    "medicalInfo": "Adicione tipo sanguíneo, alergias e condições de saúde para que os socorristas conheçam o seu ente querido em segundos.",
-    "doctors": "Adicione os médicos que cuidam do seu ente querido para que o círculo possa contactá-los rapidamente.",
-    "insurance": "Adicione os dados do seguro de saúde para que a cobertura esteja pronta quando o cuidado não puder esperar."
+    "medicalInfo": "Adicione tipo sanguíneo, alergias e condições de saúde para que os socorristas conheçam o seu ente querido em segundos."
   },
   "edit": {
     "delete": "Eliminar",

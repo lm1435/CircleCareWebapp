@@ -32,6 +32,8 @@ vi.mock('@/api/emergencyInfo', () => ({ getEmergencyInfo: vi.fn().mockResolvedVa
 vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
 vi.mock('@/lib/analytics', () => ({
   Analytics: {
+    startHereViewed: vi.fn(),
+    startHereActionTapped: vi.fn(),
     // Navigation analytics (this change): the Schedule | Shifts and Day | Week | Month controls report their changes.
     navSelected: vi.fn(),
     calendarViewed: vi.fn(),

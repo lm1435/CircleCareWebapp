@@ -164,7 +164,7 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('E1')).toBeInTheDocument();
     expect(screen.getByText('E2')).toBeInTheDocument();
     expect(screen.queryByTestId('inbox-empty')).toBeNull();
-    expect(screen.queryByText("You're all caught up")).toBeNull();
+    expect(screen.queryByText('What lands here')).toBeNull();
     expect(screen.queryByTestId('how-does-this-work-reminders-and-alerts')).toBeNull();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain('Earlier');
   });
@@ -177,8 +177,9 @@ describe('NotificationsPage', () => {
     );
     expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
     // Shared EmptyState: heading title + the help link.
-    expect(screen.getByRole('heading', { level: 2, name: "You're all caught up" })).toBeInTheDocument();
-    expect(screen.getByTestId('how-does-this-work-reminders-and-alerts')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What lands here' })).toBeInTheDocument();
+    // Short line only: no example, no button.
+    expect(screen.queryByTestId('start-here-example')).toBeNull();
   });
 
   // Design pass 1.4.4 (mobile parity): an empty inbox is not a dead end. The page's side card always

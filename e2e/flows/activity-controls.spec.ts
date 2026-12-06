@@ -16,7 +16,7 @@ test('load more pagination (graceful)', async ({ page, circleId }) => {
   // and after pagination so the delta is what matters.
   const items = page.locator('ul time');
   const loadMore = page.getByRole('button', { name: 'Load more' });
-  const emptyState = page.getByText('No activity yet');
+  const emptyState = page.getByTestId('activity-start-here');
 
   // Wait for the feed to settle: either items rendered or the empty-state shown.
   await expect

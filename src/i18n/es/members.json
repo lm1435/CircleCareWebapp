@@ -76,10 +76,7 @@
     "errorTitle": "No se pudieron cargar los miembros",
     "errorBody": "Revisa tu conexión e intenta de nuevo.",
     "empty": "Aún no hay miembros en este círculo.",
-    "soloTitle": "Cuidar es más fácil en equipo",
-    "soloBody": "Invita a un familiar o cuidador para ayudar a coordinar el cuidado de {{name}}. Compartan tareas, citas y novedades para cuidar juntos.",
-    "soloBodySelfCare": "Invita a un familiar o cuidador para que te ayude. Comparte tareas, citas y novedades con las personas que te cuidan.",
-    "soloCta": "Invita a tu primer cuidador"
+    "soloBodySelfCare": "Invita a un familiar o cuidador para que te ayude. Comparte tareas, citas y novedades con las personas que te cuidan."
   },
   "errors": {
     "permissionDenied": "No tienes permiso para hacer este cambio.",
@@ -226,8 +223,6 @@
     "accept": "Aceptar",
     "accepting": "Uniéndote…",
     "ignoreHint": "¿No quieres unirte todavía? Puedes dejar la invitación aquí; no pasa nada hasta que aceptes.",
-    "emptyTitle": "No hay invitaciones pendientes",
-    "emptyBody": "Cuando alguien te invite a un círculo de cuidado, aparecerá aquí.",
     "errorTitle": "No se pudieron cargar las invitaciones",
     "errorBody": "Revisa tu conexión e intenta de nuevo.",
     "banner": {

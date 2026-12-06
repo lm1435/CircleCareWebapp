@@ -6,7 +6,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  EmptyState,
+  StartHere,
   Eyebrow,
   Skeleton,
   Text,
@@ -20,7 +20,6 @@ import type { PendingInvite } from '@/api/invites';
 import { formatInviteExpiryDate } from '@/lib/inviteExpiry';
 import { Analytics } from '@/lib/analytics';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
-import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { JoinCircleModal } from '@/components/circles/JoinCircleModal';
 import { useCircles } from '@/hooks/useCircles';
 import { useAuth } from '@/hooks/useAuth';
@@ -188,25 +187,23 @@ export default function PendingInvitesPage(): ReactElement {
   } else if (!invites || invites.length === 0) {
     content = (
       <div className="mt-6">
-        <EmptyState
-          icon="mail-outline"
-          title={t('pending.emptyTitle')}
-          description={t('pending.emptyBody')}
-          actions={
-            <div className="flex flex-col items-center gap-3">
-              <Button
-                variant="primary"
-                data-testid="pending-invites-enter-code"
-                onClick={() => {
-                  Analytics.pendingInvitesEnterCodeTapped();
-                  setShowJoin(true);
-                }}
-              >
-                {t('pending.enterCode')}
-              </Button>
-              <HowDoesThisWork slug="join-a-circle" />
-            </div>
-          }
+        <StartHere
+          testId="pending-invites-start-here"
+          surface="pending_invites"
+          helpSlug="join-a-circle"
+          title={t('common:startHere.invites.title')}
+          body={t('common:startHere.invites.body')}
+          examples={[
+            { title: t('common:startHere.invites.exTitle'), meta: t('common:startHere.invites.exMeta'), tone: 'moss' },
+          ]}
+          cta={{
+            label: t('pending.enterCode'),
+            testId: 'pending-invites-enter-code',
+            onClick: () => {
+              Analytics.pendingInvitesEnterCodeTapped();
+              setShowJoin(true);
+            },
+          }}
         />
       </div>
     );
