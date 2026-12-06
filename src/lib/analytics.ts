@@ -2019,6 +2019,29 @@ export const Analytics = {
   medicationTimeDiscontinued: (opts: { source: 'edit'; timesAfter: number }) =>
     capture('medication_time_discontinued', { source: opts.source, times_after: opts.timesAfter }),
 
+  /**
+   * 1.4.6 H20 (mobile sends the same event): the repeat and/or end date was saved by the schedule request. Enums,
+   * counts and booleans only. Anonymous: no `circle_id`.
+   */
+  medicationScheduleChanged: (opts: {
+    scope: 'all' | 'only';
+    ruleKind: 'daily' | 'every_other_day' | 'weekly' | 'monthly' | 'yearly' | 'custom' | 'cycle';
+    timesChanged: number;
+    timesAdded: number;
+    hasEndDate: boolean;
+  }) =>
+    capture('medication_schedule_changed', {
+      scope: pickEnum(opts.scope, ['all', 'only'], 'only'),
+      rule_kind: pickEnum(
+        opts.ruleKind,
+        ['daily', 'every_other_day', 'weekly', 'monthly', 'yearly', 'custom', 'cycle'],
+        'daily'
+      ),
+      times_changed: opts.timesChanged,
+      times_added: opts.timesAdded,
+      has_end_date: opts.hasEndDate,
+    }),
+
   /** Some discontinues or added times of an edit did not save (the customer was told which, with Retry). */
   medicationTimeSaveFailed: (opts: { failed: number; total: number }) =>
     capture('medication_time_save_failed', { times_failed: opts.failed, times_total: opts.total }),

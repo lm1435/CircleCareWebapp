@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiClient } from '@/lib/api';
+import type { ScheduleAnswer, ScheduleRequestBody } from '@/utils/medicationScheduleChange';
 import { isRetryableWriteFailure, newIdempotencyKey, sendIdempotentWrite } from '@/lib/idempotentWrite';
 import { ENTRY_SOURCES, type EntrySource } from '@/utils/entrySource';
 import { EVENT_FIELD_LIMITS, MEDICATION_FIELD_LIMITS } from '@/constants/eventFieldLimits';
@@ -931,6 +932,43 @@ export async function setMedicationStatus(
     scope ? { discontinued, scope } : { discontinued }
   )) as unknown as MedicationStatusEnvelope;
   return response.data;
+}
+
+/**
+ * 1.4.6 H20: the repeat and end date of a medication, from now on: ONE request for "All" (`scope: 'link'`) or
+ * "Only" (`scope: 'only'`). `dry_run: true` answers what it would do (first day per time) and writes nothing.
+ * One Idempotency-Key per request OBJECT (a Retry of the same body replays), dropped on success or refusal.
+ * Refusals are `err.error.code`: LINK_CHANGED / NOT_RECURRING / INVALID_RECURRENCE (409/400),
+ * SCHEDULE_CHANGES_OFF and a busy 503 (retryable).
+ */
+const scheduleKeys = new WeakMap<object, { key: string; target: string }>();
+
+export async function changeMedicationSchedule(
+  circleId: string,
+  eventId: string,
+  body: ScheduleRequestBody
+): Promise<ScheduleAnswer> {
+  const path = `/circles/${circleId}/medications/${eventId}/schedule`;
+  if (body.dry_run) {
+    const response = (await apiClient.post(path, body)) as unknown as { data: ScheduleAnswer };
+    return response.data;
+  }
+  const target = `${circleId}/${eventId}`;
+  const held = scheduleKeys.get(body);
+  const key = held && held.target === target ? held.key : newIdempotencyKey();
+  scheduleKeys.set(body, { key, target });
+  try {
+    const response = (await sendIdempotentWrite(
+      'event_update',
+      (config) => (config ? apiClient.post(path, body, config) : apiClient.post(path, body)),
+      key
+    )) as unknown as { data: ScheduleAnswer };
+    scheduleKeys.delete(body);
+    return response.data;
+  } catch (err) {
+    if (!isRetryableWriteFailure(err)) scheduleKeys.delete(body);
+    throw err;
+  }
 }
 
 // ===========================================================================

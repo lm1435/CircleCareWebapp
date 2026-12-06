@@ -10,7 +10,7 @@ import {
   openedScheduleChanges,
   sharedDetailChanges,
 } from '@/utils/linkedMedicationEdit';
-import { linkedChangeRows, openedOnlyRows, type ChangeRowContext } from '@/utils/linkedChangeRows';
+import { firstDayRow, linkedChangeRows, openedOnlyRows, type ChangeRowContext } from '@/utils/linkedChangeRows';
 
 /** The edit question (docs/medication-rules.md). Same cases on mobile. */
 const TODAY = '2026-12-03';
@@ -291,25 +291,59 @@ describe('Edit V2 (1.4.6): "All N times" also copies the details, never the repe
     expect(q.patch).toEqual(d.patch);
     expect(q.changes.map((c) => c.field)).toEqual(['pharmacy']);
   });
-  it('N: a repeat or end-date change is never in what "All" sends, and alone it asks nothing', () => {
+  it('N: a repeat or end-date change is never in what "All" PATCHes; it is a row of the question (schedule request)', () => {
     const schedule = { recurrence_rule: 'weekly', recurrence_days: [1, 3], recurrence_end_date: '2027-01-31' };
     expect(sharedDetailChanges(schedule, stored, details)).toBeNull();
-    expect(linkedEditQuestion(roster, main, { ...same, ...schedule }, TODAY)).toBeNull();
-    const q = linkedEditQuestion(roster, main, { ...schedule, medication_name: 'Advil' }, TODAY)!;
-    expect(q.patch).toEqual({ title: 'Advil', medication_name: 'Advil' });
-    expect(linkedEditCouldShare(main, schedule)).toBe(false);
+    const q = linkedEditQuestion(roster, main, { ...same, ...schedule }, TODAY)!;
+    expect(q.changes.map((c) => c.field)).toEqual(['repeat', 'ends']);
+    expect(q.patch).toEqual({});
+    expect(q.schedule).toMatchObject({ rule: 'weekly', days: [1, 3], endDate: '2027-01-31', hasEnd: true });
+    const withName = linkedEditQuestion(roster, main, { ...schedule, medication_name: 'Advil' }, TODAY)!;
+    expect(withName.patch).toEqual({ title: 'Advil', medication_name: 'Advil' });
+    expect(linkedEditCouldShare(main, schedule)).toBe(true);
   });
-  it('P: a repeat and end-date change are opened-time rows, each header naming the opened time', () => {
-    const q = linkedEditQuestion(roster, main, { medication_name: 'Advil' }, TODAY)!;
+  it('P: a repeat and end-date change are rows of the list, not opened-time rows', () => {
+    const q = linkedEditQuestion(roster, main, { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' }, TODAY)!;
+    const ctx = { t: (k: string) => k, clock: (x: { time: string | null }) => x.time ?? '', locale: 'en', details: {} };
+    expect(linkedChangeRows(q, ctx).map((r) => r.field)).toEqual(['repeat', 'ends']);
     const rows = openedOnlyRows(
       q,
       { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' } as never,
       { recurrence_rule: 'daily', recurrence_days: null, recurrence_end_date: null },
-      { t: (k: string) => k, clock: (x) => x.time ?? '', locale: 'en', details: {} }
+      ctx
+    );
+    expect(rows).toEqual([]);
+    expect(openedScheduleChanges({ recurrence_rule: 'daily' }, stored)).toEqual({ repeat: false, ends: false });
+  });
+  it('P: with NO schedule request the opened-only rows name the repeat and the end date', () => {
+    const q = linkedEditQuestion(roster, main, { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' }, TODAY)!;
+    const ctx = { t: (k: string) => k, clock: (x: { time: string | null }) => x.time ?? '', locale: 'en', details: {} };
+    const rows = openedOnlyRows(
+      q,
+      { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' } as never,
+      { recurrence_rule: 'daily', recurrence_days: null, recurrence_end_date: null },
+      ctx,
+      true
     );
     expect(rows.map((r) => r.field)).toEqual(['repeat', 'ends']);
-    for (const r of rows) expect(r.label).toContain('linkedEdit.openedOnly');
-    expect(openedScheduleChanges({ recurrence_rule: 'daily' }, stored)).toEqual({ repeat: false, ends: false });
+  });
+  it('P: the first-day row says the server\'s days: today, tomorrow, a date, none', () => {
+    const ctx = { t: (k: string, o?: Record<string, unknown>) => `${k}${o?.date ? `:${o.date}` : ''}`, clock: (x: { time: string | null }) => x.time ?? '', locale: 'en', details: {} };
+    const row = firstDayRow(
+      [
+        { when: 'tomorrow', date: '2026-12-07', clocks: ['06:00'] },
+        { when: 'today', date: '2026-12-06', clocks: ['18:00', '21:00'] },
+        { when: 'none', date: null, clocks: ['23:00'] },
+      ],
+      ctx
+    )!;
+    expect(row.lines.map((l) => `${l.time}|${l.to}`)).toEqual([
+      '06:00|linkedEdit.fromTomorrow',
+      '18:00 linkedEdit.and 21:00|linkedEdit.fromToday',
+      '23:00|linkedEdit.noDoseAhead',
+    ]);
+    expect(firstDayRow(null, ctx)).toBeNull();
+    expect(firstDayRow([], ctx)).toBeNull();
   });
   it('P: a new photo is its own change (each time gets its own copy)', () => {
     expect(sharedDetailChanges({}, stored, details, 'upload')).toMatchObject({ fields: ['photo'], photo: 'upload', patch: {} });

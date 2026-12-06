@@ -28,6 +28,14 @@ function Row({ label, tone, testId, children }: { label: string; tone?: 'new'; t
 function Line({ line }: { line: ChangeLine }): ReactElement {
   const { t } = useTranslation('calendar');
   const time = line.time ? <span className="tabular-nums">{line.time}: </span> : null;
+  if (!line.from && line.time) {
+    // "6:00 AM · from tomorrow": the same separator as the mobile sheet.
+    return (
+      <span className="block text-ink">
+        <span className="font-semibold tabular-nums">{line.time}</span> · {line.to}
+      </span>
+    );
+  }
   if (!line.from) {
     return (
       <span className="block font-semibold text-ink">

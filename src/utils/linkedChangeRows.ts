@@ -3,12 +3,13 @@ import { formatDateForDisplay } from '@/components/calendar/dateMath';
 import { formatRecurrenceLabel } from '@/components/calendar/recurrenceLabel';
 import { reminderSummary, reminderSummaryText } from '@/lib/reminderSummary';
 import {
-  openedScheduleChanges,
   type LinkedEditQuestion,
   type LinkedEditChange,
   type LinkedTimeBefore,
+  openedScheduleChanges,
 } from '@/utils/linkedMedicationEdit';
 import { noBreakTime } from '@/utils/medicationLinkCopy';
+import { joinTimes, type FirstDayGroup } from '@/utils/medicationScheduleChange';
 
 /**
  * THE "WHAT CHANGES" LIST of the change question (1.4.6, owner approval 12-05,
@@ -31,6 +32,7 @@ export interface ChangeLine {
 export type OpenedOnlyField =
   | 'repeat'
   | 'ends'
+  | 'firstDays'
   | 'time'
   | 'start'
   | 'track_refills'
@@ -63,6 +65,10 @@ function labelOf(field: LinkedEditChange['field'], t: ChangeRowContext['t']): st
       return t('linkedEdit.fieldName');
     case 'dose':
       return t('linkedEdit.fieldDose');
+    case 'repeat':
+      return t('linkedEdit.fieldRepeat');
+    case 'ends':
+      return t('linkedEdit.fieldEnds');
     case 'reminders':
       return t('linkedEdit.fieldReminders');
     case 'prescriber':
@@ -133,6 +139,17 @@ function valuesOf(
       const none = ctx.t('linkedEdit.noDose');
       return { from: text(row.medication_dosage, none), to: text(patch.medication_dosage, none) };
     }
+    case 'repeat': {
+      const next = question.schedule;
+      return {
+        from: repeatLabel(row, ctx),
+        to: repeatLabel({ recurrence_rule: next?.rule ?? null, recurrence_days: next?.days ?? null }, ctx),
+      };
+    }
+    case 'ends': {
+      const end = (v: string | null | undefined) => (v ? longDate(v, ctx.locale) : ctx.t('linkedEdit.noEndDate'));
+      return { from: end(row.recurrence_end_date), to: end(question.schedule?.endDate) };
+    }
     case 'reminders':
       // One new value for the row: the opened time with this save's flags (mobile parity).
       return {
@@ -198,7 +215,8 @@ export interface OpenedStored {
 }
 
 /**
- * What this save changes on the OPENED time alone: its repeat, end date, time, start date and the pill count settings. Listed so
+ * What this save changes on the OPENED time alone: its time, start date and the pill count settings (the repeat and
+ * end date are rows of the question itself, 1.4.6 H20). Listed so
  * nothing saves unseen; each header names the opened time ("Time, 8:00 AM only"). An absent key never counts.
  * Mobile `linkedOpenedOnlyRows`.
  */
@@ -206,7 +224,9 @@ export function openedOnlyRows(
   question: LinkedEditQuestion,
   data: Partial<CreateEventRequest>,
   stored: OpenedStored,
-  ctx: ChangeRowContext
+  ctx: ChangeRowContext,
+  /** 1.4.6 H20: list repeat and end date here too (a save with no schedule request: repeat turned off, one-off made a repeat). */
+  includeSchedule = false
 ): ChangeRow[] {
   const own = noBreakTime(ctx.clock(question.own));
   const rows: ChangeRow[] = [];
@@ -216,11 +236,13 @@ export function openedOnlyRows(
       label: ctx.t('linkedEdit.openedOnly', { field: name, time: own }),
       lines: [{ time: null, from, to }],
     });
-  const schedule = openedScheduleChanges(data, {
-    recurrence_rule: stored.recurrence_rule ?? null,
-    recurrence_days: stored.recurrence_days ?? null,
-    recurrence_end_date: stored.recurrence_end_date ?? null,
-  });
+  const schedule = includeSchedule
+    ? openedScheduleChanges(data, {
+        recurrence_rule: stored.recurrence_rule ?? null,
+        recurrence_days: stored.recurrence_days ?? null,
+        recurrence_end_date: stored.recurrence_end_date ?? null,
+      })
+    : { repeat: false, ends: false };
   if (schedule.repeat) {
     const rule = data.recurrence_rule === undefined ? stored.recurrence_rule : data.recurrence_rule;
     const days = data.recurrence_days === undefined ? stored.recurrence_days : data.recurrence_days;
@@ -263,4 +285,33 @@ export function openedOnlyRows(
     add(key, name, old == null ? ctx.t('linkedEdit.none') : String(old), String(value));
   }
   return rows;
+}
+
+/**
+ * 1.4.6 H20: when the new repeat starts for each time, in the SERVER's words (mobile `linkedFirstDayRow`). The days
+ * come from the dry-run answer (`firstDayGroups`), never from the app's own date arithmetic.
+ */
+export function firstDayRow(groups: readonly FirstDayGroup[] | null, ctx: ChangeRowContext): ChangeRow | null {
+  if (!groups || groups.length === 0) return null;
+  const dayText = (g: FirstDayGroup): string => {
+    switch (g.when) {
+      case 'today':
+        return ctx.t('linkedEdit.fromToday');
+      case 'tomorrow':
+        return ctx.t('linkedEdit.fromTomorrow');
+      case 'date':
+        return ctx.t('linkedEdit.fromDate', { date: longDate(g.date as string, ctx.locale) });
+      default:
+        return ctx.t('linkedEdit.noDoseAhead');
+    }
+  };
+  return {
+    field: 'firstDays',
+    label: ctx.t('linkedEdit.startsLabel'),
+    lines: groups.map((g) => ({
+      time: joinTimes(g.clocks.map((c) => noBreakTime(ctx.clock({ time: c, name: '' }))), ctx.t('linkedEdit.and')),
+      from: '',
+      to: dayText(g),
+    })),
+  };
 }

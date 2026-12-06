@@ -352,3 +352,22 @@ export function reactivatedEndDate(
   const next = opened && opened >= recipientToday ? opened : null;
   return next === row.endDate ? undefined : next;
 }
+
+/**
+ * The live row of this link at `clock` (a create whose answer was lost may have saved), read from the FRESH roster;
+ * `null` = none found. Mobile `liveTimeInLink`.
+ */
+export function liveTimeInLink(
+  roster: readonly CalendarEvent[] | null | undefined,
+  groupId: string,
+  clock: string
+): string | null {
+  if (!roster) return null;
+  const content = indexSeriesContent(roster);
+  for (const [rootId, s] of content) {
+    if (s.event_type !== 'medication' || s.as_needed || s.discontinued_at) continue;
+    if (getMedicationGroupId(s, content) !== groupId) continue;
+    if (clockOf(s.scheduled_time) === clockOf(clock)) return rootId;
+  }
+  return null;
+}

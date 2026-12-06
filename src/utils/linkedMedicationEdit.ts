@@ -6,6 +6,7 @@ import {
   sameDosage,
   type SameDoseLinkedTime,
 } from '@/utils/medicationGrouping';
+import { scheduleChangeOf, type ScheduleChange } from '@/utils/medicationScheduleChange';
 
 /**
  * THE EDIT QUESTION (owner decision 2026-12-03, docs/medication-rules.md): the app asks, the customer decides.
@@ -13,8 +14,9 @@ import {
  *
  * Name, dose and reminder changes can go to the other linked times, and only the ones this save CHANGED.
  * 1.4.6 (owner 12-05, Edit medication V2): "All N times" also copies the bottle details (see
- * `sharedDetailChanges`). The REPEAT and END DATE are saved on the opened time only (never one PATCH per time),
- * and the question says so. The time, the START DATE, the pill count and everything else stay there too.
+ * `sharedDetailChanges`). 1.4.6 H20: the REPEAT and END DATE are rows of the question too: "All" and "Only" go in ONE
+ * schedule request (utils/medicationScheduleChange.ts), never one PATCH per time. The time, the START DATE, the pill
+ * count and everything else stay on the opened time.
  */
 export const LINKED_REMINDER_FIELDS = [
   'notifications_enabled',
@@ -59,7 +61,7 @@ export type LinkedDetailField = (typeof LINKED_DETAIL_ORDER)[number];
 
 /** One thing this save changed, as the question shows it ("Dose: 10 mg → 20 mg"). */
 export interface LinkedEditChange {
-  field: 'name' | 'dose' | 'reminders' | LinkedDetailField;
+  field: 'name' | 'dose' | 'repeat' | 'ends' | 'reminders' | LinkedDetailField;
 }
 
 /** One linked time as stored before this save (the roster row): where the question's old values come from. */
@@ -87,6 +89,8 @@ export interface LinkedEditQuestion {
   before: LinkedTimeBefore[];
   /** 1.4.6: a new photo or a removed one, applied to each of the others by "All" (its own upload per time). */
   photo?: 'upload' | 'remove' | null;
+  /** 1.4.6 H20: the repeat / end date change this save makes (sent by the schedule request, not in `patch`). */
+  schedule: ScheduleChange | null;
 }
 
 /** 1.4.6: what else the question may carry (see `linkedEditQuestion`). */
@@ -215,6 +219,9 @@ export function linkedEditQuestion(
     patch.medication_dosage = data.medication_dosage;
     changes.push({ field: 'dose' });
   }
+  const schedule = scheduleChangeOf(stored, data);
+  if (schedule?.repeatChanged) changes.push({ field: 'repeat' });
+  if (schedule?.endChanged) changes.push({ field: 'ends' });
   let remindersChanged = false;
   for (const field of LINKED_REMINDER_FIELDS) {
     const next = data[field];
@@ -245,6 +252,7 @@ export function linkedEditQuestion(
       row: content.get(x.rootId) as CalendarEvent,
     })),
     photo: details?.photo ?? null,
+    schedule,
   };
 }
 
@@ -255,6 +263,7 @@ export function linkedEditQuestion(
  */
 export function linkedEditCouldShare(med: CalendarEvent, data: Partial<CreateEventRequest>): boolean {
   if (med.event_type !== 'medication' || med.as_needed) return false;
+  if (scheduleChangeOf(med, data) !== null) return true;
   const newName = data.medication_name?.trim();
   if (newName && newName !== (med.medication_name || med.title || '').trim()) return true;
   if (data.medication_dosage !== undefined && (data.medication_dosage ?? '').trim() !== (med.medication_dosage ?? '').trim()) {

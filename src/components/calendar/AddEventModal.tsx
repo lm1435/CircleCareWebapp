@@ -37,11 +37,21 @@ import {
 import { siblingDosePayload } from '@/utils/firstRunMedication';
 import { pickRecoveredPrimaryId, primaryRecoveryWindow } from '@/utils/recoverPrimaryDoseId';
 import { LinkedTimes } from '@/components/calendar/LinkedTimes';
-import { applyToLinkedTimes, linkedEditCouldShare, linkedEditQuestion, sharedDetailChanges, LINKED_REMINDER_FIELDS, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
-import { linkedChangeRows, longDate, openedOnlyRows, repeatLabel, type ChangeRowContext, type OpenedStored, type TimeDetails } from '@/utils/linkedChangeRows';
+import { linkedEditCouldShare, linkedEditQuestion, sharedDetailChanges, LINKED_REMINDER_FIELDS, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
+import { firstDayRow, linkedChangeRows, longDate, openedOnlyRows, repeatLabel, type ChangeRowContext, type OpenedStored, type TimeDetails } from '@/utils/linkedChangeRows';
 import { LinkedChangeList, type NewTimeLine } from './LinkedChangeList';
+import { runEditSave, type EditSaveStepId } from '@/utils/medicationEditSave';
 import {
-  MAX_DOSE_TIMES,
+  firstDayGroups,
+  scheduleChangeOf,
+  scheduleChangedEvent,
+  scheduleFailureOf,
+  scheduleRequestBody,
+  startDayLocked,
+  withoutScheduleFields,
+  type FirstDayGroup,
+} from '@/utils/medicationScheduleChange';
+import {
   NO_PENDING_TIMES,
   addTime,
   clockInUse,
@@ -49,11 +59,10 @@ import {
   hasPendingTimes,
   newTimePayload,
   newTimeStartDate,
+  liveTimeInLink,
   planTimes,
   reactivatedEndDate,
-  timeAlreadySaved,
   timesAfter,
-  type EditTimeRow,
   type EditTimesFacts,
   type PendingTimes,
   type TimesPlan,
@@ -69,6 +78,7 @@ import {
   deleteEvent as deleteEventRequest,
   updateEvent as updateEventRequest,
   setMedicationStatus,
+  changeMedicationSchedule,
   eventFormSchema,
   SERIES_ROOT_CONTENT_FIELDS,
   type CalendarEvent,
@@ -823,6 +833,10 @@ function AddEventForm({
     details: Record<string, TimeDetails | undefined>;
     /** The times this save adds and discontinues, planned on the roster read at Save. */
     times: TimesSave | null;
+    /** 1.4.6 H20: when the new repeat starts per time, from the server's dry run (null = no repeat change). */
+    firstDays: FirstDayGroup[] | null;
+    /** The day the SERVER anchored the new repeat (dry run), or null: an added time under "Only" starts here. */
+    anchorDate: string | null;
   } | null>(null);
   /** The roster could not be read and this save could reach other times: Try again / Only this time. */
   const [linkedUnchecked, setLinkedUnchecked] = useState<{
@@ -1810,6 +1824,8 @@ function AddEventForm({
    */
   const seriesStarted =
     isEditing && !!seriesAnchorDate && !!recipientToday && seriesAnchorDate <= recipientToday;
+  /** 1.4.6 H20 (owner decision 2): a medication whose first day has passed keeps its start day, read-only. */
+  const startLocked = isEditing && isMedication && startDayLocked(seriesAnchorDate, recipientToday ?? '');
   const lockedDay = seriesStarted && seriesAnchorDate ? getDayOfWeek(seriesAnchorDate) : null;
   /** The effective selection — the locked weekday is always part of it. */
   const selectedDays = useMemo(
@@ -1995,6 +2011,11 @@ function AddEventForm({
     });
     let scheduled_date = apiDates.scheduledDate;
     const scheduled_time = apiDates.scheduledTime;
+    // The start day of a started medication never changes from here (the field is read-only; this keeps the save
+    // honest whatever the form held).
+    if (isEditing && isMedication && scheduleSource?.scheduled_date && startDayLocked(scheduleSource.scheduled_date, getDateInTimezone(tz))) {
+      scheduled_date = scheduleSource.scheduled_date.slice(0, 10);
+    }
 
     let durationMinutes: number | undefined;
     if (!isMedication && timeStr && endTimeStr) {
@@ -2444,8 +2465,13 @@ function AddEventForm({
   }
 
   /** EDIT: asks first when the change could also apply to other linked times; otherwise saves as before. */
-  async function saveOrAsk(data: CreateEventRequest, withExtraDoses = false): Promise<void> {
-    let roster = medicationRoster;
+  async function saveOrAsk(
+    data: CreateEventRequest,
+    withExtraDoses = false,
+    redraws = 0,
+    freshRoster?: readonly CalendarEvent[] | null
+  ): Promise<void> {
+    let roster = freshRoster ?? medicationRoster;
     const details = detailChangesFor(data);
     const timesPending = isEditing && data.event_type === 'medication' && hasPendingTimes(pendingTimes);
     // The roster could not be read (failed or paused): read it again; still unreadable and this save could reach
@@ -2483,41 +2509,58 @@ function AddEventForm({
           })
         : null;
     if (question) {
-      setLinkedAsk({ data, question, details: await oldDetailsFor(question), times });
+      // 1.4.6 H20: a repeat or end-date change asks the SERVER what it would do first (dry run: nothing is
+      // written) and the sheet shows its first day per time. The still-live pending stops are named too: the
+      // request must name every live linked time.
+      let firstDays: FirstDayGroup[] | null = null;
+      let anchorDate: string | null = null;
+      if (question.schedule) {
+        const body = scheduleRequestBody(
+          question.schedule,
+          'link',
+          [
+            question.own.rootId,
+            ...question.others.map((o) => o.rootId),
+            ...(times?.plan.discontinue.map((r) => r.rootId) ?? []),
+          ],
+          true
+        );
+        try {
+          const answer = await changeMedicationSchedule(circleId, question.own.rootId, body);
+          anchorDate = answer.anchor_date;
+          firstDays = firstDayGroups(
+            answer,
+            question.before.map((b) => ({ rootId: b.rootId, clock: b.time ? b.time.slice(0, 5) : null })),
+            getDateInTimezone(timezone ?? 'America/New_York')
+          );
+        } catch (err) {
+          const failure = scheduleFailureOf(err);
+          if (failure === 'link_changed' && redraws < 3) {
+            // The times changed meanwhile: redraw from fresh data, nothing saved.
+            const fresh = await reloadMedicationRoster();
+            return saveOrAsk(data, withExtraDoses, redraws + 1, fresh);
+          }
+          showToast(
+            failure === 'link_changed'
+              ? t('linkedEdit.linkChanged')
+              : failure === 'retry'
+                ? t('linkedEdit.scheduleFailed')
+                : t('linkedEdit.scheduleRefused'),
+            'error',
+            failure === 'retry'
+              ? { label: t('common:writeRetry.retry'), onClick: () => void saveOrAsk(data, withExtraDoses) }
+              : undefined
+          );
+          return;
+        }
+      }
+      setLinkedAsk({ data, question, details: await oldDetailsFor(question), times, firstDays, anchorDate });
       return;
     }
     await persist(data, withExtraDoses, null, times);
   }
 
-  /** The opened time is saved: send the change to the other times, and name any that failed, with Retry. */
-  async function saveLinkedTimes(question: LinkedEditQuestion, others = question.others): Promise<boolean> {
-    const file = photoFile;
-    const failed = await applyToLinkedTimes(others, async (rootId) => {
-      await updateEventRequest(circleId, rootId, question.patch);
-      // "All" with a new or removed photo: each time gets its own upload (or delete), never a shared file.
-      if (question.photo === 'upload' && file && (await runPhoto(rootId, file, false))) throw new Error('photo');
-      if (question.photo === 'remove' && (await runPhoto(rootId, null, true))) throw new Error('photo');
-    });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
-    if (failed.length === 0) return true;
-    const times = failed.map((x) => (x.time ? formatDoseClock(x.time, hourCycle) : x.name)).join(', ');
-    Analytics.medicationLinkedEditFailed({ failed: failed.length, total: question.others.length + 1 });
-    showToast(t('linkedEdit.someFailed', { times }), 'error', {
-      label: t('common:writeRetry.retry'),
-      onClick: () => {
-        void saveLinkedTimes(question, failed).then((ok) => {
-          if (ok) showToast(t('addEvent.updatedSeries'), 'success');
-        });
-      },
-    });
-    return false;
-  }
-
   // ── 1.4.6: the times steps of an edit (discontinue before the edit; reactivate / create after it) ──
-  type TimesStep =
-    | { kind: 'discontinue'; row: EditTimeRow }
-    | { kind: 'reactivate'; row: EditTimeRow }
-    | { kind: 'create'; clock: string };
   /** The medication's times as read at Save, and what this save sends for them. */
   interface TimesSave {
     facts: EditTimesFacts;
@@ -2553,7 +2596,12 @@ function AddEventForm({
   }
 
   /** What the form will save, as a new time's create body copies it. */
-  function newTimeContext(data: CreateEventRequest, { facts, plan }: TimesSave): TimesContext | null {
+  function newTimeContext(
+    data: CreateEventRequest,
+    { facts, plan }: TimesSave,
+    /** Under an "Only" answer with a repeat change: the server's anchor day for the new repeat. */
+    serverStartDay: string | null = null
+  ): TimesContext | null {
     if (!timezone) return null;
     const today = getDateInTimezone(timezone);
     const rule = data.recurrence_rule === undefined ? (scheduleSource?.recurrence_rule ?? null) : data.recurrence_rule;
@@ -2565,13 +2613,15 @@ function AddEventForm({
         : null;
     const end =
       data.recurrence_end_date === undefined ? (scheduleSource?.recurrence_end_date ?? null) : data.recurrence_end_date;
-    const startDate = newTimeStartDate({
-      startDate: data.scheduled_date ?? scheduleSource?.scheduled_date ?? recipientStartDate ?? today,
-      rule,
-      days,
-      endDate: rule ? end : null,
-      today,
-    });
+    const startDate =
+      serverStartDay ??
+      newTimeStartDate({
+        startDate: data.scheduled_date ?? scheduleSource?.scheduled_date ?? recipientStartDate ?? today,
+        rule,
+        days,
+        endDate: rule ? end : null,
+        today,
+      });
     return {
       groupId: facts.groupId,
       active: plan.timesBefore,
@@ -2607,117 +2657,6 @@ function AddEventForm({
     };
   }
 
-  /**
-   * Sends the steps in turn; returns the ones that did NOT go through (never throws). A retried create first reads
-   * the medication again and skips a time that already saved (a first try whose answer was lost), and reuses its
-   * Idempotency-Key (same request object).
-   */
-  async function runTimesSteps(
-    steps: readonly TimesStep[],
-    ctx: TimesContext,
-    isRetry: boolean
-  ): Promise<{
-    failed: TimesStep[];
-    discontinued: number;
-    added: number;
-    reactivated: number;
-    /** The rows that were added, for the new photo. */
-    addedRows: { rootId: string; clock: string }[];
-  }> {
-    const addedRows: { rootId: string; clock: string }[] = [];
-    const failed: TimesStep[] = [];
-    let discontinued = 0;
-    let added = 0;
-    let reactivated = 0;
-    let fresh: readonly CalendarEvent[] | null | undefined;
-    for (const step of steps) {
-      try {
-        if (step.kind === 'discontinue') {
-          await setMedicationStatus(circleId, step.row.rootId, true, 'series');
-          discontinued += 1;
-          ctx.active -= 1;
-        } else if (step.kind === 'reactivate') {
-          // A time whose Discontinue did not save is still active: the adds never pass the cap.
-          if (!ctx.counted.has(step.row.rootId) && ctx.active >= MAX_DOSE_TIMES) {
-            failed.push(step);
-            continue;
-          }
-          await setMedicationStatus(circleId, step.row.rootId, false, 'series');
-          if (!ctx.counted.has(step.row.rootId)) {
-            ctx.counted.add(step.row.rootId);
-            ctx.active += 1;
-          }
-          const name = ctx.base.medication_name ?? ctx.base.title;
-          const dose = ctx.base.medication_dosage ?? '';
-          // An end that already passed would bring the time back with no doses: it takes the opened time's end.
-          const end = reactivatedEndDate(step.row, ctx.base.recurrence_end_date, ctx.today);
-          const patch: Partial<CreateEventRequest> = {
-            ...(step.row.dose !== dose.trim() || step.row.name !== name
-              ? { title: ctx.base.title, medication_name: name, medication_dosage: dose.trim() ? dose : null }
-              : {}),
-            ...(end !== undefined ? { recurrence_end_date: end } : {}),
-            ...ctx.changedForBack,
-          } as Partial<CreateEventRequest>;
-          if (Object.keys(patch).length > 0) {
-            // One request object per time, so a Retry replays it (same Idempotency-Key).
-            await updateEventRequest(
-              circleId,
-              step.row.rootId,
-              saveIntentRef.current.stable(`reactivate:${step.row.rootId}`, patch)
-            );
-          }
-          added += 1;
-          reactivated += 1;
-          addedRows.push({ rootId: step.row.rootId, clock: step.row.clock });
-        } else {
-          if (isRetry) {
-            if (fresh === undefined) fresh = await reloadMedicationRoster();
-            if (timeAlreadySaved(fresh, ctx.groupId, step.clock)) {
-              added += 1;
-              ctx.active += 1;
-              continue;
-            }
-          }
-          if (ctx.active >= MAX_DOSE_TIMES) {
-            failed.push(step);
-            continue;
-          }
-          const body = saveIntentRef.current.stable(
-            `time:${step.clock}`,
-            newTimePayload(ctx.base, step.clock, ctx.startDate, ctx.groupId)
-          );
-          const created = await createEvent.mutateAsync(body);
-          if (created?.id) addedRows.push({ rootId: created.id, clock: step.clock });
-          added += 1;
-          ctx.active += 1;
-        }
-      } catch {
-        failed.push(step);
-      }
-    }
-    return { failed, discontinued, added, reactivated, addedRows };
-  }
-
-  /** A photo changed on this save goes to the added times too (the question says "new photo"). */
-  async function addPhotoToTimes(rows: readonly { rootId: string; clock: string }[], file: File | null): Promise<boolean> {
-    if (!file) return true;
-    const failed: { rootId: string; clock: string }[] = [];
-    for (const row of rows) {
-      if (await runPhoto(row.rootId, file, false)) failed.push(row);
-    }
-    if (failed.length === 0) return true;
-    const times = failed.map((x) => formatDoseClock(x.clock, hourCycle)).join(', ');
-    showToast(t('linkedEdit.someFailed', { times }), 'error', {
-      label: t('common:writeRetry.retry'),
-      onClick: () => {
-        void addPhotoToTimes(failed, file).then((ok) => {
-          if (ok) showToast(t('addEvent.updatedSeries'), 'success');
-        });
-      },
-    });
-    return false;
-  }
-
   /** The legacy `pills_per_day` on the link's main row follows the number of times (best effort: display only). */
   async function refreshPillsPerDay(ctx: TimesContext, count: number): Promise<void> {
     try {
@@ -2738,39 +2677,6 @@ function AddEventForm({
     } catch {
       // Display only: the server reads the live count; never a failure the customer has to act on.
     }
-  }
-
-  /**
-   * Some times did not save: name them, with Retry for only those (mobile's sentences: a discontinue that did not go
-   * through, then a time that was not added).
-   */
-  function showTimesWarning(failed: TimesStep[], ctx: TimesContext, total: number): void {
-    const label = (step: TimesStep) =>
-      formatDoseClock(step.kind === 'create' ? step.clock : step.row.clock, hourCycle);
-    const stops = failed.filter((step) => step.kind === 'discontinue');
-    const adds = failed.filter((step) => step.kind !== 'discontinue');
-    const message = [
-      stops.length > 0 ? t('linkedAction.someFailed', { times: stops.map(label).join(', ') }) : null,
-      adds.length > 0
-        ? t('addEvent.alerts.someDoseTimesFailed', { count: adds.length, times: adds.map(label).join(', ') })
-        : null,
-    ]
-      .filter(Boolean)
-      .join(' ');
-    Analytics.medicationTimeSaveFailed({ failed: failed.length, total });
-    showToast(message, 'error', {
-      label: t('common:writeRetry.retry'),
-      onClick: () => {
-        void (async () => {
-          const pass = await runTimesSteps(failed, ctx, true);
-          reportTimes(pass, ctx);
-          const photoSaved = await addPhotoToTimes(pass.addedRows, ctx.photo);
-          void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
-          if (pass.failed.length > 0) showTimesWarning(pass.failed, ctx, total);
-          else if (photoSaved) showToast(t('addEvent.updatedSeries'), 'success');
-        })();
-      },
-    });
   }
 
   /** Counts only (never a time or a name). Mobile sends the same events. */
@@ -2833,7 +2739,7 @@ function AddEventForm({
   }
 
   /** Title aside: who is linked, what changes, and the one short line. */
-  function linkedQuestionBody({ data, question, details, times }: NonNullable<typeof linkedAsk>): ReactElement {
+  function linkedQuestionBody({ data, question, details, times, firstDays }: NonNullable<typeof linkedAsk>): ReactElement {
     const clock = (x: { time: string | null; name: string }) =>
       x.time ? formatDoseClock(x.time, hourCycle) : x.name;
     const rows: ChangeRowContext = {
@@ -2854,15 +2760,15 @@ function AddEventForm({
         recurrence_days: scheduleSource?.recurrence_days,
         recurrence_end_date: scheduleSource?.recurrence_end_date,
       },
-      rows
+      rows,
+      !question.schedule
     );
-    // A repeat or end-date change is saved on the opened time whichever answer is picked: the line says so.
-    const scheduleChanged = openedOnly.some((r) => r.field === 'repeat' || r.field === 'ends');
+    const startsRow = firstDayRow(question.schedule?.repeatChanged ? firstDays : null, rows);
     return (
       <div className="flex flex-col gap-3" data-testid="linked-edit-question">
         <LinkedTimes name={question.name} own={question.own} others={question.others} clock={clock} />
         <LinkedChangeList
-          rows={[...linkedChangeRows(question, rows), ...openedOnly]}
+          rows={[...linkedChangeRows(question, rows), ...openedOnly, ...(startsRow ? [startsRow] : [])]}
           photo={
             question.photo
               ? { from: storedPhotoUrl, to: question.photo === 'upload' ? photoObjectUrl : null }
@@ -2872,7 +2778,7 @@ function AddEventForm({
           discontinued={stoppingOthers.map((o) => ({ time: clockText(o.clock) }))}
         />
         <p className="m-0 text-sm text-ink" data-testid="linked-edit-only">
-          {scheduleChanged
+          {openedOnly.some((r) => r.field === 'repeat' || r.field === 'ends')
             ? t('linkedEdit.repeatOpenedOnly', only)
             : question.others.length === 1
               ? t('linkedEdit.onlyOneOther', only)
@@ -2886,74 +2792,174 @@ function AddEventForm({
     built: CreateEventRequest,
     withExtraDoses = false,
     linked: LinkedEditQuestion | null = null,
-    times: TimesSave | null = null
+    times: TimesSave | null = null,
+    /** An "Only" answer (with the server's anchor day for the new repeat); null = no question was asked. */
+    only: { anchorDate: string | null } | null = null
   ): Promise<void> {
     const data = saveIntentRef.current.stable(isEditing ? `edit:${targetEventId}` : 'primary', built);
     let savedInfo: SavedMedicationInfo | undefined;
     let windowItemId: string | null = null;
     try {
       if (isEditing && targetEventId) {
-        // 1.4.6 ORDER ON SAVE (docs/mocks-146/edit-times/NOTES.md): the question was asked already; then the
-        // discontinues, then the edit (this time, or every time that stays), then the new times.
+        // 1.4.6 H20 ORDER ON SAVE (docs/prep-146/medication-history-build.md S8; utils/medicationEditSave.ts):
+        // reactivate, discontinue, add times, schedule (repeat + end date, ONE request), then name / dose /
+        // details, then the photo of added times. A failed step stops the order (Retry resumes at that step).
         const timesPlan = times?.plan ?? null;
-        const timesCtx = times ? newTimeContext(data, times) : null;
-        let timesFailed: TimesStep[] = [];
-        let addedPhotoFailed = false;
-        const timesDone = { discontinued: 0, added: 0, reactivated: 0 };
-        if (timesPlan && timesCtx) {
-          const pass = await runTimesSteps(
-            timesPlan.discontinue.map((row) => ({ kind: 'discontinue' as const, row })),
-            timesCtx,
-            false
-          );
-          timesFailed = pass.failed;
-          timesDone.discontinued = pass.discontinued;
-        }
-        try {
+        const root = scheduleSource as CalendarEvent | null | undefined;
+        const schedule = root && data.event_type === 'medication' ? scheduleChangeOf(root, data) : null;
+        const timesCtx = times ? newTimeContext(data, times, schedule?.repeatChanged && only ? only.anchorDate : null) : null;
+        const useSteps = data.event_type === 'medication' && (!!timesPlan || !!linked || !!schedule);
+        let photoFailure: 'upload' | 'remove' | null = null;
+        if (!useSteps) {
           await updateEvent.mutateAsync({ eventId: targetEventId, data });
-        } catch (error) {
-          // The edit itself did not save: the discontinues that went through are done (not pending any more).
-          if (timesPlan) {
-            const notDone = new Set(
-              timesFailed.flatMap((step) => (step.kind === 'discontinue' ? [step.row.rootId] : []))
-            );
-            setPendingTimes((prev) => ({ ...prev, discontinue: prev.discontinue.filter((id) => notDone.has(id)) }));
-            if (timesDone.discontinued > 0 && timesCtx) {
-              reportTimes({ discontinued: timesDone.discontinued, added: 0 }, timesCtx);
-              void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+          photoFailure = data.event_type === 'medication' ? await savePhoto(targetEventId) : null;
+        } else {
+          // No PATCH carries the repeat, the days or the end date when the schedule request is used.
+          const patchBody = schedule ? saveIntentRef.current.stable(`edit-body:${targetEventId}`, withoutScheduleFields(data)) : data;
+          // A single-time medication (no question) that gets added or brought-back times: ONE "link" request naming
+          // the opened time and the new ones, so the server lines them up. An "Only" answer names the opened time alone.
+          const addsTimes = (timesPlan?.create.length ?? 0) + (timesPlan?.reactivate.length ?? 0) > 0;
+          const scope = linked || (!only && addsTimes) ? ('link' as const) : ('only' as const);
+          const hasPhoto = !!photoFile || (!!storedPhotoUrl && !photoRemoved);
+          const result = await runEditSave(
+            {
+              circleId,
+              openedRootId: targetEventId,
+              reactivate: (timesPlan?.reactivate ?? []).map((row) => {
+                const base = timesCtx?.base;
+                const name = base?.medication_name ?? base?.title ?? '';
+                const dose = base?.medication_dosage ?? '';
+                // A passed end moves only when no schedule request lines the times up (it owns the end date).
+                const end = schedule || !timesCtx ? undefined : reactivatedEndDate(row, base?.recurrence_end_date, timesCtx.today);
+                const patch: Record<string, unknown> = {
+                  ...(row.dose !== dose.trim() || row.name !== name
+                    ? { title: base?.title, medication_name: name, medication_dosage: dose.trim() ? dose : null }
+                    : {}),
+                  ...(end !== undefined ? { recurrence_end_date: end } : {}),
+                  ...(timesCtx?.changedForBack ?? {}),
+                };
+                return { rootId: row.rootId, clock: row.clock, patch: Object.keys(patch).length > 0 ? patch : null };
+              }),
+              discontinue: (timesPlan?.discontinue ?? []).map((row) => ({ rootId: row.rootId, clock: row.clock })),
+              create: timesPlan?.create ?? [],
+              schedule: schedule ? { change: schedule, scope, stayingIds: linked ? linked.others.map((o) => o.rootId) : [] } : null,
+              others: linked
+                ? linked.others.map((o) => ({
+                    rootId: o.rootId,
+                    clock: o.time ? o.time.slice(0, 5) : null,
+                    patch: Object.keys(linked.patch).length > 0 ? (linked.patch as Record<string, unknown>) : null,
+                    photo: linked.photo ?? null,
+                  }))
+                : [],
+              addedPhoto: hasPhoto,
+              photoChanged: !!photoFile,
+            },
+            {
+              setStatus: async (rootId, discontinued) => {
+                await setMedicationStatus(circleId, rootId, discontinued, 'series');
+              },
+              createTime: async (clock) => {
+                if (!timesCtx) throw new Error('no times context');
+                const body = saveIntentRef.current.stable(
+                  `time:${clock}`,
+                  newTimePayload(timesCtx.base, clock, timesCtx.startDate, timesCtx.groupId)
+                );
+                return createEvent.mutateAsync(body);
+              },
+              findLiveTime: async (clock) =>
+                liveTimeInLink(await reloadMedicationRoster(), times?.facts.groupId ?? '', clock),
+              patchEvent: (rootId, patch) =>
+                updateEventRequest(circleId, rootId, saveIntentRef.current.stable(`patch:${rootId}`, patch) as never),
+              patchOpened: () => updateEvent.mutateAsync({ eventId: targetEventId, data: patchBody }),
+              schedule: (body) => changeMedicationSchedule(circleId, targetEventId, body),
+              uploadPhoto: async (rootId) => {
+                if (await runPhoto(rootId, photoFile, false)) throw new Error('photo');
+              },
+              removePhoto: async (rootId) => {
+                if (await runPhoto(rootId, null, true)) throw new Error('photo');
+              },
+              photoToAdded: async (rootId) => {
+                let file = photoFile;
+                if (!file && storedPhotoUrl) {
+                  // The stored photo lives in the opened time's own folder: each added time gets its OWN copy.
+                  const blob = await (await fetch(storedPhotoUrl)).blob();
+                  file = new File([blob], 'medication-photo', { type: blob.type || 'image/jpeg' });
+                }
+                if (!file) return;
+                if (await runPhoto(rootId, file, false)) throw new Error('photo');
+              },
+            },
+            {
+              onFail: (step: EditSaveStepId, items: string[]) => {
+                if (step === 'reactivate' || step === 'discontinue' || step === 'create') {
+                  Analytics.medicationTimeSaveFailed({
+                    failed: items.length,
+                    total:
+                      (timesPlan?.discontinue.length ?? 0) +
+                      (timesPlan?.reactivate.length ?? 0) +
+                      (timesPlan?.create.length ?? 0),
+                  });
+                } else if (step === 'details' && linked) {
+                  Analytics.medicationLinkedEditFailed({ failed: items.length, total: linked.others.length + 1 });
+                }
+                const failedTimes = items
+                  .filter((x) => x !== targetEventId)
+                  .map((x) => (/^\d{2}:\d{2}/.test(x) ? formatDoseClock(x, hourCycle) : x))
+                  .join(', ');
+                const message =
+                  step === 'schedule'
+                    ? t('linkedEdit.scheduleFailed')
+                    : step === 'create'
+                      ? t('addEvent.alerts.someDoseTimesFailed', { count: items.length, times: failedTimes })
+                      : step === 'reactivate' || step === 'discontinue'
+                        ? t('linkedAction.someFailed', { times: failedTimes })
+                        : t('linkedEdit.someFailed', { times: failedTimes });
+                return new Promise<boolean>((resolve) => {
+                  let settled = false;
+                  const settle = (retry: boolean) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(retry);
+                  };
+                  showToast(message, 'error', {
+                    label: t('common:writeRetry.retry'),
+                    onClick: () => settle(true),
+                    onClose: () => settle(false),
+                  });
+                });
+              },
             }
-          }
-          throw error;
-        }
-        const photoFailure =
-          data.event_type === 'medication' ? await savePhoto(targetEventId) : null;
-        const linkedSaved = linked ? await saveLinkedTimes(linked) : true;
-        if (timesPlan && timesCtx) {
-          const pass = await runTimesSteps(
-            [
-              ...timesPlan.reactivate.map((row) => ({ kind: 'reactivate' as const, row })),
-              ...timesPlan.create.map((clock) => ({ kind: 'create' as const, clock })),
-            ],
-            timesCtx,
-            false
           );
-          timesFailed = [...timesFailed, ...pass.failed];
-          timesDone.added = pass.added;
-          timesDone.reactivated = pass.reactivated;
-          reportTimes(timesDone, timesCtx);
-          if (!(await addPhotoToTimes(pass.addedRows, timesCtx.photo))) addedPhotoFailed = true;
-          const after = timesCtx.timesBefore - timesDone.discontinued + timesDone.added;
-          if (after !== timesCtx.timesBefore) await refreshPillsPerDay(timesCtx, after);
+          reportTimes(
+            { discontinued: result.discontinued, added: result.added, reactivated: result.reactivated },
+            timesCtx ?? ({ timesBefore: 0 } as TimesContext)
+          );
           void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
-          if (timesFailed.length > 0) {
-            showTimesWarning(
-              timesFailed,
-              timesCtx,
-              timesPlan.discontinue.length + timesPlan.reactivate.length + timesPlan.create.length
+          if (schedule && result.answer) {
+            Analytics.medicationScheduleChanged(
+              scheduleChangedEvent({ scope, change: schedule, answer: result.answer, timesAdded: result.added })
             );
           }
+          if (!result.completed) setPendingTimes(NO_PENDING_TIMES);
+          if (result.scheduleFailure === 'link_changed') {
+            // The linked times changed meanwhile: nothing of the repeat was saved. Fresh roster, the form stays;
+            // the next Save draws the sheet from the fresh data.
+            await reloadMedicationRoster();
+            showToast(t('linkedEdit.linkChanged'), 'error');
+            return;
+          }
+          if (!result.completed) {
+            if (result.scheduleFailure === 'not_recurring' || result.scheduleFailure === 'invalid') {
+              showToast(t('linkedEdit.scheduleRefused'), 'error');
+            }
+            return;
+          }
+          photoFailure = await savePhoto(targetEventId);
+          if (timesPlan && timesCtx) {
+            const after = timesCtx.timesBefore - result.discontinued + result.added;
+            if (after !== timesCtx.timesBefore) await refreshPillsPerDay(timesCtx, after);
+          }
         }
-        const timesSaved = timesFailed.length === 0 && !addedPhotoFailed;
         // Notes by doctor: counted once the save succeeded, enums only (never
         // the doctor). Moving to another doctor is a (re)link; None is an unlink.
         if (data.event_type === 'appointment' && data.provider_id !== storedProviderId) {
@@ -2961,7 +2967,7 @@ function AddEventForm({
           else if (storedProviderId) Analytics.providerUnlinked();
         }
         if (photoFailure) showToast(photoFailureMessage(photoFailure), 'error');
-        else if (linkedSaved && timesSaved) showToast(t(isRecurringEdit ? 'addEvent.updatedSeries' : 'addEvent.updated'), 'success');
+        else showToast(t(isRecurringEdit ? 'addEvent.updatedSeries' : 'addEvent.updated'), 'success');
       } else {
         // Taken before the primary create is sent: `recoverPrimaryId` only trusts a row created after it.
         const saveStartedAtMs = Date.now();
@@ -4661,6 +4667,7 @@ function AddEventForm({
           value: startTileValue,
           display: dayText(startTileValue),
           today: startTileToday,
+          disabled: startLocked,
           invalid: !!startTileError,
           describedBy: startTileError ? 'scheduled_date-error' : undefined,
           onChange: chooseTaskDay,
@@ -6076,7 +6083,7 @@ function AddEventForm({
             doseDiffers: question.doseDiffers,
             timeChanges: editTimeChanges,
           });
-          void persist(data, false, null, times);
+          void persist(data, false, null, times, { anchorDate: linkedAsk.anchorDate });
         }}
         onDismiss={() => {
           Analytics.medicationLinkedChoice({

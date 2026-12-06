@@ -35,6 +35,7 @@ const mutateUpdate = vi.fn();
 const updateApi = vi.fn();
 const setStatus = vi.fn();
 const deleteApi = vi.fn();
+const scheduleApi = vi.fn();
 const rosterRefetch = vi.fn();
 let roster: CalendarEvent[] = [];
 let canEdit = true;
@@ -53,6 +54,7 @@ vi.mock('@/api/calendarEvents', async (importOriginal) => ({
   updateEvent: (...args: unknown[]) => updateApi(...args),
   setMedicationStatus: (...args: unknown[]) => setStatus(...args),
   deleteEvent: (...args: unknown[]) => deleteApi(...args),
+  changeMedicationSchedule: (...args: unknown[]) => scheduleApi(...args),
 }));
 vi.mock('@/hooks/useProviders', () => ({ useProviders: () => ({ providers: [], isSuccess: true }) }));
 vi.mock('@/hooks/useCalendarEvents', () => ({
@@ -109,6 +111,13 @@ const linked = (): CalendarEvent[] => [
   row(NOON, '12:00:00', { refill_group_id: OWNER }),
   row(EVENING, '18:00:00', { refill_group_id: OWNER }),
 ];
+// The circle's today (America/New_York in this mock), the same instant the screen reads.
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const tomorrow = () => {
+  const d = new Date(`${today()}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
 const stoppedNine = () =>
   row(NINE, '21:00:00', { refill_group_id: OWNER, discontinued_at: '2026-02-01T00:00:00Z' });
 
@@ -121,6 +130,14 @@ beforeEach(() => {
   mutateCreate.mockResolvedValue({ id: 'new-row' });
   updateApi.mockResolvedValue({});
   setStatus.mockResolvedValue({});
+  scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => ({
+    anchor_date: today(),
+    changed: [OWNER, NOON, EVENING],
+    unchanged: [],
+    first_day: { [OWNER]: tomorrow(), [NOON]: today(), [EVENING]: today() },
+    removed_doses: [],
+    dry_run: !!body.dry_run,
+  }));
   rosterRefetch.mockImplementation(async () => ({ data: roster }));
   spies = {
     added: vi.spyOn(Analytics, 'medicationTimeAdded').mockImplementation(() => {}),
@@ -370,14 +387,15 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     expect(updateApi.mock.calls[0][2]).not.toHaveProperty('recurrence_rule');
   });
 
-  it('P: the opened time\'s own time and start date changes are listed as "only" rows; no claim for a moved start', async () => {
+  it('P: a NOT STARTED medication: the start day can move and is listed as an "only" row; no claim for a moved start', async () => {
+    roster = linked().map((r) => ({ ...r, scheduled_date: '2099-01-05' }));
     const user = openEdit();
     changeEditTime('19:00');
     await user.click(whenRow());
-    fireEvent.change(document.getElementById('scheduled_date') as HTMLInputElement, { target: { value: '2026-01-07' } });
+    fireEvent.change(document.getElementById('scheduled_date') as HTMLInputElement, { target: { value: '2099-01-07' } });
     const ask = await renameAndSave(user);
     expect(within(ask).getByTestId('linked-change-time')).toHaveTextContent(/^Time, 6:00\sPM only.*6:00\sPM changes to 7:00\sPM/);
-    expect(within(ask).getByTestId('linked-change-start')).toHaveTextContent(/^Starts, 6:00\sPM only.*Jan\s5,\s2026 changes to Jan\s7,\s2026/);
+    expect(within(ask).getByTestId('linked-change-start')).toHaveTextContent(/^Starts, 6:00\sPM only.*Jan\s5,\s2099 changes to Jan\s7,\s2099/);
     // The move stays on the opened time: "All" never sends it to the others.
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(2));
@@ -385,6 +403,18 @@ describe('the change question lists what changes (13-change-sheet)', () => {
       expect(call[2]).not.toHaveProperty('scheduled_time');
       expect(call[2]).not.toHaveProperty('scheduled_date');
     }
+  });
+
+  it('N: a STARTED medication: the start day is read-only and a save never carries a changed one', async () => {
+    const user = openEdit();
+    await user.click(whenRow());
+    expect(document.getElementById('scheduled_date-tile') ?? document.getElementById('scheduled_date')).toBeDisabled();
+    fireEvent.change(document.getElementById('scheduled_date') as HTMLInputElement, { target: { value: '2026-02-07' } });
+    const ask = await renameAndSave(user);
+    expect(within(ask).queryByTestId('linked-change-start')).toBeNull();
+    await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
+    expect(mutateUpdate.mock.calls[0][0].data.scheduled_date).toBe('2026-01-05');
   });
 
   it('P: changed pill fields are "only" rows for the opened time; unchanged ones get none', async () => {
@@ -430,7 +460,37 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
     expect(within(ask).getByTestId('linked-edit-new-time')).toHaveTextContent('new photo');
     await user.click(within(ask).getByRole('button', { name: /^Only/ }));
-    await waitFor(() => expect(upload.mock.calls.map((c) => c[1])).toEqual([EVENING, 'new-row']));
+    await waitFor(() => expect(upload.mock.calls.map((c) => c[1])).toEqual(['new-row', EVENING]));
+  });
+
+  it('P: an UNCHANGED stored photo is copied to the added time as its own file; the opened time is not uploaded again', async () => {
+    const photo = await import('@/api/medicationPhoto');
+    vi.mocked(photo.getMedicationFormDetails).mockResolvedValue({ details: {}, photoUrl: 'https://img.test/stored.jpg' } as never);
+    const upload = vi.spyOn(photo, 'uploadMedicationPhoto').mockResolvedValue({ storagePath: 'copy' } as never);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(new Blob(['x'], { type: 'image/jpeg' })));
+    const user = openEdit();
+    await addPreset(user, 'bedtime');
+    await save(user);
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    expect(upload.mock.calls[0][1]).toBe('new-row');
+    expect(upload.mock.calls[0][2]).toBeInstanceOf(File);
+    expect(updateApi).toHaveBeenCalledWith(CIRCLE_ID, 'new-row', { medication_photo_url: 'copy' });
+    vi.mocked(photo.getMedicationFormDetails).mockResolvedValue({ details: {}, photoUrl: null } as never);
+  });
+
+  it('N: removing the photo with "Only" removes it from the opened time alone; the others and an added time keep theirs', async () => {
+    const photo = await import('@/api/medicationPhoto');
+    vi.mocked(photo.getMedicationFormDetails).mockResolvedValue({ details: {}, photoUrl: 'https://img.test/stored.jpg' } as never);
+    const del = vi.spyOn(photo, 'deleteMedicationPhoto').mockResolvedValue(undefined as never);
+    const user = openEdit();
+    await user.click(screen.getByRole('button', { name: /More details/ }));
+    await user.click(await screen.findByRole('button', { name: 'Remove photo' }));
+    await save(user);
+    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    await user.click(within(ask).getByRole('button', { name: /^Only/ }));
+    await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
+    expect(del.mock.calls[0][1]).toBe(EVENING);
+    vi.mocked(photo.getMedicationFormDetails).mockResolvedValue({ details: {}, photoUrl: null } as never);
   });
 
   it('N: no "stays" section, no unchanged fields, no added or discontinued rows when there are none', async () => {
@@ -443,14 +503,22 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     expect(within(ask).queryByTestId('linked-edit-discontinued')).toBeNull();
   });
 
-  it('N: a repeat change alone asks nothing and writes the opened time only', async () => {
+  it('P: a repeat change alone asks, and the sheet shows the SERVER\'s first day per time', async () => {
     const user = openEdit();
     await user.click(whenRow());
     await user.click(screen.getByRole('radio', { name: 'Every week' }));
     await save(user);
-    await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('dialog', { name: /Change (both|all 3) times\?/ })).toBeNull();
-    expect(updateApi).not.toHaveBeenCalled();
+    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    const dry = scheduleApi.mock.calls[0];
+    expect(dry[1]).toBe(EVENING);
+    expect(dry[2]).toMatchObject({ scope: 'link', dry_run: true, recurrence_rule: 'weekly' });
+    expect(dry[2].expected_root_ids).toEqual([OWNER, NOON, EVENING].sort());
+    const starts = within(ask).getByTestId('linked-change-firstDays');
+    expect(starts).toHaveTextContent('Starts from');
+    expect(starts).toHaveTextContent(/6:00\sPM and 12:00\sPM.*from today|12:00\sPM and 6:00\sPM.*from today/);
+    expect(starts).toHaveTextContent(/8:00\sAM.*from tomorrow/);
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(scheduleApi).toHaveBeenCalledTimes(1);
   });
 
   it('P: a reminder change is one more row, old to new', async () => {
@@ -538,7 +606,7 @@ describe('add back a time whose end has passed (backend proof 12-05: it would re
     await save(user);
     await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error', expect.anything()));
     const [message, , action] = showToast.mock.calls.find((c) => c[1] === 'error')!;
-    expect(message).toBe('Saved, but 1 dose time could not be added (9:00 PM). Open the medication and add it again.');
+    expect(message).toBe('Saved, except for 9:00 PM. Those times did not change.');
     action.onClick();
     await waitFor(() => expect(updateApi.mock.calls.filter((c) => c[1] === NINE)).toHaveLength(2));
     const [first, second] = updateApi.mock.calls.filter((c) => c[1] === NINE);
@@ -573,7 +641,7 @@ describe('H18: repeat and end date stay on the opened time', () => {
   };
   const askDialog = () => screen.findByRole('dialog', { name: /Change (both|all 3) times\?/ });
 
-  it('N: a repeat or end-date change sends no request for any other time', async () => {
+  it('P: one schedule request for All, with the expected ids; no PATCH carries rule, days or end date', async () => {
     const user = openEdit();
     await user.click(whenRow());
     await user.click(screen.getByRole('radio', { name: 'Every week' }));
@@ -583,20 +651,329 @@ describe('H18: repeat and end date stay on the opened time', () => {
     await rename(user);
     await save(user);
     const ask = await askDialog();
-    expect(within(ask).getByTestId('linked-change-repeat')).toHaveTextContent(/^Repeat, 6:00\sPM only.*Daily changes to Weekly/);
-    expect(within(ask).getByTestId('linked-change-ends')).toHaveTextContent(/^Ends, 6:00\sPM only.*Mar\s31,\s2099/);
-    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent(
-      /^Repeat and end date change for 6:00\sPM only\.$/
-    );
+    expect(within(ask).getByTestId('linked-change-repeat')).toHaveTextContent(/Repeat.*Daily changes to Weekly/);
+    expect(within(ask).getByTestId('linked-change-ends')).toHaveTextContent(/Ends.*Mar\s31,\s2099/);
+    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent(/^Only 6:00\sPM: the other times stay as they are\.$/);
+    expect(scheduleApi).toHaveBeenCalledTimes(1);
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() => expect(scheduleApi).toHaveBeenCalledTimes(2));
+    const [dry, real] = scheduleApi.mock.calls.map((c) => c[2]);
+    expect(real).toEqual({ ...dry, dry_run: undefined });
+    expect(real).toMatchObject({ scope: 'link', recurrence_rule: 'weekly', recurrence_end_date: '2099-03-31' });
+    expect(real.expected_root_ids).toEqual([OWNER, NOON, EVENING].sort());
     await waitFor(() => expect(updateApi.mock.calls.map((c) => c[1])).toEqual([OWNER, NOON]));
     for (const call of updateApi.mock.calls) {
       for (const key of REPEAT_KEYS) expect(call[2]).not.toHaveProperty(key);
     }
-    expect(mutateUpdate.mock.calls[0][0].data).toMatchObject({ recurrence_rule: 'weekly', recurrence_end_date: '2099-03-31' });
+    for (const key of REPEAT_KEYS) expect(mutateUpdate.mock.calls[0][0].data).not.toHaveProperty(key);
+    // The schedule request goes BEFORE the name / dose / details writes.
+    expect(scheduleApi.mock.invocationCallOrder[1]).toBeLessThan(mutateUpdate.mock.invocationCallOrder[0]);
   });
 
-  it('P: add, discontinue, reactivate send the planned requests in order', async () => {
+  it('N: "Only" sends scope only with the opened time alone', async () => {
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: /^Only/ }));
+    await waitFor(() => expect(scheduleApi).toHaveBeenCalledTimes(2));
+    expect(scheduleApi.mock.calls[1][2]).toMatchObject({ scope: 'only', expected_root_ids: [EVENING] });
+    expect(updateApi).not.toHaveBeenCalled();
+  });
+
+  it('N: LINK_CHANGED on the dry run redraws from a fresh roster and saves nothing', async () => {
+    scheduleApi.mockRejectedValueOnce({ error: { code: 'LINK_CHANGED' } });
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    await askDialog();
+    expect(scheduleApi).toHaveBeenCalledTimes(2);
+    expect(rosterRefetch).toHaveBeenCalled();
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  it('N: LINK_CHANGED on the real request saves nothing more: the warning, no name or dose write', async () => {
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => {
+      if (!body.dry_run) throw { error: { code: 'LINK_CHANGED' } };
+      return { anchor_date: today(), changed: [OWNER], unchanged: [], first_day: { [OWNER]: today() }, removed_doses: [] };
+    });
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await rename(user);
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        'The repeat was not saved. Check the times and save again.',
+        'error'
+      )
+    );
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(updateApi).not.toHaveBeenCalled();
+  });
+
+  it('N: LINK_CHANGED on the real request clears the pending times (they were already written), like mobile', async () => {
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => {
+      if (!body.dry_run) throw { error: { code: 'LINK_CHANGED' } };
+      return { anchor_date: today(), changed: [OWNER], unchanged: [], first_day: { [OWNER]: today() }, removed_doses: [] };
+    });
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await addPreset(user, 'bedtime');
+    expect(lines().join(' ')).toContain('(new)');
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: /^All/ }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('The repeat was not saved. Check the times and save again.', 'error'));
+    expect(lines().join(' ')).not.toContain('(new)');
+  });
+
+  it('N: a failed schedule request sends no later step, and Retry does not repeat the earlier ones', async () => {
+    roster = [...linked(), stoppedNine()];
+    let failReal = true;
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => {
+      if (!body.dry_run && failReal) {
+        failReal = false;
+        throw { error: { code: 'SCHEDULE_CHANGES_OFF' } };
+      }
+      return { anchor_date: today(), changed: [OWNER], unchanged: [], first_day: { [OWNER]: today() }, removed_doses: [] };
+    });
+    const user = openEdit(roster[2]);
+    await discontinue(user, '12:00 PM');
+    await addPreset(user, 'bedtime');
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: 'Both times' }));
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        'The repeat could not be saved. Nothing after it was changed.',
+        'error',
+        expect.anything()
+      )
+    );
+    // Nothing after the schedule step went out.
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(updateApi).not.toHaveBeenCalled();
+    const earlier = [setStatus.mock.calls.length, mutateCreate.mock.calls.length];
+    const [, , action] = showToast.mock.calls.find((c) => c[1] === 'error')!;
+    action.onClick();
+    await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
+    expect([setStatus.mock.calls.length, mutateCreate.mock.calls.length]).toEqual(earlier);
+  });
+
+  it('P: what is saved equals what the sheet showed: the real request is the dry run, and the days are the server\'s', async () => {
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    const ask = await askDialog();
+    const starts = within(ask).getByTestId('linked-change-firstDays');
+    expect(starts).toHaveTextContent(/8:00\sAM\s·\sfrom tomorrow/);
+    await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() => expect(scheduleApi).toHaveBeenCalledTimes(2));
+    const [dry, real] = scheduleApi.mock.calls.map((c) => c[2]);
+    expect(dry.dry_run).toBe(true);
+    expect({ ...real, dry_run: undefined }).toEqual({ ...dry, dry_run: undefined });
+  });
+
+  it('N: an end-date-only change shows no "Starts from" row', async () => {
+    const user = openEdit();
+    await user.click(whenRow());
+    fireEvent.change(document.getElementById('recurrence_end_date') as HTMLInputElement, {
+      target: { value: '2099-03-31' },
+    });
+    await save(user);
+    const ask = await askDialog();
+    expect(within(ask).getByTestId('linked-change-ends')).toBeInTheDocument();
+    expect(within(ask).queryByTestId('linked-change-firstDays')).not.toBeInTheDocument();
+  });
+
+  it('N: the dry run failing shows the standard error with Retry; nothing is written, no sheet opens', async () => {
+    scheduleApi.mockRejectedValue({ error: { code: 'SCHEDULE_CHANGES_OFF' } });
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith('The repeat could not be saved. Nothing after it was changed.', 'error', expect.anything())
+    );
+    expect(screen.queryByRole('dialog', { name: /Change (both|all 3) times\?/ })).not.toBeInTheDocument();
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(updateApi).not.toHaveBeenCalled();
+    expect(setStatus).not.toHaveBeenCalled();
+  });
+
+  it('N: Cancel on a failed schedule request (the toast closed without Retry) sends nothing after it and does not retry', async () => {
+    let failReal = true;
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => {
+      if (!body.dry_run && failReal) {
+        failReal = false;
+        throw { error: { code: 'SCHEDULE_CHANGES_OFF' } };
+      }
+      return { anchor_date: today(), changed: [OWNER], unchanged: [], first_day: { [OWNER]: today() }, removed_doses: [] };
+    });
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error', expect.anything()));
+    const [, , action] = showToast.mock.calls.find((c) => c[1] === 'error')!;
+    action.onClose();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(scheduleApi).toHaveBeenCalledTimes(2);
+    expect(mutateUpdate).not.toHaveBeenCalled();
+    expect(updateApi).not.toHaveBeenCalled();
+  });
+
+  it('N: a one-off made a repeat has no schedule request: the opened-only "Repeat" row and its sentence stay', async () => {
+    roster = linked().map((r) => ({ ...r, recurrence_rule: null }));
+    const user = openEdit(roster[2]);
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await rename(user);
+    await save(user);
+    const ask = await askDialog();
+    expect(within(ask).getByTestId('linked-change-repeat')).toBeInTheDocument();
+    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent('Repeat and end date change for');
+    expect(scheduleApi).not.toHaveBeenCalled();
+  });
+
+  it('P: a single-time medication that gets an added time: ONE link request naming the opened and the new time', async () => {
+    roster = [row(OWNER, '08:00:00')];
+    const user = openEdit(roster[0]);
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await addPreset(user, 'bedtime');
+    await save(user);
+    await waitFor(() => expect(scheduleApi).toHaveBeenCalledTimes(1));
+    expect(scheduleApi.mock.calls[0][2]).toMatchObject({ scope: 'link', recurrence_rule: 'weekly' });
+    expect(scheduleApi.mock.calls[0][2].dry_run).toBeUndefined();
+    expect(scheduleApi.mock.calls[0][2].expected_root_ids).toEqual([OWNER, 'new-row'].sort());
+    expect(mutateCreate.mock.invocationCallOrder[0]).toBeLessThan(scheduleApi.mock.invocationCallOrder[0]);
+  });
+
+  it('N: a single-time medication with NO added time sends scope only (the opened time alone)', async () => {
+    roster = [row(OWNER, '08:00:00')];
+    const user = openEdit(roster[0]);
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    await waitFor(() => expect(scheduleApi).toHaveBeenCalledTimes(1));
+    expect(scheduleApi.mock.calls[0][2]).toMatchObject({ scope: 'only', expected_root_ids: [OWNER] });
+  });
+
+  it('P: an "Only" answer starts the added time on the SERVER\'s anchor day (every other day, odd distance), never the client\'s', async () => {
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => ({
+      anchor_date: '2031-06-15',
+      changed: [OWNER, NOON, EVENING],
+      unchanged: [],
+      first_day: { [OWNER]: '2031-06-15', [NOON]: '2031-06-15', [EVENING]: '2031-06-15' },
+      removed_doses: [],
+      dry_run: !!body.dry_run,
+    }));
+    // Odd distance from the start day: 2026-01-05 is not an even number of days before any "today".
+    roster = linked().map((r) => ({ ...r, scheduled_date: '2026-01-06' }));
+    const user = openEdit(roster[2]);
+    await user.click(whenRow());
+    await user.click(screen.getByTestId('repeat-custom'));
+    await user.click(screen.getByRole('radio', { name: 'Every other day' }));
+    await addPreset(user, 'bedtime');
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: /^Only/ }));
+    await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
+    expect(mutateCreate.mock.calls[0][0]).toMatchObject({ scheduled_date: '2031-06-15', recurrence_rule: 'every_other_day' });
+    await waitFor(() => expect(scheduleApi.mock.calls[1][2]).toMatchObject({ scope: 'only', expected_root_ids: [EVENING] }));
+  });
+
+  it('N: an END-DATE-ONLY "Only" answer keeps the app\'s own start-day arithmetic for an added time', async () => {
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => ({
+      anchor_date: '2031-06-15',
+      changed: [OWNER, NOON, EVENING],
+      unchanged: [],
+      first_day: { [OWNER]: '2031-06-15', [NOON]: '2031-06-15', [EVENING]: '2031-06-15' },
+      removed_doses: [],
+      dry_run: !!body.dry_run,
+    }));
+    const user = openEdit(roster[2]);
+    await user.click(whenRow());
+    fireEvent.change(document.getElementById('recurrence_end_date') as HTMLInputElement, {
+      target: { value: '2099-03-31' },
+    });
+    await addPreset(user, 'bedtime');
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: /^Only/ }));
+    await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
+    expect(mutateCreate.mock.calls[0][0].scheduled_date).not.toBe('2031-06-15');
+  });
+
+  it('N: an "All" answer does not force the server anchor on the added time (the server lines it up)', async () => {
+    scheduleApi.mockImplementation(async (_c: string, _id: string, body: { dry_run?: boolean }) => ({
+      anchor_date: '2031-06-15',
+      changed: [OWNER, NOON, EVENING],
+      unchanged: [],
+      first_day: { [OWNER]: '2031-06-15', [NOON]: '2031-06-15', [EVENING]: '2031-06-15' },
+      removed_doses: [],
+      dry_run: !!body.dry_run,
+    }));
+    const user = openEdit(roster[2]);
+    await user.click(whenRow());
+    await user.click(screen.getByTestId('repeat-custom'));
+    await user.click(screen.getByRole('radio', { name: 'Every other day' }));
+    await addPreset(user, 'bedtime');
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: /^All/ }));
+    await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
+    expect(mutateCreate.mock.calls[0][0].scheduled_date).not.toBe('2031-06-15');
+  });
+
+  it('P: the event fires with enums and counts only', async () => {
+    const event = vi.spyOn(Analytics, 'medicationScheduleChanged').mockImplementation(() => {});
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() => expect(event).toHaveBeenCalledTimes(1));
+    expect(event.mock.calls[0][0]).toEqual({
+      scope: 'all',
+      ruleKind: 'weekly',
+      timesChanged: 3,
+      timesAdded: 0,
+      hasEndDate: false,
+    });
+    expect(event.mock.calls[0][0]).not.toHaveProperty('circleId');
+  });
+
+  it('N: the sent analytics payload has no circle_id', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const spyCap = vi.spyOn(Analytics, 'medicationScheduleChanged');
+    const user = openEdit();
+    await user.click(whenRow());
+    await user.click(screen.getByRole('radio', { name: 'Every week' }));
+    await save(user);
+    const ask = await askDialog();
+    await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
+    await waitFor(() => expect(spyCap).toHaveBeenCalledTimes(1));
+    sent.push(spyCap.mock.calls[0][0] as unknown as Record<string, unknown>);
+    expect(JSON.stringify(sent)).not.toMatch(/circle/i);
+    spyCap.mockRestore();
+  });
+
+  it('P: reactivate, discontinue, then the edit: the planned requests in the fixed order', async () => {
     roster = [...linked(), stoppedNine()];
     const user = openEdit(roster[2]);
     await discontinue(user, '12:00 PM');
@@ -604,12 +981,13 @@ describe('H18: repeat and end date stay on the opened time', () => {
     await save(user);
     await waitFor(() => expect(setStatus).toHaveBeenCalledTimes(2));
     expect(setStatus.mock.calls).toEqual([
-      [CIRCLE_ID, NOON, true, 'series'],
       [CIRCLE_ID, NINE, false, 'series'],
+      [CIRCLE_ID, NOON, true, 'series'],
     ]);
-    const [stop, back] = setStatus.mock.invocationCallOrder;
+    const [back, stop] = setStatus.mock.invocationCallOrder;
+    expect(back).toBeLessThan(stop);
+    await waitFor(() => expect(mutateUpdate).toHaveBeenCalled());
     expect(stop).toBeLessThan(mutateUpdate.mock.invocationCallOrder[0]);
-    expect(mutateUpdate.mock.invocationCallOrder[0]).toBeLessThan(back);
     expect(mutateCreate).not.toHaveBeenCalled();
   });
 
@@ -635,7 +1013,7 @@ describe('H18: repeat and end date stay on the opened time', () => {
     await save(user);
     const ask = await askDialog();
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
-    await waitFor(() => expect(upload.mock.calls.map((c) => c[1])).toEqual([EVENING, OWNER, NOON]));
+    await waitFor(() => expect(upload.mock.calls.map((c) => c[1])).toEqual([OWNER, NOON, EVENING]));
     const patches = updateApi.mock.calls.filter((c) => c[2]?.medication_name);
     expect(patches.map((c) => c[1])).toEqual([OWNER, NOON]);
     for (const call of updateApi.mock.calls) {
