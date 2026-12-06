@@ -95,6 +95,8 @@ async function uiLink(page: Page, circleId: string, shotPrefix: string): Promise
   await page.getByRole('button', { name: 'Invite member' }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: said before anything is sent.
+  await expect(dialog.getByTestId('invite-one-per-person')).toContainText('One invite per person.');
   await shot(page, `${shotPrefix}-owner-invite-modal`);
   const createRes = page.waitForResponse(
     (r) => r.request().method() === 'POST' && /\/api\/circles\/[^/]+\/invites$/.test(r.url())
@@ -103,7 +105,7 @@ async function uiLink(page: Page, circleId: string, shotPrefix: string): Promise
   const res = await createRes;
   expect(res.status()).toBe(201);
   const created = ((await res.json()) as { data: { invite: { id: string; invite_code: string } } }).data.invite;
-  await expect(dialog.getByRole('heading', { name: 'Invite link ready' })).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole('heading', { name: 'Link ready for one person' })).toBeVisible({ timeout: 20_000 });
   const shown = (await dialog.getByText(LINK_RE).textContent())?.trim() ?? '';
   expect(shown).toContain(created.invite_code);
   await shot(page, `${shotPrefix}-owner-link-ready`);
@@ -304,7 +306,7 @@ test('P3 declined: signed-in non-member declines the LINK; reopened = already us
 
     // Reopen the same link.
     await sp.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(sp.getByRole('heading', { level: 1, name: 'This invite has already been used' })).toBeVisible({
+    await expect(sp.getByRole('heading', { level: 1, name: 'This invite is no longer active' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(sp.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -392,7 +394,7 @@ test('N1 a second person on an already-accepted link: "already used", no members
   const { ctx, page: sp } = await signedInPage(browser, baseURL, second);
   try {
     await sp.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(sp.getByRole('heading', { level: 1, name: 'This invite has already been used' })).toBeVisible({
+    await expect(sp.getByRole('heading', { level: 1, name: 'This invite was used by another account' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(sp.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -463,7 +465,7 @@ test('N3 an existing member opens the link: already in this circle, nothing burn
   expect(declineFeedRows(circleId)).toBe(0);
 });
 
-test('N4 expired link: expired/invalid card, no Accept, nothing joined', async ({ request, browser, baseURL }) => {
+test('N4 expired link: expired card, no Accept, nothing joined', async ({ request, browser, baseURL }) => {
   const { api, circleId } = await ownerSetup(request, 'lnk-n4');
   const link = await apiLink(api, circleId);
   expireInvite(link.id);
@@ -471,7 +473,7 @@ test('N4 expired link: expired/invalid card, no Accept, nothing joined', async (
   const { ctx, page } = await signedInPage(browser, baseURL, invitee);
   try {
     await page.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: 'This invite has expired or is invalid' })).toBeVisible({
+    await expect(page.getByRole('heading', { level: 1, name: 'This invite has expired' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -491,7 +493,7 @@ test('N5 link to an archived circle: "no longer active", nothing joined', async 
   const { ctx, page } = await signedInPage(browser, baseURL, invitee);
   try {
     await page.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: 'This care circle is no longer active' })).toBeVisible({
+    await expect(page.getByRole('heading', { level: 1, name: 'This circle is no longer active' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);

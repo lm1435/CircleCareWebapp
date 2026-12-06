@@ -121,10 +121,10 @@ describe('InviteLandingPage', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'This invite has expired or is invalid',
+        name: 'We couldn\u2019t find this invite',
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(/send you a new invite/i)).toBeInTheDocument();
+    expect(screen.getByText(/The link may be cut off/i)).toBeInTheDocument();
     // Download buttons still shown on the error state
     expect(screen.getByRole('link', { name: 'Download on the App Store' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Get it on Google Play' })).toBeInTheDocument();
@@ -143,10 +143,11 @@ describe('InviteLandingPage', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'This invite has already been used',
+        name: 'This invite can\u2019t be used anymore',
       })
     ).toBeInTheDocument();
-    expect(screen.getByText(/find the care circle on your circles list/i)).toBeInTheDocument();
+    // Old server (no `detail`): the neutral screen, never a guess at "used" or "cancelled".
+    expect(screen.getByText(/ask whoever invited you for a new link/i)).toBeInTheDocument();
     // Still a dead end without a route forward — keep the download CTAs.
     expect(screen.getByRole('link', { name: 'Download on the App Store' })).toBeInTheDocument();
   });
@@ -161,7 +162,7 @@ describe('InviteLandingPage', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'This invite has expired or is invalid',
+        name: 'This invite has expired',
       })
     ).toBeInTheDocument();
   });
@@ -340,10 +341,10 @@ describe('InviteLandingPage', () => {
       expect(
         await screen.findByRole('heading', {
           level: 1,
-          name: 'This care circle is no longer active',
+          name: 'This circle is no longer active',
         })
       ).toBeInTheDocument();
-      expect(screen.getByText(/nothing wrong with your code/i)).toBeInTheDocument();
+      expect(screen.getByText(/check with the circle owner/i)).toBeInTheDocument();
       // NOT the "expired or invalid" dead end.
       expect(screen.queryByText('This invite has expired or is invalid')).not.toBeInTheDocument();
       // Still a dead end with no route forward — keep the download CTAs.
@@ -379,14 +380,15 @@ describe('InviteLandingPage', () => {
       expect(
         await screen.findByRole('heading', {
           level: 1,
-          name: 'Este círculo de cuidado ya no está activo',
+          name: 'Este círculo ya no está activo',
         })
       ).toBeInTheDocument();
-      expect(screen.getByText(/Tu código no tiene ningún error/)).toBeInTheDocument();
+      expect(screen.getByText(/consulte con la persona titular/)).toBeInTheDocument();
     });
 
     // The fallback the two new cases were carved out of must be untouched.
-    it('leaves an unmapped code on the generic expired-or-invalid state', async () => {
+    // NEGATIVE (falsified): the old page showed "expired or invalid" for a server error or a lost connection.
+    it('a server error is the network state with Try again, never expired / invalid / used', async () => {
       mockedPost.mockRejectedValue({
         success: false,
         error: { code: 'SERVER_ERROR', message: 'boom' },
@@ -394,11 +396,10 @@ describe('InviteLandingPage', () => {
       renderPage();
 
       expect(
-        await screen.findByRole('heading', {
-          level: 1,
-          name: 'This invite has expired or is invalid',
-        })
+        await screen.findByRole('heading', { level: 1, name: 'We couldn\u2019t check your invite' })
       ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(screen.queryByText(/expired|invalid|already been used/i)).not.toBeInTheDocument();
     });
   });
 

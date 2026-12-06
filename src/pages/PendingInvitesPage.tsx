@@ -21,6 +21,9 @@ import { formatInviteExpiryDate } from '@/lib/inviteExpiry';
 import { Analytics } from '@/lib/analytics';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
 import { JoinCircleModal } from '@/components/circles/JoinCircleModal';
+import { InviteRefusedView } from '@/components/invites/InviteRefusedView';
+import { classifyInviteRefusal, type InviteRefusal } from '@/lib/inviteRefusal';
+import { getApiError } from '@/api/auth';
 import { useCircles } from '@/hooks/useCircles';
 import { useAuth } from '@/hooks/useAuth';
 import { inviteeWelcomePath, peekPendingInviteeWelcome } from '@/lib/inviteeWelcome';
@@ -57,7 +60,7 @@ function InviteRowSkeleton(): ReactElement {
 }
 
 export default function PendingInvitesPage(): ReactElement {
-  const { t, i18n } = useTranslation('members');
+  const { t, i18n } = useTranslation(['members', 'invite']);
   const openJoinedCircle = useOpenJoinedCircle();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -75,6 +78,7 @@ export default function PendingInvitesPage(): ReactElement {
   // The invite whose decline confirm is open.
   const [inviteToDecline, setInviteToDecline] = useState<PendingInvite | null>(null);
   const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<InviteRefusal | null>(null);
 
   // Static keys (the translation-key audit cannot follow a template literal).
   const declineErrorCopy = (key: DeclineErrorReading['messageKey']): string => {
@@ -152,9 +156,19 @@ export default function PendingInvitesPage(): ReactElement {
             memberType: invite.member_type,
           });
         },
-        onError: () => {
-          // The hook's shared onError already toasts the failure.
+        onError: (error) => {
           setAcceptingId(null);
+          // Refusals the hook leaves to this page (used, cancelled, expired, circle deleted...): one full
+          // state. Anything else was already toasted by the hook's shared onError.
+          const refused = classifyInviteRefusal(error, { signedIn: true });
+          const code = getApiError(error)?.code;
+          if (!code || !['INVITE_ALREADY_USED', 'INVITE_EXPIRED', 'INVITE_NOT_FOUND', 'CIRCLE_ARCHIVED', 'CARE_RECIPIENT_EXISTS'].includes(code)) return;
+          if (refused.reason === 'already_member' && refused.memberCircle?.id) {
+            showToast(t('invite:refused.alreadyMember'), 'success');
+            navigate(`/circles/${refused.memberCircle.id}`);
+            return;
+          }
+          setRefusal(refused);
         },
       }
     );
@@ -295,7 +309,22 @@ export default function PendingInvitesPage(): ReactElement {
       <Text variant="pageSubtitle" className="mt-1">
         {t('pending.subheading')}
       </Text>
-      {content}
+      {refusal ? (
+        <InviteRefusedView
+          className="mt-6"
+          titleAs="h2"
+          reason={refusal.reason}
+          surface="pending_invites"
+          signedIn
+          email={user?.email}
+          onNotNow={() => {
+            setRefusal(null);
+            void refetch();
+          }}
+        />
+      ) : (
+        content
+      )}
       {hasInvites ? <p className="mt-6 text-sm text-ink-3">{t('pending.ignoreHint')}</p> : null}
       {inviteToDecline ? (
         <ConfirmDialog

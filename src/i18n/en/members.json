@@ -113,7 +113,6 @@
     "circleLabel": "Care circle",
     "send": "Send invitation",
     "sending": "Sending…",
-    "success": "Share the link so they can join right away.",
     "capReached": "Free circles include up to two caregivers. Upgrade to Premium to add more.",
     "pendingSeat": "You've already used your invitation — the free spot is held by a pending invite to {{email}}. Cancel it under Pending invites to free the spot, or upgrade to Premium to add more caregivers.",
     "capCardTitle": "Upgrade to invite more caregivers",
@@ -138,7 +137,7 @@
     "shareTitle": "Join our care circle",
     "sentTitle": "Invitation sent",
     "emailNote": "We also emailed {{email}} instructions to join as a {{role}}.",
-    "sendAnother": "Invite someone else",
+    "sendAnother": "Invite another person",
     "dailyUpdateLine": "The people you invite get a daily update on {{name}}.",
     "dailyUpdateLineSelfCare": "The people you invite get a daily update on your day.",
     "capReachedAskOwner": "Free circles include up to two caregivers. Only the circle owner can upgrade to add more.",
@@ -146,12 +145,17 @@
     "pendingSeatAskOwner": "The free spot is held by a pending invite to {{email}}. Cancel it under Pending invites to free the spot, or ask the circle owner to upgrade.",
     "pendingSeatAskOwnerUnknown": "The free spot is held by another pending invite. Cancel it under Pending invites to free the spot, or ask the circle owner to upgrade.",
     "creatingLink": "Creating link…",
-    "linkSentTitle": "Invite link ready",
-    "linkSentMessage": "Anyone with this link can join once. It expires in 7 days.",
+    "linkSentTitle": "Link ready for one person",
+    "linkSentMessage": "This link is for one person. Send each person their own link. It expires in 7 days.",
     "pendingSeatLink": "You've already used your invitation — the free spot is held by a shared invite link. Cancel it under Pending invites to free the spot, or upgrade to Premium to add more caregivers.",
     "pendingSeatAskOwnerLink": "The free spot is held by a shared invite link. Cancel it under Pending invites to free the spot, or ask the circle owner to upgrade.",
     "pendingSeatCardMessageLink": "Your free circle includes one caregiver invitation, and it is held by a shared invite link. Cancel that invite to free the spot, or upgrade to add more caregivers.",
-    "pendingSeatCardMessageAskOwnerLink": "This free circle's caregiver spot is held by a shared invite link. Cancel that invite to free the spot, or ask the circle owner to upgrade."
+    "pendingSeatCardMessageAskOwnerLink": "This free circle's caregiver spot is held by a shared invite link. Cancel that invite to free the spot, or ask the circle owner to upgrade.",
+    "onePerPersonBold": "One invite per person.",
+    "onePerPersonRest": "Inviting two people? Send each their own.",
+    "newInviteBold": "This is a new invite.",
+    "newInviteRest": "The last one still works for the person you sent it to.",
+    "emailSentMessage": "This invite is for {{email}} only. It expires in 7 days."
   },
   "manage": {
     "subheading": "Everyone in this care circle. Invite, remove, or manage members below.",
@@ -212,7 +216,8 @@
     "sharedLink": "Shared link",
     "sharedLinkInline": "a shared link",
     "inviteLinkRenewed": "Invite link renewed",
-    "cancelLinkInviteConfirmBody": "Anyone holding this link will no longer be able to join with it."
+    "cancelLinkInviteConfirmBody": "Anyone holding this link will no longer be able to join with it.",
+    "forOnePerson": "For one person"
   },
   "pending": {
     "heading": "Your invitations",

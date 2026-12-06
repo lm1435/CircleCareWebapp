@@ -133,7 +133,7 @@ test.describe('app first: phone and tablet', () => {
   test('NEGATIVE: a bogus code on a phone shows the error state and never a code', async ({ browser, baseURL }) => {
     const { context, page } = await newPhone(browser, baseURL, ANDROID_UA);
     await page.goto('/invite/ZZZZZZ', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'This invite has expired or is invalid' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'We couldn\u2019t find this invite' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('invite-app-first')).toHaveCount(0);
     await expect(page.getByTestId('invite-app-first-copy')).toHaveCount(0);
     await context.close();

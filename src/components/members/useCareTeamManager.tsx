@@ -388,6 +388,12 @@ export function useCareTeamManager(circleId: string): CareTeamManager {
               </Badge>
             ) : null}
           </div>
+          {/* 1.4.6: a shared link works for ONE person, said where the sender manages it. */}
+          {!invite.invited_email ? (
+            <p className="m-0 text-sm text-ink-3" data-testid="invite-for-one-person">
+              {t('manage.forOnePerson')}
+            </p>
+          ) : null}
           {/* Countdown line. Emphasized caution tone (clay-deep, 8.03:1 on the cream row) inside
               the 3-day window, muted otherwise — never the terracotta/emergency tone, this is a
               heads-up and not a failure. Hidden entirely when the deadline is unknown, so we

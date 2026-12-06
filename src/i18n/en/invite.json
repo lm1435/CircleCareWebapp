@@ -25,30 +25,14 @@
   "codeCopied": "Invite code copied to clipboard",
   "copyFailed": "Couldn't copy — the code is shown above.",
   "loading": "Loading your invitation",
-  "error": {
-    "title": "This invite has expired or is invalid",
-    "suggestion": "Ask the person who invited you to send you a new invite. In the meantime, you can download the app and join as soon as your new invite arrives."
-  },
   "og": {
     "title": "{{inviterName}} invited you to CircleCare",
     "description": "Join {{circleName}} to help coordinate care for {{recipientName}}",
     "descriptionRecipient": "Join your care circle on CircleCare"
   },
-  "errorUsed": {
-    "title": "This invite has already been used",
-    "suggestion": "If you already joined, sign in and you'll find the care circle on your circles list. Otherwise, ask the person who invited you to send a new invite."
-  },
   "expiresLabel": "Expires",
   "acceptArchived": "This circle is no longer active, so the invitation can't be used. Ask the person who invited you to check with the circle owner.",
   "acceptRecipientExists": "This circle already has a care recipient, so this invitation can't be used. Ask the person who invited you to send a caregiver invite instead.",
-  "errorArchived": {
-    "title": "This care circle is no longer active",
-    "suggestion": "The circle was deleted after your invitation was sent, so this invite can't be used. There's nothing wrong with your code — ask the person who invited you to check with the circle owner."
-  },
-  "errorRecipientExists": {
-    "title": "This circle already has a care recipient",
-    "suggestion": "Only one person can be the care recipient in a circle, so this invite can't be used. Ask the person who invited you to send a caregiver invite instead."
-  },
   "acceptExpired": "This invitation has expired. Ask whoever invited you to send a new one.",
   "acceptAlreadyUsed": "This invitation has already been used.",
   "ownLink": {
@@ -87,5 +71,57 @@
       "tasksSub": "Everything coming up for {{name}}.",
       "tasksSubSelf": "Everything coming up for you."
     }
+  },
+  "refused": {
+    "used": {
+      "title": "This invite has already been used",
+      "body": "Each invite is for one person. If you already joined, sign in and the circle will be there. If not, ask whoever invited you for your own link."
+    },
+    "usedOther": {
+      "title": "This invite was used by another account",
+      "body": "Each invite is for one person. Ask whoever invited you for your own link."
+    },
+    "signedInAs": "You’re signed in as {{email}}.",
+    "inactive": {
+      "title": "This invite is no longer active",
+      "body": "It was cancelled or declined. Ask whoever invited you to send a new one."
+    },
+    "unspecified": {
+      "title": "This invite can’t be used anymore",
+      "body": "If you already joined, sign in. If not, ask whoever invited you for a new link."
+    },
+    "expired": {
+      "title": "This invite has expired",
+      "body": "Invites last 7 days. Ask whoever invited you to send a new one."
+    },
+    "invalid": {
+      "title": "We couldn’t find this invite",
+      "body": "The link may be cut off. Open it again from the message, or type the code.",
+      "bodyNoCode": "The link may be cut off. Open it again from the message."
+    },
+    "network": {
+      "title": "We couldn’t check your invite",
+      "body": "Your invite may be fine. Check your connection and try again."
+    },
+    "rateLimited": {
+      "body": "Too many attempts. Wait a few minutes and try again."
+    },
+    "deleted": {
+      "title": "This circle is no longer active",
+      "body": "The invite can’t be used. Ask whoever invited you to check with the circle owner."
+    },
+    "taken": {
+      "title": "This circle already has a care recipient",
+      "body": "Ask whoever invited you to send a caregiver invite instead."
+    },
+    "signIn": "Sign in",
+    "askNew": "Ask for a new link",
+    "enterCode": "Enter the code",
+    "tryAgain": "Try again",
+    "notNow": "Not now",
+    "askMessage": "Hi, my CircleCare invite didn’t work. Could you send me a new link?",
+    "messageCopied": "Message copied",
+    "pasteHint": "Paste it into a text or email to whoever invited you.",
+    "alreadyMember": "You’re already a member of this circle."
   }
 }

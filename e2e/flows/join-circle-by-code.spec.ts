@@ -83,8 +83,8 @@ const COPY = {
     different: 'Enter a different code',
     field: /^Invite code/,
     invalid: "We couldn't find that invite code. Double-check it and try again.",
-    expired: 'This invite has expired. Ask the person who invited you for a new one.',
-    used: 'This invite has already been used. Ask the person who invited you to send you a new one.',
+    expired: 'This invite has expired',
+    used: 'This invite is no longer active', // 1.4.6: cancelled / declined (detail) read this, never "used"
     // Onboarding 1.3.1: a new member lands on the invitee welcome (no toast), then Today.
     welcome: (inviter: string, name: string) => `${inviter} invited you to help with ${name}.`,
     goToToday: 'Go to Today',
@@ -100,8 +100,8 @@ const COPY = {
     different: 'Ingresar otro código',
     field: /^Código de invitación/,
     invalid: 'No encontramos ese código de invitación. Verifícalo e intenta de nuevo.',
-    expired: 'Esta invitación venció. Pídele a quien te invitó una nueva.',
-    used: 'Esta invitación ya fue utilizada. Pídele a quien te invitó que te envíe una nueva.',
+    expired: 'Esta invitación venció',
+    used: 'Esta invitación ya no está activa',
     welcome: (inviter: string, name: string) => `${inviter} te invitó a ayudar con ${name}.`,
     goToToday: 'Ir a Hoy',
     switcher: (name: string) => `Cambiar de círculo: ${name}`,
@@ -314,7 +314,8 @@ for (const lang of ['en', 'es'] as const) {
     if (!falsify('expired')) expireInvite(expired.id);
     await typeCode(page, dialog, lang, expired.code);
     await lookUp(dialog, lang);
-    await expect(alert).toHaveText(c.expired, { timeout: 20_000 });
+    await expect(alert).toContainText(c.expired, { timeout: 20_000 });
+    await dialog.getByRole('button', { name: c.different, exact: true }).click(); // 1.4.6: refused state -> code step, code kept
     await codeBoxesVisible();
     expect(inviteStatus(expired.id), 'a lapsed invite is still "pending" in the DB').toBe('pending');
 
@@ -323,7 +324,8 @@ for (const lang of ['en', 'es'] as const) {
     if (!falsify('cancelled')) await cancelInvite(oc, cancelled.id);
     await typeCode(page, dialog, lang, cancelled.code);
     await lookUp(dialog, lang);
-    await expect(alert).toHaveText(c.used, { timeout: 20_000 });
+    await expect(alert).toContainText(c.used, { timeout: 20_000 });
+    await dialog.getByRole('button', { name: c.different, exact: true }).click(); // 1.4.6: refused state -> code step, code kept
     await codeBoxesVisible();
 
     // --- (d) an invite addressed to someone who then DELETED their account, lapsed ---
@@ -339,7 +341,8 @@ for (const lang of ['en', 'es'] as const) {
     // BEFORE the deletion: a lapsed pending invite reads "expired".
     await typeCode(page, dialog, lang, goneInvite.code);
     await lookUp(dialog, lang);
-    await expect(alert).toHaveText(c.expired, { timeout: 20_000 });
+    await expect(alert).toContainText(c.expired, { timeout: 20_000 });
+    await dialog.getByRole('button', { name: c.different, exact: true }).click(); // 1.4.6: refused state -> code step, code kept
     expect(inviteStatus(goneInvite.id)).toBe('pending');
     // The addressee deletes their account. The backend now CANCELS the lapsed invite.
     if (!falsify('deleted')) {
@@ -351,7 +354,8 @@ for (const lang of ['en', 'es'] as const) {
     // AFTER: same code, now INVITE_ALREADY_USED -> "already been used", not "expired".
     await typeCode(page, dialog, lang, goneInvite.code);
     await lookUp(dialog, lang);
-    await expect(alert).toHaveText(c.used, { timeout: 20_000 });
+    await expect(alert).toContainText(c.used, { timeout: 20_000 });
+    await dialog.getByRole('button', { name: c.different, exact: true }).click(); // 1.4.6: refused state -> code step, code kept
     await codeBoxesVisible();
 
     // --- (e) accept-time error: cancelled between look-up and join ---
@@ -362,9 +366,8 @@ for (const lang of ['en', 'es'] as const) {
     await expect(alert).toHaveCount(0);
     if (!falsify('accept')) await cancelInvite(oc, racing.id);
     await dialog.getByRole('button', { name: c.join, exact: true }).click();
-    await expect(alert).toHaveText(c.used, { timeout: 20_000 });
-    // The preview is still there, nothing was joined.
-    await expect(dialog.getByText(oc.circleName, { exact: true })).toBeVisible();
+    await expect(alert).toContainText(c.used, { timeout: 20_000 });
+    // 1.4.6: the refused state replaces the preview; nothing was joined.
     expect(membershipCount(oc.circleId, joiner.userId)).toBe(0);
 
     // --- (f) a good code in the same session joins ---

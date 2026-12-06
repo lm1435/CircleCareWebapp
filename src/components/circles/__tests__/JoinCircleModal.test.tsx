@@ -35,8 +35,14 @@ vi.mock('@/lib/onboardingAnalytics', () => ({
 
 // WB4 — the join-by-code path previously fired no invite_accepted event at all.
 const inviteAccepted = vi.fn();
+const inviteRefused = vi.fn();
 vi.mock('@/lib/analytics', () => ({
-  Analytics: { inviteAccepted: (...args: unknown[]) => inviteAccepted(...args) },
+  Analytics: {
+    inviteAccepted: (...args: unknown[]) => inviteAccepted(...args),
+    inviteRefused: (...args: unknown[]) => inviteRefused(...args),
+    inviteRefusedAction: vi.fn(),
+    askNewLinkTapped: vi.fn(),
+  },
 }));
 
 const INVITE = {
@@ -215,9 +221,10 @@ describe('JoinCircleModal', () => {
     await pasteCode(user, 'BADCOD');
     await user.click(screen.getByRole('button', { name: 'Find circle' }));
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Network error. Please check your connection.')
+      expect(screen.getByRole('alert')).toHaveTextContent('We couldn\u2019t check your invite')
     );
-    expect(screen.getByRole('alert')).not.toHaveTextContent("couldn't find that invite code");
+    expect(screen.getByRole('alert')).toHaveTextContent('Check your connection and try again.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/couldn.t find that invite code|expired|already been used/);
   });
 
   it('NEGATIVE item 14: a 404 INVITE_NOT_FOUND still says invalid code; a code-less non-network Error does too', async () => {
@@ -521,9 +528,8 @@ describe('JoinCircleModal', () => {
     it('explains CIRCLE_ARCHIVED on look-up instead of blaming the code', async () => {
       const alert = await failLookupWith('CIRCLE_ARCHIVED');
 
-      expect(alert).toHaveTextContent(
-        'This circle is no longer active. Ask the person who invited you to check with the circle owner.'
-      );
+      expect(alert).toHaveTextContent('This circle is no longer active');
+      expect(alert).toHaveTextContent('The invite can\u2019t be used. Ask whoever invited you to check with the circle owner.');
       // The specific reason REPLACES the generic "double-check it" copy.
       expect(alert).not.toHaveTextContent('Double-check it');
     });
@@ -531,18 +537,16 @@ describe('JoinCircleModal', () => {
     it('explains CIRCLE_ARCHIVED on accept', async () => {
       const alert = await failAcceptWith('CIRCLE_ARCHIVED');
 
-      expect(alert).toHaveTextContent(
-        'This circle is no longer active. Ask the person who invited you to check with the circle owner.'
-      );
+      expect(alert).toHaveTextContent('This circle is no longer active');
+      expect(alert).toHaveTextContent('The invite can\u2019t be used. Ask whoever invited you to check with the circle owner.');
       expect(alert).not.toHaveTextContent("We couldn't join this circle");
     });
 
     it('explains CARE_RECIPIENT_EXISTS on accept', async () => {
       const alert = await failAcceptWith('CARE_RECIPIENT_EXISTS');
 
-      expect(alert).toHaveTextContent(
-        'This circle already has a care recipient. Ask the person who invited you to send a caregiver invite instead.'
-      );
+      expect(alert).toHaveTextContent('This circle already has a care recipient');
+      expect(alert).toHaveTextContent('Ask whoever invited you to send a caregiver invite instead.');
       expect(alert).not.toHaveTextContent("We couldn't join this circle");
     });
 
@@ -552,23 +556,21 @@ describe('JoinCircleModal', () => {
       await i18n.changeLanguage('es');
 
       const archived = await failLookupWith('CIRCLE_ARCHIVED', ES);
-      expect(archived).toHaveTextContent(
-        'Este círculo ya no está activo. Pídele a quien te invitó que consulte con la persona titular del círculo.'
-      );
+      expect(archived).toHaveTextContent('Este círculo ya no está activo');
+      expect(archived).toHaveTextContent('Pídele a quien te invitó que consulte con la persona titular del círculo.');
 
       cleanup();
       vi.clearAllMocks();
 
       const recipient = await failAcceptWith('CARE_RECIPIENT_EXISTS', ES);
-      expect(recipient).toHaveTextContent(
-        'Este círculo ya tiene una persona cuidada. Pídele a quien te invitó que te envíe una invitación de cuidador.'
-      );
+      expect(recipient).toHaveTextContent('Este círculo ya tiene una persona cuidada');
+      expect(recipient).toHaveTextContent('Pídele a quien te invitó que te envíe una invitación de cuidador.');
     });
 
     // Guards the fallback the two new cases were carved out of: an UNMAPPED
     // code must still read as the generic message, on both steps.
-    it('leaves an unmapped code on the generic fallback', async () => {
-      const lookupAlert = await failLookupWith('SERVER_ERROR');
+    it('an unmapped code stays inline on look-up; a server error is the network state, never invalid', async () => {
+      const lookupAlert = await failLookupWith('SOMETHING_NEW');
       expect(lookupAlert).toHaveTextContent(
         "We couldn't find that invite code. Double-check it and try again."
       );
@@ -577,7 +579,8 @@ describe('JoinCircleModal', () => {
       vi.clearAllMocks();
 
       const acceptAlert = await failAcceptWith('SERVER_ERROR');
-      expect(acceptAlert).toHaveTextContent("We couldn't join this circle. Please try again.");
+      expect(acceptAlert).toHaveTextContent('We couldn\u2019t check your invite');
+      expect(acceptAlert).not.toHaveTextContent(/expired|already been used|no longer active/);
     });
   });
 });
@@ -627,7 +630,7 @@ describe('JoinCircleModal — double-submit guard', () => {
     await user.click(screen.getByRole('button', { name: 'Find circle' }));
     await screen.findByRole('alert');
 
-    await user.click(screen.getByRole('button', { name: 'Find circle' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(lookupMutate).toHaveBeenCalledTimes(2);
     expect(await screen.findByText("Rose's Circle")).toBeInTheDocument();
@@ -687,7 +690,7 @@ describe('JoinCircleModal — double-submit guard', () => {
     await user.click(screen.getByRole('button', { name: 'Join circle' }));
     await screen.findByRole('alert');
 
-    await user.click(screen.getByRole('button', { name: 'Join circle' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(acceptMutate).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(onJoined).toHaveBeenCalledWith('circle-1'));
@@ -746,5 +749,97 @@ describe('JoinCircleModal — own / already-member invite code', () => {
     await reach(undefined);
     expect(screen.getByRole('button', { name: 'Join circle' })).toBeInTheDocument();
     expect(screen.queryByText('This is your own invite link')).not.toBeInTheDocument();
+  });
+});
+
+// ── 1.4.6: refused codes in the join dialog ─────────────────────────────────
+describe('JoinCircleModal — refusal states (1.4.6)', () => {
+  async function failLookup(err: unknown) {
+    const user = userEvent.setup();
+    lookupMutate.mockImplementation((_c, opts) => opts?.onError?.(err));
+    const handlers = renderModal();
+    await pasteCode(user, 'ABC123');
+    await user.click(screen.getByRole('button', { name: 'Find circle' }));
+    return { user, ...handlers };
+  }
+
+  it('P4 a used code (detail used) shows "used by another account" with "Enter a different code", no Sign in', async () => {
+    const { user } = await failLookup({ error: { code: 'INVITE_ALREADY_USED', detail: 'used' } });
+    expect(await screen.findByRole('heading', { name: 'This invite was used by another account' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(inviteRefused).toHaveBeenCalledWith('used_other_account', 'join_dialog', true);
+    // The typed code is kept when going back to the code step.
+    await user.click(screen.getByRole('button', { name: 'Enter a different code' }));
+    expect(codeValue()).toBe('ABC123');
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
+  });
+
+  it('N2 old server (no detail): neutral screen, never "used"', async () => {
+    await failLookup({ error: { code: 'INVITE_ALREADY_USED' } });
+    expect(await screen.findByRole('heading', { name: 'This invite can’t be used anymore' })).toBeInTheDocument();
+    expect(screen.queryByText(/already been used/i)).not.toBeInTheDocument();
+  });
+
+  it('P5 a member opening a used share link goes into that circle, no refusal screen', async () => {
+    const { onJoined, onClose } = await failLookup({
+      error: { code: 'INVITE_ALREADY_USED', detail: 'used', member_of: { circle_id: 'c-9', circle_name: 'Rosa' } },
+    });
+    await waitFor(() => expect(onJoined).toHaveBeenCalledWith('c-9'));
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
+  });
+
+  it('N a typed code that is simply wrong stays inline under the field, code kept', async () => {
+    await failLookup({ error: { code: 'INVITE_NOT_FOUND' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't find that invite code.");
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
+    expect(codeValue()).toBe('ABC123');
+  });
+
+  it('N4 a non-member never sees a circle name on the refused screen', async () => {
+    await failLookup({ error: { code: 'INVITE_ALREADY_USED', detail: 'used', circle_name: "Rose's Circle" } });
+    await screen.findByTestId('invite-refused');
+    expect(document.body.textContent).not.toContain("Rose's Circle");
+  });
+});
+
+// ── 1.4.6 review: only definite invite refusals become a refused view ───────
+describe('JoinCircleModal — accept errors that stay inline (1.4.6)', () => {
+  async function failAccept(err: unknown) {
+    const user = userEvent.setup();
+    lookupMutate.mockImplementation((_c, opts) => opts?.onSuccess?.(INVITE));
+    acceptMutate.mockImplementation((_c, opts) => opts?.onError?.(err));
+    renderModal();
+    await pasteCode(user, 'ABC123');
+    await user.click(screen.getByRole('button', { name: 'Find circle' }));
+    await screen.findByText("Rose's Circle");
+    await user.click(screen.getByRole('button', { name: 'Join circle' }));
+    return user;
+  }
+
+  it.each([
+    ['ALREADY_MEMBER', { error: { code: 'ALREADY_MEMBER' } }],
+    ['USER_NOT_FOUND', { error: { code: 'USER_NOT_FOUND' } }],
+    ['a validation 400 without a code', { response: { status: 400 } }],
+    ['an Error without a code', new Error('weird')],
+  ])('N %s on accept stays inline, no refused view', async (_n, err) => {
+    await failAccept(err);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
+    expect(inviteRefused).not.toHaveBeenCalled();
+    // still on the preview with the Join button
+    expect(screen.getByRole('button', { name: 'Join circle' })).toBeInTheDocument();
+  });
+
+  it('P INVITE_ALREADY_USED without detail on accept goes to the neutral refused view', async () => {
+    await failAccept({ error: { code: 'INVITE_ALREADY_USED' } });
+    expect(await screen.findByRole('heading', { name: 'This invite can’t be used anymore' })).toBeInTheDocument();
+  });
+
+  it('P "Enter a different code" logs invite_refused_action enter_code', async () => {
+    const { Analytics } = await import('@/lib/analytics');
+    const user = await failAccept({ error: { code: 'INVITE_ALREADY_USED', detail: 'used' } });
+    await user.click(await screen.findByRole('button', { name: 'Enter a different code' }));
+    expect(Analytics.inviteRefusedAction).toHaveBeenCalledWith('enter_code', 'used_other_account', 'join_dialog');
   });
 });

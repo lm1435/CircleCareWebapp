@@ -278,10 +278,9 @@ describe('InviteLandingPage — accept flow', () => {
     it('explains CIRCLE_ARCHIVED instead of offering a retry', async () => {
       const alert = await failAcceptWith('CIRCLE_ARCHIVED');
 
-      expect(alert).toHaveTextContent(
-        "This circle is no longer active, so the invitation can't be used. Ask the person who invited you to check with the circle owner."
-      );
-      expect(alert).not.toHaveTextContent('Try again');
+      expect(alert).toHaveTextContent('This circle is no longer active');
+      expect(alert).toHaveTextContent('check with the circle owner');
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
       // A dead end, not a navigation.
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -289,9 +288,8 @@ describe('InviteLandingPage — accept flow', () => {
     it('explains CARE_RECIPIENT_EXISTS', async () => {
       const alert = await failAcceptWith('CARE_RECIPIENT_EXISTS');
 
-      expect(alert).toHaveTextContent(
-        "This circle already has a care recipient, so this invitation can't be used. Ask the person who invited you to send a caregiver invite instead."
-      );
+      expect(alert).toHaveTextContent('This circle already has a care recipient');
+      expect(alert).toHaveTextContent('send a caregiver invite instead');
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -304,16 +302,18 @@ describe('InviteLandingPage — accept flow', () => {
     it('explains INVITE_EXPIRED instead of offering a retry', async () => {
       const alert = await failAcceptWith('INVITE_EXPIRED');
 
-      expect(alert).toHaveTextContent(
-        'This invitation has expired. Ask whoever invited you to send a new one.'
-      );
-      expect(alert).not.toHaveTextContent('Try again');
+      expect(alert).toHaveTextContent('This invite has expired');
+      expect(alert).toHaveTextContent('Ask whoever invited you to send a new one.');
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
       expect(navigate).not.toHaveBeenCalled();
     });
 
     it('explains INVITE_ALREADY_USED', async () => {
       const alert = await failAcceptWith('INVITE_ALREADY_USED');
-      expect(alert).toHaveTextContent('This invitation has already been used.');
+      // Old server (no detail), signed in: neutral words and no "Sign in" for a signed-in visitor.
+      expect(alert).toHaveTextContent('This invite can\u2019t be used anymore');
+      expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
       expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -329,9 +329,8 @@ describe('InviteLandingPage — accept flow', () => {
 
       const alert = await failAcceptWith('CIRCLE_ARCHIVED', 'Aceptar invitación');
 
-      expect(alert).toHaveTextContent(
-        'Este círculo ya no está activo, así que la invitación no se puede usar. Pídele a quien te invitó que consulte con la persona titular del círculo.'
-      );
+      expect(alert).toHaveTextContent('Este círculo ya no está activo');
+      expect(alert).toHaveTextContent('consulte con la persona titular del círculo');
     });
 
     // The generic fallback the two new cases were carved out of is unchanged —

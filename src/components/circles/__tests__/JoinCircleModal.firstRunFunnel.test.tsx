@@ -31,6 +31,9 @@ vi.mock('@/lib/analytics', async (importOriginal) => {
     ...actual,
     Analytics: {
       inviteAccepted: vi.fn(),
+      inviteRefused: vi.fn(),
+      inviteRefusedAction: vi.fn(),
+      askNewLinkTapped: vi.fn(),
       firstRunStepViewed: (...a: unknown[]) => viewed(...a),
       firstRunStepCompleted: (...a: unknown[]) => completed(...a),
       firstRunStepFailed: (...a: unknown[]) => failed(...a),

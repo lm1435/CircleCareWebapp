@@ -290,7 +290,11 @@ export function InviteMemberModal({
     }
   };
 
+  // "This is a new invite" note: only after an invite was made in THIS visit (never on a first open).
+  const [madeInviteThisVisit, setMadeInviteThisVisit] = useState(false);
   const handleSendAnother = (): void => {
+    if (sentInvite) Analytics.inviteAnotherTapped('invite_dialog', sentInvite.method);
+    setMadeInviteThisVisit(true);
     setSentInvite(null);
     setPendingMethod(null);
     setCopied(false);
@@ -457,11 +461,9 @@ export function InviteMemberModal({
                 {sentInvite.method === 'link' ? t('invite.linkSentTitle') : t('invite.sentTitle')}
               </h3>
               <p className="m-0 mt-1 text-sm text-ink-2">
-                {sentInvite.method === 'link'
+                {sentInvite.method === 'link' || !sentInvite.email
                   ? t('invite.linkSentMessage')
-                  : shareUrl
-                    ? t('invite.success')
-                    : t('invite.emailNote', { email: sentInvite.email, role: roleLabel })}
+                  : t('invite.emailSentMessage', { email: sentInvite.email })}
               </p>
             </div>
           </div>
@@ -653,6 +655,30 @@ export function InviteMemberModal({
           }}
           error={errors['invite-email'] || undefined}
         />
+        )}
+
+        {/* 1.4.6: said BEFORE anything is sent. Plain text in a card, not a button or a dismissible tip. */}
+        {precheckBlocked ? null : (
+          <Card
+            variant="filled"
+            className="flex items-start gap-2 px-4 py-3 text-sm text-ink-2"
+            data-testid={madeInviteThisVisit ? 'invite-new-invite-note' : 'invite-one-per-person'}
+          >
+            <Icon name="person-outline" size="inline" className="mt-0.5 shrink-0 text-ink-2" />
+            <p className="m-0">
+              {madeInviteThisVisit ? (
+                <>
+                  <strong className="font-semibold text-ink">{t('invite.newInviteBold')}</strong>{' '}
+                  {t('invite.newInviteRest')}
+                </>
+              ) : (
+                <>
+                  <strong className="font-semibold text-ink">{t('invite.onePerPersonBold')}</strong>{' '}
+                  {t('invite.onePerPersonRest')}
+                </>
+              )}
+            </p>
+          </Card>
         )}
 
         {capNotice ? (

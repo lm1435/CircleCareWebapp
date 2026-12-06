@@ -113,7 +113,6 @@
     "circleLabel": "Círculo de cuidado",
     "send": "Enviar convite",
     "sending": "Enviando…",
-    "success": "Compartilhe o link para que a pessoa possa entrar agora mesmo.",
     "capReached": "Círculos gratuitos incluem até dois cuidadores. Faça upgrade para o Premium para adicionar mais.",
     "pendingSeat": "Você já usou o seu convite — a vaga gratuita está ocupada por um convite pendente para {{email}}. Cancele-o em Convites pendentes para liberar a vaga ou faça upgrade para o Premium para adicionar mais cuidadores.",
     "capCardTitle": "Faça upgrade para convidar mais cuidadores",
@@ -146,12 +145,17 @@
     "pendingSeatAskOwner": "A vaga gratuita está ocupada por um convite pendente para {{email}}. Cancele-o em Convites pendentes para liberar a vaga ou peça ao proprietário do círculo para fazer upgrade.",
     "pendingSeatAskOwnerUnknown": "A vaga gratuita está ocupada por outro convite pendente. Cancele-o em Convites pendentes para liberar a vaga ou peça ao proprietário do círculo para fazer upgrade.",
     "creatingLink": "Criando link…",
-    "linkSentTitle": "Link de convite pronto",
-    "linkSentMessage": "Qualquer pessoa com este link pode entrar uma vez. Ele expira em 7 dias.",
+    "linkSentTitle": "Link pronto para uma pessoa",
+    "linkSentMessage": "Este link é para uma pessoa só. Envie a cada pessoa o seu próprio link. Ele expira em 7 dias.",
     "pendingSeatLink": "Você já usou seu convite: a vaga gratuita está ocupada por um link de convite compartilhado. Cancele-o em Convites pendentes para liberar a vaga ou assine o Premium para adicionar mais cuidadores.",
     "pendingSeatAskOwnerLink": "A vaga gratuita está ocupada por um link de convite compartilhado. Cancele-o em Convites pendentes para liberar a vaga ou peça à pessoa responsável pelo círculo que assine o Premium.",
     "pendingSeatCardMessageLink": "Seu círculo gratuito inclui um convite de cuidador, e ele está ocupado por um link de convite compartilhado. Cancele esse convite para liberar a vaga ou assine o Premium para adicionar mais cuidadores.",
-    "pendingSeatCardMessageAskOwnerLink": "A vaga de cuidador deste círculo gratuito está ocupada por um link de convite compartilhado. Cancele esse convite para liberar a vaga ou peça à pessoa responsável pelo círculo que assine o Premium."
+    "pendingSeatCardMessageAskOwnerLink": "A vaga de cuidador deste círculo gratuito está ocupada por um link de convite compartilhado. Cancele esse convite para liberar a vaga ou peça à pessoa responsável pelo círculo que assine o Premium.",
+    "onePerPersonBold": "Um convite por pessoa.",
+    "onePerPersonRest": "Vai convidar duas pessoas? Envie a cada uma o seu.",
+    "newInviteBold": "Este é um convite novo.",
+    "newInviteRest": "O anterior continua valendo para a pessoa a quem você o enviou.",
+    "emailSentMessage": "Este convite é só para {{email}}. Ele expira em 7 dias."
   },
   "manage": {
     "subheading": "Todos neste círculo de cuidado. Convide, remova ou gerencie membros abaixo.",
@@ -212,7 +216,8 @@
     "sharedLink": "Link compartilhado",
     "sharedLinkInline": "um link compartilhado",
     "inviteLinkRenewed": "Link de convite renovado",
-    "cancelLinkInviteConfirmBody": "Quem tiver este link não poderá mais entrar com ele."
+    "cancelLinkInviteConfirmBody": "Quem tiver este link não poderá mais entrar com ele.",
+    "forOnePerson": "Para uma pessoa"
   },
   "pending": {
     "heading": "Seus convites",

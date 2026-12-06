@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactElement } from '
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Card, Modal, Text, useToast } from '@/components/ui';
 import { getApiError } from '@/api/auth';
-import { isNoResponseFailure } from '@/lib/apiErrors';
 import { useLookupInviteByCode, useAcceptInviteByCode } from '@/hooks/useJoinCircle';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
 import { joinedCircleMessage } from '@/hooks/useOpenJoinedCircle';
@@ -11,6 +10,8 @@ import { recordPendingInviteeWelcome } from '@/lib/inviteeWelcome';
 import { extractJoinCode, isCompleteJoinCode } from '@/lib/joinCode';
 import { JoinCodeField } from './JoinCodeField';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
+import { InviteRefusedView } from '@/components/invites/InviteRefusedView';
+import { classifyInviteRefusal, type InviteRefusal } from '@/lib/inviteRefusal';
 import { Analytics } from '@/lib/analytics';
 import { isOwnOrMemberInvite, type InviteByCode } from '@/api/invites';
 import { firstRunFailReason, firstRunFunnel, getFirstRunPath, setFirstRunPath } from '@/lib/firstRunFunnel';
@@ -118,6 +119,9 @@ export function JoinCircleModal({
   const [code, setCode] = useState('');
   const [invite, setInvite] = useState<InviteByCode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 1.4.6: a refused look-up or accept swaps the dialog body for the shared refused state.
+  const [refusal, setRefusal] = useState<InviteRefusal | null>(null);
+  const lastStepRef = useRef<'lookup' | 'accept'>('lookup');
   // "We didn't find a code" hint after a Paste-code click with non-code content.
   const [pasteMiss, setPasteMiss] = useState(false);
 
@@ -189,6 +193,24 @@ export function JoinCircleModal({
     }
   };
 
+  // A typed code that is simply wrong stays inline under the field (code and focus kept). Everything else the
+  // server or the network says about the invite is a state of its own. Member of that circle: go in, no error.
+  const showRefusal = (err: unknown, inline: () => void): void => {
+    const refused = classifyInviteRefusal(err, { signedIn: true });
+    if (refused.reason === 'already_member' && refused.memberCircle?.id) {
+      showToast(t('invite:refused.alreadyMember'), 'success');
+      onClose();
+      onJoined(refused.memberCircle.id);
+      return;
+    }
+    const code = getApiError(err)?.code;
+    if (refused.reason === 'invalid' || (refused.reason === 'unspecified' && code !== 'INVITE_ALREADY_USED')) {
+      inline();
+      return;
+    }
+    setRefusal(refused);
+  };
+
   const handleLookup = (event: FormEvent): void => {
     event.preventDefault();
     if (!isCompleteJoinCode(code)) return;
@@ -198,13 +220,8 @@ export function JoinCircleModal({
       onSuccess: (found) => setInvite(found),
       onError: (err) => {
         failJoin(err);
-        const backendCode = getApiError(err)?.code;
-        // No backend code AND no answer at all = a connection problem, not a wrong code (1.4.3 audit 14).
-        setError(
-          !backendCode && isNoResponseFailure(err)
-            ? t('common:errors.network')
-            : joinErrorMessage(t, backendCode, t('joinModal.invalidCode'))
-        );
+        lastStepRef.current = 'lookup';
+        showRefusal(err, () => setError(joinErrorMessage(t, getApiError(err)?.code, t('joinModal.invalidCode'))));
       },
       onSettled: () => lookupGuard.release(),
     });
@@ -245,7 +262,8 @@ export function JoinCircleModal({
       },
       onError: (err) => {
         failJoin(err);
-        setError(joinErrorMessage(t, getApiError(err)?.code, t('joinModal.joinFailed')));
+        lastStepRef.current = 'accept';
+        showRefusal(err, () => setError(joinErrorMessage(t, getApiError(err)?.code, t('joinModal.joinFailed'))));
       },
       // Success closes the modal (unmount), so this only ever runs on failure —
       // which is exactly when the guard has to come back.
@@ -275,7 +293,7 @@ export function JoinCircleModal({
       initialFocusRef={codeFieldRef}
       size="sm"
       footer={
-        !invite ? (
+        refusal ? undefined : !invite ? (
           <div className="flex flex-col gap-2">
             <Button type="button" variant="secondary" size="lg" className="w-full" onClick={close}>
               {t('joinModal.cancel')}
@@ -317,7 +335,26 @@ export function JoinCircleModal({
         )
       }
     >
-      {!invite ? (
+      {refusal ? (
+        <InviteRefusedView
+          titleAs="h2"
+          reason={refusal.reason}
+          surface="join_dialog"
+          signedIn
+          email={user?.email}
+          onRetry={() => {
+            const step = lastStepRef.current;
+            setRefusal(null);
+            if (step === 'accept') handleAccept();
+            else handleLookup({ preventDefault: () => undefined } as FormEvent);
+          }}
+          onEnterDifferent={() => {
+            setRefusal(null);
+            setInvite(null);
+            setError(null);
+          }}
+        />
+      ) : !invite ? (
         <>
           <p className="m-0 text-sm text-ink-3">{t('joinModal.subtitle')}</p>
 

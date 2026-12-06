@@ -51,7 +51,6 @@
   },
   "invite": {
     "sending": "A enviar…",
-    "success": "Partilhe o link para que a pessoa possa entrar de imediato.",
     "pendingSeat": "Já utilizou o seu convite — a vaga gratuita está ocupada por um convite pendente para {{email}}. Cancele-o em Convites pendentes para libertar a vaga ou faça upgrade para o Premium para adicionar mais cuidadores.",
     "pendingSeatCardTitle": "O seu convite gratuito está em uso",
     "pendingSeatCardMessage": "O seu círculo gratuito inclui um convite de cuidador, que está ocupado por um convite pendente para {{email}}. Cancele esse convite para libertar a vaga ou faça upgrade para adicionar mais cuidadores.",

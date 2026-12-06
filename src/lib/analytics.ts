@@ -629,6 +629,12 @@ export const VITALS_PICKER_TYPES = [
 export type VitalsPickerType = (typeof VITALS_PICKER_TYPES)[number];
 
 /** Coerce an unknown value to one of a fixed set; anything else gets the fallback. */
+const INVITE_REFUSED_REASONS = [
+  'used', 'used_other_account', 'already_member', 'cancelled', 'declined', 'expired',
+  'invalid', 'network', 'rate_limited', 'deleted', 'taken', 'unspecified',
+] as const;
+const INVITE_REFUSED_SURFACES = ['invite_page', 'join_dialog', 'pending_invites', 'invited_signup'] as const;
+
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
     ? (value as T)
@@ -1600,6 +1606,30 @@ export const Analytics = {
   inviteDeclineConfirmed: (memberType: 'caregiver' | 'care_recipient', alreadyDeclined: boolean) =>
     capture('invite_decline_confirmed', { member_type: memberType, already_declined: alreadyDeclined }),
   inviteDeclineFailed: (errorCode: string) => capture('invite_decline_failed', { error_code: errorCode }),
+  // 1.4.6 "one invite per person". Enums and booleans only: never the code, link, email or name.
+  inviteRefused: (reason: string, surface: string, signedIn: boolean) =>
+    capture('invite_refused', {
+      reason: pickEnum(reason, INVITE_REFUSED_REASONS, 'unspecified'),
+      surface: pickEnum(surface, INVITE_REFUSED_SURFACES, 'invite_page'),
+      signed_in: signedIn === true,
+    }),
+  askNewLinkTapped: (reason: string, surface: string, method: 'share' | 'copy') =>
+    capture('ask_new_link_tapped', {
+      reason: pickEnum(reason, INVITE_REFUSED_REASONS, 'unspecified'),
+      surface: pickEnum(surface, INVITE_REFUSED_SURFACES, 'invite_page'),
+      method: pickEnum(method, ['share', 'copy'] as const, 'share'),
+    }),
+  inviteAnotherTapped: (surface: string, method: 'link' | 'email') =>
+    capture('invite_another_tapped', {
+      surface: pickEnum(surface, ['invite_dialog'] as const, 'invite_dialog'),
+      method: pickEnum(method, ['link', 'email'] as const, 'link'),
+    }),
+  inviteRefusedAction: (action: string, reason: string, surface: string) =>
+    capture('invite_refused_action', {
+      action: pickEnum(action, ['sign_in', 'enter_code', 'retry', 'not_now'] as const, 'not_now'),
+      reason: pickEnum(reason, INVITE_REFUSED_REASONS, 'unspecified'),
+      surface: pickEnum(surface, INVITE_REFUSED_SURFACES, 'invite_page'),
+    }),
   declinedInviteReinvited: (memberType: 'caregiver' | 'care_recipient') =>
     capture('declined_invite_reinvited', { member_type: memberType }),
   declinedInviteRemoved: (memberType: 'caregiver' | 'care_recipient') =>

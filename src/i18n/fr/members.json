@@ -113,7 +113,6 @@
     "circleLabel": "Cercle de soins",
     "send": "Envoyer l’invitation",
     "sending": "Envoi…",
-    "success": "Partagez le lien pour que cette personne puisse rejoindre le cercle tout de suite.",
     "capReached": "Les cercles gratuits incluent jusqu’à deux aidants. Passez à Premium pour en ajouter d’autres.",
     "pendingSeat": "Votre invitation gratuite est déjà utilisée : la place est réservée par une invitation en attente pour {{email}}. Annulez-la dans Invitations en attente pour libérer la place, ou passez à Premium pour ajouter d’autres aidants.",
     "capCardTitle": "Passez à Premium pour inviter plus d’aidants",
@@ -138,7 +137,7 @@
     "shareTitle": "Rejoignez notre cercle de soins",
     "sentTitle": "Invitation envoyée",
     "emailNote": "Nous avons aussi envoyé à {{email}} les instructions pour rejoindre le cercle avec le rôle « {{role}} ».",
-    "sendAnother": "Inviter quelqu’un d’autre",
+    "sendAnother": "Inviter une autre personne",
     "dailyUpdateLine": "Les personnes que vous invitez reçoivent un point quotidien sur {{name}}.",
     "dailyUpdateLineSelfCare": "Les personnes que vous invitez reçoivent un point quotidien sur votre journée.",
     "capReachedAskOwner": "Les cercles gratuits incluent jusqu’à deux aidants. Seul le propriétaire du cercle peut passer à Premium pour en ajouter d’autres.",
@@ -146,12 +145,17 @@
     "pendingSeatAskOwner": "La place gratuite est réservée par une invitation en attente pour {{email}}. Annulez-la dans Invitations en attente pour libérer la place, ou demandez au propriétaire du cercle de passer à Premium.",
     "pendingSeatAskOwnerUnknown": "La place gratuite est réservée par une autre invitation en attente. Annulez-la dans Invitations en attente pour libérer la place, ou demandez au propriétaire du cercle de passer à Premium.",
     "creatingLink": "Création du lien…",
-    "linkSentTitle": "Lien d’invitation prêt",
-    "linkSentMessage": "Toute personne ayant ce lien peut rejoindre le cercle une seule fois. Il expire dans 7 jours.",
+    "linkSentTitle": "Lien prêt pour une personne",
+    "linkSentMessage": "Ce lien est pour une seule personne. Envoyez à chaque personne son propre lien. Il expire dans 7 jours.",
     "pendingSeatLink": "Vous avez déjà utilisé votre invitation : la place gratuite est occupée par un lien d’invitation partagé. Annulez-le dans Invitations en attente pour libérer la place, ou passez à Premium pour ajouter d’autres aidants.",
     "pendingSeatAskOwnerLink": "La place gratuite est occupée par un lien d’invitation partagé. Annulez-le dans Invitations en attente pour libérer la place, ou demandez au propriétaire du cercle de passer à Premium.",
     "pendingSeatCardMessageLink": "Votre cercle gratuit comprend une invitation d’aidant, occupée par un lien d’invitation partagé. Annulez cette invitation pour libérer la place, ou passez à Premium pour ajouter d’autres aidants.",
-    "pendingSeatCardMessageAskOwnerLink": "La place d’aidant de ce cercle gratuit est occupée par un lien d’invitation partagé. Annulez cette invitation pour libérer la place, ou demandez au propriétaire du cercle de passer à Premium."
+    "pendingSeatCardMessageAskOwnerLink": "La place d’aidant de ce cercle gratuit est occupée par un lien d’invitation partagé. Annulez cette invitation pour libérer la place, ou demandez au propriétaire du cercle de passer à Premium.",
+    "onePerPersonBold": "Une invitation par personne.",
+    "onePerPersonRest": "Vous invitez deux personnes ? Envoyez à chacune la sienne.",
+    "newInviteBold": "Ceci est une nouvelle invitation.",
+    "newInviteRest": "La précédente fonctionne toujours pour la personne à qui vous l’avez envoyée.",
+    "emailSentMessage": "Cette invitation est uniquement pour {{email}}. Elle expire dans 7 jours."
   },
   "manage": {
     "subheading": "Toutes les personnes de ce cercle de soins. Invitez, retirez ou gérez les membres ci-dessous.",
@@ -212,7 +216,8 @@
     "sharedLink": "Lien partagé",
     "sharedLinkInline": "un lien partagé",
     "inviteLinkRenewed": "Lien d’invitation renouvelé",
-    "cancelLinkInviteConfirmBody": "Les personnes ayant ce lien ne pourront plus rejoindre le cercle avec."
+    "cancelLinkInviteConfirmBody": "Les personnes ayant ce lien ne pourront plus rejoindre le cercle avec.",
+    "forOnePerson": "Pour une personne"
   },
   "pending": {
     "heading": "Vos invitations",

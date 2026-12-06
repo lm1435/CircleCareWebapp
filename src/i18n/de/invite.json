@@ -25,30 +25,14 @@
   "codeCopied": "Einladungscode in die Zwischenablage kopiert",
   "copyFailed": "Kopieren nicht möglich – der Code wird oben angezeigt.",
   "loading": "Ihre Einladung wird geladen",
-  "error": {
-    "title": "Diese Einladung ist abgelaufen oder ungültig",
-    "suggestion": "Bitten Sie die Person, die Sie eingeladen hat, Ihnen eine neue Einladung zu schicken. In der Zwischenzeit können Sie die App herunterladen und beitreten, sobald Ihre neue Einladung eintrifft."
-  },
   "og": {
     "title": "{{inviterName}} hat Sie zu CircleCare eingeladen",
     "description": "Treten Sie {{circleName}} bei, um die Pflege von {{recipientName}} mitzukoordinieren",
     "descriptionRecipient": "Treten Sie Ihrem Pflegekreis bei CircleCare bei"
   },
-  "errorUsed": {
-    "title": "Diese Einladung wurde bereits verwendet",
-    "suggestion": "Wenn Sie bereits beigetreten sind, melden Sie sich an – den Pflegekreis finden Sie dann in Ihrer Kreisliste. Andernfalls bitten Sie die Person, die Sie eingeladen hat, eine neue Einladung zu schicken."
-  },
   "expiresLabel": "Läuft ab",
   "acceptArchived": "Dieser Kreis ist nicht mehr aktiv, daher kann die Einladung nicht verwendet werden. Bitten Sie die Person, die Sie eingeladen hat, beim Kreis-Inhaber nachzufragen.",
   "acceptRecipientExists": "In diesem Kreis gibt es bereits eine umsorgte Person, daher kann diese Einladung nicht verwendet werden. Bitten Sie die Person, die Sie eingeladen hat, stattdessen eine Einladung als Pflegeperson zu schicken.",
-  "errorArchived": {
-    "title": "Dieser Pflegekreis ist nicht mehr aktiv",
-    "suggestion": "Der Kreis wurde gelöscht, nachdem Ihre Einladung gesendet wurde, daher kann diese Einladung nicht verwendet werden. Mit Ihrem Code ist alles in Ordnung – bitten Sie die Person, die Sie eingeladen hat, beim Kreis-Inhaber nachzufragen."
-  },
-  "errorRecipientExists": {
-    "title": "In diesem Kreis gibt es bereits eine umsorgte Person",
-    "suggestion": "In einem Kreis kann es nur eine umsorgte Person geben, daher kann diese Einladung nicht verwendet werden. Bitten Sie die Person, die Sie eingeladen hat, stattdessen eine Einladung als Pflegeperson zu schicken."
-  },
   "acceptExpired": "Diese Einladung ist abgelaufen. Bitten Sie die Person, die Sie eingeladen hat, Ihnen eine neue zu schicken.",
   "acceptAlreadyUsed": "Diese Einladung wurde bereits verwendet.",
   "ownLink": {
@@ -87,5 +71,57 @@
       "tasksSub": "Alles, was für {{name}} ansteht.",
       "tasksSubSelf": "Alles, was für Sie ansteht."
     }
+  },
+  "refused": {
+    "used": {
+      "title": "Diese Einladung wurde bereits verwendet",
+      "body": "Jede Einladung gilt für eine Person. Wenn Sie schon beigetreten sind, melden Sie sich an, dann ist der Kreis da. Sonst bitten Sie die einladende Person um Ihren eigenen Link."
+    },
+    "usedOther": {
+      "title": "Ein anderes Konto hat diese Einladung verwendet",
+      "body": "Jede Einladung gilt für eine Person. Bitten Sie die einladende Person um Ihren eigenen Link."
+    },
+    "signedInAs": "Sie sind angemeldet als {{email}}.",
+    "inactive": {
+      "title": "Diese Einladung ist nicht mehr aktiv",
+      "body": "Sie wurde zurückgezogen oder abgelehnt. Bitten Sie die einladende Person, Ihnen eine neue zu schicken."
+    },
+    "unspecified": {
+      "title": "Diese Einladung kann nicht mehr verwendet werden",
+      "body": "Wenn Sie schon beigetreten sind, melden Sie sich an. Sonst bitten Sie die einladende Person um einen neuen Link."
+    },
+    "expired": {
+      "title": "Diese Einladung ist abgelaufen",
+      "body": "Einladungen gelten 7 Tage. Bitten Sie die einladende Person, Ihnen eine neue zu schicken."
+    },
+    "invalid": {
+      "title": "Wir haben diese Einladung nicht gefunden",
+      "body": "Der Link ist vielleicht abgeschnitten. Öffnen Sie ihn noch einmal aus der Nachricht oder geben Sie den Code ein.",
+      "bodyNoCode": "Der Link ist vielleicht abgeschnitten. Öffnen Sie ihn noch einmal aus der Nachricht."
+    },
+    "network": {
+      "title": "Wir konnten Ihre Einladung nicht prüfen",
+      "body": "Ihre Einladung ist vielleicht in Ordnung. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+    },
+    "rateLimited": {
+      "body": "Zu viele Versuche. Warten Sie ein paar Minuten und versuchen Sie es erneut."
+    },
+    "deleted": {
+      "title": "Dieser Kreis ist nicht mehr aktiv",
+      "body": "Die Einladung kann nicht verwendet werden. Bitten Sie die einladende Person, sich an die Inhaberin oder den Inhaber des Kreises zu wenden."
+    },
+    "taken": {
+      "title": "In diesem Kreis gibt es bereits eine pflegebedürftige Person",
+      "body": "Bitten Sie die einladende Person, Ihnen stattdessen eine Einladung als Pflegende zu schicken."
+    },
+    "signIn": "Anmelden",
+    "askNew": "Neuen Link anfragen",
+    "enterCode": "Code eingeben",
+    "tryAgain": "Erneut versuchen",
+    "notNow": "Jetzt nicht",
+    "askMessage": "Hallo, meine CircleCare-Einladung hat nicht funktioniert. Könnten Sie mir einen neuen Link schicken?",
+    "messageCopied": "Nachricht kopiert",
+    "pasteHint": "Fügen Sie sie in eine Nachricht oder E-Mail an die einladende Person ein.",
+    "alreadyMember": "Sie sind bereits Mitglied dieses Kreises."
   }
 }

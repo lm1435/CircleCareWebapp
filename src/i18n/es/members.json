@@ -113,7 +113,6 @@
     "circleLabel": "Círculo de cuidado",
     "send": "Enviar invitación",
     "sending": "Enviando…",
-    "success": "Comparte el enlace para que puedan unirse de inmediato.",
     "capReached": "Los círculos gratuitos incluyen hasta dos cuidadores. Mejora a Premium para agregar más.",
     "pendingSeat": "Ya usaste tu invitación: el lugar gratuito lo tiene una invitación pendiente para {{email}}. Cancélala en Invitaciones pendientes para liberar el lugar o mejora a Premium para agregar más cuidadores.",
     "capCardTitle": "Mejora tu plan para invitar más cuidadores",
@@ -138,7 +137,7 @@
     "shareTitle": "Únete a nuestro círculo de cuidado",
     "sentTitle": "Invitación enviada",
     "emailNote": "También enviamos a {{email}} las instrucciones para unirse como {{role}}.",
-    "sendAnother": "Invitar a alguien más",
+    "sendAnother": "Invitar a otra persona",
     "dailyUpdateLine": "Las personas que invites reciben un resumen diario de {{name}}.",
     "dailyUpdateLineSelfCare": "Las personas que invites reciben un resumen diario de tu día.",
     "capReachedAskOwner": "Los círculos gratuitos incluyen hasta dos cuidadores. Solo la persona titular del círculo puede mejorar el plan para agregar más.",
@@ -146,12 +145,17 @@
     "pendingSeatAskOwner": "El lugar gratuito lo tiene una invitación pendiente para {{email}}. Cancélala en Invitaciones pendientes para liberar el lugar o pídele a la persona titular del círculo que mejore el plan.",
     "pendingSeatAskOwnerUnknown": "El lugar gratuito lo tiene otra invitación pendiente. Cancélala en Invitaciones pendientes para liberar el lugar o pídele a la persona titular del círculo que mejore el plan.",
     "creatingLink": "Creando enlace…",
-    "linkSentTitle": "Enlace de invitación listo",
-    "linkSentMessage": "Cualquier persona con este enlace puede unirse una vez. Vence en 7 días.",
+    "linkSentTitle": "Enlace listo para una persona",
+    "linkSentMessage": "Este enlace es para una sola persona. Envíale a cada persona su propio enlace. Vence en 7 días.",
     "pendingSeatLink": "Ya usaste tu invitación: el lugar gratuito lo tiene un enlace de invitación compartido. Cancélalo en Invitaciones pendientes para liberar el lugar o mejora a Premium para agregar más cuidadores.",
     "pendingSeatAskOwnerLink": "El lugar gratuito lo tiene un enlace de invitación compartido. Cancélalo en Invitaciones pendientes para liberar el lugar o pídele a la persona titular del círculo que mejore el plan.",
     "pendingSeatCardMessageLink": "Tu círculo gratuito incluye una invitación de cuidador, y la ocupa un enlace de invitación compartido. Cancela esa invitación para liberar el lugar, o mejora tu plan para agregar más cuidadores.",
-    "pendingSeatCardMessageAskOwnerLink": "El lugar de cuidador de este círculo gratuito lo ocupa un enlace de invitación compartido. Cancela esa invitación para liberar el lugar, o pide a la persona titular del círculo que mejore el plan."
+    "pendingSeatCardMessageAskOwnerLink": "El lugar de cuidador de este círculo gratuito lo ocupa un enlace de invitación compartido. Cancela esa invitación para liberar el lugar, o pide a la persona titular del círculo que mejore el plan.",
+    "onePerPersonBold": "Una invitación por persona.",
+    "onePerPersonRest": "¿Vas a invitar a dos personas? Envíale a cada una la suya.",
+    "newInviteBold": "Esta es una invitación nueva.",
+    "newInviteRest": "La anterior sigue sirviendo para la persona a quien se la enviaste.",
+    "emailSentMessage": "Esta invitación es solo para {{email}}. Vence en 7 días."
   },
   "manage": {
     "subheading": "Todos en este círculo de cuidado. Invita, elimina o administra miembros abajo.",
@@ -212,7 +216,8 @@
     "sharedLink": "Enlace compartido",
     "sharedLinkInline": "un enlace compartido",
     "inviteLinkRenewed": "Enlace de invitación renovado",
-    "cancelLinkInviteConfirmBody": "Quien tenga este enlace ya no podrá unirse con él."
+    "cancelLinkInviteConfirmBody": "Quien tenga este enlace ya no podrá unirse con él.",
+    "forOnePerson": "Para una persona"
   },
   "pending": {
     "heading": "Tus invitaciones",

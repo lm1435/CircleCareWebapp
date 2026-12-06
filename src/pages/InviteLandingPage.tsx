@@ -4,7 +4,10 @@ import { newAccountAskFor } from '@/lib/newAccountAsk';
 import { useQuery } from '@tanstack/react-query';
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, ConfirmDialog, Eyebrow, Skeleton, Text } from '@/components/ui';
+import { Badge, Button, ConfirmDialog, Eyebrow, Skeleton, Text, useToast } from '@/components/ui';
+import { InviteRefusedView } from '@/components/invites/InviteRefusedView';
+import { JoinCircleModal } from '@/components/circles/JoinCircleModal';
+import { classifyInviteRefusal, type InviteRefusal } from '@/lib/inviteRefusal';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthTopBar } from '@/components/auth/AuthTopBar';
 import { StoreBadges } from '@/components/layout/StoreBadges';
@@ -48,6 +51,15 @@ import { DesktopQrCard } from '@/components/appFirst/DesktopQrCard';
 
 const COPIED_FEEDBACK_MS = 2000;
 
+/** Accept answers that mean "this invite will not work"; anything else keeps the card and a retry line. */
+const ACCEPT_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'INVITE_ALREADY_USED',
+  'INVITE_EXPIRED',
+  'INVITE_NOT_FOUND',
+  'CIRCLE_ARCHIVED',
+  'CARE_RECIPIENT_EXISTS',
+]);
+
 const roleBadgeVariant: Record<InviteMemberType, 'primary' | 'coral'> = {
   caregiver: 'primary',
   care_recipient: 'coral',
@@ -62,45 +74,6 @@ function DownloadButtons({ prompt }: { prompt: string }): ReactElement {
       <StoreBadges layout="stack" className="w-full max-w-xs" />
     </div>
   );
-}
-
-/** Heading + body for the dead-end state, chosen by the preview's error CODE. */
-interface PreviewErrorCopy {
-  title: string;
-  suggestion: string;
-}
-
-/**
- * Backend error code → landing-page dead-end copy.
- *
- * Mirrors the code table mobile keys off (JoinCircleModal /
- * authErrorMessages.ts). Every key is a LITERAL — a `t(\`${section}.title\`)`
- * template would be a dynamic key, which the static translation-key audit
- * cannot resolve (and whose skipped-key count it asserts).
- *
- * Unrecognised codes — INVALID_CODE, INVITE_EXPIRED, SERVER_ERROR, a network
- * failure — keep the original "expired or invalid" state untouched.
- */
-function previewErrorCopy(t: (key: string) => string, code: string | undefined): PreviewErrorCopy {
-  switch (code) {
-    // The most common failure: the person tapped the link twice, or joined in
-    // the app first. "Expired or invalid" would be plainly wrong.
-    case 'INVITE_ALREADY_USED':
-      return { title: t('errorUsed.title'), suggestion: t('errorUsed.suggestion') };
-    // The owner deleted the circle after sending the invite. The code is
-    // perfectly valid, so telling them to double-check it sends them hunting
-    // for a typo that does not exist.
-    case 'CIRCLE_ARCHIVED':
-      return { title: t('errorArchived.title'), suggestion: t('errorArchived.suggestion') };
-    // A second care-recipient invite into a circle that already has one.
-    case 'CARE_RECIPIENT_EXISTS':
-      return {
-        title: t('errorRecipientExists.title'),
-        suggestion: t('errorRecipientExists.suggestion'),
-      };
-    default:
-      return { title: t('error.title'), suggestion: t('error.suggestion') };
-  }
 }
 
 /**
@@ -149,6 +122,7 @@ export default function InviteLandingPage(): ReactElement {
   const { t: tm } = useTranslation('members');
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const { isAuthenticated, isBootstrapping, user } = useAuth();
   // 1.4.6 (Fable): an account created from the Login page has not ticked the required boxes yet. No exit skips
   // them: the code is parked and the first run (/circles) asks first; ticked, the invite door brings it back here.
@@ -157,6 +131,8 @@ export default function InviteLandingPage(): ReactElement {
   const acceptGuard = useSubmitGuard();
   const openJoinedCircle = useOpenJoinedCircle();
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  // A refused ACCEPT (used by another account, cancelled, expired...) is a full state too, not an inline line.
+  const [acceptRefusal, setAcceptRefusal] = useState<InviteRefusal | null>(null);
   // Backend normalizes too; normalize here so the displayed fallback code
   // matches what the app expects users to type.
   const displayCode = code.trim().toUpperCase();
@@ -200,7 +176,22 @@ export default function InviteLandingPage(): ReactElement {
 
   // The api client unwraps errors — the code lives at err.error.code, which is
   // exactly what `getApiError` reads (never err.response.data.error.code).
-  const errorCopy = previewErrorCopy(t, getApiError(error)?.code);
+  // 1.4.6: every refusal is classified into one closed reason (lib/inviteRefusal). A network failure, a 5xx or a
+  // 429 is NEVER shown as expired / invalid / used (the old page did exactly that).
+  const refusal = isError
+    ? malformedCode
+      ? ({ reason: 'invalid' } as const)
+      : classifyInviteRefusal(error, { signedIn: isAuthenticated })
+    : null;
+  const [joinOpen, setJoinOpen] = useState(false);
+  const memberCircle = refusal?.reason === 'already_member' ? refusal.memberCircle : undefined;
+  useEffect(() => {
+    // A member opening a used share link is not an error: land in the circle and say so.
+    if (!memberCircle?.id) return;
+    showToast(t('refused.alreadyMember'), 'success');
+    navigate(`/circles/${memberCircle.id}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberCircle?.id]);
 
   // FIRST RUN FUNNEL, the invited path's `join` step (mobile's Join screen). A SIGNED-OUT arrival is a
   // first run (path `invited`): viewed once; a link that cannot be used (malformed, not found, expired,
@@ -273,6 +264,7 @@ export default function InviteLandingPage(): ReactElement {
   const handleAccept = useCallback(async (): Promise<void> => {
     if (!acceptGuard.claim()) return;
     setAcceptError(null);
+    setAcceptRefusal(null);
     setAccepting(true);
     let result: AcceptInviteResponse;
     try {
@@ -289,7 +281,18 @@ export default function InviteLandingPage(): ReactElement {
       if (!isUnreportedFailure(err)) Analytics.errorOccurred('invite_accept', 'invite_accept_create_failed',
         failureContext('invite_accept', 'create', err)
       );
-      setAcceptError(acceptErrorMessage(t, errorCode));
+      const refused = classifyInviteRefusal(err, { signedIn: true });
+      if (refused.reason === 'already_member' && refused.memberCircle?.id) {
+        showToast(t('refused.alreadyMember'), 'success');
+        navigate(`/circles/${refused.memberCircle.id}`, { replace: true });
+        return;
+      }
+      // Definitive refusals get a full state; transient or unrelated trouble keeps the card and its inline retry line.
+      if (errorCode && ACCEPT_REFUSAL_CODES.has(errorCode)) {
+        setAcceptRefusal(refused);
+      } else {
+        setAcceptError(acceptErrorMessage(t, errorCode));
+      }
       return;
     } finally {
       // Releases on every path. The success path navigates away just below,
@@ -321,7 +324,7 @@ export default function InviteLandingPage(): ReactElement {
       viewOnly: result.view_only,
       memberType: invite?.member_type,
     });
-  }, [acceptAsync, acceptGuard, displayCode, invite, navigate, openJoinedCircle, t]);
+  }, [acceptAsync, acceptGuard, displayCode, invite, navigate, openJoinedCircle, showToast, t]);
 
   // Returning from the sign-in handoff: finish the job the visitor started.
   //
@@ -535,25 +538,38 @@ export default function InviteLandingPage(): ReactElement {
           </div>
         )}
 
-        {isError && (
+        {isError && refusal && refusal.reason !== 'already_member' && (
           <>
-            <div className="flex flex-col items-center gap-3 text-center">
-              {/* Each known failure gets its own words — "already used" (the
-                  person tapped the link twice, or joined on the app first) and
-                  "circle deleted" are both plainly NOT "expired or invalid",
-                  and saying so sends the invitee hunting for a typo that does
-                  not exist. See `previewErrorCopy`. */}
-              <Text variant="h2" as="h1" className="text-balance">
-                {errorCopy.title}
-              </Text>
-              <p className="m-0 text-sm text-ink-2 text-balance">{errorCopy.suggestion}</p>
-            </div>
+            <InviteRefusedView
+              reason={refusal.reason}
+              surface="invite_page"
+              signedIn={isAuthenticated}
+              email={user?.email}
+              onSignIn={handleSignIn}
+              onEnterCode={() => setJoinOpen(true)}
+              onRetry={() => {
+                if (!previewQuery.isFetching) void previewQuery.refetch();
+              }}
+              onNotNow={() => navigate('/circles')}
+            />
             <DownloadButtons prompt={t('downloadPromptError')} />
             <p className="m-0 text-center text-sm text-ink-3 text-balance">{t('appDescription')}</p>
           </>
         )}
 
-        {invite && (
+        {invite && acceptRefusal && (
+          <InviteRefusedView
+            reason={acceptRefusal.reason}
+            surface="invite_page"
+            signedIn={isAuthenticated}
+            email={user?.email}
+            onSignIn={handleSignIn}
+            onRetry={() => void handleAccept()}
+            onNotNow={() => navigate('/circles')}
+          />
+        )}
+
+        {invite && !acceptRefusal && (
           <>
             <div className="flex flex-col items-center gap-3 text-center">
               <Text variant="h2" as="h1" className="text-balance">
@@ -757,6 +773,12 @@ export default function InviteLandingPage(): ReactElement {
           </>
         )}
       </div>
+      {joinOpen ? (
+        <JoinCircleModal
+          onClose={() => setJoinOpen(false)}
+          onJoined={(circleId) => navigate(`/circles/${circleId}`)}
+        />
+      ) : null}
       {confirmDecline && invite ? (
         <ConfirmDialog
           offlineKind="change"

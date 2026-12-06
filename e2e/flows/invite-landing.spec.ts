@@ -67,10 +67,10 @@ test.describe('invite landing page', () => {
       timeout: 20_000,
     });
     await expect(
-      page.getByRole('heading', { name: 'This invite has expired or is invalid' })
+      page.getByRole('heading', { name: 'We couldn\u2019t find this invite' })
     ).toBeVisible({ timeout: 20_000 });
     // The recovery suggestion copy is shown too.
-    await expect(page.getByText('Ask the person who invited you', { exact: false })).toBeVisible();
+    await expect(page.getByText('The link may be cut off', { exact: false })).toBeVisible();
     // No accept / sign-in CTA on an invalid code.
     await expect(page.getByRole('button', { name: 'Accept invitation' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Create an account to join' })).toHaveCount(0);

@@ -30,11 +30,11 @@ const PREVIEW = '/api/invites/code/:code/preview';
 const ACCEPT = '/api/invites/code/:code/accept';
 
 const COPY = {
-  invalid: 'This invite has expired or is invalid',
-  archived: 'This care circle is no longer active',
+  invalid: 'We couldn\u2019t find this invite',
+  archived: 'This circle is no longer active',
   acceptFailed:
     "We couldn't add you to the circle just now. Try again — and if it keeps not working, ask for a fresh invite.",
-  acceptExpired: 'This invitation has expired. Ask whoever invited you to send a new one.',
+  acceptExpired: 'This invite has expired', // 1.4.6: a refused accept is a full state (role alert) with Ask for a new link
   // Generic — only when the accept response carries no circle (or ALREADY_MEMBER never shows it).
   joined: 'You joined the circle.',
   // The accept response names the circle joined (backend `data.circle`): web
@@ -119,7 +119,7 @@ test('expired invite: preview 400 INVITE_EXPIRED → expired/invalid state; acce
   await hold.waitForHeld();
   expireInvite(live.id);
   await hold.release();
-  await expect(page.getByRole('alert')).toHaveText(COPY.acceptExpired);
+  await expect(page.getByRole('alert')).toContainText(COPY.acceptExpired);
   await expect(page).toHaveURL(new RegExp(`/invite/${live.code}$`));
   await accepts.expectCount(1);
   expect(membershipCount(circleId, invitee.userId)).toBe(0);
