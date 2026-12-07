@@ -179,6 +179,9 @@ async function addPreset(user: ReturnType<typeof userEvent.setup>, id: string) {
   await user.click(screen.getByTestId(`med-times-add-${id}`));
 }
 
+/** The v5 question title (names what is asked): any field, both / all 3 times. Exact titles: utils/__tests__/linkedMedicationEdit.test.ts. */
+const ASK_TITLE = /^Apply (the .+ change|these changes) to (both|all 3) times\?$/;
+
 describe('folded rows', () => {
   it('P: When? and What time? are folded summary rows; the opened time leads, the others follow', () => {
     openEdit();
@@ -188,9 +191,18 @@ describe('folded rows', () => {
     expect(lines()).toEqual(['Editing 6:00 PM', 'Also 8:00 AM, 12:00 PM']);
     expect(screen.getByTestId('edit-when-line')).toHaveTextContent(/^Every day, from /);
     expect(screen.getByTestId('edit-times-intro')).toHaveTextContent(
-      'Changes here are for 6:00 PM. If you change the name, dose, reminders or details, you choose on Save if the other times change too.'
+      'Changes here are for the 6:00 PM time. If you change the name, dose, reminders or details, you choose on Save if the other times change too.'
     );
     expect(screen.queryByTestId('edit-times-changed')).toBeNull();
+  });
+
+  it('P: the form top line names the time as it was when the edit began, never the newly typed time (v5)', () => {
+    openEdit();
+    const intro = () => screen.getByTestId('edit-times-intro');
+    expect(intro()).toHaveTextContent(/^Changes here are for the 6:00 PM time\./);
+    changeEditTime('19:00');
+    expect(intro()).toHaveTextContent(/^Changes here are for the 6:00 PM time\./);
+    expect(intro()).not.toHaveTextContent('7:00 PM');
   });
 
   it('P: a changed time shows Changed and the old value; putting it back clears both', async () => {
@@ -285,7 +297,7 @@ describe('What time? list', () => {
     expect(mutateCreate).not.toHaveBeenCalled();
     await save(user);
     // The dose change asks about the other times first.
-    const ask = await screen.findByRole('dialog', { name: /Change all 3 times\?/ });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     await user.click(within(ask).getByRole('button', { name: /^Only/ }));
     await waitFor(() => expect(mutateCreate).toHaveBeenCalledTimes(1));
     const body = mutateCreate.mock.calls[0][0] as Record<string, unknown>;
@@ -325,11 +337,13 @@ describe('What time? list', () => {
     await user.clear(name);
     await user.type(name, 'Glucophage');
     await save(user);
-    const ask = await screen.findByRole('dialog', { name: 'Change both times?' });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     expect(within(ask).getByTestId('linked-edit-discontinued')).toHaveTextContent(
       'Discontinued, with either answer12:00 PM · no more doses from today'
     );
-    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent('Only 6:00 PM: the other time stays as it is.');
+    // v5: the timeline lists the times that STAY (the discontinued one is a row above); no "Only" sentence any more
+    expect(within(within(ask).getByTestId('linked-timeline')).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(ask).queryByTestId('linked-edit-only')).toBeNull();
     await user.click(within(ask).getByRole('button', { name: 'Both times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalled());
     expect(updateApi.mock.calls.map((c) => c[1])).toEqual([OWNER]);
@@ -342,7 +356,7 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.clear(name);
     await user.type(name, 'Glucophage');
     await save(user);
-    return screen.findByRole('dialog', { name: /Change (both|all 3) times\?/ });
+    return screen.findByRole('dialog', { name: ASK_TITLE });
   }
 
   it('P: one list, old to new; the plural "Only" line; the new time takes the new values', async () => {
@@ -355,9 +369,8 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     expect(within(ask).getByTestId('linked-edit-new-time')).toHaveTextContent(
       'New time, with either answer9:00 PM · Daily · 750 mg'
     );
-    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent(
-      'Only 6:00 PM: the other times stay as they are.'
-    );
+    // v5: the time did not change, so there is no "Time changes only..." line, and no "Only" sentence either
+    expect(within(ask).queryByTestId('linked-edit-only')).toBeNull();
     // The answers are part of the scrolling body, after the list: nothing is pinned.
     const body = within(ask).getByRole('region');
     expect(body).toContainElement(within(ask).getByRole('button', { name: 'All 3 times' }));
@@ -368,12 +381,10 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     expect(updateApi).not.toHaveBeenCalled();
   });
 
-  it('N: one short line only: no "starts today" line, and "Only" says what it leaves', async () => {
+  it('N: no "starts today" line and no "Only ..." sentence while the time is unchanged', async () => {
     const user = openEdit();
     const ask = await renameAndSave(user);
-    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent(
-      'Only 6:00 PM: the other times stay as they are.'
-    );
+    expect(within(ask).queryByTestId('linked-edit-only')).toBeNull();
     expect(within(ask).queryByTestId('linked-edit-starts-today')).toBeNull();
     expect(ask).not.toHaveTextContent('Changes start today.');
   });
@@ -388,7 +399,7 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.type(name, 'Glucophage');
     await addPreset(user, 'bedtime');
     await save(user);
-    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     expect(within(ask).getByTestId('linked-edit-new-time')).toHaveTextContent('9:00 PM · Daily');
     await user.click(within(ask).getByRole('button', { name: /^Only/ }));
     await waitFor(() => expect(updateApi.mock.calls.map((c) => c[1])).toEqual([NINE]));
@@ -402,7 +413,12 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.click(whenRow());
     fireEvent.change(document.getElementById('scheduled_date') as HTMLInputElement, { target: { value: '2099-01-07' } });
     const ask = await renameAndSave(user);
-    expect(within(ask).getByTestId('linked-change-time')).toHaveTextContent(/^Time, 6:00\sPM only.*6:00\sPM changes to 7:00\sPM/);
+    // v5: the time is a row of the TIMELINE (old struck -> new, "this one"), no longer an "only" row of the list
+    expect(within(ask).queryByTestId('linked-change-time')).toBeNull();
+    const edited = within(ask).getAllByTestId('linked-timeline-row').find((r) => r.hasAttribute('data-this-one'))!;
+    expect(within(edited).getByTestId('linked-timeline-old')).toHaveTextContent(/^6:00\sPM$/);
+    expect(edited).toHaveTextContent(/7:00\sPM/);
+    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent('Time changes only the time you edited.');
     expect(within(ask).getByTestId('linked-change-start')).toHaveTextContent(/^Starts, 6:00\sPM only.*Jan\s5,\s2099 changes to Jan\s7,\s2099/);
     // The move stays on the opened time: "All" never sends it to the others.
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
@@ -465,7 +481,7 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file);
     await addPreset(user, 'bedtime');
     await save(user);
-    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     expect(within(ask).getByTestId('linked-edit-new-time')).toHaveTextContent('new photo');
     await user.click(within(ask).getByRole('button', { name: /^Only/ }));
     await waitFor(() => expect(upload.mock.calls.map((c) => c[1])).toEqual(['new-row', EVENING]));
@@ -494,7 +510,7 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.click(screen.getByRole('button', { name: /More details/ }));
     await user.click(await screen.findByRole('button', { name: 'Remove photo' }));
     await save(user);
-    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     await user.click(within(ask).getByRole('button', { name: /^Only/ }));
     await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
     expect(del.mock.calls[0][1]).toBe(EVENING);
@@ -516,7 +532,7 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.click(whenRow());
     await user.click(screen.getByRole('radio', { name: 'Every week' }));
     await save(user);
-    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     const dry = scheduleApi.mock.calls[0];
     expect(dry[1]).toBe(EVENING);
     expect(dry[2]).toMatchObject({ scope: 'link', dry_run: true, recurrence_rule: 'weekly' });
@@ -536,7 +552,7 @@ describe('the change question lists what changes (13-change-sheet)', () => {
     await user.click(screen.getByTestId('reminders-summary-row'));
     await user.click(screen.getByRole('checkbox', { name: /15 minutes before/ }));
     await save(user);
-    const ask = await screen.findByRole('dialog', { name: 'Change all 3 times?' });
+    const ask = await screen.findByRole('dialog', { name: ASK_TITLE });
     expect(within(ask).getByTestId('linked-change-reminders')).toHaveTextContent(
       /Reminders.*At the scheduled time.*changes to.*15 minutes before/
     );
@@ -749,7 +765,7 @@ describe('H18: repeat and end date stay on the opened time', () => {
     await user.clear(name);
     await user.type(name, 'Glucophage');
   };
-  const askDialog = () => screen.findByRole('dialog', { name: /Change (both|all 3) times\?/ });
+  const askDialog = () => screen.findByRole('dialog', { name: ASK_TITLE });
 
   it('P: one schedule request for All, with the expected ids; no PATCH carries rule, days or end date', async () => {
     const user = openEdit();
@@ -763,7 +779,7 @@ describe('H18: repeat and end date stay on the opened time', () => {
     const ask = await askDialog();
     expect(within(ask).getByTestId('linked-change-repeat')).toHaveTextContent(/Repeat.*Daily changes to Weekly/);
     expect(within(ask).getByTestId('linked-change-ends')).toHaveTextContent(/Ends.*Mar\s31,\s2099/);
-    expect(within(ask).getByTestId('linked-edit-only')).toHaveTextContent(/^Only 6:00\sPM: the other times stay as they are\.$/);
+    expect(within(ask).queryByTestId('linked-edit-only')).toBeNull();
     expect(scheduleApi).toHaveBeenCalledTimes(1);
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
     await waitFor(() => expect(scheduleApi).toHaveBeenCalledTimes(2));
@@ -915,7 +931,7 @@ describe('H18: repeat and end date stay on the opened time', () => {
     await waitFor(() =>
       expect(showToast).toHaveBeenCalledWith('The repeat could not be saved. Nothing after it was changed.', 'error', expect.anything())
     );
-    expect(screen.queryByRole('dialog', { name: /Change (both|all 3) times\?/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: ASK_TITLE })).not.toBeInTheDocument();
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(updateApi).not.toHaveBeenCalled();
     expect(setStatus).not.toHaveBeenCalled();

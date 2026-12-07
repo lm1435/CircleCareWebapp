@@ -266,12 +266,14 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   await nameField.fill(renamed);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   // THE QUESTION (owner decision 2026-12-03): the app asks, the customer decides.
-  const ask = page.getByRole('dialog', { name: 'Change all 3 times?' });
+  const ask = page.getByRole('dialog', { name: 'Apply the name change to all 3 times?' });
   await expect(ask).toBeVisible({ timeout: 15_000 });
-  await expect(ask).toContainText(`${name} is taken at 3 times:`);
-  await expect(ask.getByTestId('linked-times').getByRole('listitem')).toHaveText([/^8:00\s?AM$/, /^2:00\s?PM· this one$/, /^8:00\s?PM$/]);
+  // v5: the times are a timeline (the time only; the opened one carries the "this one" pill), no lead sentence
+  await expect(ask).not.toContainText('is taken at');
+  await expect(ask.getByTestId('linked-timeline').getByRole('listitem')).toHaveText([/^8:00\s?AM$/, /^2:00\s?PMthis one$/i, /^8:00\s?PM$/]);
   await expect(ask.getByTestId('linked-change-name')).toContainText(`${name} changes to ${renamed}`);
-  await expect(ask.getByTestId('linked-edit-only')).toHaveText(/^Only 2:00\s?PM: the other times stay as they are\.$/);
+  // NEGATIVE: the time did not change, so no "Time changes only..." line, and no "Only ..." sentence any more
+  await expect(ask.getByTestId('linked-edit-only')).toHaveCount(0);
   // A choice of how to apply is one row; one Cancel, and Save behind stays at rest until an answer.
   await expect(ask.locator('[data-layout="choice"]')).toHaveCount(1);
   await expect(ask.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(1);
@@ -318,7 +320,7 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   await enable.click();
   await expect(enable).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  const askReminders = page.getByRole('dialog', { name: 'Change all 3 times?' });
+  const askReminders = page.getByRole('dialog', { name: 'Apply the reminders change to all 3 times?' });
   await expect(askReminders.getByTestId('linked-change-reminders')).toContainText(/Reminders.*changes to off/i);
   await askReminders.getByRole('button', { name: 'All 3 times' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
@@ -350,7 +352,7 @@ test('(b2) "Only" renames that one time: the others keep their name and the link
   await expect(nameField).toHaveValue(name, { timeout: 15_000 });
   await nameField.fill(`${name}_N`);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  const ask = page.getByRole('dialog', { name: 'Change both times?' });
+  const ask = page.getByRole('dialog', { name: 'Apply the name change to both times?' });
   await expect(ask.getByRole('button', { name: 'Both times' })).toBeVisible({ timeout: 15_000 });
   await ask.getByRole('button', { name: 'Only 8:00 PM' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });

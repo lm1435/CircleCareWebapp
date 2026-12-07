@@ -5,6 +5,10 @@ import {
   linkedActionFacts,
   linkedEditCouldShare,
   linkedEditQuestion,
+  linkedNewOwnTime,
+  linkedOnlyLine,
+  linkedSheetTitle,
+  linkedTimeline,
   planLinkedRequests,
   runLinkedRequests,
   openedScheduleChanges,
@@ -361,3 +365,75 @@ describe('Edit V2 (1.4.6): "All N times" also copies the details, never the repe
   });
 });
 
+
+// ── THE SHEET (owner 2026-12-06, docs/mocks-146/edit-times-v5/). Same cases on mobile. ──────────────────────────
+describe('the v5 sheet: title, timeline, the one line', () => {
+  const t = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`;
+  const clock = (x: { time: string | null; name: string }) => (x.time ? x.time.slice(0, 5) : x.name);
+  const two = [main, noon];
+  const four = [main, noon, evening, row('late', { scheduled_time: '22:00:00', refill_group_id: 'main' })];
+  const ask = (data: object, med = main, r = roster) => linkedEditQuestion(r, med, { ...same, ...data }, TODAY)!;
+
+  describe('the title names what is asked', () => {
+    it.each([
+      ['name only, 2 times', { medication_name: 'Advil' }, two, 'linkedEdit.titleBothField{"field":"linkedEdit.titleWord.name"}'],
+      ['dose only, 2 times', { medication_dosage: '400mg' }, two, 'linkedEdit.titleBothField{"field":"linkedEdit.titleWord.dose"}'],
+      ['dose only, 3 times', { medication_dosage: '400mg' }, roster, 'linkedEdit.titleAllField{"field":"linkedEdit.titleWord.dose","total":3}'],
+      ['repeat only, 2 times', { recurrence_rule: 'weekly' }, two, 'linkedEdit.titleBothField{"field":"linkedEdit.titleWord.repeat"}'],
+      ['dose + reminders + instructions, 3 times', { medication_dosage: '400mg', reminder_at_due: false, description: 'With food' }, roster, 'linkedEdit.titleAllMany{"total":3}'],
+      ['several fields, 4 times', { medication_name: 'Advil', medication_dosage: '400mg' }, four, 'linkedEdit.titleAllMany{"total":4}'],
+      ['several fields, 2 times', { medication_name: 'Advil', medication_dosage: '400mg' }, two, 'linkedEdit.titleBothMany'],
+    ])('P: %s', (_n, data, r, title) => {
+      expect(linkedSheetTitle(t, ask(data, main, r))).toBe(title);
+    });
+    it('N: a time that changes does not turn a one-field question into "these changes"', () => {
+      const q = ask({ medication_dosage: '400mg', scheduled_time: '09:00' }, main, two);
+      expect(linkedSheetTitle(t, q)).toContain('titleBothField');
+    });
+  });
+
+  describe('the Times timeline', () => {
+    it('P: 2, 3 and 4 times: one row per time in clock order, the opened one marked, nothing struck through', () => {
+      for (const [r, n] of [[two, 2], [roster, 3], [four, 4]] as const) {
+        const items = linkedTimeline(ask({ medication_name: 'Advil' }, noon, r), clock, null);
+        expect(items.map((i) => i.label)).toEqual(r.map((x) => x.scheduled_time!.slice(0, 5)));
+        expect(items).toHaveLength(n);
+        expect(items.filter((i) => i.mine).map((i) => i.label)).toEqual(['12:00']);
+        expect(items.some((i) => i.from)).toBe(false);
+      }
+    });
+    it('P: when the time changed the edited row reads old -> new; the others stay plain', () => {
+      const q = ask({ medication_dosage: '400mg', scheduled_time: '21:00' }, noon, roster);
+      const items = linkedTimeline(q, clock, linkedNewOwnTime(q.own.time, { scheduled_time: '21:00' }));
+      expect(items.map((i) => [i.label, i.from, i.mine])).toEqual([
+        ['08:00', undefined, false],
+        ['21:00', '12:00', true],
+        ['18:00', undefined, false],
+      ]);
+    });
+    it('N: the same time typed again (with seconds) is not a time change', () => {
+      expect(linkedNewOwnTime('12:00:00', { scheduled_time: '12:00' })).toBeNull();
+      expect(linkedNewOwnTime('12:00:00', { scheduled_time: '12:00:00' })).toBeNull();
+      expect(linkedNewOwnTime('12:00:00', {})).toBeNull();
+      expect(linkedNewOwnTime('12:00:00', { scheduled_time: '13:05' })).toBe('13:05');
+    });
+  });
+
+  describe('"Time changes only the time you edited." only when the time changed', () => {
+    it('P: the time changed -> the line', () => {
+      expect(linkedOnlyLine(t, true, '8 AM', false)).toBe('linkedEdit.timeOnlyEdited');
+    });
+    it('N: the time did not change -> no line', () => {
+      expect(linkedOnlyLine(t, false, '8 AM', false)).toBe('');
+    });
+    it('P: a repeat saved on the opened time alone keeps its own line, first', () => {
+      expect(linkedOnlyLine(t, true, '8 AM', true)).toBe('linkedEdit.repeatOpenedOnly{"time":"8 AM"} linkedEdit.timeOnlyEdited');
+    });
+  });
+
+  it('N: a time-only change still shows NO sheet (every roster size)', () => {
+    for (const r of [two, roster, four]) {
+      expect(linkedEditQuestion(r, main, { ...same, scheduled_time: '09:30' }, TODAY)).toBeNull();
+    }
+  });
+});

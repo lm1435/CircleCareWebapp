@@ -18,9 +18,17 @@ export interface LinkedChangeListProps {
 
 function Row({ label, tone, testId, children }: { label: string; tone?: 'new'; testId: string; children: ReactNode }) {
   return (
-    <li className="flex flex-col gap-0.5 border-t border-line py-2" data-testid={testId}>
-      <span className={`text-sm font-semibold ${tone === 'new' ? 'text-moss-deep' : 'text-ink-2'}`}>{label}</span>
-      {children}
+    // v5: label left, values right; a long label sits on its own line over its values.
+    <li
+      className={`flex gap-3 py-1 ${label.length > 16 ? 'flex-col gap-0' : 'flex-col sm:flex-row sm:gap-3'}`}
+      data-testid={testId}
+    >
+      <span
+        className={`text-sm font-semibold ${label.length > 16 ? '' : 'sm:min-w-24 sm:shrink-0'} ${tone === 'new' ? 'text-moss-deep' : 'text-ink-2'}`}
+      >
+        {label}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">{children}</div>
     </li>
   );
 }
@@ -61,8 +69,8 @@ function Line({ line }: { line: ChangeLine }): ReactElement {
 const THUMB = 'h-10 w-10 rounded-lg object-cover';
 
 /**
- * "What changes": one flat list with hairlines, old → new, then the added and discontinued times
- * (docs/mocks-146/edit-times/13-change-sheet-6-web). Mobile draws the same list in its sheet.
+ * "What you changed": one inset box, old → new, then the added and discontinued times (mock edit-times-v5).
+ * Mobile draws the same list in its sheet.
  */
 export function LinkedChangeList({ rows, photo, added, discontinued }: LinkedChangeListProps): ReactElement {
   const { t } = useTranslation('calendar');
@@ -71,7 +79,7 @@ export function LinkedChangeList({ rows, photo, added, discontinued }: LinkedCha
       <h3 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wider text-ink-3">
         {t('linkedEdit.whatChanges')}
       </h3>
-      <ul className="m-0 list-none border-b border-line p-0" data-testid="linked-changes">
+      <ul className="m-0 list-none rounded-2xl border border-line bg-bg-2 px-4 py-2" data-testid="linked-changes">
         {rows.map((row) => (
           <Row key={row.field} label={row.label} testId={`linked-change-${row.field}`}>
             {row.field === 'photo' ? (

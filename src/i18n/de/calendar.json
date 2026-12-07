@@ -511,8 +511,6 @@
     }
   },
   "linkedEdit": {
-    "titleBoth": "Beide Zeiten ändern?",
-    "titleAll": "Alle {{total}} Zeiten ändern?",
     "takenAt": "{{name}} wird zu {{total}} Zeiten genommen:",
     "thisOne": "diese",
     "noDose": "keine Dosis",
@@ -524,7 +522,7 @@
     "uncheckedMessage": "{{name}} wird möglicherweise auch zu anderen Zeiten eingenommen, und wir konnten sie nicht laden. Versuche es erneut oder speichere nur diese Zeit.",
     "uncheckedRetry": "Erneut versuchen",
     "uncheckedOnlyThis": "Nur diese Zeit",
-    "whatChanges": "Was sich ändert",
+    "whatChanges": "Was Sie geändert haben",
     "fieldName": "Name",
     "fieldDose": "Dosis",
     "fieldRepeat": "Wiederholung",
@@ -545,8 +543,6 @@
     "none": "Keine Angabe",
     "newTimeEither": "Neue Uhrzeit, bei beiden Antworten",
     "discontinuedEither": "Abgesetzt, bei beiden Antworten",
-    "onlyOneOther": "Nur {{time}}: Die andere Uhrzeit bleibt, wie sie ist.",
-    "onlyManyOthers": "Nur {{time}}: Die anderen Uhrzeiten bleiben, wie sie sind.",
     "repeatOpenedOnly": "Wiederholung und Enddatum ändern sich nur für {{time}}.",
     "startsLabel": "Ab",
     "fromToday": "ab heute",
@@ -566,7 +562,26 @@
     "fieldPillsPerDose": "Tabletten pro Dosis",
     "fieldAlertDays": "Warnung Tage vor dem Aufbrauchen",
     "on": "An",
-    "off": "Aus"
+    "off": "Aus",
+    "titleBothField": "Änderung {{field}} auf beide Zeiten anwenden?",
+    "titleAllField": "Änderung {{field}} auf alle {{total}} Zeiten anwenden?",
+    "titleBothMany": "Diese Änderungen auf beide Zeiten anwenden?",
+    "titleAllMany": "Diese Änderungen auf alle {{total}} Zeiten anwenden?",
+    "timesLabel": "Zeiten",
+    "timeOnlyEdited": "Die Zeitänderung gilt nur für die Zeit, die Sie bearbeitet haben.",
+    "titleWord": {
+      "name": "des Namens",
+      "dose": "der Dosis",
+      "repeat": "der Wiederholung",
+      "ends": "des Enddatums",
+      "reminders": "der Erinnerungen",
+      "prescriber": "des Verschreibers",
+      "pharmacy": "der Apotheke",
+      "pharmacyPhone": "der Telefonnummer der Apotheke",
+      "rxNumber": "der Rezeptnummer",
+      "instructions": "der Anweisungen",
+      "photo": "des Fotos"
+    }
   },
   "linkedAction": {
     "timesLead": "Dies kann für {{total}} Zeiten von {{name}} gelten:",
@@ -584,7 +599,7 @@
     "mainKeptIfOnly": "Wenn Sie Nur {{time}} wählen, wird es inaktiv statt gelöscht, damit die damit verknüpften Zeiten weiter funktionieren."
   },
   "editMedication": {
-    "subtitle": "Änderungen hier gelten für {{time}}. Wenn Sie Name, Dosis, Erinnerungen oder Details ändern, wählen Sie beim Speichern, ob sich die anderen Zeiten auch ändern.",
+    "subtitle": "Änderungen hier gelten für die Zeit {{time}}. Wenn Sie Name, Dosis, Erinnerungen oder Details ändern, wählen Sie beim Speichern, ob sich die anderen Zeiten auch ändern.",
     "forTimeOnly": "Nur für {{time}}",
     "editing": "Bearbeitet",
     "editingTime": "Bearbeitet: {{time}}",

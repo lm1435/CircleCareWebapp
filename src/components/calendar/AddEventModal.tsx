@@ -36,8 +36,8 @@ import {
 } from '@/utils/medicationDetailsForm';
 import { siblingDosePayload } from '@/utils/firstRunMedication';
 import { pickRecoveredPrimaryId, primaryRecoveryWindow } from '@/utils/recoverPrimaryDoseId';
-import { LinkedTimes } from '@/components/calendar/LinkedTimes';
-import { linkedEditCouldShare, linkedEditQuestion, sharedDetailChanges, LINKED_REMINDER_FIELDS, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
+import { LinkedTimeline } from '@/components/calendar/LinkedTimeline';
+import { linkedEditCouldShare, linkedEditQuestion, linkedNewOwnTime, linkedOnlyLine, linkedSheetTitle, linkedTimeline, sharedDetailChanges, LINKED_REMINDER_FIELDS, type LinkedEditQuestion } from '@/utils/linkedMedicationEdit';
 import { firstDayRow, linkedChangeRows, longDate, openedOnlyRows, repeatLabel, type ChangeRowContext, type OpenedStored, type TimeDetails } from '@/utils/linkedChangeRows';
 import { LinkedChangeList, type NewTimeLine } from './LinkedChangeList';
 import { runEditSave, type EditSaveStepId } from '@/utils/medicationEditSave';
@@ -2771,11 +2771,18 @@ function AddEventForm({
       !question.schedule
     );
     const startsRow = firstDayRow(question.schedule?.repeatChanged ? firstDays : null, rows);
+    // v5 (owner 2026-12-06): the new time is a row of the TIMELINE, so the opened-only "Time" row leaves the list.
+    const newOwnTime = linkedNewOwnTime(question.own.time, data);
+    const onlyLine = linkedOnlyLine(
+      t,
+      newOwnTime !== null,
+      only.time,
+      openedOnly.some((r) => r.field === 'repeat' || r.field === 'ends')
+    );
     return (
       <div className="flex flex-col gap-3" data-testid="linked-edit-question">
-        <LinkedTimes name={question.name} own={question.own} others={question.others} clock={clock} />
         <LinkedChangeList
-          rows={[...linkedChangeRows(question, rows), ...openedOnly, ...(startsRow ? [startsRow] : [])]}
+          rows={[...linkedChangeRows(question, rows), ...openedOnly.filter((r) => r.field !== 'time'), ...(startsRow ? [startsRow] : [])]}
           photo={
             question.photo
               ? { from: storedPhotoUrl, to: question.photo === 'upload' ? photoObjectUrl : null }
@@ -2784,13 +2791,12 @@ function AddEventForm({
           added={newTimeLines(data, question, rows, times)}
           discontinued={stoppingOthers.map((o) => ({ time: clockText(o.clock) }))}
         />
-        <p className="m-0 text-sm text-ink" data-testid="linked-edit-only">
-          {openedOnly.some((r) => r.field === 'repeat' || r.field === 'ends')
-            ? t('linkedEdit.repeatOpenedOnly', only)
-            : question.others.length === 1
-              ? t('linkedEdit.onlyOneOther', only)
-              : t('linkedEdit.onlyManyOthers', only)}
-        </p>
+        <LinkedTimeline items={linkedTimeline(question, (x) => noBreakTime(clock(x)), newOwnTime)} />
+        {onlyLine ? (
+          <p className="m-0 text-sm text-ink" data-testid="linked-edit-only">
+            {onlyLine}
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -6079,11 +6085,7 @@ function AddEventForm({
     {linkedAsk && (
       <ConfirmDialog
         offlineKind="save"
-        title={
-          linkedAsk.question.others.length === 1
-            ? t('linkedEdit.titleBoth')
-            : t('linkedEdit.titleAll', { total: linkedAsk.question.others.length + 1 })
-        }
+        title={linkedSheetTitle(t, linkedAsk.question)}
         message={linkedQuestionBody(linkedAsk)}
         confirmLabel={
           linkedAsk.question.others.length === 1

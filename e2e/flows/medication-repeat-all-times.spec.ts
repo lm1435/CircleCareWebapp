@@ -90,7 +90,7 @@ async function openEditAndChooseWeekly(page: Page, circleId: string, name: strin
   await dialog.getByTestId('edit-when-row').click();
   await dialog.getByRole('radio', { name: 'Every week' }).click();
   await dialog.getByTestId('add-event-save').click();
-  return page.getByRole('dialog', { name: 'Change both times?' });
+  return page.getByRole('dialog', { name: 'Apply the repeat change to both times?' });
 }
 
 const isScheduleCall = (r: Request): boolean => /\/medications\/[^/]+\/schedule/.test(r.url()) && r.method() === 'POST';

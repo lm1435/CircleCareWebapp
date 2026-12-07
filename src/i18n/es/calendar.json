@@ -511,8 +511,6 @@
     }
   },
   "linkedEdit": {
-    "titleBoth": "¿Cambiar los dos horarios?",
-    "titleAll": "¿Cambiar los {{total}} horarios?",
     "takenAt": "{{name}} se toma en {{total}} horarios:",
     "thisOne": "este",
     "noDose": "sin dosis",
@@ -524,7 +522,7 @@
     "uncheckedMessage": "{{name}} puede tomarse también en otros horarios y no pudimos cargarlos. Intenta de nuevo o guarda solo este horario.",
     "uncheckedRetry": "Intentar de nuevo",
     "uncheckedOnlyThis": "Solo este horario",
-    "whatChanges": "Qué cambia",
+    "whatChanges": "Lo que cambiaste",
     "fieldName": "Nombre",
     "fieldDose": "Dosis",
     "fieldRepeat": "Repetición",
@@ -545,8 +543,6 @@
     "none": "Ninguno",
     "newTimeEither": "Horario nuevo, con cualquier respuesta",
     "discontinuedEither": "Suspendido, con cualquier respuesta",
-    "onlyOneOther": "Solo {{time}}: el otro horario queda como está.",
-    "onlyManyOthers": "Solo {{time}}: los otros horarios quedan como están.",
     "repeatOpenedOnly": "Solo para {{time}}: cambian la repetición y la fecha final.",
     "startsLabel": "Desde",
     "fromToday": "desde hoy",
@@ -566,7 +562,26 @@
     "fieldPillsPerDose": "Pastillas por dosis",
     "fieldAlertDays": "Días de aviso antes de que se acaben",
     "on": "Sí",
-    "off": "No"
+    "off": "No",
+    "titleBothField": "¿Aplicar el cambio de {{field}} a los dos horarios?",
+    "titleAllField": "¿Aplicar el cambio de {{field}} a los {{total}} horarios?",
+    "titleBothMany": "¿Aplicar estos cambios a los dos horarios?",
+    "titleAllMany": "¿Aplicar estos cambios a los {{total}} horarios?",
+    "timesLabel": "Horarios",
+    "timeOnlyEdited": "El cambio de hora es solo del horario que editaste.",
+    "titleWord": {
+      "name": "nombre",
+      "dose": "dosis",
+      "repeat": "repetición",
+      "ends": "fecha de fin",
+      "reminders": "recordatorios",
+      "prescriber": "médico que recetó",
+      "pharmacy": "farmacia",
+      "pharmacyPhone": "teléfono de la farmacia",
+      "rxNumber": "número de receta",
+      "instructions": "instrucciones",
+      "photo": "foto"
+    }
   },
   "linkedAction": {
     "timesLead": "Esto se puede aplicar a {{total}} horarios de {{name}}:",
@@ -584,7 +599,7 @@
     "mainKeptIfOnly": "Si eliges Solo {{time}}, pasa a la lista de inactivos en vez de eliminarse, para que los horarios vinculados sigan funcionando."
   },
   "editMedication": {
-    "subtitle": "Los cambios aquí son para las {{time}}, y si cambias el nombre, la dosis, los recordatorios o los detalles, al guardar eliges si también cambian los otros horarios.",
+    "subtitle": "Los cambios aquí son para el horario de las {{time}}, y si cambias el nombre, la dosis, los recordatorios o los detalles, al guardar eliges si también cambian los otros horarios.",
     "forTimeOnly": "Solo para las {{time}}",
     "editing": "Editando",
     "editingTime": "Editando: {{time}}",

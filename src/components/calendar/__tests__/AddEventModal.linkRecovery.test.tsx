@@ -257,15 +257,17 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     await user.click(screen.getByTestId('add-event-save'));
     return user;
   };
-  const chips = (el: HTMLElement) => within(within(el).getByTestId('linked-times')).getAllByRole('listitem').map((li) => li.textContent);
-  const dialog = () => screen.findByRole('dialog', { name: /Change (both|all \d) times\?/ });
+  const chips = (el: HTMLElement) => within(within(el).getByTestId('linked-timeline')).getAllByRole('listitem').map((li) => (li.textContent ?? '').replace(/\u00a0/g, ' '));
+  const dialog = () => screen.findByRole('dialog', { name: /^Apply the (name|dose) change to (both|all \d) times\?$/ });
 
   it('POSITIVE the cancelled customer: rename the 6 PM time -> asked, "All 3 times" saves it and sends ONLY the name to 8 AM and 12 PM', async () => {
     cachedEvents = linked();
     const user = await editName(linked()[2]);
     const ask = await dialog();
-    expect(ask).toHaveTextContent('Ibuprofen is taken at 3 times:');
-    expect(chips(ask)).toEqual(['8:00 AM', '12:00 PM', '6:00 PM· this one']);
+    expect(ask).toHaveAccessibleName('Apply the name change to all 3 times?');
+    // v5: the times are a timeline (the time only; the opened one carries the "this one" pill), no lead sentence
+    expect(ask).not.toHaveTextContent('is taken at');
+    expect(chips(ask)).toEqual(['8:00 AM', '12:00 PM', '6:00 PMthis one']);
     // Save stays at rest while the question is open: nothing is sent and nothing spins.
     expect(screen.getByTestId('add-event-save')).not.toHaveAttribute('aria-busy');
     expect(screen.getByTestId('add-event-save')).not.toBeDisabled();
@@ -290,7 +292,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'one', total: 3, doseDiffers: false, timeChanges: 0 });
   });
 
-  it('POSITIVE two times: "Change both times?" / "Both times"', async () => {
+  it('POSITIVE two times: "Apply the name change to both times?" / "Both times"', async () => {
     cachedEvents = linked().slice(0, 2);
     await editName(cachedEvents[0]);
     const ask = await dialog();
@@ -303,7 +305,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     const user = await editName(linked()[0]);
     await dialog();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Change all/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Apply the .+ change to all \d times\?$/ })).toBeNull());
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(updateApi).not.toHaveBeenCalled();
     expect(screen.getByTestId('add-event-save')).toBeInTheDocument();
@@ -315,7 +317,8 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     const user = await editName(a);
     const ask = await dialog();
     expect(within(ask).getByTestId('linked-change-name')).toHaveTextContent('Ibuprofen changes to Advil');
-    expect(ask).toHaveTextContent('Ibuprofen is taken at 2 times:');
+    expect(ask).toHaveAccessibleName('Apply the name change to both times?');
+    expect(within(within(ask).getByTestId('linked-timeline')).getAllByRole('listitem')).toHaveLength(2);
     expect(within(ask).queryByTestId('linked-change-dose')).toBeNull();
     await user.click(within(ask).getByRole('button', { name: 'Both times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(1));
@@ -346,7 +349,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     expect(cancel).toHaveTextContent('Cancel');
     expect(cancel.className).toContain('mr-auto');
     await user.click(cancel);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Change all/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Apply the .+ change to all \d times\?$/ })).toBeNull());
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(updateApi).not.toHaveBeenCalled();
     expect(screen.getByTestId('add-event-save')).toBeInTheDocument();

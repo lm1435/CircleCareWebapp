@@ -511,8 +511,6 @@
     }
   },
   "linkedEdit": {
-    "titleBoth": "Change both times?",
-    "titleAll": "Change all {{total}} times?",
     "takenAt": "{{name}} is taken at {{total}} times:",
     "thisOne": "this one",
     "noDose": "no dose",
@@ -524,7 +522,7 @@
     "uncheckedMessage": "{{name}} may also be taken at other times, and we couldn't load them. Try again, or save only this time.",
     "uncheckedRetry": "Try again",
     "uncheckedOnlyThis": "Only this time",
-    "whatChanges": "What changes",
+    "whatChanges": "What you changed",
     "fieldName": "Name",
     "fieldDose": "Dose",
     "fieldRepeat": "Repeat",
@@ -545,8 +543,6 @@
     "none": "None",
     "newTimeEither": "New time, with either answer",
     "discontinuedEither": "Discontinued, with either answer",
-    "onlyOneOther": "Only {{time}}: the other time stays as it is.",
-    "onlyManyOthers": "Only {{time}}: the other times stay as they are.",
     "repeatOpenedOnly": "Repeat and end date change for {{time}} only.",
     "startsLabel": "Starts from",
     "fromToday": "from today",
@@ -566,7 +562,26 @@
     "fieldPillsPerDose": "Pills per dose",
     "fieldAlertDays": "Alert days before empty",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "titleBothField": "Apply the {{field}} change to both times?",
+    "titleAllField": "Apply the {{field}} change to all {{total}} times?",
+    "titleBothMany": "Apply these changes to both times?",
+    "titleAllMany": "Apply these changes to all {{total}} times?",
+    "timesLabel": "Times",
+    "timeOnlyEdited": "Time changes only the time you edited.",
+    "titleWord": {
+      "name": "name",
+      "dose": "dose",
+      "repeat": "repeat",
+      "ends": "end date",
+      "reminders": "reminders",
+      "prescriber": "prescriber",
+      "pharmacy": "pharmacy",
+      "pharmacyPhone": "pharmacy phone",
+      "rxNumber": "Rx number",
+      "instructions": "instructions",
+      "photo": "photo"
+    }
   },
   "linkedAction": {
     "timesLead": "This can apply to {{total}} times of {{name}}:",
@@ -584,7 +599,7 @@
     "mainKeptIfOnly": "If you choose Only {{time}}, it moves to Inactive instead of being deleted, so the times linked to it keep working."
   },
   "editMedication": {
-    "subtitle": "Changes here are for {{time}}. If you change the name, dose, reminders or details, you choose on Save if the other times change too.",
+    "subtitle": "Changes here are for the {{time}} time. If you change the name, dose, reminders or details, you choose on Save if the other times change too.",
     "forTimeOnly": "For {{time}} only",
     "editing": "Editing",
     "editingTime": "Editing {{time}}",

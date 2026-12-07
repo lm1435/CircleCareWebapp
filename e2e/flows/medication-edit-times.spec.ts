@@ -244,7 +244,7 @@ async function askForDose(page: Page, circleId: string, name: string): Promise<L
   await dialog.getByTestId('med-times-add').click();
   await dialog.getByTestId('med-times-add-midday').click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  const ask = page.getByRole('dialog', { name: 'Change both times?' });
+  const ask = page.getByRole('dialog', { name: 'Apply the dose change to both times?' });
   await expect(ask).toBeVisible({ timeout: 15_000 });
   return ask;
 }
@@ -265,7 +265,10 @@ test('The change question lists old to new; "Only" leaves the other time; the ne
   const ask = await askForDose(page, circleId, name);
   await expect(ask.getByTestId('linked-change-dose')).toContainText('10mg changes to 25mg');
   await expect(ask.getByTestId('linked-edit-new-time')).toContainText(/12:00\s?PM · Daily · 25mg/);
-  await expect(ask.getByTestId('linked-edit-only')).toHaveText(/^Only 8:00\s?AM: the other time stays as it is\.$/);
+  // v5: the timeline lists both times (the time only, the opened one marked); the time did not change, so no line.
+  await expect(ask.getByTestId('linked-timeline').getByRole('listitem')).toHaveCount(2);
+  await expect(ask.getByTestId('linked-timeline-this-one')).toHaveCount(1);
+  await expect(ask.getByTestId('linked-edit-only')).toHaveCount(0);
   // NEGATIVE: only what changes is listed.
   await expect(ask.getByTestId('linked-changes').getByRole('listitem')).toHaveCount(2);
   await expect(ask).not.toContainText(/stays:|If you choose/);
@@ -299,6 +302,45 @@ test('The change question lists old to new; "Only" leaves the other time; the ne
     )
     .toEqual(['08:00 25mg', '12:00 25mg', '20:00 10mg']);
   created.push(roots(circleId, name).find((r) => r.hhmm === '12:00')!.id);
+});
+
+test('v5 sheet: dose + time changed shows the dose once, the Times timeline (old struck, new, "this one") and the time line; AUTHORED, NOT RUN', async ({
+  page,
+  request,
+  circleId,
+  account,
+}) => {
+  test.setTimeout(180_000);
+  const { api, start } = await arrange(page, request, account, circleId);
+  const name = `${PREFIX}${uniqueSuffix()}`;
+  const main = await createRoot(api, circleId, name, start, '08:00');
+  const evening = await createRoot(api, circleId, name, start, '20:00', main);
+  created.push(main, evening);
+  const dialog = await openEdit(page, circleId, name, '8:00 AM');
+  await dialog.getByLabel('Dosage').fill('25mg');
+  await openTimes(dialog);
+  await dialog.locator('#scheduled_time').fill('09:00');
+  // The form's top line still names the time as it was when the edit began.
+  await expect(dialog.getByTestId('edit-times-intro')).toContainText(/Changes here are for the 8:00\s?AM time\./);
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  const ask = page.getByRole('dialog', { name: 'Apply the dose change to both times?' });
+  await expect(ask).toBeVisible({ timeout: 15_000 });
+  // POSITIVE: the dose once, then the timeline.
+  await expect(ask.getByTestId('linked-change-dose')).toContainText('10mg changes to 25mg');
+  const rows = ask.getByTestId('linked-timeline-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first().getByTestId('linked-timeline-old')).toHaveText(/^8:00\s?AM$/);
+  await expect(rows.first()).toContainText(/9:00\s?AM/);
+  await expect(rows.first().getByTestId('linked-timeline-this-one')).toHaveText(/this one/i);
+  await expect(ask.getByTestId('linked-edit-only')).toHaveText('Time changes only the time you edited.');
+  // NEGATIVE: the time is not a row of the "What you changed" box, and the other time is plain.
+  await expect(ask.getByTestId('linked-change-time')).toHaveCount(0);
+  await expect(rows.nth(1).getByTestId('linked-timeline-old')).toHaveCount(0);
+  await ask.getByRole('button', { name: 'Both times' }).click();
+  await expect(dialog).toBeHidden({ timeout: 25_000 });
+  await expect
+    .poll(() => roots(circleId, name).map((r) => r.hhmm), { timeout: 20_000 })
+    .toEqual(['09:00', '20:00']);
 });
 
 /** `HH:MM <rule> <end> <name suffix>` of each series root, by time. */
@@ -346,7 +388,7 @@ test('"All" with a repeat change: the name goes to every time, the repeat to the
     if (isEventsWrite(r)) writes.push({ url: new URL(r.url()).pathname, body: r.postData() ?? '' });
   });
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  const ask = page.getByRole('dialog', { name: 'Change both times?' });
+  const ask = page.getByRole('dialog', { name: 'Apply these changes to both times?' });
   await expect(ask.getByTestId('linked-change-repeat')).toContainText(/Repeat, 8:00\s?AM only.*Daily changes to Weekly/, {
     timeout: 15_000,
   });
@@ -372,7 +414,7 @@ test('A repeat change alone asks nothing and changes the opened time only', asyn
   await dialog.getByRole('radio', { name: 'Every week' }).click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden({ timeout: 25_000 });
-  await expect(page.getByRole('dialog', { name: 'Change both times?' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^Apply (the .+ change|these changes) to both times\?$/ })).toHaveCount(0);
   await expect
     .poll(() => schedules(start, [main, evening]), { timeout: 20_000 })
     .toEqual(['08:00 weekly none false', '20:00 daily none false']);

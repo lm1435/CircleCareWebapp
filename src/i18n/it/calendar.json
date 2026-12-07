@@ -511,8 +511,6 @@
     }
   },
   "linkedEdit": {
-    "titleBoth": "Modificare entrambi gli orari?",
-    "titleAll": "Modificare tutti i {{total}} orari?",
     "takenAt": "{{name}} si prende in {{total}} orari:",
     "thisOne": "questo",
     "noDose": "nessuna dose",
@@ -524,7 +522,7 @@
     "uncheckedMessage": "{{name}} potrebbe essere assunto anche in altri orari e non siamo riusciti a caricarli. Riprova o salva solo questo orario.",
     "uncheckedRetry": "Riprova",
     "uncheckedOnlyThis": "Solo questo orario",
-    "whatChanges": "Cosa cambia",
+    "whatChanges": "Cosa hai cambiato",
     "fieldName": "Nome",
     "fieldDose": "Dose",
     "fieldRepeat": "Ripetizione",
@@ -545,8 +543,6 @@
     "none": "Nessuno",
     "newTimeEither": "Nuovo orario, con entrambe le risposte",
     "discontinuedEither": "Sospeso, con entrambe le risposte",
-    "onlyOneOther": "Solo {{time}}: l’altro orario resta com’è.",
-    "onlyManyOthers": "Solo {{time}}: gli altri orari restano come sono.",
     "repeatOpenedOnly": "Ripetizione e data di fine cambiano solo per {{time}}.",
     "startsLabel": "Da",
     "fromToday": "da oggi",
@@ -566,7 +562,26 @@
     "fieldPillsPerDose": "Pillole per dose",
     "fieldAlertDays": "Giorni di avviso prima della fine",
     "on": "Attivo",
-    "off": "Non attivo"
+    "off": "Non attivo",
+    "titleBothField": "Applicare la modifica {{field}} a entrambi gli orari?",
+    "titleAllField": "Applicare la modifica {{field}} a tutti i {{total}} orari?",
+    "titleBothMany": "Applicare queste modifiche a entrambi gli orari?",
+    "titleAllMany": "Applicare queste modifiche a tutti i {{total}} orari?",
+    "timesLabel": "Orari",
+    "timeOnlyEdited": "La modifica dell’ora riguarda solo l’orario che hai modificato.",
+    "titleWord": {
+      "name": "del nome",
+      "dose": "della dose",
+      "repeat": "della ripetizione",
+      "ends": "della data di fine",
+      "reminders": "dei promemoria",
+      "prescriber": "del prescrittore",
+      "pharmacy": "della farmacia",
+      "pharmacyPhone": "del telefono della farmacia",
+      "rxNumber": "del numero di ricetta",
+      "instructions": "delle istruzioni",
+      "photo": "della foto"
+    }
   },
   "linkedAction": {
     "timesLead": "Si può applicare a {{total}} orari di {{name}}:",
@@ -584,7 +599,7 @@
     "mainKeptIfOnly": "Se scegli Solo {{time}}, passa tra gli inattivi invece di essere eliminato, così gli orari collegati continuano a funzionare."
   },
   "editMedication": {
-    "subtitle": "Le modifiche qui valgono per le {{time}}. Se cambi nome, dose, promemoria o dettagli, quando salvi scegli se cambiano anche gli altri orari.",
+    "subtitle": "Le modifiche qui valgono per l’orario delle {{time}}. Se cambi nome, dose, promemoria o dettagli, quando salvi scegli se cambiano anche gli altri orari.",
     "forTimeOnly": "Solo per le {{time}}",
     "editing": "In modifica",
     "editingTime": "In modifica: {{time}}",

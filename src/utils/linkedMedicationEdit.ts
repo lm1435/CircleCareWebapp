@@ -394,3 +394,97 @@ export async function runLinkedRequests(
   }
   return failed;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE SHEET (owner approval 2026-12-06, docs/mocks-146/edit-times-v5/). Mobile `linkedSheetTitle`, `linkedTimeline`,
+// `linkedOnlyLine`. Words only: which times get the answer, and what is sent, are unchanged.
+// ─────────────────────────────────────────────────────────────────────────────
+
+type SheetT = (key: string, options?: Record<string, unknown>) => string;
+
+/** The title word of a changed field ("dose", "name", ...). Literal keys so the translation audit sees every one. */
+function titleWord(t: SheetT, field: LinkedEditChange['field']): string {
+  switch (field) {
+    case 'name':
+      return t('linkedEdit.titleWord.name');
+    case 'dose':
+      return t('linkedEdit.titleWord.dose');
+    case 'repeat':
+      return t('linkedEdit.titleWord.repeat');
+    case 'ends':
+      return t('linkedEdit.titleWord.ends');
+    case 'reminders':
+      return t('linkedEdit.titleWord.reminders');
+    case 'prescriber':
+      return t('linkedEdit.titleWord.prescriber');
+    case 'pharmacy':
+      return t('linkedEdit.titleWord.pharmacy');
+    case 'pharmacyPhone':
+      return t('linkedEdit.titleWord.pharmacyPhone');
+    case 'rxNumber':
+      return t('linkedEdit.titleWord.rxNumber');
+    case 'instructions':
+      return t('linkedEdit.titleWord.instructions');
+    case 'photo':
+      return t('linkedEdit.titleWord.photo');
+  }
+}
+
+/** "Apply the dose change to both times?" for ONE changed field; "Apply these changes to all 3 times?" for several. */
+export function linkedSheetTitle(t: SheetT, question: Pick<LinkedEditQuestion, 'changes' | 'others'>): string {
+  const total = question.others.length + 1;
+  if (question.changes.length === 1) {
+    const field = titleWord(t, question.changes[0].field);
+    return total === 2 ? t('linkedEdit.titleBothField', { field }) : t('linkedEdit.titleAllField', { field, total });
+  }
+  return total === 2 ? t('linkedEdit.titleBothMany') : t('linkedEdit.titleAllMany', { total });
+}
+
+/** The time this save moves the OPENED time to (`HH:MM`), or `null` when the time is not changed. */
+export function linkedNewOwnTime(ownTime: string | null, data: Partial<CreateEventRequest>): string | null {
+  const next = data.scheduled_time;
+  if (!next || next.slice(0, 5) === (ownTime ?? '').slice(0, 5)) return null;
+  return next.slice(0, 5);
+}
+
+/** One row of the "Times" timeline. `from` is the opened time's old time, struck through, when the time changed. */
+export interface LinkedTimelineItem {
+  rootId: string;
+  label: string;
+  from?: string;
+  /** The opened time ("this one"). */
+  mine: boolean;
+}
+
+/**
+ * The "Times" timeline: one row per linked time in clock order, the time only. Only the opened time's row differs,
+ * and only when its time changed: old time struck through, then the new one, with "this one".
+ */
+export function linkedTimeline(
+  question: Pick<LinkedEditQuestion, 'own' | 'others'>,
+  clock: (x: { time: string | null; name: string }) => string,
+  newOwnTime: string | null
+): LinkedTimelineItem[] {
+  const all = [question.own, ...question.others].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  return all.map((x): LinkedTimelineItem => {
+    const mine = x.rootId === question.own.rootId;
+    if (!mine) return { rootId: x.rootId, label: clock(x), mine };
+    return newOwnTime
+      ? { rootId: x.rootId, label: clock({ time: newOwnTime, name: '' }), from: clock(x), mine }
+      : { rootId: x.rootId, label: clock(x), mine };
+  });
+}
+
+/**
+ * The sheet's one short line, under the timeline: "Time changes only the time you edited." ONLY when the time
+ * changed. A repeat or end-date change saved on the opened time alone (no schedule request) keeps its own line first.
+ */
+export function linkedOnlyLine(t: SheetT, timeChanged: boolean, ownClock: string, repeatOpenedOnly: boolean): string {
+  return [
+    repeatOpenedOnly ? t('linkedEdit.repeatOpenedOnly', { time: ownClock }) : '',
+    timeChanged ? t('linkedEdit.timeOnlyEdited') : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+

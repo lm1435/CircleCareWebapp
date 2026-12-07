@@ -164,11 +164,24 @@
     "shift_other": "{{count}} turnos"
   },
   "editMedication": {
-    "subtitle": "As alterações aqui são para as {{time}}. Se mudar o nome, a dose, os lembretes ou os detalhes, ao guardar escolhe se os outros horários também mudam.",
+    "subtitle": "As alterações aqui são para o horário das {{time}}. Se alterar o nome, a dose, os lembretes ou os detalhes, ao guardar escolhe se os outros horários também mudam.",
     "forTimeOnly": "Apenas para as {{time}}",
     "discontinuesOnSave": "Suspenso ao guardar",
     "discontinuesOnSaveTime": "{{time}} é suspenso ao guardar",
     "addPickHint": "Escolha um. Nada é adicionado até tocar.",
     "nothingUntilSave": "Nada muda até tocar em Guardar alterações."
+  },
+  "linkedEdit": {
+    "titleBothField": "Aplicar a alteração {{field}} aos dois horários?",
+    "titleAllField": "Aplicar a alteração {{field}} a todos os {{total}} horários?",
+    "titleBothMany": "Aplicar estas alterações aos dois horários?",
+    "titleAllMany": "Aplicar estas alterações a todos os {{total}} horários?",
+    "whatChanges": "O que alterou",
+    "timeOnlyEdited": "A alteração da hora aplica-se apenas ao horário que editou.",
+    "titleWord": {
+      "ends": "da data de fim",
+      "prescriber": "do médico que receitou",
+      "rxNumber": "do número da receita"
+    }
   }
 }
