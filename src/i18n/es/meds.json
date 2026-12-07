@@ -322,14 +322,13 @@
   },
   "doseAlerts": {
     "notice": {
-      "title": "Los avisos de seguimiento están en pausa",
-      "body": "No se han marcado dosis últimamente, así que pausamos los avisos adicionales. Al marcar cualquier dosis, se vuelven a activar.",
-      "bodyKept": "Elegiste mantener los avisos de seguimiento en pausa por ahora. Al marcar cualquier dosis, se vuelven a activar.",
       "since": "En pausa desde el {{date}}",
-      "resume": "Reactivar avisos",
-      "routineChanged": "¿Cambió la rutina?",
       "resumed": "Los avisos están activados",
-      "resumeFailed": "No se pudieron reactivar los avisos. Inténtalo de nuevo."
+      "resumeFailed": "No se pudieron reactivar los avisos. Inténtalo de nuevo.",
+      "lineText": "Los avisos de seguimiento están en pausa. Los recordatorios a la hora de la dosis siguen llegando.",
+      "lineResume": "Reactivar",
+      "notNow": "Ahora no",
+      "saveFailed": "No se pudo guardar. Inténtalo de nuevo."
     },
     "checkin": {
       "eyebrow": "Avisos de seguimiento",
@@ -340,9 +339,7 @@
       "stillTaking": "Sigo tomándolos",
       "stillHint": "Los avisos vuelven de inmediato.",
       "changed": "La rutina cambió",
-      "changedHint": "Actualiza o suspende medicamentos",
-      "keep": "Mantener los avisos en pausa por ahora",
-      "keepHint": "Puedes reactivarlos cuando quieras desde Hoy.",
+      "keep": "Ahora no",
       "alertsOnTitle": "Los avisos están activados",
       "alertsOnBody": "Volverás a recibir avisos de seguimiento cuando una dosis no se marque.",
       "viewOnly": "Solo los cuidadores que pueden hacer cambios en este círculo pueden responder.",

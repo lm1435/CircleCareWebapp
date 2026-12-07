@@ -2086,19 +2086,33 @@ describe('MedicationsPage dose-alerts line', () => {
     renderPage();
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByTestId('dose-alerts-notice-meds')).toBeNull();
-    expect(screen.queryByText('Follow-up alerts are paused')).toBeNull();
+    expect(screen.queryByText(/Follow-up alerts are paused/)).toBeNull();
   });
 
-  it('P paused: the slim line with "Turn alerts back on" (primary) and the check-in link', async () => {
+  it('P paused: the slim banner with the dose-time line, "Turn on" and Not now', async () => {
     const { useDoseAlerts } = await import('@/hooks/useDoseAlerts');
     vi.mocked(useDoseAlerts).mockReturnValue(paused as never);
     renderPage();
     const line = await screen.findByTestId('dose-alerts-notice-meds');
-    expect(within(line).getByText('Follow-up alerts are paused')).toBeInTheDocument();
-    const resume = within(line).getByRole('button', { name: 'Turn alerts back on' });
-    expect(resume.className).toContain('bg-primary-fill');
-    expect(within(line).getByRole('button', { name: 'Has the routine changed?' })).toBeInTheDocument();
+    expect(within(line).getByText(/Reminders at dose time still come\./)).toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: 'Turn on' })).toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: 'Has the routine changed?' })).toBeNull();
   });
+
+  it.each(['keep_paused', 'routine_changed'] as const)(
+    'N an answered pause (%s) shows no banner on Meds',
+    async (answer) => {
+      const { useDoseAlerts } = await import('@/hooks/useDoseAlerts');
+      vi.mocked(useDoseAlerts).mockReturnValue({
+        ...paused,
+        state: { ...paused.state, answer },
+      } as never);
+      renderPage();
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.queryByTestId('dose-alerts-notice-meds')).toBeNull();
+    }
+  );
 
   it('N view-only: the line shows without buttons', async () => {
     const { useDoseAlerts } = await import('@/hooks/useDoseAlerts');

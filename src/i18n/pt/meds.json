@@ -322,14 +322,13 @@
   },
   "doseAlerts": {
     "notice": {
-      "title": "Os alertas de acompanhamento estão pausados",
-      "body": "Nenhuma dose foi marcada recentemente, então pausamos os alertas extras. Marcar qualquer dose os reativa.",
-      "bodyKept": "Você escolheu manter os alertas de acompanhamento pausados por enquanto. Marcar qualquer dose os reativa.",
       "since": "Pausados desde {{date}}",
-      "resume": "Reativar alertas",
-      "routineChanged": "A rotina mudou?",
       "resumed": "Os alertas estão ativados",
-      "resumeFailed": "Não foi possível reativar os alertas. Tente de novo."
+      "resumeFailed": "Não foi possível reativar os alertas. Tente de novo.",
+      "lineText": "Os alertas de acompanhamento estão pausados. Os lembretes na hora da dose continuam chegando.",
+      "lineResume": "Reativar",
+      "notNow": "Agora não",
+      "saveFailed": "Não foi possível salvar. Tente de novo."
     },
     "checkin": {
       "eyebrow": "Alertas de acompanhamento",
@@ -340,9 +339,7 @@
       "stillTaking": "Ainda tomo esses",
       "stillHint": "Os alertas voltam na hora.",
       "changed": "A rotina mudou",
-      "changedHint": "Atualize ou suspenda medicamentos",
-      "keep": "Manter os alertas pausados por enquanto",
-      "keepHint": "Você pode reativá-los quando quiser em Hoje.",
+      "keep": "Agora não",
       "alertsOnTitle": "Os alertas estão ativados",
       "alertsOnBody": "Você vai receber alertas de acompanhamento de novo quando uma dose não for marcada.",
       "viewOnly": "Só cuidadores que podem fazer alterações neste círculo podem responder.",

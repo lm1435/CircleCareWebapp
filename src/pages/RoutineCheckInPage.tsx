@@ -132,8 +132,8 @@ export default function RoutineCheckInPage(): ReactElement {
     const options: Array<{
       answer: RoutineCheckinAnswer;
       label: string;
-      hint: string;
-      variant: 'primary' | 'outline';
+      hint?: string;
+      variant: 'primary' | 'outline' | 'ghost';
     }> = [
       {
         answer: 'still_giving',
@@ -144,14 +144,12 @@ export default function RoutineCheckInPage(): ReactElement {
       {
         answer: 'routine_changed',
         label: t('doseAlerts.checkin.changed'),
-        hint: t('doseAlerts.checkin.changedHint'),
         variant: 'outline',
       },
       {
         answer: 'keep_paused',
         label: t('doseAlerts.checkin.keep'),
-        hint: t('doseAlerts.checkin.keepHint'),
-        variant: 'outline',
+        variant: 'ghost',
       },
     ];
     body = (
@@ -165,25 +163,30 @@ export default function RoutineCheckInPage(): ReactElement {
         {state.can_answer ? (
           <ul className="m-0 mt-6 flex max-w-xl list-none flex-col gap-3 p-0" data-testid="routine-checkin-answers">
             {options.map((option) => (
-              <li key={option.answer}>
-                {/* The hint is part of the button's content, so its accessible name carries it
-                    (no aria-label that would swallow it). */}
+              <li key={option.answer} className="flex flex-col gap-1">
+                {/* Mock 05: filled answer with its hint as a line UNDER it, an outline answer, then
+                    "Not now" as quiet text. The hint is the button's description (aria-describedby). */}
                 <Button
                   variant={option.variant}
+                  tone={option.variant === 'ghost' ? 'neutral' : undefined}
                   fullWidth
                   busy={answerMutation.isPending}
                   offlineKind="change"
-                  className="whitespace-normal! flex-col! items-start! gap-0.5! text-left"
+                  aria-describedby={option.hint ? `routine-checkin-hint-${option.answer}` : undefined}
                   onClick={() => void answer(option.answer)}
                   data-testid={`routine-checkin-${option.answer}`}
                 >
-                  <span className="block">{option.label}</span>
-                  {/* Full button colour, never dimmed: opacity-90 on the outline buttons' moss
-                      label measured 4.4:1 on the page (axe, e2e quiet-circle-checkin). */}
-                  <span className="block text-sm font-normal" data-checkin-hint="">
-                    {option.hint}
-                  </span>
+                  {option.label}
                 </Button>
+                {option.hint ? (
+                  <p
+                    id={`routine-checkin-hint-${option.answer}`}
+                    className="m-0 text-center text-sm text-ink-2"
+                    data-checkin-hint=""
+                  >
+                    {option.hint}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>

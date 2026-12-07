@@ -322,14 +322,13 @@
   },
   "doseAlerts": {
     "notice": {
-      "title": "Gli avvisi di controllo sono in pausa",
-      "body": "Di recente non è stata segnata nessuna dose, quindi abbiamo messo in pausa gli avvisi aggiuntivi. Segnando una dose qualsiasi si riattivano.",
-      "bodyKept": "Hai scelto di mantenere in pausa gli avvisi di controllo per ora. Segnando una dose qualsiasi si riattivano.",
       "since": "In pausa dal {{date}}",
-      "resume": "Riattiva gli avvisi",
-      "routineChanged": "La routine è cambiata?",
       "resumed": "Gli avvisi sono attivi",
-      "resumeFailed": "Non è stato possibile riattivare gli avvisi. Riprova."
+      "resumeFailed": "Non è stato possibile riattivare gli avvisi. Riprova.",
+      "lineText": "Gli avvisi di controllo sono in pausa. I promemoria all’ora della dose arrivano comunque.",
+      "lineResume": "Riattiva",
+      "notNow": "Non ora",
+      "saveFailed": "Non è stato possibile salvare. Riprova."
     },
     "checkin": {
       "eyebrow": "Avvisi di controllo",
@@ -340,9 +339,7 @@
       "stillTaking": "Li sto ancora prendendo",
       "stillHint": "Gli avvisi tornano subito.",
       "changed": "La routine è cambiata",
-      "changedHint": "Aggiorna o sospendi i farmaci",
-      "keep": "Mantieni gli avvisi in pausa per ora",
-      "keepHint": "Puoi riattivarli quando vuoi da Oggi.",
+      "keep": "Non ora",
       "alertsOnTitle": "Gli avvisi sono attivi",
       "alertsOnBody": "Riceverai di nuovo gli avvisi di controllo quando una dose non viene segnata.",
       "viewOnly": "Possono rispondere solo i caregiver che possono modificare questa cerchia.",

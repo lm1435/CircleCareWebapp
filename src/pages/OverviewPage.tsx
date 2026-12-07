@@ -36,6 +36,7 @@ import {
 import { DoseHint } from '@/components/overview/DoseHint';
 import { DoseAlertsNotice } from '@/components/doseAlerts/DoseAlertsNotice';
 import { useDoseAlerts } from '@/hooks/useDoseAlerts';
+import { doseAlertsNoticeVisible } from '@/lib/doseAlertsVisibility';
 import { useDoseAlertsResumedStore } from '@/store/doseAlertsResumedStore';
 import {
   findSlotItems,
@@ -309,7 +310,8 @@ export default function OverviewPage(): ReactElement {
   // when it shows. Coaching waits for this read too (a card is never swapped under the pointer);
   // a failed read is "not paused".
   const doseAlerts = useDoseAlerts(circleId);
-  const doseAlertsPaused = doseAlerts.state?.paused === true;
+  // The banner (and its coaching slot) exists only while the pause is unanswered (1.4.6).
+  const doseAlertsPaused = doseAlerts.state ? doseAlertsNoticeVisible(doseAlerts.state) : false;
   // "Alerts are on" after a resume lasts for this Today visit only.
   // The clear is DEFERRED and cancelled by a re-run for the same circle: StrictMode's
   // mount -> cleanup -> mount (the dev server) otherwise ran it on mount and wiped the flag the
@@ -516,7 +518,7 @@ export default function OverviewPage(): ReactElement {
           nothing otherwise; `empty:hidden` then drops the wrapper's spacing. */}
       <div className="px-5 pb-6 empty:hidden">
         {coaching === 'dose_alerts' || !doseAlertsPaused ? (
-          <DoseAlertsNotice circleId={circleId} surface="today" primaryAllowed={!nextUpFilled} />
+          <DoseAlertsNotice circleId={circleId} surface="today" />
         ) : null}
       </div>
 
