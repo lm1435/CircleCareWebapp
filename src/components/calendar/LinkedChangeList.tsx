@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChangeLine, ChangeRow } from '@/utils/linkedChangeRows';
+import { Card } from '@/components/ui/Card';
 
 /** A time added in this save (it takes the new values, whichever answer is chosen). */
 export interface NewTimeLine {
@@ -79,7 +80,7 @@ export function LinkedChangeList({ rows, photo, added, discontinued }: LinkedCha
       <h3 className="m-0 mb-1 text-xs font-semibold uppercase tracking-wider text-ink-3">
         {t('linkedEdit.whatChanges')}
       </h3>
-      <ul className="m-0 list-none rounded-2xl border border-line bg-bg-2 px-4 py-2" data-testid="linked-changes">
+      <Card as="ul" variant="filled" padding="none" className="m-0 list-none px-4 py-2" data-testid="linked-changes">
         {rows.map((row) => (
           <Row key={row.field} label={row.label} testId={`linked-change-${row.field}`}>
             {row.field === 'photo' ? (
@@ -111,7 +112,7 @@ export function LinkedChangeList({ rows, photo, added, discontinued }: LinkedCha
             </span>
           </Row>
         ))}
-      </ul>
+      </Card>
     </div>
   );
 }
