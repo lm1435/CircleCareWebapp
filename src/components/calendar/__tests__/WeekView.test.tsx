@@ -372,7 +372,10 @@ describe('WeekView: one vertical scroll (the page) below lg', () => {
     const { container } = renderWeek();
     const scroller = container.querySelector('[data-testid="week-scroller"]') as HTMLElement;
     const head = container.querySelector('[data-testid="week-pinned-head"]') as HTMLElement;
-    expect(head.className.split(/\s+/)).toEqual(expect.arrayContaining(['sticky', 'top-[60px]']));
+    // Under the app header (60px) AND the page's pinned slim bar (--cal-bar-h, 0 until the page publishes it).
+    expect(head.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(['sticky', 'top-[calc(60px+var(--cal-bar-h,0px))]'])
+    );
     expect(scroller.contains(head)).toBe(false);
     // `overflow-hidden` on ANY ancestor up to the card would make that the
     // sticky head's scroll container and pin it to the card instead.

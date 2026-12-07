@@ -500,6 +500,24 @@ export default function CalendarPage(): ReactElement {
   // grid is actually on screen AND its week contains today (there is no
   // now-line otherwise). Hidden at lg+ by CSS, where the grid opens on its own.
   const weekViewControl = useRef<WeekViewControl>(null);
+  // The pinned bar publishes its height so the Week head can pin right under it (WeekView reads
+  // --cal-bar-h in its sticky `top`). No ResizeObserver (old engines, jsdom): the bar keeps its
+  // first measure and the variable stays at 0, which is the old position.
+  const pageBodyRef = useRef<HTMLDivElement>(null);
+  const slimBarRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = slimBarRef.current;
+    const body = pageBodyRef.current;
+    if (!bar || !body) return;
+    const publish = (): void => {
+      body.style.setProperty('--cal-bar-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
+    };
+    publish();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(publish);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
   const showJumpToNow =
     view === 'week' &&
     !shiftsMode &&
@@ -644,7 +662,7 @@ export default function CalendarPage(): ReactElement {
 
       {/* px-5 at every width: the PageMasthead gutter. `md:px-8` put the
           toolbar and grid 12px inside the title and "Add event" button. */}
-      <div className="px-5 pb-8">
+      <div ref={pageBodyRef} className="px-5 pb-8">
         {/* "Replay page tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
         <TipsReplayButton surface="care" guide="care_nav" className="mb-3" />
         {shiftsEntry !== 'hidden' && (
@@ -693,10 +711,18 @@ export default function CalendarPage(): ReactElement {
             below 480px removes the ambiguity: below that width the two
             children ALWAYS stack as separate blocks, full width, regardless
             of any min-width override. */}
+        {/* THE ONE PINNED BAR (1.4.6, mobile twin: CalendarSlimBar): the title, Replay page tips and
+            Schedule / Shifts above scroll away with the page; this toolbar sticks under the 60px app
+            header. Day, Week and Month all carry it (Day's own prev / next / Today moved here).
+            Its height is published as --cal-bar-h so the Week head pins BELOW it, not under it.
+            Web has no text-size setting of its own (browser zoom narrows the viewport instead), so the
+            large-text Agenda of mobile has no web twin: zoom lands in WeekView's pan layout. */}
+        <div
+          ref={slimBarRef}
+          data-testid="calendar-slim-bar"
+          className="sticky top-[60px] z-[8] -mx-5 border-b border-line bg-bg px-5 py-1"
+        >
         <div className="flex flex-wrap items-center gap-y-2 min-h-[44px] max-[480px]:flex-col max-[480px]:items-stretch">
-          {/* Day owns its own prev/next/Today inside DayView's hero, so the
-              page cluster is only drawn for Week and Month. */}
-          {view !== 'day' && (
           <div className="flex min-w-0 flex-1 items-center gap-2 max-[480px]:w-full">
             {/* Today: the mobile pill is visually 32px, but its tap target
                 must still clear the 44px minimum (WCAG 2.5.5) — the button
@@ -738,7 +764,13 @@ export default function CalendarPage(): ReactElement {
             <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-3">
               <CircleButton
                 name="chevron-back"
-                label={view === 'week' ? t('calendar:previousWeek') : t('calendar:previousMonth')}
+                label={
+                  view === 'day'
+                    ? t('calendar:previousDay')
+                    : view === 'week'
+                      ? t('calendar:previousWeek')
+                      : t('calendar:previousMonth')
+                }
                 onClick={handlePrev}
                 shadow={false}
               />
@@ -747,13 +779,18 @@ export default function CalendarPage(): ReactElement {
               </h2>
               <CircleButton
                 name="chevron-forward"
-                label={view === 'week' ? t('calendar:nextWeek') : t('calendar:nextMonth')}
+                label={
+                  view === 'day'
+                    ? t('calendar:nextDay')
+                    : view === 'week'
+                      ? t('calendar:nextWeek')
+                      : t('calendar:nextMonth')
+                }
                 onClick={handleNext}
                 shadow={false}
               />
             </div>
           </div>
-          )}
 
           <div
             data-testid="calendar-view-toggle-wrap"
@@ -775,6 +812,8 @@ export default function CalendarPage(): ReactElement {
               ]}
             />
           </div>
+        </div>
+
         </div>
 
         {/* Timezone caption + legend */}
@@ -849,6 +888,7 @@ export default function CalendarPage(): ReactElement {
                 asNeeded={EMPTY_AS_NEEDED}
                 timezone={timezone}
                 onEventClick={handleEventClick}
+                hideNav
                 onPrev={handlePrev}
                 onNext={handleNext}
                 onToday={handleToday}
@@ -941,6 +981,7 @@ export default function CalendarPage(): ReactElement {
                 timezone={timezone}
                 onEventClick={handleEventClick}
                 onAsNeededOpen={setDoseHistoryFor}
+                hideNav
                 onPrev={handlePrev}
                 onNext={handleNext}
                 onToday={handleToday}

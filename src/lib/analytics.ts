@@ -1264,6 +1264,8 @@ export const Analytics = {
       to: navValue(props.level, props.to),
       from: navValue(props.level, props.from),
       method: 'tap',
+      // Mobile twin of `week_layout` (1.4.6): web Week is always the grid (no text-size setting, no agenda).
+      ...(props.level === 'calendar_range' && props.to === 'week' ? { week_layout: 'grid' } : {}),
     }),
   navReselected: (props: { level: NavLevel; to: string }) =>
     capture('nav_reselected', { level: navLevel(props.level), to: navValue(props.level, props.to) }),

@@ -47,6 +47,11 @@ export interface DayViewProps {
   onNext: () => void;
   onToday: () => void;
   /**
+   * The page's pinned bar carries prev / next / Today (1.4.6), so the hero draws only the title and
+   * summary. Default false keeps the hero's own controls for any other caller.
+   */
+  hideNav?: boolean;
+  /**
    * Present only for editors: the empty day's filled Add CTA, and an OUTLINE "Add event" after
    * a day that has items (owner 2026-11-08: the user's content first, the add after it).
    * `entry` says which (analytics: entry_form_opened.entry).
@@ -89,6 +94,7 @@ export function DayView({
   onPrev,
   onNext,
   onToday,
+  hideNav = false,
   onAdd,
   shiftsSlot,
   shiftsSummary,
@@ -167,6 +173,8 @@ export function DayView({
             </p>
           )}
         </div>
+        {hideNav ? null : (
+          <>
         <button
           type="button"
           onClick={onToday}
@@ -190,6 +198,8 @@ export function DayView({
           onClick={onNext}
           shadow={false}
         />
+          </>
+        )}
       </div>
 
       {shiftsSlot ?? (

@@ -135,6 +135,24 @@ describe('tips_enabled on the funnel events', () => {
   });
 });
 
+describe('nav_selected week_layout (mobile twin; web Week is always the grid)', () => {
+  it('POSITIVE: a calendar_range tap to week carries week_layout grid', async () => {
+    const { A } = await load();
+    capture.mockClear();
+    A.navSelected({ level: 'calendar_range', to: 'week', from: 'day' });
+    expect(capture.mock.calls).toEqual([
+      ['nav_selected', { level: 'calendar_range', to: 'week', from: 'day', method: 'tap', week_layout: 'grid' }],
+    ]);
+  });
+  it('NEGATIVE: Month, and other levels, carry no week_layout', async () => {
+    const { A } = await load();
+    capture.mockClear();
+    A.navSelected({ level: 'calendar_range', to: 'month', from: 'week' });
+    A.navSelected({ level: 'care_tab', to: 'tasks', from: 'meds' });
+    for (const [, props] of capture.mock.calls) expect('week_layout' in (props as object)).toBe(false);
+  });
+});
+
 describe('navigation events (nav_selected, nav_reselected, back_to_circles_tapped)', () => {
   it('POSITIVE: exact names and properties; method is always tap on web', async () => {
     const { A } = await load();

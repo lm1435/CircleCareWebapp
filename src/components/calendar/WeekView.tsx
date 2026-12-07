@@ -586,7 +586,7 @@ export function WeekView({
             ref={headRef}
             role="presentation"
             data-testid="week-pinned-head"
-            className="sticky top-[60px] z-[6] bg-cream"
+            className="sticky top-[calc(60px+var(--cal-bar-h,0px))] z-[6] bg-cream"
           >
           <div
             ref={headScrollRef}
