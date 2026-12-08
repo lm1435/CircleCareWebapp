@@ -186,7 +186,14 @@ export default function VerifyEmailPage(): ReactElement {
       }
     } catch (err) {
       // A 429 says wait — "tap Resend" would spend the same limiter bucket.
-      setError(isRateLimitError(err) ? t('rateLimited') : t('verifyOtp.errors.invalidCode'));
+      // Only a refused code points to a new one; a dropped connection or a server fault does not.
+      setError(
+        isRateLimitError(err)
+          ? t('rateLimited')
+          : classifyFailureCode(err) === CODE_REJECTED
+            ? t('verifyOtp.errors.invalidCode')
+            : t('verifyOtp.errors.verificationFailed')
+      );
       Analytics.otpFailed();
       // VERIFICATION_FAILED (wrong OR expired: the backend does not say which) -> invalid_code;
       // the 429 lock -> rate_limited; nothing answered -> network.

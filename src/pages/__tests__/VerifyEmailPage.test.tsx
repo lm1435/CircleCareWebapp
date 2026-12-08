@@ -783,3 +783,28 @@ describe('VerifyEmailPage in the first run', () => {
     expect(screen.queryByTestId('first-run-topbar')).toBeNull();
   });
 });
+
+describe('VerifyEmailPage — what a failed code says (1.4.6)', () => {
+  const NEW_CODE = "That code didn't work. It may have expired, so send a new one.";
+
+  it('POSITIVE: a wrong or expired code says so, with the new-code action on the page', async () => {
+    mockedPost.mockRejectedValue(rejectedCode as never);
+    renderVerify();
+    await enterOtp();
+    expect(await screen.findByRole('alert')).toHaveTextContent(NEW_CODE);
+    expect(screen.getByRole('button', { name: 'Send a new code' })).toBeEnabled();
+  });
+
+  it.each([
+    ['no response', networkError, 'Verification failed'],
+    ['a server fault', () => ({ success: false, error: { code: 'SERVER_ERROR' } }), 'Verification failed'],
+    ['the 429 lock', () => ({ success: false, error: { code: 'RATE_LIMIT' } }), null],
+  ])('NEGATIVE: %s never says the code expired', async (_name, failure, copy) => {
+    mockedPost.mockRejectedValue(failure() as never);
+    renderVerify();
+    await enterOtp();
+    const alert = await screen.findByRole('alert');
+    expect(alert).not.toHaveTextContent(/may have expired/);
+    if (copy) expect(alert).toHaveTextContent(copy);
+  });
+});

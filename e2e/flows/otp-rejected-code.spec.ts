@@ -48,7 +48,10 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const EMAIL = 'otp-rejected-code@example.com';
 const BAD_CODE_COPY =
-  "That code didn't work. It may have expired — tap Send a new code below to get a fresh one.";
+  "That code didn't work. It may have expired, so send a new one.";
+
+/** Nothing was said about the code: no response, or a server fault. */
+const FAILED_COPY = 'Verification failed';
 
 type Reply = 'reject' | 'accept' | 'abort' | 'unavailable';
 type ResendReply = 'ok' | 'abort' | 'rate';
@@ -300,9 +303,8 @@ for (const [name, firstReply] of [
     await openVerifyPage(page);
 
     await page.keyboard.type('123456', { delay: 20 });
-    // The page words every failure after a code the same way (only a 429 differs); what differs is
-    // that the server never said the CODE was wrong, so the digits stay.
-    await expect(page.getByRole('alert')).toHaveText(BAD_CODE_COPY);
+    // The server never said the CODE was wrong: it is not called wrong or expired, and the digits stay.
+    await expect(page.getByRole('alert')).toHaveText(FAILED_COPY);
     await expectBoxes(page, '123456');
     for (let n = 1; n <= 6; n += 1) await expect(box(page, n)).toBeEnabled();
     expect(stub.codes).toEqual(['123456']);
@@ -321,7 +323,7 @@ const SENT_COPY = 'A new verification code has been sent to your email.';
 async function keptCodeThenResend(page: Page, stub: Stubbed): Promise<void> {
   await openVerifyPage(page);
   await page.keyboard.type('123456', { delay: 20 });
-  await expect(page.getByRole('alert')).toHaveText(BAD_CODE_COPY);
+  await expect(page.getByRole('alert')).toHaveText(FAILED_COPY);
   await expectBoxes(page, '123456');
   for (let n = 1; n <= 6; n += 1) await expect(box(page, n)).toBeEnabled();
   expect(stub.codes).toEqual(['123456']);

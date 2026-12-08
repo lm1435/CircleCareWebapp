@@ -14,7 +14,7 @@ const VERIFY = '/api/auth/verify-otp';
 const RESEND = '/api/auth/resend-otp';
 const EXCHANGE = '/api/auth/oauth-session';
 const INVALID_CODE =
-  "That code didn't work. It may have expired — tap Send a new code below to get a fresh one.";
+  "That code didn't work. It may have expired, so send a new one.";
 
 async function expectVerifyPage(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible({ timeout: 20_000 });
