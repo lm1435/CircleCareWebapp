@@ -281,7 +281,8 @@ describe('VitalsPage', () => {
     expect(mockDeleteMutate).toHaveBeenCalledWith('v-1');
   });
 
-  it('shows the empty state when there are no readings', () => {
+  it('shows the plain empty state when there are no readings and the latest read has not answered', () => {
+    mockUseLatestVitals.mockReturnValue({ data: undefined, isLoading: true });
     serveVitals([]);
     renderPage();
     expect(screen.getByText('No readings yet')).toBeInTheDocument();
@@ -388,11 +389,53 @@ describe('VitalsPage', () => {
       expect(screen.getByRole('button', { name: 'Show past 90 days' })).toBeInTheDocument();
     });
 
-    it('all types: keeps the plain generic empty state when every type is null', () => {
+    it('all types: shows Start here when every type is null, with one button and its analytics', async () => {
+      const viewed = vi.spyOn(Analytics, 'startHereViewed').mockImplementation(() => undefined);
+      const tapped = vi.spyOn(Analytics, 'startHereActionTapped').mockImplementation(() => undefined);
+      const user = userEvent.setup();
       serveVitals([]);
       renderPage();
-      expect(screen.getByText('No readings yet')).toBeInTheDocument();
+
+      expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.getByTestId('start-here-example')).toBeInTheDocument();
+      expect(screen.queryByText('No readings yet')).not.toBeInTheDocument();
+      // The Start here button is the only add action (no masthead "+" beside it).
+      expect(screen.queryByRole('button', { name: 'Add reading' })).not.toBeInTheDocument();
+      expect(viewed.mock.calls).toEqual([['vitals', false]]);
+
+      await user.click(screen.getByRole('button', { name: 'Log a reading' }));
+      expect(tapped.mock.calls).toEqual([['vitals']]);
+      expect(screen.getByRole('dialog', { name: 'add-vital-modal' })).toBeInTheDocument();
+      viewed.mockRestore();
+      tapped.mockRestore();
+    });
+
+    it('all types: a view-only member gets Start here with no button', () => {
+      const viewed = vi.spyOn(Analytics, 'startHereViewed').mockImplementation(() => undefined);
+      mockUseCircle.mockReturnValue({ canEdit: false, timezone: 'America/New_York' });
+      serveVitals([]);
+      renderPage();
+
+      expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.queryByTestId('vitals-empty-add')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Log a reading|Add reading/ })).not.toBeInTheDocument();
+      expect(viewed.mock.calls).toEqual([['vitals', true]]);
+      viewed.mockRestore();
+    });
+
+    it.each([
+      ['pending', { data: undefined, isLoading: true }],
+      ['failed', { data: undefined, isLoading: false, isError: true }],
+    ])('all types: keeps the plain empty state while the latest read is %s', (_state, result) => {
+      const viewed = vi.spyOn(Analytics, 'startHereViewed').mockImplementation(() => undefined);
+      mockUseLatestVitals.mockReturnValue(result);
+      serveVitals([]);
+      renderPage();
+
+      expect(screen.queryByTestId('vitals-start-here')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Log a reading' })).toBeInTheDocument();
+      expect(viewed).not.toHaveBeenCalled();
+      viewed.mockRestore();
     });
 
     it('all types: uses the range empty state naming the MOST RECENT reading across types', () => {

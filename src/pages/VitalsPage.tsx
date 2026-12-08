@@ -568,21 +568,18 @@ export default function VitalsPage(): ReactElement {
    * (VitalsDetailScreen ~361-402), collapsed to the three outcomes this
    * page's empty-list slot actually renders:
    *
-   *  - `neverLogged` — a SINGLE type is selected and its latest-vitals entry
-   *    resolved to `null` — this type has no reading at all, in any range.
+   *  - `neverLogged` — the latest-vitals read succeeded and the selected type
+   *    (or, with "All types", every type) has no reading at all, in any range.
    *  - `range`       — a reading exists (for the selected type, or — with
    *    "All types" selected — the most recent across every type) but is
-   *    OLDER than the window this page queried with. Also covers the "All
-   *    types" case per the product-owner spec: if EVERY type's latest is
-   *    null, "All types" instead falls through to `generic` unchanged.
+   *    OLDER than the window this page queried with.
    *  - `generic`     — the latest-vitals query hasn't resolved (still
-   *    loading, or failed) or genuinely found nothing anywhere: keep
-   *    today's plain empty state rather than claim "never logged" without an
-   *    answer, and rather than invent a loading empty state nobody asked for.
+   *    loading, or failed): keep the plain empty state rather than claim
+   *    "never logged" without an answer.
    */
   const emptyState = useMemo(():
     | { kind: 'generic' }
-    | { kind: 'neverLogged'; type: VitalType }
+    | { kind: 'neverLogged'; type: VitalType | 'all' }
     | { kind: 'range'; latest: HealthVital; jumpTo: RangeChoice | null } => {
     const latest = latestQuery.data;
     if (!latest) return { kind: 'generic' };
@@ -609,7 +606,7 @@ export default function VitalsPage(): ReactElement {
     const everyLatest = VITAL_TYPES.map((ty) => latest[ty]).filter(
       (v): v is HealthVital => v != null
     );
-    if (everyLatest.length === 0) return { kind: 'generic' };
+    if (everyLatest.length === 0) return { kind: 'neverLogged', type: 'all' };
     const mostRecent = everyLatest.reduce((a, b) =>
       Date.parse(a.recorded_at) > Date.parse(b.recorded_at) ? a : b
     );
@@ -879,7 +876,7 @@ export default function VitalsPage(): ReactElement {
       </Card>
     );
   } else if (groups.length === 0 && emptyState.kind === 'neverLogged') {
-    // A single type is selected and has NO reading at all, in any range.
+    // The selected type (or every type) has NO reading at all, in any range.
     // Description + CTA only when the viewer can write — an instruction they
     // cannot act on is just noise (mobile parity).
     const neverType = emptyState.type;
@@ -893,11 +890,16 @@ export default function VitalsPage(): ReactElement {
         viewOnlyBody={t('common:startHere.vitals.viewBody')}
         viewOnly={!canEdit}
         examples={
-          neverType === 'blood_pressure'
+          // "All types" shows the blood pressure example, as the phone's first view does.
+          neverType === 'blood_pressure' || neverType === 'all'
             ? [{ title: t('common:startHere.vitals.exTitle'), meta: t('common:startHere.vitals.exMeta'), tone: 'moss' }]
             : undefined
         }
-        cta={{ label: emptyNeverCtas[neverType], testId: 'vitals-empty-add', onClick: () => setShowAdd(true) }}
+        cta={{
+          label: neverType === 'all' ? t('empty.cta') : emptyNeverCtas[neverType],
+          testId: 'vitals-empty-add',
+          onClick: () => setShowAdd(true),
+        }}
       />
     );
   } else if (groups.length === 0 && emptyState.kind === 'range') {
@@ -932,9 +934,8 @@ export default function VitalsPage(): ReactElement {
     );
   } else if (groups.length === 0) {
     // `emptyState.kind === 'generic'` — the latest-vitals query hasn't
-    // resolved or found nothing anywhere. Unchanged from before this task:
-    // the plain "No readings yet" empty state, never claiming more than is
-    // known.
+    // resolved (or disagrees with the list): the plain "No readings yet"
+    // empty state, never claiming more than is known.
     body = (
       <Card padding="none">
         <EmptyState
