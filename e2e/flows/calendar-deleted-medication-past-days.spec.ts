@@ -25,7 +25,8 @@ async function openDay(page: Page, circleId: string, daysBack: number): Promise<
   const tabs = page.getByRole('tablist', { name: 'Calendar view' });
   await expect(tabs).toBeVisible({ timeout: 20_000 });
   await tabs.getByRole('tab', { name: 'Day' }).click();
-  await expect(page.getByTestId('day-view')).toBeVisible({ timeout: 20_000 });
+  // A circle with nothing live shows "Start here" on an empty day; a day with rows shows the day view.
+  await expect(page.getByTestId('day-view').or(page.getByTestId('calendar-start-here'))).toBeVisible({ timeout: 20_000 });
   for (let i = 0; i < daysBack; i += 1) await page.getByRole('button', { name: 'Previous day' }).click();
 }
 
@@ -66,6 +67,7 @@ test.describe('deleted medication keeps its past days', () => {
 
     // Today: nothing (a deleted medication is gone from the delete day on).
     await openDay(page, circleId, 0);
+    await expect(page.getByTestId('calendar-start-here')).toBeVisible();
     await expect(page.getByTestId('day-event').filter({ hasText: name })).toHaveCount(0);
   });
 });

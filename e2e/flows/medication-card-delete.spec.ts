@@ -280,7 +280,32 @@ test.describe('Meds page card → Delete (audit #1)', () => {
     }
   });
 
-  test('PK3: a medication with NO recorded dose is hard-deleted exactly as before (a mistaken entry leaves no trace)', async ({
+  test('PK3: a medication with NO recorded dose and no past day is hard-deleted exactly as before (a mistaken entry leaves no trace)', async ({
+    request,
+    circleId,
+    account,
+  }) => {
+    const session = await apiSession(request, account);
+    const tz = await circleTimezone(session, circleId);
+    const name = `${MED_PREFIX}${uniqueSuffix()}`;
+    const rootId = await createDailyMedication(session, circleId, name, dateInTz(tz, 0), { time: '08:00' });
+    try {
+      const res = await session.delete(`/api/circles/${circleId}/events/${rootId}`);
+      expect(res.status()).toBe(200);
+      const data = ((await res.json()) as { data: { history_kept?: boolean; kept_past_days?: boolean } }).data;
+      expect(data.history_kept).toBeUndefined();
+      expect(data.kept_past_days).toBeUndefined();
+      const rows = dbQuery<{ id: string }>(
+        `select id from calendar_events where id = ${sqlStr(rootId)} or parent_event_id = ${sqlStr(rootId)}`
+      );
+      expect(rows).toHaveLength(0);
+    } finally {
+      await deleteSeries(session, circleId, rootId);
+    }
+  });
+
+  // 1.4.6 H17f: past days stay on the calendar even when no dose was ever recorded.
+  test('H17f: a medication with NO recorded dose but with past days is soft-deleted (kept_past_days only)', async ({
     request,
     circleId,
     account,
@@ -292,11 +317,15 @@ test.describe('Meds page card → Delete (audit #1)', () => {
     try {
       const res = await session.delete(`/api/circles/${circleId}/events/${rootId}`);
       expect(res.status()).toBe(200);
-      expect(((await res.json()) as { data: { history_kept?: boolean } }).data.history_kept).toBeUndefined();
-      const rows = dbQuery<{ id: string }>(
-        `select id from calendar_events where id = ${sqlStr(rootId)} or parent_event_id = ${sqlStr(rootId)}`
+      const data = ((await res.json()) as { data: { history_kept?: boolean; kept_past_days?: boolean } }).data;
+      expect(data.history_kept).toBeUndefined();
+      expect(data.kept_past_days).toBe(true);
+      const rows = dbQuery<{ deleted: boolean }>(
+        `select deleted_at is not null as deleted from calendar_events where id = ${sqlStr(rootId)} or parent_event_id = ${sqlStr(rootId)}`
       );
-      expect(rows).toHaveLength(0);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((r) => r.deleted)).toBe(true);
+      expect((await session.get(`/api/circles/${circleId}/events/${rootId}`)).status()).toBe(404);
     } finally {
       await deleteSeries(session, circleId, rootId);
     }

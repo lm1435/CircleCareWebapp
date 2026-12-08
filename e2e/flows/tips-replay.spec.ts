@@ -80,10 +80,16 @@ test.describe('Replay page tips', () => {
       await waitForGuide(page, 'today');
       await expect(tipProgress(page)).toHaveText(/^1 of \d+$/);
       expect(writes, 'starting a replay writes nothing to the server').toEqual([]);
+      // The Skip writes (done beats skipped on the server), a moment after the click: wait for that write to leave
+      // before clearing, or it lands in the next tap's window.
+      const skipWrite = page.waitForRequest(
+        (r) => r.method() === 'PATCH' && /\/users\/me\/tips/.test(r.url()) && (r.postData() ?? '').includes('"skipped"')
+      );
       await tipSkip(page).click();
+      await skipWrite;
       await expect(tipOverlay(page)).toHaveCount(0);
       await expect(page.getByTestId('tips-replay-today')).toBeVisible();
-      writes.length = 0; // the Skip at the end may write (done beats skipped on the server); the next tap must not
+      writes.length = 0; // the next tap must not write
     }
     expect((await tipsState(request, a.owner)).seen.today, 'a replay never downgrades a done guide').toBe('done');
   });

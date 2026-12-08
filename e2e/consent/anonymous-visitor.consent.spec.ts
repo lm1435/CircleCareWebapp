@@ -77,6 +77,8 @@ for (const state of ['declined', 'unasked', 'granted'] as const) {
     ).toEqual([]);
     const newLocal = Object.keys(storage.local).filter((k) => !start.local.includes(k));
     expect(newLocal.filter((k) => !APP_LOCAL_KEY_RE.test(k)), 'localStorage keys added during the visit that are not the app’s').toEqual([]);
+    // 1.4.6: the app's "signed in here before" flag is a bare '1', never an id or an email.
+    expect(storage.local['cc.signedInBefore']).toBe('1');
     const newSession = Object.keys(storage.session).filter((k) => !start.session.includes(k));
     expect(newSession, 'sessionStorage keys added during the visit').toEqual([]);
     expect(cookieNames(storage.cookie), 'document.cookie names unchanged').toEqual(cookieNames(start.cookie));
@@ -89,7 +91,8 @@ for (const state of ['declined', 'unasked', 'granted'] as const) {
       expect(storage.local.cc_analytics_enabled, 'unasked stays unrecorded').toBeUndefined();
       expect(storage.local.cc_analytics_consent_user, 'no owner stamped for an unasked visitor').toBeUndefined();
     } else {
-      expect(storage.local.cc_analytics_enabled).toBe('false');
+      // 1.4.6 never reads or writes the legacy value (src/lib/analyticsMode.ts): it stays exactly as it was.
+      expect(storage.local.cc_analytics_enabled).toBe(state === 'granted' ? 'true' : 'false');
     }
   });
 }

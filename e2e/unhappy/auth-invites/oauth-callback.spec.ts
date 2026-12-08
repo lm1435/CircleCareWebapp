@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answerFirstRunQuestion } from '../../firstRunV2';
+import { answerFirstRunQuestion, passPayoff } from '../../firstRunV2';
 import { test, expect } from '../../fixtures';
 import { countRequests } from '../../unhappy';
 import {
@@ -195,6 +195,7 @@ test('RETURNING user via Sign-up Google: signed in, parked DECLINE is NOT applie
 
   // 1.4.6: this tab's answers (sessionStorage draft) survive the OAuth redirect; the returning account has NO
   // circle, so they make its first circle (the existing-account drop applies only when a circle already exists).
+  await passPayoff(page); // build 6: the payoff holds the page until Continue
   await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})$/, { timeout: 30_000 });
   expect(await hasRefreshCookie(context)).toBe(true);
   await withdraws.expectCount(0, { settleMs: 2_000 });
@@ -297,6 +298,7 @@ test('re-opening the spent ?code= callback while signed in: stale visit, no seco
   backdateAuthUser(acct.userId);
   const provider = await oauthViaSignupButton(page, acct, baseURL ?? 'http://localhost:5173');
   // 1.4.6: the answers from this tab make the first circle (see the RETURNING test above).
+  await passPayoff(page); // build 6: the payoff holds the page until Continue
   await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})$/, { timeout: 30_000 });
   expect(provider.exchanges.map((e) => e.status)).toEqual([200]);
 
