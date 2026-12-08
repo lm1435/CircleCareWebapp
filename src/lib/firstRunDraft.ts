@@ -68,6 +68,8 @@ export interface FirstRunDraft {
   /** Trimmed first name, or null for "It's for me". */
   recipientName: string | null;
   isSelfCare: boolean;
+  /** "When was Rosa born?" (naive YYYY-MM-DD); absent = skipped, or a draft from before the page existed. */
+  recipientDob?: string;
   need: FirstRunNeed | null;
   item: FirstRunItemDraft | null;
   itemSkipped: boolean;
@@ -196,11 +198,15 @@ export function setFirstRunDraft(
   const current = peekFirstRunDraft(now);
   const changed = !current || current.recipientName !== name || current.isSelfCare !== answer.isSelfCare;
   const base = current ?? emptyDraft(now);
+  const relationship = answer.relationship ?? (answer.isSelfCare ? 'self' : base.relationship);
+  // The birthday belongs to the person: it carries only while the "who" answer is the same.
+  const samePerson = base.isSelfCare === answer.isSelfCare && base.relationship === relationship;
   write({
     ...base,
     recipientName: name,
     isSelfCare: answer.isSelfCare,
-    relationship: answer.relationship ?? (answer.isSelfCare ? 'self' : base.relationship),
+    relationship,
+    recipientDob: samePerson ? base.recipientDob : undefined,
     createKey: changed && current ? newKey() : base.createKey,
     savedAt: now,
   });

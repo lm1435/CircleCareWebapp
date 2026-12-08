@@ -4,6 +4,7 @@ import { createEvent } from '@/api/calendarEvents';
 import { resetFirstRunSendForTests, sendFirstRunItems } from '../firstRunCreate';
 import { clearFirstRun, peekFirstRunDraft, setFirstRunItem, type FirstRunItemDraft } from '../firstRunDraft';
 import { DEFAULT_REMINDERS, draftedProps, isItemComplete, primaryBody } from '../firstRunItem';
+import { readFirstMedNote } from '../firstMedNote';
 
 vi.mock('@/api/calendarEvents', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/calendarEvents')>();
@@ -144,5 +145,42 @@ describe('sendFirstRunItems (1.4.6: the drafted item, sent after the circle exis
   it('NEGATIVE: the first-run AddEventModal no longer offers tips (1.4.6: Today asks) - source guard', () => {
     const src = readFileSync(join(__dirname, '../../components/calendar/AddEventModal.tsx'), 'utf8');
     expect(src).not.toContain('<TipsOffer');
+  });
+});
+
+describe('build 5: the first medication note on the sign-up path', () => {
+  const ONE: FirstRunItemDraft = { ...MED, times: ['08:00'] };
+  const answer = (scheduled_date: string): void => {
+    mockCreateEvent.mockResolvedValue({ id: 'e1', scheduled_date, scheduled_time: '08:00:00' } as never);
+  };
+  beforeEach(() => window.localStorage.clear());
+
+  it('POSITIVE: a start the server moved to tomorrow leaves the Mark it note for today', async () => {
+    setFirstRunItem(ONE);
+    answer('2026-12-06');
+    await sendFirstRunItems('c1', TODAY);
+    expect(readFirstMedNote('c1', TODAY)).toEqual({
+      eventId: 'e1',
+      name: 'Metformin',
+      dosage: '500 mg',
+      time: '08:00:00',
+      day: TODAY,
+      startDate: '2026-12-06',
+      marked: false,
+    });
+  });
+
+  it.each([
+    ['a start today', ONE, TODAY],
+    ['a later date the person picked', { ...ONE, date: '2026-12-09' }, '2026-12-09'],
+    ['a weekly set without today (Saturday)', { ...ONE, repeat: 'days_of_week', days: [1, 3] }, '2026-12-07'],
+    ['a when-needed medication', { ...ONE, repeat: 'as_needed', times: [] }, '2026-12-06'],
+    ['an appointment', { ...ONE, type: 'appointment' }, '2026-12-06'],
+  ] as [string, FirstRunItemDraft, string][])('NEGATIVE: %s writes no note', async (_label, item, start) => {
+    setFirstRunItem(item);
+    answer(start);
+    await sendFirstRunItems('c1', TODAY);
+    expect(mockCreateEvent).toHaveBeenCalled();
+    expect(readFirstMedNote('c1', TODAY)).toBeNull();
   });
 });

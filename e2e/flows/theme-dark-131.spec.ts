@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
-import { answerFirstRunQuestion, completeFirstItem, waitForNewCircle } from '../firstRunV2';
+import { answerFirstRunQuestion, completeFirstItem, waitForNewCircle, passPayoff } from '../firstRunV2';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import {
   cookieLogin,
@@ -139,9 +139,9 @@ test.describe('dark: onboarding', () => {
     // Go to Today -> the onboarding paywall once -> Today.
     await page.getByTestId('first-run-go-to-today').click();
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await expect(page.getByText('Everyone who helps sees each dose marked.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Bring everyone/ })).toBeVisible();
     await darkScan(page, 'onboarding paywall', testInfo);
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
     await darkScan(page, 'today after the wizard', testInfo);
@@ -155,7 +155,7 @@ test.describe('dark: onboarding', () => {
     const { circleId } = await freshOwnerWithFirstCircle(page, context, baseURL!, 'dkam');
     await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
 
     const card = page.getByTestId('next-step-card');
@@ -197,6 +197,7 @@ async function freshOwnerWithFirstCircle(
     { timeout: 30_000 }
   );
   await answerFirstRunQuestion(page, uniq(prefix).slice(0, 40));
+  await passPayoff(page);
   const circleId = await waitForNewCircle(page);
   await circleLoaded;
   return { circleId };

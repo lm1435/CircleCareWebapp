@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, ChipSelect, Icon, TEXT_CLASS, Text, TextField, Toggle } from '@/components/ui';
+import { Button, Checkbox, ChipSelect, Icon, Text, TextField, Toggle } from '@/components/ui';
 import { PickerTile } from '@/components/ui/PickerTile';
 import { VALUE_TILE_LABEL } from '@/components/ui/ChoiceTileButton';
 import {
@@ -32,6 +32,8 @@ import { DEFAULT_REMINDERS, draftedProps, isItemComplete, localDateIn } from '@/
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
 import { reminderSummary } from '@/lib/reminderSummary';
 import { formatTimeOfDay } from '@/utils/timezone';
+import { addDays } from '@/components/calendar/dateMath';
+import { WarmHeading } from './WarmHeading';
 
 /**
  * 1.4.6 page 5 (mocks 04 / 04b / 10-web): the ONE item chosen on page 4, typed before the account exists.
@@ -42,7 +44,8 @@ import { formatTimeOfDay } from '@/utils/timezone';
  * account and the circle exist (lib/firstRunCreate `sendFirstRunItems`).
  *
  * Medication: no time is preselected (owner rule); "Add medication" stays disabled with "Pick a time to add it."
- * until one is tapped; When needed hides the time and reminders. Appointment: Day + Time, a time is required.
+ * until one is tapped; When needed hides the time and reminders. Appointment: Day + Time, a time is required; a time
+ * already past today is set for TOMORROW and the page says so (build 5: it was saved in the past, never on Today).
  * Task: Day, Any time by default (reminders off until a time is picked). Every type has "Skip for now".
  * Pre-account there is no drug-name lookup and no voice (both need an account), and no tips offer (Today asks).
  */
@@ -56,6 +59,11 @@ export interface FirstRunItemStepProps {
 const TITLE_MAX = 100;
 /** Custom… (mobile parity, five): Once, Every other day, Some days, Monthly, Yearly. */
 const CUSTOM_REPEATS: readonly FirstRunMedRepeat[] = ['once', 'every_other_day', 'days_of_week', 'monthly', 'yearly'];
+
+/** The browser's wall clock as "HH:MM" (the recipient's zone is the browser's before the account exists). */
+function localClock(now: Date = new Date()): string {
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
 
 function weekdayOf(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
@@ -111,10 +119,16 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
 
   const asNeeded = need === 'medication' && repeat === 'as_needed';
   const effectiveTimes = asNeeded ? [] : need === 'task' && taskTimeMode === 'any' ? [] : times;
+  // Add re-reads the clock, and redraws instead of moving the day unannounced.
+  const [, setRedrawnAt] = useState(0);
+  const timeHasPassed = (): boolean =>
+    need === 'appointment' && !!effectiveTimes[0] && date === localDateIn() && effectiveTimes[0] <= localClock();
+  const movedToTomorrow = timeHasPassed();
+  const startDate = movedToTomorrow ? addDays(date, 1) : date;
   const item: FirstRunItemDraft = {
     type: need,
     title: title.trim(),
-    date,
+    date: startDate,
     times: effectiveTimes,
     reminders,
     ...(need === 'medication'
@@ -142,9 +156,13 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
       firstRunFunnel.failed('first_item', 'validation');
       return;
     }
+    if (timeHasPassed() !== movedToTomorrow) {
+      setRedrawnAt(Date.now());
+      return;
+    }
     setFirstRunItem(item);
     try {
-      Analytics.firstRunItemDrafted(draftedProps(item));
+      Analytics.firstRunItemDrafted({ ...draftedProps(item), movedToTomorrow });
     } catch {
       // Analytics never blocks the answer.
     }
@@ -295,11 +313,26 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
     document.getElementById('fr-item-date-tile')?.focus();
   };
 
+  // An example per type (literal keys). Never one of the chips below it.
+  const titlePlaceholder =
+    need === 'medication'
+      ? t('circles:firstRun.v146.item.placeholderMedication')
+      : need === 'appointment'
+        ? t('circles:firstRun.v146.item.placeholderAppointment')
+        : t('circles:firstRun.v146.item.placeholderTask');
   const titleField = (
     <TextField
       id="fr-item-title"
       name="title"
-      label={need === 'medication' ? t('addEvent.fields.medicationName') : t('addEvent.fields.title')}
+      // Appointment and task: the question above names the box, as on the name page (and mobile). Read out, not shown.
+      label={
+        need === 'medication' ? (
+          t('addEvent.fields.medicationName')
+        ) : (
+          <span className="sr-only">{t('addEvent.fields.title')}</span>
+        )
+      }
+      placeholder={titlePlaceholder}
       // No drug-name lookup before the account (it needs one); autofill off: it is not about the person typing.
       autoComplete="off"
       maxLength={TITLE_MAX}
@@ -350,9 +383,9 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
       data-testid="first-run-item"
       data-item-type={need}
     >
-      <h1 ref={headingRef} tabIndex={-1} className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}>
+      <WarmHeading ref={headingRef} subtitle={t('circles:firstRun.v146.sub.item')}>
         {heading}
-      </h1>
+      </WarmHeading>
 
       <div className="flex flex-col gap-3">
         {titleField}
@@ -491,6 +524,7 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
                 id="fr-item-reason"
                 name="as_needed_reason"
                 label={t('addEvent.asNeeded.reason')}
+                placeholder={t('addEvent.asNeeded.reasonPlaceholder')}
                 autoComplete="off"
                 maxLength={100}
                 value={reason}
@@ -504,8 +538,8 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
               kind: 'date',
               inputId: 'fr-item-date',
               label: t('circles:firstRun.v146.item.day'),
-              value: date,
-              display: dayText(date),
+              value: startDate,
+              display: dayText(startDate),
               min: today,
               testId: 'fr-item-day',
               onChange: (next) => setDate(next && next >= today ? next : today),
@@ -522,6 +556,12 @@ export function FirstRunItemStep({ need, recipientName, isSelfCare, onDone }: Fi
                 })
               : null}
           </div>
+        )}
+        {need === 'appointment' && (
+          // Always mounted: a live region that appears together with its text is often not announced.
+          <p role="status" className="m-0 text-sm text-amber-deep empty:hidden" data-testid="fr-item-time-passed">
+            {movedToTomorrow ? t('circles:firstRun.v146.item.timePassed', { time: clockText(effectiveTimes[0]) }) : ''}
+          </p>
         )}
         {need === 'task' && (
           <ChipSelect

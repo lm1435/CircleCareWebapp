@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { answerFirstRunQuestion, completeFirstItem } from '../firstRunV2';
+import { answerFirstRunQuestion, completeFirstItem, passPayoff } from '../firstRunV2';
 import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
@@ -55,6 +55,7 @@ function trackPaths(page: Page): string[] {
 async function createFirstCircle(page: Page, recipient: string): Promise<void> {
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
   await answerFirstRunQuestion(page, recipient);
+  await passPayoff(page);
 }
 
 function ownedCircles(userId: string): string[] {
@@ -69,7 +70,7 @@ function planTier(userId: string): string | undefined {
 
 /** First run v2: the wizard's first screen is the first-item form (the one with the type switch). */
 const wizard = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('tablist') });
-const offerHeading = (page: Page) => page.getByText('Share the care with everyone who helps.');
+const offerHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Bring everyone/ });
 // The first item is REQUIRED (no Skip): "getting past the setup" now means saving a task (e2e/firstRunV2.ts).
 const skipSetup = (page: Page) => completeFirstItem(page);
 
@@ -107,7 +108,7 @@ test.describe.skip('onboarding paywall (web)', () => {
     await expect(page.getByText('One for each person you care for')).toBeVisible();
     await expect(page.getByText(/your family needs|Mom, Dad/)).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
     // Every exit lands on Today, with no wizard to replay.
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });

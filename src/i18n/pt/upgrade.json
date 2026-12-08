@@ -120,7 +120,9 @@
     "continueFree": "Continuar com o plano gratuito",
     "continueFreeSub": "1 círculo de cuidado, você + 1 cuidador. Lembretes e alertas são sempre grátis.",
     "notNow": "Agora não",
-    "continueFreeShort": "Continuar grátis"
+    "continueFreeShort": "Continuar grátis",
+    "subline": "Todos que ajudam sabem o que foi feito e o que vem a seguir.",
+    "remindersAlwaysFree": "Lembretes e alertas são sempre gratuitos."
   },
   "headlineOnboarding": "Compartilhe o cuidado com todos que ajudam.",
   "headlineOnboardingMedication": "Todos que ajudam veem cada dose marcada.",
@@ -146,5 +148,6 @@
     "title": "Ativando seu Premium",
     "body": "Sua assinatura está ativa. Estamos concluindo a configuração da sua conta.",
     "retry": "Tentar novamente"
-  }
+  },
+  "headlineOnboardingNoName": "Reúna em um círculo todos que ajudam."
 }

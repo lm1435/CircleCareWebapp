@@ -75,7 +75,7 @@ async function rolledFirstMed(page: Page, context: any, baseURL: string | undefi
   const circleId = await startFirstCircle(page, uniq('Live'));
   await completeFirstItem(page);
   await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-  await page.getByRole('button', { name: /Continue with free plan/ }).click();
+  await page.getByTestId('upgrade-continue-free').click();
   await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
 
   const next = page.getByTestId('next-step-card');

@@ -59,7 +59,7 @@ describe('InviteeWelcomePage', () => {
     expect(screen.getByText('Add a note about how the day went')).toBeInTheDocument();
     expect(screen.getByText('Sam and anyone else helping can read it.')).toBeInTheDocument();
     expect(screen.getByText('See appointments and tasks')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Go to Today' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
   });
 
   it('view-only: only the two "See" items, no editor rows', () => {
@@ -93,7 +93,7 @@ describe('InviteeWelcomePage', () => {
     park({ inviterName: 'Sam', recipientName: 'Rose' });
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Sam te invitó a ayudar con Rose.' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ir a Hoy' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Listo' })).toBeInTheDocument();
   });
 
   it('focuses the heading on load', () => {
@@ -144,7 +144,7 @@ describe('InviteeWelcomePage', () => {
     renderPage();
     now += 7400;
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Go to Today' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(continued).toHaveBeenCalledTimes(1);
     expect(continued).toHaveBeenCalledWith(7);
     expect(screen.getByText('TODAY PAGE')).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe('InviteeWelcomePage — first run funnel', () => {
     expect(stepViewed).toHaveBeenCalledTimes(1);
     expect(stepViewed).toHaveBeenCalledWith(undefined, 'invitee_welcome', 'invited');
     expect(stepCompleted).not.toHaveBeenCalled();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Go to Today' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Done' }));
     expect(stepCompleted).toHaveBeenCalledTimes(1);
     expect(stepCompleted).toHaveBeenCalledWith('invitee_welcome', expect.any(String), 'invited', undefined);
     expect(stepViewed).toHaveBeenLastCalledWith(undefined, 'today', 'invited');
@@ -179,7 +179,7 @@ describe('InviteeWelcomePage — first run funnel', () => {
   it('NEGATIVE: someone joining a SECOND circle (no first run in this tab) sends no funnel event', async () => {
     park({ inviterName: 'Sam', recipientName: 'Rose' });
     renderPage();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Go to Today' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Done' }));
     expect(stepViewed).not.toHaveBeenCalled();
     expect(stepCompleted).not.toHaveBeenCalled();
   });
@@ -232,7 +232,7 @@ describe('InviteeWelcomePage: "Get alerts on your phone"', () => {
   it('NEGATIVE: it never blocks: "Go to Today" still continues without touching a badge', async () => {
     park({ inviterName: 'Sam', recipientName: 'Rose' });
     renderPage();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Go to Today' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Done' }));
     expect(continued).toHaveBeenCalledTimes(1);
     expect(appTapped).not.toHaveBeenCalled();
   });

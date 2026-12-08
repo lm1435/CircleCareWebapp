@@ -212,7 +212,7 @@ test('P1 accepted: brand-new person from a LINK signs up, verifies, lands IN the
     await expect(getApp.getByRole('link', { name: 'Download on the App Store' })).toHaveAttribute('href', /apps\.apple\.com/);
     await expect(getApp.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', /play\.google\.com/);
     await shot(guest, 'P1-05-post-verify-invitee-welcome-in-circle');
-    await guest.getByRole('button', { name: 'Go to Today', exact: true }).click();
+    await guest.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(guest).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
     await expect(guest.getByRole('heading', { name: /Who are you caring for/i })).toHaveCount(0);
     await shot(guest, 'P1-06-circle-today');

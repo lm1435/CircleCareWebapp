@@ -6,7 +6,7 @@ import { expect } from './fixtures';
  * Language-agnostic: ids and test ids, never copy.
  *
  *   /welcome        the landing (never signed in on this browser): Get started -> /signup
- *   /signup         who > their first name (not for self-care) > need > first item (or Skip) > account page
+ *   /signup         who > their first name (not for self-care) > birthday (optional) > need > first item (or Skip) > account page
  *                   (Apple / Google / "Use email instead" + the required 18+/Terms box) > email form
  *   /circles empty  the same questions when signed in -> the circle forms (and the item is sent) -> Today
  *
@@ -24,16 +24,30 @@ export interface FirstRunAnswers {
   item?: string;
 }
 
-/** Who (+ their first name). */
-export async function answerWho(page: Page, name: string | null = 'E2E Rosa'): Promise<void> {
+/** The birthday page after the name (after "Who" for self-care): "Skip for now" unless a date is given. */
+export async function answerDob(page: Page, dob?: string): Promise<void> {
+  await expect(page.getByTestId('first-run-dob')).toBeVisible();
+  await expect(page.getByTestId('fr-dob-continue')).toBeDisabled();
+  if (!dob) {
+    await page.getByTestId('fr-dob-skip').click();
+    return;
+  }
+  await page.locator('#fr-dob').fill(dob);
+  await page.getByTestId('fr-dob-continue').click();
+}
+
+/** Who (+ their first name) and the birthday. */
+export async function answerWho(page: Page, name: string | null = 'E2E Rosa', dob?: string): Promise<void> {
   await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
   if (name === null) {
     await page.getByTestId('fr-who-self').click();
+    await answerDob(page, dob);
     return;
   }
   await page.getByTestId('fr-who-parent').click();
   await page.getByTestId('fr-name-input').fill(name);
   await page.getByTestId('fr-name-continue').click();
+  await answerDob(page, dob);
 }
 
 /** Need + the first item (a task at 09:00, a medication at Morning, an appointment at 10:00) or Skip for now. */
@@ -70,6 +84,11 @@ export async function acceptAndUseEmail(page: Page): Promise<void> {
   await expect(page.getByTestId('signup-email-form')).toBeVisible();
 }
 
+/** Build 6: after the circle and first item are saved, the payoff holds the page until Continue. */
+export async function passPayoff(page: Page): Promise<void> {
+  await page.getByTestId('first-run-payoff-continue').click({ timeout: 30_000 });
+}
+
 /** The circle id in the URL once the moment has handed over to the new circle's Today. */
 export async function waitForNewCircle(page: Page): Promise<string> {
   await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
@@ -84,6 +103,7 @@ export async function waitForNewCircle(page: Page): Promise<string> {
 export async function startFirstCircle(page: Page, name: string | null = 'E2E Rosa', answers: FirstRunAnswers = {}): Promise<string> {
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
   await answerFirstRunQuestion(page, name, answers);
+  await passPayoff(page);
   await page.waitForURL(/\/(circles\/[0-9a-f-]{36}|upgrade)/, { timeout: 30_000 });
   if (/\/upgrade/.test(page.url())) {
     // The paywall parks the circle; read it from Today after leaving.

@@ -2,6 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/ui';
 import { fieldShell } from '@/components/ui/inputStyles';
+import type { TipTargetId } from '@/tips/guides';
+import { tipTargetProps } from '@/tips/targets';
 
 /**
  * EDIT MEDICATION, FOLDED SECTIONS (1.4.6, owner approval 12-05, docs/mocks-146/edit-times/12-*). "When?" and
@@ -30,6 +32,8 @@ export interface EditSummaryRowProps {
   panelId: string;
   onPress: () => void;
   children: ReactNode;
+  /** The page tip that points at this row (the folded form has no chips for it to point at). */
+  tipTarget?: TipTargetId;
 }
 
 export function EditSummaryRow({
@@ -44,6 +48,7 @@ export function EditSummaryRow({
   panelId,
   onPress,
   children,
+  tipTarget,
 }: EditSummaryRowProps): ReactElement {
   const { t } = useTranslation('calendar');
   const wasLine = changed && was ? t('editMedication.was', { value: was }) : null;
@@ -52,6 +57,7 @@ export function EditSummaryRow({
     <div className="flex flex-col gap-3" data-testid={testId}>
       <button
         type="button"
+        {...(tipTarget ? tipTargetProps(tipTarget) : {})}
         data-testid={`${testId}-row`}
         data-changed={changed ? 'true' : 'false'}
         aria-label={label}

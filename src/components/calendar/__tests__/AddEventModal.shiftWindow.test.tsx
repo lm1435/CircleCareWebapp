@@ -658,6 +658,7 @@ describe('window mode: shift_item_add_abandoned', () => {
   it('POS closing the appointment editor unsaved reports type, shift_repeating and reason "cancel", once', async () => {
     const { user, onClose } = setup('appointment');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(Analytics.shiftItemAddAbandoned).toHaveBeenCalledTimes(1);
     expect(Analytics.shiftItemAddAbandoned).toHaveBeenCalledWith({ type: 'appointment', shiftRepeating: true, reason: 'cancel' });
@@ -670,6 +671,7 @@ describe('window mode: shift_item_add_abandoned', () => {
     await user.click(save());
     expect(await screen.findByText(outsideAt('8:00 AM'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(Analytics.shiftItemAddAbandoned).toHaveBeenCalledTimes(1);
     expect(Analytics.shiftItemAddAbandoned).toHaveBeenCalledWith({ type: 'medication', shiftRepeating: false, reason: 'refused_time' });
   });
@@ -682,6 +684,7 @@ describe('window mode: shift_item_add_abandoned', () => {
     await user.click(save());
     await screen.findByText(outsideAt('9:00 PM'));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(Analytics.shiftItemAddAbandoned).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'appointment', reason: 'refused_time' })
     );
@@ -695,6 +698,7 @@ describe('window mode: shift_item_add_abandoned', () => {
     expect(await screen.findByText(outsideAt('9:00 AM'))).toBeInTheDocument();
     fireEvent.change(fromInput(), { target: { value: '16:00' } });
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(Analytics.shiftItemAddAbandoned).toHaveBeenCalledWith(expect.objectContaining({ reason: 'cancel' }));
   });
 
@@ -719,6 +723,13 @@ describe('window mode: shift_item_add_abandoned', () => {
       </QueryClientProvider>
     );
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(Analytics.shiftItemAddAbandoned).not.toHaveBeenCalled();
   });
 });
+
+/** 1.4.6: Cancel over a changed new item asks first; these cases are about what a real close reports. */
+async function confirmDiscardIfAsked(user: { click: (el: Element) => Promise<void> }): Promise<void> {
+  const discard = screen.queryByRole('button', { name: 'Discard' });
+  if (discard) await user.click(discard);
+}

@@ -9,7 +9,7 @@ test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form
 
 // First-run paywall variants (owner-approved 2026-11-26). The first thing added in first-run setup
 // picks the onboarding paywall's headline and the order of its reasons: a first medication leads
-// with "Everyone who helps sees each dose marked." (top three: caregivers, exports, shifts);
+// build 6: ONE warm onboarding paywall whatever was added first (caregivers, shifts, team; variant in analytics only);
 // skipping the first item is today's paywall. Real backend, no paywall stubs. Mobile twin:
 // mobile/src/__tests__/screens/FirstRunPaywallVariants.test.tsx.
 
@@ -43,8 +43,8 @@ test.describe('first-run paywall variants (web)', () => {
     await page.getByTestId('first-run-go-to-today').click();
 
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Everyone who helps sees each dose marked.');
-    expect(await topReasons(page)).toEqual(['caregivers', 'exports', 'shifts']);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Bring everyone/);
+    expect(await topReasons(page)).toEqual(['caregivers', 'shifts', 'team']);
     await page.getByRole('button', { name: 'See everything included' }).click();
     await expect(page.locator('[data-details] [data-benefit]')).toHaveCount(5);
   });
@@ -60,7 +60,7 @@ test.describe('first-run paywall variants (web)', () => {
     await completeFirstItem(page);
 
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Share the care with everyone who helps.');
-    expect(await topReasons(page)).toEqual(['caregivers', 'shifts', 'circles']);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Bring everyone/);
+    expect(await topReasons(page)).toEqual(['caregivers', 'shifts', 'team']);
   });
 });

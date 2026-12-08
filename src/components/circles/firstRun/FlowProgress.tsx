@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
  * pages before the account and the email pages (pages vary by path, so "step x of y" would lie). A screen reader
  * hears "Setup progress" and the percent (mobile parity). The fill animates its width (`cc-fr-segment` honours prefers-reduced-motion).
  *
- * Web steps: who 1, their name 2, need 3, first item 4, account 5, email form 6. Self-care skips 2.
+ * Web steps: who 1, their name 2, birthday 3, need 4, first item 5, account 6. Self-care skips the name (of 5).
  */
-/** Mock 03-05 (1.4.6): who, name, need, item, account = 1/5 each; the account and email pages are full. */
-export const WEB_FIRST_RUN_STEPS = 5;
+/** 1.4.6: who, name, birthday, need, item, account = 1/6 each; the account and email pages are full. */
+export const WEB_FIRST_RUN_STEPS = 6;
 
 export interface FlowProgressProps {
   /** 1-based step being shown. */

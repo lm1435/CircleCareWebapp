@@ -235,6 +235,18 @@ describe('folded rows', () => {
     expect(mutateUpdate).not.toHaveBeenCalled();
   });
 
+  it('P: the "What time?" page tip points at the folded row (it had no target: replay read "1 of 2")', () => {
+    openEdit();
+    const targets = document.querySelectorAll('[data-tip-target="med_time"]');
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toBe(timesRow());
+  });
+
+  it('N: the When? row is not a second target for that tip', () => {
+    openEdit();
+    expect(whenRow()).not.toHaveAttribute('data-tip-target');
+  });
+
   it('N: a NEW medication and an as-needed edit keep the open add form (no rows)', () => {
     const { unmount } = render(<AddEventModal circleId={CIRCLE_ID} initialType="medication" onClose={vi.fn()} />);
     expect(screen.queryByTestId('edit-when-row')).toBeNull();

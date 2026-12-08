@@ -588,6 +588,11 @@ const DESIGN_PASS_144_DEAD_KEYS = [
 ];
 
   const DEAD_KEY_ALLOWLIST = [
+    // 1.4.6 build 6: the warm onboarding paywall has one headline; the variant table (analytics) still names these.
+    'upgrade:headlineOnboarding',
+    'upgrade:headlineOnboardingMedication',
+    'upgrade:headlineOnboardingInvite',
+    'upgrade:headlineOnboardingAppointment',
     // 2026-11-15 cleanup: the retired CareTeam card was its last reader. Kept because mobile's
     // esLeaveRemoveWording.test.ts reads it to pin the shared Spanish "Eliminar" verb.
     'members:manage.removeMemberLabel',

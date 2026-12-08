@@ -1,3 +1,4 @@
+import { clearFirstRun, setFirstRunDraft } from '@/lib/firstRunDraft';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -760,5 +761,25 @@ describe('VerifyEmailPage — first run funnel (code step)', () => {
     renderVerify();
     await userEvent.setup().click(screen.getByRole('button', { name: /back/i }));
     expect(backTapped).toHaveBeenCalledWith('code');
+  });
+});
+
+describe('VerifyEmailPage in the first run', () => {
+  afterEach(() => {
+    sessionStorage.clear();
+    clearFirstRun();
+  });
+
+  it('POSITIVE: keeps the back arrow and progress bar of the steps before it, with the standard button', () => {
+    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+    renderVerify();
+    expect(screen.getByTestId('first-run-topbar')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: an ordinary email verification has no onboarding progress bar', () => {
+    renderVerify();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByTestId('first-run-topbar')).toBeNull();
   });
 });

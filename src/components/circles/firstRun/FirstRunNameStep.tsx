@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, TEXT_CLASS, TextField } from '@/components/ui';
+import { Button, TextField } from '@/components/ui';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
 import { setFirstRunDraft, type FirstRunRelationship } from '@/lib/firstRunDraft';
 
+import { WarmHeading } from './WarmHeading';
 /**
- * 1.4.6 page 3 (mock 03 / 10-web): "What is their first name?". Typing-page rules: short title, no subtitle, ONE
+ * 1.4.6 page 3 (mock 03 / 10-web): "What is their first name?". Typing-page rules: short title, one supporting line, ONE
  * field and Continue directly under it (`md`, no pinned footer), Enter continues. A blank or spaces-only name never
  * continues. Autofill off (it is THEIR name, not the person's own). Max 50 (profile limit).
  */
@@ -21,7 +22,7 @@ export function FirstRunNameStep({
   initialName?: string;
   onDone: () => void;
 }): ReactElement {
-  const { t } = useTranslation('circles');
+  const { t } = useTranslation(['circles', 'auth']);
   const [name, setName] = useState(initialName);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const trimmed = name.trim();
@@ -46,31 +47,17 @@ export function FirstRunNameStep({
     onDone();
   };
 
-  // Literal keys (the translation-key guard resolves each one statically).
-  const placeholder =
-    relationship === 'parent'
-      ? t('create.personalizedPlaceholder.parent')
-      : relationship === 'partner'
-        ? t('create.personalizedPlaceholder.spouse')
-        : relationship === 'child'
-          ? t('create.personalizedPlaceholder.child')
-          : t('create.personalizedPlaceholder.other');
-
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="first-run-name">
-      <h1
-        ref={headingRef}
-        id="first-run-name-heading"
-        tabIndex={-1}
-        className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}
-      >
+      <WarmHeading ref={headingRef} id="first-run-name-heading" subtitle={t('firstRun.v146.sub.name')}>
         {t('firstRun.v146.name.title')}
-      </h1>
+      </WarmHeading>
       <TextField
         id="first-run-recipient-name"
         name="recipient_first_name"
         label={<span className="sr-only">{t('firstRun.v146.name.title')}</span>}
-        placeholder={placeholder}
+        // Never the question again, and never "Mom, Dad" under a question that asks for a first name.
+        placeholder={t('auth:signup.firstNamePlaceholder')}
         autoComplete="off"
         autoCorrect="off"
         maxLength={NAME_MAX}

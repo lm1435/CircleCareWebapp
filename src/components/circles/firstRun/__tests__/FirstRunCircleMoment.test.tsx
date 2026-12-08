@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -87,11 +87,11 @@ describe('FirstRunCircleMoment', () => {
     expect(peekFirstRunDraft()).toBeNull();
     // The paywall is OWED (first circle, free), not shown.
     expect(peekOnboardingPaywallPending()).toBe('c1');
-    await waitFor(
-      () =>
-        expect(navigate).toHaveBeenCalledWith('/circles/c1', { replace: true }),
-      { timeout: 3000 }
-    );
+    // Build 6: the payoff comes next, and nothing moves on until Continue.
+    const go = await screen.findByTestId('first-run-payoff-continue', {}, { timeout: 3000 });
+    expect(navigate).not.toHaveBeenCalled();
+    await userEvent.click(go);
+    expect(navigate).toHaveBeenCalledWith('/circles/c1', { replace: true });
   });
 
   it('POSITIVE: "It\'s for me" creates a self-care circle in the owner\'s own name', async () => {
@@ -100,6 +100,38 @@ describe('FirstRunCircleMoment', () => {
     await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     expect(mockCreate).toHaveBeenCalledWith({ recipient_name: 'Maria Lopez', is_self_care: true }, KEY);
     expect(await screen.findByText('Your circle is ready.')).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: the page is never flat while the circle forms (the photo stays), and is released on leaving', async () => {
+    mockCreate.mockReturnValue(new Promise(() => {}));
+    const onWarmPage = vi.fn();
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <FirstRunCircleMoment draft={ROSA} onWarmPage={onWarmPage} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(onWarmPage.mock.calls).toEqual([[true]]);
+    view.unmount();
+    expect(onWarmPage).toHaveBeenLastCalledWith(false);
+  });
+
+  it('POSITIVE: a chosen date of birth goes with the circle; NEGATIVE: a future one is left out', async () => {
+    mockCreate.mockResolvedValue({ circle: CIRCLE, existed: false });
+    const withDob = { ...ROSA, recipientDob: '1948-03-09' };
+    window.sessionStorage.setItem('cc.firstRun.draft', JSON.stringify(withDob));
+    renderMoment(withDob);
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith({ recipient_name: 'Rosa', is_self_care: false, recipient_dob: '1948-03-09' }, KEY)
+    );
+    cleanup();
+    mockCreate.mockClear();
+    const future = { ...ROSA, recipientDob: '2999-01-01' };
+    window.sessionStorage.setItem('cc.firstRun.draft', JSON.stringify(future));
+    renderMoment(future);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledWith({ recipient_name: 'Rosa', is_self_care: false }, KEY));
   });
 
   it('NEGATIVE: the ring never reads ready before the create answers', async () => {

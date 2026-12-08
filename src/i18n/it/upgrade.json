@@ -120,7 +120,9 @@
     "continueFree": "Continua con il piano gratuito",
     "continueFreeSub": "1 cerchia di cura, tu + 1 caregiver. Promemoria e avvisi sono sempre gratuiti.",
     "notNow": "Non ora",
-    "continueFreeShort": "Continua gratis"
+    "continueFreeShort": "Continua gratis",
+    "subline": "Chi aiuta sa cosa è stato fatto e cosa viene dopo.",
+    "remindersAlwaysFree": "Promemoria e avvisi sono sempre gratuiti."
   },
   "headlineOnboarding": "Condividi la cura con tutti quelli che aiutano.",
   "headlineOnboardingMedication": "Chi aiuta vede ogni dose segnata.",
@@ -146,5 +148,6 @@
     "title": "Attivazione del tuo Premium",
     "body": "Il tuo abbonamento è attivo. Stiamo finendo di configurare il tuo account.",
     "retry": "Riprova"
-  }
+  },
+  "headlineOnboardingNoName": "Riunisci in un cerchio tutti quelli che aiutano."
 }

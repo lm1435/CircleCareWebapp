@@ -1,6 +1,7 @@
 import { createCircle, getCircles, type Circle, type CreateCircleRequest } from '@/api/circles';
 import { createEvent } from '@/api/calendarEvents';
 import { newIdempotencyKey } from '@/lib/idempotentWrite';
+import { writeFirstMedNote } from '@/lib/firstMedNote';
 import { peekFirstRunDraft, updateFirstRunDraft, type FirstRunItemDraft } from '@/lib/firstRunDraft';
 import { bodyAt, effectiveSendDate, localDateIn, requestCount } from '@/lib/firstRunItem';
 
@@ -75,7 +76,36 @@ export function resetFirstCircleCreateForTests(): void {
  * `sentCount` (a reload, a Retry or a second tab never sends a request twice: the same key and the same body, so
  * the server replays its first answer). Progress is written after EVERY success, and the draft is only deleted by
  * the caller once this resolves. Single-flight per page, like the circle create.
+ *
+ * A FIRST MEDICATION whose time today has passed is started tomorrow by the server. Today then needs the "Already
+ * given today? Mark it" note, as the Add form writes it (mobile twin: services/firstRunItemSender).
  */
+function noteRolledStart(
+  circleId: string,
+  item: FirstRunItemDraft,
+  event: { id: string; scheduled_date?: string | null; scheduled_time?: string | null },
+  today: string
+): void {
+  if (item.type !== 'medication' || item.repeat === 'as_needed' || item.times.length === 0) return;
+  const startDate = event.scheduled_date?.slice(0, 10);
+  // Only a start the SERVER moved: a date the person picked for later is not a passed dose.
+  if (!startDate || item.date > today || startDate <= today) return;
+  // A weekly series whose chosen days do not include today had no dose today: nothing to mark.
+  if (item.repeat === 'days_of_week' && item.days?.length) {
+    const [y, m, d] = today.split('-').map(Number);
+    if (!item.days.includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay())) return;
+  }
+  const time = event.scheduled_time ?? item.times[0];
+  writeFirstMedNote(circleId, {
+    eventId: event.id,
+    name: item.title.trim(),
+    dosage: item.dosage?.trim() ?? '',
+    time: time.length === 5 ? `${time}:00` : time,
+    day: today,
+    startDate,
+    marked: false,
+  });
+}
 let sendInflight: Promise<{ sent: number; itemType: FirstRunItemDraft['type'] | null }> | null = null;
 
 export function sendFirstRunItems(
@@ -101,6 +131,8 @@ export function sendFirstRunItems(
     for (let i = draft.sentCount; i < total; i += 1) {
       const body = bodyAt(item, draft.sendDate as string, i, draft.primaryEventId);
       const created = await createEvent(circleId, body, { idempotencyKey: keys[i] });
+      // Before the count is stored: a reload in between replays this request and writes the same note again.
+      if (i === 0) noteRolledStart(circleId, item, created, today);
       draft = updateFirstRunDraft({
         sentCount: i + 1,
         ...(i === 0 ? { primaryEventId: created.id } : {}),

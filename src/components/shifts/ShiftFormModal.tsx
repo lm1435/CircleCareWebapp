@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useDiscardChangesGuard } from '@/hooks/useDiscardChangesGuard';
 import { useTranslation } from 'react-i18next';
 import type { CalendarEvent, CreateEventRequest } from '@/api/calendarEvents';
 import {
@@ -251,9 +252,9 @@ function ShiftFormBody({
   initialDate,
   prefill,
   source = 'shifts_view',
-  onClose,
-  onCreated,
-  onUpdated,
+  onClose: closeProp,
+  onCreated: createdProp,
+  onUpdated: updatedProp,
 }: ShiftFormModalProps): ReactElement | null {
   const { t, i18n } = useTranslation(['shifts', 'calendar', 'common']);
   const { circle, timezone, members, canEdit, canManageMembers } = useCircle(circleId);
@@ -346,6 +347,27 @@ function ShiftFormBody({
   const [moreOpen, setMoreOpen] = useState(false);
   // The Reminders card under "Who's with" (owner 2026-11-16): an accordion like the other forms', folded.
   const [reminderOpen, setReminderOpen] = useState(false);
+  // "Discard changes?" before Back, a route change, a reload, the x or Cancel drops what was entered (mobile parity).
+  // The repeat counts only once touched: an edit's stored repeat can arrive after the form opened.
+  const entered = JSON.stringify([name.trim(), date, startTime, endTime, assignedTo, repeatEndDate, reminders]);
+  const enteredAtOpenRef = useRef(entered);
+  const guard = useDiscardChangesGuard(
+    entered !== enteredAtOpenRef.current || (!isEditing && repeatTouched.current),
+    closeProp
+  );
+  // The form's own exits after a write never ask.
+  const onClose = (): void => {
+    guard.disarm();
+    closeProp();
+  };
+  const onCreated: ShiftFormModalProps['onCreated'] = (...args) => {
+    guard.disarm();
+    createdProp?.(...args);
+  };
+  const onUpdated = (): void => {
+    guard.disarm();
+    updatedProp?.();
+  };
   // An element to focus once the render that mounted / revealed it has happened.
   const [focusAfter, setFocusAfter] = useState<string | null>(null);
   useEffect(() => {
@@ -810,14 +832,15 @@ function ShiftFormBody({
     : t('shifts:form.summaryRepeatEndsNever');
 
   return (
+    <>
     <Modal
       size="md"
       title={isEditing ? t('shifts:form.editTitle') : t('shifts:form.newTitle')}
       closeLabel={t('shifts:close')}
-      onClose={onClose}
+      onClose={guard.requestClose}
       dismissible={!busy}
       secondaryAction={
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
+        <Button variant="secondary" onClick={guard.requestClose} disabled={busy}>
           {t('common:cancel')}
         </Button>
       }
@@ -1202,5 +1225,7 @@ function ShiftFormBody({
         <ShiftInlineError message={saveError} testId="shift-form-error" />
       </form>
     </Modal>
+    {guard.prompt}
+    </>
   );
 }

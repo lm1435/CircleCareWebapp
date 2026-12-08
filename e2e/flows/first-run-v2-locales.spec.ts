@@ -316,6 +316,9 @@ async function signupToCircle(page: Page, lang: Lang, w: Watch, opts: { reloadIn
   if (opts.reloadInMoment) return { lang, page, w, recipient, email, userId, circleId: '' };
   await expect(page.getByText(tr(lang, 'circles:firstRun.ready.title', { name: recipient }))).toBeVisible({ timeout: 30_000 });
   await noRawKeys(page, 'circle moment');
+  await expect(page.getByTestId('first-run-payoff')).toBeVisible({ timeout: 30_000 });
+  await noRawKeys(page, 'payoff');
+  await page.getByTestId('first-run-payoff-continue').click();
   await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
   const circles = circlesOf(userId);
@@ -351,7 +354,7 @@ async function goToToday(c: Ctx): Promise<void> {
   await c.page.getByTestId('first-run-go-to-today').click();
   await expect(c.page).toHaveURL(/\/(upgrade|circles\/[0-9a-f-]{36})$/, { timeout: 30_000 });
   if (/\/upgrade$/.test(c.page.url())) {
-    await c.page.getByRole('button', { name: new RegExp(esc(tr(c.lang, 'upgrade:onboarding.continueFree'))) }).click();
+    await c.page.getByTestId('upgrade-continue-free').click();
     await c.page.waitForURL(new RegExp(`/circles/${c.circleId}$`), { timeout: 30_000 });
   }
   await expect(c.page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });

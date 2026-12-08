@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import { cookieLogin, uniq } from '../unhappy/auth-invites/_helpers';
-import { answerNeedAndItem, answerWho, completeFirstItem, startFirstCircle } from '../firstRunV2';
+import { answerNeedAndItem, answerWho, completeFirstItem, startFirstCircle, passPayoff } from '../firstRunV2';
 
 // Onboarding 1.3.1 section 7, the NO-FIRST-MED path: a free owner who creates their first
 // circle and does NOT save a first MEDICATION (1.4.4: the first item is required, so now a task or an
@@ -38,7 +38,7 @@ async function createFirstCircle(page: Page, recipient: string): Promise<string>
   return startFirstCircle(page, recipient);
 }
 
-const offerHeading = (page: Page) => page.getByText('Share the care with everyone who helps.');
+const offerHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Bring everyone/ });
 const ls = (page: Page, key: string) => page.evaluate((k) => window.localStorage.getItem(k), key);
 
 test.describe('onboarding paywall: no first med (web)', () => {
@@ -58,6 +58,7 @@ test.describe('onboarding paywall: no first med (web)', () => {
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
     await answerWho(page, uniq('ObX'));
     await answerNeedAndItem(page, 'medication');
+    await passPayoff(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
     await expect(offerHeading(page)).toBeVisible();
     expect(await ls(page, `${SEEN_KEY}:${a.userId}`)).toBe('1');
@@ -66,7 +67,7 @@ test.describe('onboarding paywall: no first med (web)', () => {
     );
     expect(circles).toHaveLength(1);
     expect(dbQuery(`select 1 from calendar_events where circle_id = ${sqlStr(circles[0].id)}::uuid`)).toHaveLength(0);
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
@@ -87,7 +88,7 @@ test.describe('onboarding paywall: no first med (web)', () => {
     await expect(offerHeading(page)).toBeVisible();
     expect(await ls(page, `${SEEN_KEY}:${a.userId}`)).toBe('1');
     expect(await ls(page, `${PENDING_KEY}:${a.userId}`)).toBeNull();
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });

@@ -1,6 +1,8 @@
 import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/components/ui';
+import { WarmBackground } from '@/components/circles/firstRun/WarmArea';
+import { warmFocusFor } from '@/components/circles/firstRun/warm';
 
 export interface AuthShellProps {
   children: ReactNode;
@@ -11,6 +13,8 @@ export interface AuthShellProps {
   align?: 'center' | 'top';
   /** The photo caption's value-prop list (default true). The first-run pages show headline + tagline only (mock 10). */
   heroValueProps?: boolean;
+  /** 1.4.6 first-run path: the warm photo fills the page instead of the paper split (CLAUDE.md section 6). */
+  warm?: boolean;
 }
 
 // Family hero photos (copied from mobile assets → /public). Mirrors mobile's
@@ -36,11 +40,27 @@ const VALUE_PROP_KEYS = [
  * split — the top bar, heading and body are composed by each page from
  * `AuthTopBar` / `AuthHeader`, exactly like mobile's per-screen composition.
  */
-export function AuthShell({ children, align = 'center', heroValueProps = true }: AuthShellProps): ReactElement {
+export function AuthShell({
+  children,
+  align = 'center',
+  heroValueProps = true,
+  warm = false,
+}: AuthShellProps): ReactElement {
   const { t } = useTranslation('common');
 
   // Pick one hero photo at random per mount (matches mobile WelcomeScreen).
   const hero = useMemo(() => HERO_IMAGES[Math.floor(Math.random() * HERO_IMAGES.length)], []);
+
+  if (warm) {
+    return (
+      <main className="cc-warm min-h-dvh" data-testid="warm-area">
+        <WarmBackground />
+        <div className="cc-warm-fade mx-auto flex w-full max-w-[448px] flex-col px-6 pt-6 pb-8 md:pt-24" data-align={align}>
+          {children}
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex min-h-screen bg-bg">
@@ -53,6 +73,7 @@ export function AuthShell({ children, align = 'center', heroValueProps = true }:
           src={hero.src}
           alt={t(hero.altKey)}
           className="absolute inset-0 h-full w-full object-cover [filter:var(--photo-filter)]"
+          style={{ objectPosition: warmFocusFor(hero.src) }}
         />
         {/* Gradient overlay — mirrors mobile WelcomeScreen: ramps from 0.95
             opacity at the bottom 10% to 0.55 at 55% (the stops below), so the

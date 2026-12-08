@@ -59,18 +59,16 @@ for (const L of LANGS) {
 
         const footer = page.getByTestId('upgrade-footer');
         const buy = footer.getByRole('button', { name: L.buy });
-        // 1.4.6: "Continue free" is the text link in the top corner (replaces the X); the free plan is a card in the page.
+        // 1.4.6: "Continue free" is the text link in the top corner (replaces the X).
         const free = page.getByTestId('upgrade-continue-free');
         await expect(buy).toBeInViewport({ ratio: 1 });
         await expect(free).toBeInViewport({ ratio: 1 });
         await expect(footer.getByTestId('upgrade-terms')).toBeInViewport({ ratio: 1 });
         expect(await footer.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
 
-        // The selected plan's billed price is above the pinned footer, not under it.
-        const price = page.getByTestId('plan-price-card').locator('[data-price]');
-        const priceBox = await price.boundingBox();
-        const footerBox = await footer.boundingBox();
-        expect(priceBox && footerBox && priceBox.y + priceBox.height <= footerBox.y).toBe(true);
+        // Build 6: the onboarding paywall's plan tiles sit in the pinned footer, so the billed price is on screen.
+        const price = footer.getByTestId('plan-price-card').locator('[data-price]');
+        await expect(price).toBeInViewport({ ratio: 1 });
 
         // P2: expands in place.
         const toggle = page.getByRole('button', { name: L.seeAll });
@@ -106,7 +104,8 @@ test.describe('N8 footer at large zoom', () => {
     // 390 x 844 at 200% browser zoom is a 195 x 422 CSS viewport; a landscape
     // phone is ~844 x 390. Both are "short": the footer must flow, not pin.
     await page.setViewportSize({ width: 390, height: 844 });
-    await openUpgrade(page, 'onboarding');
+    // In-app paywall: the onboarding one keeps its price inside the footer (build 6).
+    await openUpgrade(page, 'general');
     const footer = page.getByTestId('upgrade-footer');
     expect(await footer.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
 

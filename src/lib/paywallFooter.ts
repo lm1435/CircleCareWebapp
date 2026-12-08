@@ -5,7 +5,14 @@
  */
 export const FOOTER_PIN_MAX_SHARE = 0.35;
 
-export function footerFitsPinned(footerHeight: number, windowHeight: number): boolean {
+/** The warm onboarding paywall's footer also holds the two priced plans (mobile WARM_FOOTER_PIN_MAX_SHARE). */
+export const WARM_FOOTER_PIN_MAX_SHARE = 0.5;
+
+export function footerFitsPinned(
+  footerHeight: number,
+  windowHeight: number,
+  maxShare: number = FOOTER_PIN_MAX_SHARE
+): boolean {
   if (windowHeight <= 0) return true;
-  return footerHeight <= windowHeight * FOOTER_PIN_MAX_SHARE;
+  return footerHeight <= windowHeight * maxShare;
 }

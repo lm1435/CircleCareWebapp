@@ -17,6 +17,7 @@ import { consumeOnboardingPaywall, peekOnboardingPaywallPending } from '@/lib/on
 import { withInviteLocale } from '@/utils/inviteShareUrl';
 import { buildInviteSharePayload } from '@/utils/inviteSharePayload';
 import { AllSetStep } from './AllSetStep';
+import { WarmBackground } from './WarmArea';
 
 /**
  * The post-create first run, v2 (1.4.3, docs/mocks-144/first-run-v2/plan.md):
@@ -26,13 +27,13 @@ import { AllSetStep } from './AllSetStep';
  *               appointment / task open on 9:00 AM (tomorrow once 9:00 has passed)
  *   All set     the finish line: three rows, the Optional invite block, and two same-size buttons:
  *               "Share invite link" (browser share sheet) or "Copy invite link" (no share sheet),
- *               and "Go to Today"
+ *               and "Done"
  *
  * The v1 chooser ("{{name}}'s circle is ready" + quiet rows) and the payoff are gone: the one question
  * and the circle moment come before (CirclePickerPage). WEB DIFFERENCES: no reminders ask (no push),
  * no haptics; All set says reminders arrive on the phone.
  *
- * MOUNTED OVER TODAY. PAYWALL TIMING unchanged: owed at create, shown once after Go to Today
+ * MOUNTED OVER TODAY. PAYWALL TIMING unchanged: owed at create, shown once after Done
  * (first circle, free tier, not seen); every other way out leaves it owed for Today to ask.
  */
 
@@ -299,6 +300,8 @@ export function FirstRunWizardModal({
       size="md"
       closeOnBackdropClick={false}
       initialFocusRef={headingRef}
+      panelClassName="cc-warm"
+      backdrop={<WarmBackground fill />}
       footer={
         <div className="flex w-full flex-col gap-2">
           <Button
@@ -312,7 +315,7 @@ export function FirstRunWizardModal({
           >
             {canShare ? t('members:invite.shareLink') : t('firstRun.allSet.copyInviteLink')}
           </Button>
-          <Button size="lg" fullWidth variant="secondary" onClick={finish} data-testid="first-run-go-to-today">
+          <Button size="lg" fullWidth variant="ghost" onClick={finish} data-testid="first-run-go-to-today">
             {t('invite:welcome.goToToday')}
           </Button>
         </div>

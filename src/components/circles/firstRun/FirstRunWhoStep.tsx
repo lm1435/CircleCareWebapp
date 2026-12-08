@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TEXT_CLASS } from '@/components/ui';
+import { WarmHeading } from './WarmHeading';
 import { Analytics } from '@/lib/analytics';
 import { setFirstRunDraft, updateFirstRunDraft, type FirstRunRelationship } from '@/lib/firstRunDraft';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
@@ -53,14 +53,9 @@ export function FirstRunWhoStep({ entry = 'web', onDone, beforeAnswer }: FirstRu
 
   return (
     <div className="flex flex-col gap-5" data-testid="first-run-who">
-      <h1
-        ref={headingRef}
-        id="first-run-who-heading"
-        tabIndex={-1}
-        className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}
-      >
+      <WarmHeading ref={headingRef} id="first-run-who-heading" subtitle={t('firstRun.v146.sub.who')}>
         {t('create.whoCaringFor')}
-      </h1>
+      </WarmHeading>
       <FirstRunRows
         labelledBy="first-run-who-heading"
         onPick={(id) => void pick(id)}

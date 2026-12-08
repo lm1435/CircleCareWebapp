@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TEXT_CLASS } from '@/components/ui';
 import { Analytics } from '@/lib/analytics';
 import { updateFirstRunDraft, type FirstRunNeed } from '@/lib/firstRunDraft';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
 import { FirstRunRows } from './FirstRunRows';
 
+import { WarmHeading } from './WarmHeading';
 /**
  * 1.4.6 page 4 (mock 03): "What do you need to keep track of first?" Medications / Appointments / Tasks as tap rows
  * with their section colours. The answer opens that one form (page 5); there is no type switch after it.
@@ -26,14 +26,9 @@ export function FirstRunNeedStep({ onDone }: { onDone: (need: FirstRunNeed) => v
   };
   return (
     <div className="flex flex-col gap-5" data-testid="first-run-need">
-      <h1
-        ref={headingRef}
-        id="first-run-need-heading"
-        tabIndex={-1}
-        className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}
-      >
+      <WarmHeading ref={headingRef} id="first-run-need-heading" subtitle={t('firstRun.v146.sub.need')}>
         {t('firstRun.v146.need.title')}
-      </h1>
+      </WarmHeading>
       <FirstRunRows
         labelledBy="first-run-need-heading"
         onPick={pick}

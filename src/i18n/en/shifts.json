@@ -41,7 +41,7 @@
     "afternoon": "Afternoon",
     "night": "Night",
     "personA": "Ana",
-    "personB": "Luis",
+    "personB": "Marco",
     "morningTime": "{{start}} – {{end}}",
     "afternoonTime": "{{start}} – {{end}}",
     "nightTime": "{{start}} – {{end}}",

@@ -212,6 +212,13 @@
       "copyInviteLink": "Copia link di invito"
     },
     "v146": {
+      "sub": {
+        "who": "Non c'è una risposta giusta, solo la tua.",
+        "name": "Darà il nome alla sua cerchia di cura.",
+        "ownName": "Così la tua cerchia sa chi sei.",
+        "need": "Puoi aggiungere il resto più tardi.",
+        "item": "Puoi cambiarlo quando vuoi."
+      },
       "landing": {
         "getStarted": "Inizia",
         "haveAccount": "Ho già un account"
@@ -236,6 +243,10 @@
         "tasks": "Attività"
       },
       "item": {
+        "placeholderMedication": "es. Metformina",
+        "placeholderAppointment": "es. Dentista",
+        "placeholderTask": "es. Ritirare farmaci",
+        "timePassed": "L'orario ({{time}}) di oggi è già passato, quindi è fissato per domani.",
         "pickTime": "Scegli un orario per aggiungerlo.",
         "skip": "Salta per ora",
         "apptTitle": "Qual è il prossimo appuntamento di {{name}}?",
@@ -253,10 +264,34 @@
         "sub": "Così è disponibile su qualsiasi telefono e le persone che inviti possono unirsi.",
         "useEmail": "Usa l’email"
       },
-      "progressLabel": "Avanzamento della configurazione"
+      "progressLabel": "Avanzamento della configurazione",
+      "dob": {
+        "title": "Qual è la data di nascita di {{name}}?",
+        "titleSelf": "Qual è la tua data di nascita?",
+        "sub": "Compare sulla sua scheda di emergenza.",
+        "subSelf": "Compare sulla tua scheda di emergenza.",
+        "placeholder": "Seleziona la data di nascita"
+      }
     },
     "existingNotAdded": "Hai già una cerchia. {{item}} non è stato aggiunto.",
-    "existingNotAddedNoItem": "Hai già una cerchia."
+    "existingNotAddedNoItem": "Hai già una cerchia.",
+    "savedPayoff": {
+      "eyebrow": "Tutto pronto",
+      "medSaved": "Il farmaco di {{name}} è salvato.",
+      "medSavedSelf": "Il tuo farmaco è salvato.",
+      "bodyTaken": "Quando qualcuno lo segna come preso, lo vede tutto il cerchio. Niente chat di gruppo, niente dubbi.",
+      "bodyDone": "Quando qualcuno lo segna come fatto, lo vede tutto il cerchio. Niente chat di gruppo, niente dubbi.",
+      "bodyAsNeeded": "Quando qualcuno registra una dose, lo vede tutto il cerchio. Niente chat di gruppo, niente dubbi.",
+      "bodyNone": "Quando qualcuno segna qualcosa come fatto, lo vede tutto il cerchio. Niente chat di gruppo, niente dubbi.",
+      "seeTitle": "Cosa vedrà la tua famiglia",
+      "example": "Esempio",
+      "you": "Tu",
+      "exampleMed": "Metformina",
+      "exampleAppointment": "Visita medica",
+      "exampleTask": "Ritirare la ricetta",
+      "exampleTaken": "{{time}} · Preso, segnato da Maria alle {{doneTime}}",
+      "exampleDone": "{{time}} · Fatto da Maria alle {{doneTime}}"
+    }
   },
   "accessLost": {
     "removedTitle": "Accesso rimosso",

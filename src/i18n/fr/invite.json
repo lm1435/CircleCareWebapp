@@ -52,7 +52,7 @@
     "titleSelfNoInviter": "Vous êtes dans votre cercle.",
     "lede": "Vous êtes maintenant dans le cercle de {{name}}. Voici ce que vous pouvez faire :",
     "ledeSelf": "Vous êtes maintenant dans votre cercle. Voici ce que vous pouvez faire :",
-    "goToToday": "Aller à Aujourd’hui",
+    "goToToday": "Terminé",
     "getAppTitle": "Recevez les alertes sur votre téléphone",
     "getAppBody": "Ce site web ne peut pas envoyer de notifications. Installez l’application CircleCare et connectez-vous avec le même compte pour recevoir les rappels et les alertes.",
     "caregiver": {

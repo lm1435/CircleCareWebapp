@@ -19,6 +19,7 @@ export {
   type MoreMenuTriggerProps,
 } from './MoreMenu';
 export { Card, type CardProps, type CardVariant, type CardPadding } from './Card';
+export { WarmCard, type WarmCardProps } from './WarmCard';
 export { SectionHeader, type SectionHeaderProps, type SectionHeaderTone } from './SectionHeader';
 export {
   Badge,

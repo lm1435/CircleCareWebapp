@@ -120,7 +120,9 @@
     "continueFree": "Continuer avec la formule gratuite",
     "continueFreeSub": "1 cercle de soins, vous + 1 aidant. Les rappels et les alertes sont toujours gratuits.",
     "notNow": "Pas maintenant",
-    "continueFreeShort": "Continuer gratuitement"
+    "continueFreeShort": "Continuer gratuitement",
+    "subline": "Tous ceux qui aident savent ce qui est fait et ce qui vient ensuite.",
+    "remindersAlwaysFree": "Les rappels et les alertes sont toujours gratuits."
   },
   "headlineOnboarding": "Partagez les soins avec tous ceux qui aident.",
   "headlineOnboardingMedication": "Tous ceux qui aident voient chaque dose cochée.",
@@ -146,5 +148,6 @@
     "title": "Activation de votre Premium",
     "body": "Votre abonnement est actif. Nous terminons la configuration de votre compte.",
     "retry": "Réessayer"
-  }
+  },
+  "headlineOnboardingNoName": "Réunissez dans un cercle tous ceux qui aident."
 }

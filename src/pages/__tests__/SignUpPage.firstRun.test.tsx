@@ -91,6 +91,7 @@ describe('SignUpPage 1.4.6 first run', () => {
     await u.click(screen.getByTestId('fr-who-parent'));
     expect(screen.getByRole('heading', { level: 1, name: 'What is their first name?' })).toBeInTheDocument();
     await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
+    await u.click(await screen.findByTestId('fr-dob-skip'));
     expect(screen.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeInTheDocument();
     await u.click(screen.getByTestId('fr-need-task'));
     expect(screen.getByRole('heading', { level: 1, name: 'What needs doing?' })).toBeInTheDocument();
@@ -103,6 +104,7 @@ describe('SignUpPage 1.4.6 first run', () => {
     renderSignUp();
     const u = userEvent.setup();
     await u.click(screen.getByTestId('fr-who-self'));
+    await u.click(await screen.findByTestId('fr-dob-skip'));
     expect(screen.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeInTheDocument();
     await u.click(screen.getByTestId('fr-need-medication'));
     await u.click(screen.getByTestId('fr-item-skip'));
@@ -113,6 +115,7 @@ describe('SignUpPage 1.4.6 first run', () => {
     renderSignUp();
     const u = userEvent.setup();
     await u.click(screen.getByTestId('fr-who-self'));
+    await u.click(await screen.findByTestId('fr-dob-skip'));
     await u.click(screen.getByTestId('fr-need-medication'));
     await u.type(screen.getByTestId('fr-item-title'), 'Metformin');
     expect(screen.getByTestId('fr-item-add')).toBeDisabled();
@@ -224,6 +227,7 @@ describe('SignUpPage 1.4.6 first run', () => {
     const u = userEvent.setup();
     await u.click(screen.getByTestId('fr-who-parent'));
     await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
+    await u.click(await screen.findByTestId('fr-dob-skip'));
     await u.click(screen.getByTestId('fr-need-task'));
     await u.type(screen.getByTestId('fr-item-title'), 'Groceries');
     await u.click(screen.getByTestId('fr-item-add'));

@@ -5,17 +5,18 @@ import type { FirstRunFunnelStep } from '@/lib/analytics';
 import { FirstRunTopBar } from './FirstRunTopBar';
 import { FirstRunWhoStep } from './FirstRunWhoStep';
 import { FirstRunNameStep } from './FirstRunNameStep';
+import { FirstRunDobStep } from './FirstRunDobStep';
 import { FirstRunNeedStep } from './FirstRunNeedStep';
 import { FirstRunItemStep } from './FirstRunItemStep';
 
 /**
- * 1.4.6 pages 2 to 5, in order: who > their first name (skipped for "It's for me") > what they need first > the
- * first item (or Skip for now). Everything goes to the draft (lib/firstRunDraft); nothing is sent. The host shows
+ * 1.4.6 pages 2 to 6, in order: who > their first name (skipped for "It's for me") > birthday (optional) > what
+ * they need first > the first item (or Skip for now). Everything goes to the draft (lib/firstRunDraft); nothing is sent. The host shows
  * what comes after (the account page signed out; the circle forming when already signed in).
  *
- * The back arrow walks back one page; on the first page it calls `onExit`. Progress: who 1, name 2, need 3, item 4.
+ * The back arrow walks back one page; on the first page it calls `onExit`. Progress: who 1 to item 5 (of 6).
  */
-export type QuestionStage = 'who' | 'name' | 'need' | 'item';
+export type QuestionStage = 'who' | 'name' | 'dob' | 'need' | 'item';
 
 export interface FirstRunQuestionsProps {
   entry: 'web' | 'signed_in';
@@ -34,12 +35,13 @@ export interface FirstRunQuestionsProps {
 const FUNNEL: Record<QuestionStage, FirstRunFunnelStep> = {
   who: 'who',
   name: 'name',
+  dob: 'dob',
   need: 'need',
   item: 'first_item',
 };
-const STEP: Record<QuestionStage, number> = { who: 1, name: 2, need: 3, item: 4 };
-/** Self-care (mock 07): who 1/4, need 2/4, item 3/4, account 4/4. */
-const SELF_STEP: Record<QuestionStage, number> = { who: 1, name: 2, need: 2, item: 3 };
+const STEP: Record<QuestionStage, number> = { who: 1, name: 2, dob: 3, need: 4, item: 5 };
+/** Self-care: who 1/6, then birthday 2/5, need 3/5, item 4/5, account 5/5. */
+const SELF_STEP: Record<QuestionStage, number> = { who: 1, name: 2, dob: 2, need: 3, item: 4 };
 
 export function FirstRunQuestions({
   entry,
@@ -56,14 +58,15 @@ export function FirstRunQuestions({
     firstRunFunnel.back(FUNNEL[stage]);
     if (stage === 'who') onExit();
     else if (stage === 'name') setStage('who');
-    else if (stage === 'need') setStage(draft?.isSelfCare ? 'who' : 'name');
+    else if (stage === 'dob') setStage(draft?.isSelfCare ? 'who' : 'name');
+    else if (stage === 'need') setStage('dob');
     else setStage('need');
   };
 
   return (
     <div className="flex flex-col" data-testid="first-run-questions" data-stage={stage}>
       {draft?.isSelfCare === true && stage !== 'who' ? (
-        <FirstRunTopBar onBack={back} step={SELF_STEP[stage]} total={4} />
+        <FirstRunTopBar onBack={back} step={SELF_STEP[stage]} total={5} />
       ) : (
         <FirstRunTopBar onBack={back} step={STEP[stage]} />
       )}
@@ -72,7 +75,7 @@ export function FirstRunQuestions({
           <FirstRunWhoStep
             entry={entry}
             beforeAnswer={whoGate}
-            onDone={({ isSelfCare }) => setStage(isSelfCare ? 'need' : 'name')}
+            onDone={({ isSelfCare }) => setStage(isSelfCare ? 'dob' : 'name')}
           />
           {whoFooter}
         </>
@@ -81,6 +84,14 @@ export function FirstRunQuestions({
         <FirstRunNameStep
           relationship={draft?.relationship ?? null}
           initialName={draft?.isSelfCare ? '' : (draft?.recipientName ?? '')}
+          onDone={() => setStage('dob')}
+        />
+      )}
+      {stage === 'dob' && (
+        <FirstRunDobStep
+          recipientName={draft?.recipientName ?? null}
+          isSelfCare={draft?.isSelfCare === true}
+          initialDob={draft?.recipientDob ?? ''}
           onDone={() => setStage('need')}
         />
       )}

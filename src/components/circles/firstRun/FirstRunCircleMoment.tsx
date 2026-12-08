@@ -12,7 +12,8 @@ import { classifyFailureCode } from '@/lib/apiErrors';
 import { recordFirstRunChoice } from '@/lib/firstRunChoice';
 import { createFirstCircleOnce, sendFirstRunItems } from '@/lib/firstRunCreate';
 import { clearFirstRun, peekFirstRunDraft, updateFirstRunDraft, type FirstRunDraft } from '@/lib/firstRunDraft';
-import { itemsOwed } from '@/lib/firstRunItem';
+import { isUsableDob } from '@/lib/firstRunDob';
+import { itemsOwed, localDateIn } from '@/lib/firstRunItem';
 import { firstRunFailReason, firstRunFunnel } from '@/lib/firstRunFunnel';
 import { trackOnboardingCompleted } from '@/lib/onboardingAnalytics';
 import {
@@ -24,6 +25,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { fullName } from '@/lib/personName';
 import { useAuthStore } from '@/store/authStore';
 import { CircleEmblem, type EmblemState } from './CircleEmblem';
+import { FirstRunPayoff, type PayoffItem } from './FirstRunPayoff';
 import { OwnFirstNameStep } from './OwnFirstNameStep';
 
 /**
@@ -35,7 +37,7 @@ import { OwnFirstNameStep } from './OwnFirstNameStep';
  *      `createKey`), and stores its id in the draft so a reload resumes instead of starting over;
  *   3. sends the drafted item (`sendFirstRunItems`: the stored keys, byte-stable bodies, progress after every
  *      success). The draft is deleted only once everything succeeded; a failure keeps it and offers Retry;
- *   4. opens Today. No first-run wizard (1.4.6: the item was asked before the account) and no "required" marker
+ *   4. shows the payoff (FirstRunPayoff), then opens Today. No first-run wizard (1.4.6: the item was asked before the account) and no "required" marker
  *      (skip is allowed). The onboarding paywall is owed at create and asked by Today (lib/onboardingPaywall).
  *
  * Timing: the ring holds at 85% until the server answers; at least 900ms on screen; a 400ms hold after it closes; a
@@ -48,6 +50,8 @@ export const SLOW_MS = 8000;
 
 export interface FirstRunCircleMomentProps {
   draft: FirstRunDraft;
+  /** Told when the own-name page or the payoff is showing (the page turns warm for them). */
+  onWarmPage?: (showing: boolean) => void;
 }
 
 function bucketFor(ms: number): 'fast' | 'normal' | 'slow' {
@@ -56,15 +60,23 @@ function bucketFor(ms: number): 'fast' | 'normal' | 'slow' {
   return 'slow';
 }
 
-type Phase = 'checking' | 'own_name' | EmblemState;
+type Phase = 'checking' | 'own_name' | 'payoff' | EmblemState;
 
-export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): ReactElement {
+export function FirstRunCircleMoment({ draft, onWarmPage }: FirstRunCircleMomentProps): ReactElement {
   const { t } = useTranslation(['circles', 'common']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { data: subscription } = useSubscriptionStatus();
   const [phase, setPhase] = useState<Phase>(draft.circleId ? 'forming' : 'checking');
+  useEffect(() => {
+    // Every phase: the same photo as the steps before and after (CLAUDE.md section 6, never a flat drop).
+    onWarmPage?.(true);
+    return () => onWarmPage?.(false);
+  }, [onWarmPage]);
+  /** What the payoff speaks about, read before the draft is deleted. */
+  const payoffItemRef = useRef<PayoffItem | null>(null);
+  const enteredTodayRef = useRef(false);
   const [circleId, setCircleId] = useState<string | null>(null);
   const startedAtRef = useRef(Date.now());
   const attemptsRef = useRef(0);
@@ -83,15 +95,25 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
   const initial = (recipientName.trim()[0] ?? '?').toLocaleUpperCase();
   const ownerInitial = (user?.first_name?.trim()[0] ?? '').toLocaleUpperCase() || undefined;
 
-  const leave = useCallback(
-    (id: string, skipped: boolean): void => {
-      if (leftRef.current) return;
-      leftRef.current = true;
-      Analytics.firstRunCircleMoment({
-        circleId: id,
-        skipped,
-        durationBucket: bucketFor(Date.now() - startedAtRef.current),
-      });
+  /** The ring is done: on to the payoff (once). */
+  const leave = useCallback((id: string, skipped: boolean): void => {
+    if (leftRef.current) return;
+    leftRef.current = true;
+    Analytics.firstRunCircleMoment({
+      circleId: id,
+      skipped,
+      durationBucket: bucketFor(Date.now() - startedAtRef.current),
+    });
+    setPhase('payoff');
+  }, []);
+
+  /** The payoff's Continue: into the app (Today shows the owed paywall once). */
+  const openToday = useCallback(
+    (id: string): void => {
+      if (enteredTodayRef.current) return;
+      enteredTodayRef.current = true;
+      Analytics.firstRunPayoffAction({ action: 'continue', state: 'saved' });
+      firstRunFunnel.completed('all_set', id);
       // Today is the end of the run unless the paywall is owed (it reports `paywall`, then Today).
       if (peekOnboardingPaywallPending() !== id) firstRunFunnel.viewed('today', id);
       navigate(`/circles/${id}`, { replace: true });
@@ -122,7 +144,12 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
         const name = current.isSelfCare ? ownerNameNow() || t('create.selfCareDefaultName') : (current.recipientName ?? '');
         try {
           const { circle, existed } = await createFirstCircleOnce(
-            { recipient_name: name, is_self_care: current.isSelfCare },
+            {
+              recipient_name: name,
+              is_self_care: current.isSelfCare,
+              // Optional, and only a real past date: the API has always accepted the field.
+              ...(isUsableDob(current.recipientDob, localDateIn()) ? { recipient_dob: current.recipientDob } : {}),
+            },
             current.createKey
           );
           id = circle.id;
@@ -185,6 +212,8 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
           return;
         }
       }
+      const sent = (peekFirstRunDraft() ?? draft).item;
+      payoffItemRef.current = sent ? { type: sent.type, asNeeded: sent.repeat === 'as_needed' } : null;
       // Everything is on the server: the answers are deleted.
       clearFirstRun();
       settled = true;
@@ -227,7 +256,19 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
     return <OwnFirstNameStep onDone={() => run()} />;
   }
 
-  const emblemState: EmblemState = phase === 'checking' ? 'forming' : phase;
+  if (phase === 'payoff' && circleId) {
+    return (
+      <FirstRunPayoff
+        item={payoffItemRef.current}
+        recipientName={recipientName}
+        isSelfCare={draft.isSelfCare}
+        circleId={circleId}
+        onContinue={() => openToday(circleId)}
+      />
+    );
+  }
+
+  const emblemState: EmblemState = phase === 'checking' || phase === 'payoff' ? 'forming' : phase;
   const title = draft.isSelfCare
     ? t('firstRun.ready.titleSelf')
     : t('firstRun.ready.title', { name: recipientName });
@@ -245,7 +286,7 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
     >
       {phase === 'ready' ? null : <h1 className="sr-only">{t('create.creating')}</h1>}
       <CircleEmblem initial={initial} ownerInitial={ownerInitial} state={emblemState} />
-      <div role="status" aria-live="polite" className="min-h-[76px]">
+      <div role="status" aria-live="polite" className="min-h-[76px] w-full">
         {phase === 'ready' ? (
           <Text
             variant="pageTitle"
@@ -257,11 +298,11 @@ export function FirstRunCircleMoment({ draft }: FirstRunCircleMomentProps): Reac
           </Text>
         ) : null}
         {phase === 'failed' ? (
-          <div className="flex flex-col items-center gap-4">
+          <div className="flex w-full flex-col items-center gap-4">
             <Text variant="body" as="p" className="m-0" data-testid="first-run-circle-error">
               {t('create.failed')}
             </Text>
-            <Button size="md" onClick={run} data-testid="first-run-circle-retry">
+            <Button size="md" fullWidth onClick={run} data-testid="first-run-circle-retry">
               {t('common:retry')}
             </Button>
           </div>

@@ -270,6 +270,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await page.waitForTimeout(2_500);
     await expect(tipOverlay(page)).toHaveCount(0);
     await page.getByTestId('fr-who-self').click();
+    await page.getByTestId('fr-dob-skip').click();
     await expect(page.getByTestId('first-run-need')).toBeVisible();
     await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0);

@@ -31,10 +31,11 @@ const ACCEPT = '/api/invites/code/:code/accept';
 
 const COPY = {
   invalid: 'We couldn\u2019t find this invite',
+  expired: 'This invite has expired', // 1.4.6: an expired code says so, it is no longer lumped in with "not found"
   archived: 'This circle is no longer active',
   acceptFailed:
     "We couldn't add you to the circle just now. Try again — and if it keeps not working, ask for a fresh invite.",
-  acceptExpired: 'This invite has expired', // 1.4.6: a refused accept is a full state (role alert) with Ask for a new link
+  // 1.4.6: a refused accept is the same full state (role alert, `expired` above) with Ask for a new link.
   // Generic — only when the accept response carries no circle (or ALREADY_MEMBER never shows it).
   joined: 'You joined the circle.',
   // The accept response names the circle joined (backend `data.circle`): web
@@ -54,7 +55,7 @@ async function expectWelcomeThenToday(page: Page, circleId: string, circleName: 
     timeout: 20_000,
   });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/welcome$`));
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`));
 }
 
@@ -85,7 +86,7 @@ test('invalid code: not-found state from a real 404, no CTAs', async ({ page }) 
   await previews.expectCount(1);
 });
 
-test('expired invite: preview 400 INVITE_EXPIRED → expired/invalid state; accept-time expiry → expired copy, no membership', async ({
+test('expired invite: preview 400 INVITE_EXPIRED → expired state; accept-time expiry → expired copy, no membership', async ({
   page,
   request,
   context,
@@ -101,7 +102,10 @@ test('expired invite: preview 400 INVITE_EXPIRED → expired/invalid state; acce
   const preview = await previews.next();
   expect(preview.status).toBe(400);
   expect(preview.json.error.code).toBe('INVITE_EXPIRED');
-  await expect(page.getByRole('heading', { name: COPY.invalid })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: COPY.expired })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: COPY.invalid })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ask for a new link' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept invitation' })).toHaveCount(0);
   await previews.dispose();
 
   // Expires WHILE the accept is in flight. The app refetches the preview on
@@ -119,7 +123,7 @@ test('expired invite: preview 400 INVITE_EXPIRED → expired/invalid state; acce
   await hold.waitForHeld();
   expireInvite(live.id);
   await hold.release();
-  await expect(page.getByRole('alert')).toContainText(COPY.acceptExpired);
+  await expect(page.getByRole('alert')).toContainText(COPY.expired);
   await expect(page).toHaveURL(new RegExp(`/invite/${live.code}$`));
   await accepts.expectCount(1);
   expect(membershipCount(circleId, invitee.userId)).toBe(0);
@@ -142,7 +146,7 @@ test('invite to an ARCHIVED circle: CIRCLE_ARCHIVED copy', async ({ page, reques
   await expect(page.getByRole('button', { name: 'Create an account to join' })).toHaveCount(0);
 });
 
-test('proof: the archived copy keys on the CODE (same real response, code rewritten → generic copy)', async ({
+test('proof: the archived copy keys on the CODE (same real response, code rewritten → expired copy)', async ({
   page,
   request,
 }) => {
@@ -155,7 +159,7 @@ test('proof: the archived copy keys on the CODE (same real response, code rewrit
     error: { ...(json.error as Record<string, unknown>), code: 'INVITE_EXPIRED' },
   }));
   await page.goto(`/invite/${invite.code}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: COPY.invalid })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: COPY.expired })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('heading', { name: COPY.archived })).toHaveCount(0);
   expect(rewrite.requests).toHaveLength(1);
 });

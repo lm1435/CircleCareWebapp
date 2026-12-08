@@ -5,7 +5,7 @@ import { sqlExec } from '../db';
 import { ACCOUNT_PASSWORD, createAccount, runScopedEmail } from '../isolation';
 import { dbCount, dbQuery, generateSignupOtp, sqlStr } from '../unhappy';
 import { cookieLogin, createCircle, createScopedAccount, ownerApi, typeOtp, uniq } from '../unhappy/auth-invites/_helpers';
-import { acceptAndUseEmail, answerNeedAndItem, answerWho } from '../firstRunV2';
+import { acceptAndUseEmail, answerNeedAndItem, answerWho, passPayoff } from '../firstRunV2';
 
 // FIRST RUN 1.4.6 (docs/prep-146/commit-5-onboarding.md), web, end to end against the real backend. Named cases:
 //
@@ -94,6 +94,9 @@ test.describe('first run 1.4.6 (web)', () => {
     expect(before.local).not.toContain('Metformin');
 
     const email = await emailSignUp(page);
+    await expect(page.getByTestId('first-run-payoff')).toBeVisible({ timeout: 30_000 });
+    await checkA11y(page, 'first-run payoff', testInfo);
+    await passPayoff(page);
     await expect(page).toHaveURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
     const circles = ownedCircles(userIdOf(email));
     expect(circles, 'exactly ONE circle, named from the answer').toHaveLength(1);
@@ -113,6 +116,7 @@ test.describe('first run 1.4.6 (web)', () => {
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
     await answerWho(page, 'Ana');
     await answerNeedAndItem(page, 'appointment', 'Doctor visit');
+    await passPayoff(page);
     await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
     const [circle] = ownedCircles(account.userId);
     await expect.poll(() => eventsOf(circle.id).length, { timeout: 20_000 }).toBe(1);
@@ -130,6 +134,7 @@ test.describe('first run 1.4.6 (web)', () => {
     await answerWho(page, null);
     await expect(page.getByTestId('first-run-name')).toHaveCount(0);
     await answerNeedAndItem(page, 'task');
+    await passPayoff(page);
     await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
     const circles = ownedCircles(account.userId);
     expect(circles).toHaveLength(1);
@@ -193,7 +198,7 @@ test.describe('first run 1.4.6 (web)', () => {
     expect(ownedCircles(userIdOf(email)), 'NO circle of their own').toHaveLength(0);
   });
 
-  test('POSITIVE free owner: the onboarding paywall shows once with "<name>\'s circle is ready", then Today', async ({ page, context, baseURL }) => {
+  test('POSITIVE free owner: payoff, then the onboarding paywall once, then Today', async ({ page, context, baseURL }) => {
     test.slow();
     const email = runScopedEmail(uniq('fr6-free'));
     await createAccount(email, 'free');
@@ -201,8 +206,11 @@ test.describe('first run 1.4.6 (web)', () => {
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
     await answerWho(page, 'Rosa');
     await answerNeedAndItem(page, 'task');
+    // Build 6: the payoff first ("saved" on web, a labelled Example), then the warm paywall.
+    await expect(page.getByTestId('first-run-payoff-example')).toContainText('Example');
+    await passPayoff(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await expect(page.getByTestId('upgrade-eyebrow')).toHaveText(/Rosa.s circle is ready/i);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Rosa.s care/);
     await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
     // NEGATIVE: no first-run wizard on Today (the item was asked before).
@@ -219,6 +227,25 @@ test.describe('first run 1.4.6 (web)', () => {
     await expect(page.getByTestId('signup-invite-code')).toBeVisible();
   });
 
+  test('POSITIVE date of birth: chosen before the circle, Emergency shows it and Share asks nothing', async ({ page, context, baseURL }) => {
+    test.slow();
+    const account = await createScopedAccount('fr6-dob');
+    await cookieLogin(context, account, baseURL);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    await answerWho(page, 'Lupe', '1948-03-09');
+    await answerNeedAndItem(page, 'task');
+    await passPayoff(page);
+    await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
+    const [circle] = ownedCircles(account.userId);
+    const [row] = dbQuery<{ dob: string }>(`select recipient_dob::text as dob from care_circles where id = ${sqlStr(circle.id)}::uuid`);
+    expect(row.dob, 'the day picked, with no time zone shift').toBe('1948-03-09');
+    await page.goto(`/circles/${circle.id}/emergency`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/March 9, 1948|Mar 9, 1948/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('recipient-add-dob')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: "Date of birth isn't set." })).toHaveCount(0);
+  });
+
   test('POSITIVE Skip for now: the circle is made with NO item', async ({ page, context, baseURL }) => {
     test.slow();
     const account = await createScopedAccount('fr6-skip');
@@ -226,6 +253,7 @@ test.describe('first run 1.4.6 (web)', () => {
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
     await answerWho(page, 'Lupe');
     await answerNeedAndItem(page, 'medication');
+    await passPayoff(page);
     await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
     const circles = ownedCircles(account.userId);
     expect(circles).toHaveLength(1);
@@ -244,6 +272,7 @@ test.describe('first run 1.4.6 (web)', () => {
     await page.getByRole('checkbox', { name: /Morning/ }).click();
     await page.getByRole('checkbox', { name: /Evening/ }).click();
     await page.getByTestId('fr-item-add').click();
+    await passPayoff(page);
     await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
     const [circle] = ownedCircles(account.userId);
     await expect.poll(() => eventsOf(circle.id).length, { timeout: 20_000 }).toBe(2);
@@ -277,6 +306,7 @@ test.describe('first run 1.4.6 (web)', () => {
     expect(eventsOf(circle.id), 'nothing landed yet').toHaveLength(0);
     failing = false;
     await page.getByTestId('first-run-circle-retry').click();
+    await passPayoff(page);
     await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
     await expect.poll(() => eventsOf(circle.id).length, { timeout: 20_000 }).toBe(1);
     expect(ownedCircles(account.userId)).toHaveLength(1);
@@ -331,6 +361,9 @@ test.describe('first run 1.4.6 (web)', () => {
     await tabTo('fr-name-input');
     await page.keyboard.type('Rosa');
     await page.keyboard.press('Enter');
+    await expect(page.getByTestId('first-run-dob')).toBeVisible();
+    await tabTo('fr-dob-skip');
+    await page.keyboard.press('Enter');
     await expect(page.getByTestId('first-run-need')).toBeVisible();
     await tabTo('fr-need-task');
     await page.keyboard.press('Enter');
@@ -379,6 +412,9 @@ test.describe('first run 1.4.6 (web)', () => {
       await measure('name');
       await page.getByTestId('fr-name-input').fill('Rosa');
       await page.getByTestId('fr-name-continue').click();
+      await expect(page.getByTestId('first-run-dob')).toBeVisible();
+      await measure('dob');
+      await page.getByTestId('fr-dob-skip').click();
       await expect(page.getByTestId('first-run-need')).toBeVisible();
       await measure('need');
       await page.getByTestId('fr-need-medication').click();

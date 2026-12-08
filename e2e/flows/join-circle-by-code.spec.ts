@@ -87,7 +87,7 @@ const COPY = {
     used: 'This invite is no longer active', // 1.4.6: cancelled / declined (detail) read this, never "used"
     // Onboarding 1.3.1: a new member lands on the invitee welcome (no toast), then Today.
     welcome: (inviter: string, name: string) => `${inviter} invited you to help with ${name}.`,
-    goToToday: 'Go to Today',
+    goToToday: 'Done',
     switcher: (name: string) => `Switch circle: ${name}`,
     caregiver: 'Caregiver',
   },
@@ -103,7 +103,7 @@ const COPY = {
     expired: 'Esta invitación venció',
     used: 'Esta invitación ya no está activa',
     welcome: (inviter: string, name: string) => `${inviter} te invitó a ayudar con ${name}.`,
-    goToToday: 'Ir a Hoy',
+    goToToday: 'Listo',
     switcher: (name: string) => `Cambiar de círculo: ${name}`,
     caregiver: 'Persona cuidadora',
   },

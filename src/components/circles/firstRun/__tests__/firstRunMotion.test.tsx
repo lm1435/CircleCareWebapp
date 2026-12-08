@@ -51,8 +51,8 @@ describe('first run motion', () => {
   it('POSITIVE (1.4.6): progress is ONE thin bar named "Setup progress" with a percent, no step numbers, nothing focusable', () => {
     render(<FlowProgress current={2} />);
     const bar = screen.getByRole('progressbar', { name: 'Setup progress' });
-    expect(bar).toHaveAttribute('aria-valuenow', '40');
-    expect(bar).toHaveAttribute('aria-valuetext', '40%');
+    expect(bar).toHaveAttribute('aria-valuenow', '33');
+    expect(bar).toHaveAttribute('aria-valuetext', '33%');
     expect(bar).not.toHaveTextContent(/of/);
     expect(bar.querySelectorAll('[tabindex]')).toHaveLength(0);
   });

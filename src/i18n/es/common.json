@@ -319,8 +319,8 @@
       "hint": "Breves indicaciones en cada página durante 14 días."
     },
     "note": {
-      "title": "Los consejos de página están desactivados. Vuelve a activarlos en Ajustes.",
-      "open": "Abrir Ajustes",
+      "title": "Los consejos de página están desactivados. Vuelve a activarlos en Configuración.",
+      "open": "Abrir Configuración",
       "gotIt": "Entendido"
     },
     "replay": "Ver los consejos de página otra vez",

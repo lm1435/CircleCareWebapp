@@ -295,6 +295,8 @@ function healthSummaryStyles(): string {
     th { font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.7px; color: ${CC.inkMute}; font-weight: 600; text-align: left; padding: 0 6px 4px; border-bottom: 1px solid ${CC.ink}; }
     td { padding: 5.5px 6px; border-bottom: 1px solid rgba(26,25,22,0.12); font-size: 11px; vertical-align: top; overflow-wrap: anywhere; }
     td.n, th.n { text-align: right; }
+    table.meds td:nth-child(2) { overflow-wrap: normal; word-break: normal; }
+    table.meds .longdose { overflow-wrap: anywhere; }
     td .rng { display: block; font-size: 8.5px; color: ${CC.inkMute}; }
     td .rng.inline { display: inline; margin-left: 6px; }
     .note { font-size: 9.5px; color: ${CC.inkMute}; margin-top: 6px; }
@@ -586,9 +588,17 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
     : '';
 
   // ---- Current medications ----
+  /** A Dose cell (2nd column of every `table.meds`): whole words only. The translated headers squeezed it and the
+   *  shared `overflow-wrap: anywhere` split "500mg" (es). A single token too long for any column may still break. */
+  const doseCell = (dosage: string | null | undefined): string => {
+    const value = displayValue(dosage);
+    return value.split(/\s+/).some((word) => word.length > 14)
+      ? `<span class="longdose">${esc(value)}</span>`
+      : esc(value);
+  };
   const medRows = activeGroups
     .map(
-      (g) => `<tr><td>${esc(g.name)}</td><td>${esc(displayValue(g.dosage))}</td><td>${esc(
+      (g) => `<tr><td>${esc(g.name)}</td><td>${doseCell(g.dosage)}</td><td>${esc(
         displayValue(formatGroupTimes(g, tz, env))
       )}</td><td>${esc(formatGroupFrequency(g, env))}</td></tr>`
     )
@@ -610,7 +620,7 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
   const medsHtml = sections.medications
     ? block(
         t('careSummary.sections.medications'),
-        `<table><thead><tr><th>${esc(t('careSummary.fields.medication'))}</th><th>${esc(
+        `<table class="meds"><thead><tr><th>${esc(t('careSummary.fields.medication'))}</th><th>${esc(
           t('careSummary.fields.dosage')
         )}</th><th>${esc(t('careSummary.fields.time'))}</th><th>${esc(
           t('careSummary.fields.frequency')
@@ -669,14 +679,14 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
     const byMedHtml = merged.length
       ? block(
           t('medicationHistory.export.byMedication'),
-          `<table><thead><tr><th>${esc(t('medicationHistory.export.medication'))}</th><th>${esc(
+          `<table class="meds"><thead><tr><th>${esc(t('medicationHistory.export.medication'))}</th><th>${esc(
             t('medicationHistory.export.dosage')
           )}</th>${numTh(t('medicationHistory.export.scheduled'))}${numTh(t('medicationHistory.export.taken'))}${numTh(
             t('medicationHistory.export.notMarked')
           )}${numTh(t('medicationHistory.export.skipped'))}${numTh(t('report.pdf.takenPct'))}</tr></thead><tbody>${merged
             .map(
               (m) =>
-                `<tr><td>${esc(byMedName(m))}</td><td>${esc(displayValue(m.dosage))}</td><td class="n">${m.total}</td><td class="n">${m.taken}</td><td class="n">${m.not_marked}</td><td class="n">${m.skipped}</td><td class="n">${pct(m.taken, m.total)}%</td></tr>`
+                `<tr><td>${esc(byMedName(m))}</td><td>${doseCell(m.dosage)}</td><td class="n">${m.total}</td><td class="n">${m.taken}</td><td class="n">${m.not_marked}</td><td class="n">${m.skipped}</td><td class="n">${pct(m.taken, m.total)}%</td></tr>`
             )
             .join('')}</tbody></table>`,
           merged.length <= 12,
@@ -734,14 +744,14 @@ export function renderHealthSummaryHtml(options: HealthSummaryTemplateOptions, e
     const asNeededHtml = report.as_needed && asNeededRows.length
       ? block(
           t('report.pdf.asNeeded'),
-          `<table><thead><tr><th>${esc(t('careSummary.fields.medication'))}</th><th>${esc(
+          `<table class="meds"><thead><tr><th>${esc(t('careSummary.fields.medication'))}</th><th>${esc(
             t('careSummary.fields.dosage')
           )}</th>${numTh(shortRangeText(report.start_date, report.end_date))}${
             prior ? numTh(shortRangeText(prior.startDate, prior.endDate)) : ''
           }</tr></thead><tbody>${asNeededRows
             .map(
               ([key, r]) =>
-                `<tr><td>${esc(r.name)}</td><td>${esc(displayValue(r.dosage))}</td><td class="n">${esc(times(r.current))}</td>${
+                `<tr><td>${esc(r.name)}</td><td>${doseCell(r.dosage)}</td><td class="n">${esc(times(r.current))}</td>${
                   prior ? `<td class="n">${esc(times(prior.counts[key] ?? 0))}</td>` : ''
                 }</tr>`
             )

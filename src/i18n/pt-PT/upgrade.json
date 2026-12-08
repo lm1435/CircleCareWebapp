@@ -74,9 +74,12 @@
   "headlineNamed": "Junte todos ao cuidado de {{name}}.",
   "onboarding": {
     "continueFreeSub": "1 círculo de cuidado, si + 1 cuidador. Lembretes e alertas são sempre gratuitos.",
-    "continueFreeShort": "Continuar grátis"
+    "continueFreeShort": "Continuar grátis",
+    "subline": "Todos os que ajudam sabem o que está feito e o que vem a seguir.",
+    "remindersAlwaysFree": "Os lembretes e alertas são sempre gratuitos."
   },
   "subscribeAnnual": "Subscrever: {{price}}/ano",
   "subscribeMonthly": "Subscrever: {{price}}/mês",
-  "startTrialWithDuration": "Iniciar período experimental gratuito de {{period}}"
+  "startTrialWithDuration": "Iniciar período experimental gratuito de {{period}}",
+  "headlineOnboardingNoName": "Reúna num círculo todos os que ajudam."
 }

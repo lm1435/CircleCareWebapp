@@ -17,6 +17,9 @@ import { Text } from './Text';
 import { TOAST_CONTROL_SELECTOR } from './Toast';
 
 export interface ModalProps {
+  /** Extra class on the panel, and a node drawn first inside it, behind the content (the warm All set page). */
+  panelClassName?: string;
+  backdrop?: ReactNode;
   /**
    * Opt-in lifecycle control. **Omit it** and the shell behaves exactly as it
    * always has: the caller conditionally mounts it, so the exit animation only
@@ -228,6 +231,8 @@ export function Modal({
   lead,
   initialFocusRef,
   presentation = 'dialog',
+  panelClassName,
+  backdrop,
 }: ModalProps): ReactElement | null {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -611,7 +616,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={
+        className={`${panelClassName ? `${panelClassName} ` : ''}${
           screen
             ? // Its own page: no card, no shadow, no scale-in; the column fills the height so the
               // footer (Save) sits at the bottom of the screen like mobile's pinned button.
@@ -621,8 +626,9 @@ export function Modal({
               } flex-col overflow-hidden rounded-xl bg-cream p-6 shadow-xl motion-reduce:animate-none ${
                 closing ? 'animate-modal-out' : 'animate-modal-in'
               }`
-        }
+        }`}
       >
+        {backdrop}
         {lead ? <div className="mb-4 shrink-0">{lead}</div> : null}
         <div
           className={

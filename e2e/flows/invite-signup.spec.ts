@@ -127,7 +127,7 @@ test('invite link -> create account -> verify -> lands in the invited circle, na
     timeout: 25_000,
   });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/welcome$`), { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: /Who are you caring for/i })).toHaveCount(0);
 
@@ -174,7 +174,7 @@ test('plain signup with a pending email invite -> verify -> the pending invitati
     timeout: 20_000,
   });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/welcome$`), { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
 
   const userId = userIdOf(email);

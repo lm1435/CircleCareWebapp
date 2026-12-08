@@ -212,6 +212,13 @@
       "copyInviteLink": "Copiar link do convite"
     },
     "v146": {
+      "sub": {
+        "who": "Não há resposta certa, só a sua.",
+        "name": "Isso dá nome ao círculo de cuidado.",
+        "ownName": "Para o seu círculo saber quem você é.",
+        "need": "Você pode adicionar o resto depois.",
+        "item": "Você pode mudar quando quiser."
+      },
       "landing": {
         "getStarted": "Começar",
         "haveAccount": "Já tenho uma conta"
@@ -236,6 +243,10 @@
         "tasks": "Tarefas"
       },
       "item": {
+        "placeholderMedication": "ex.: Metformina",
+        "placeholderAppointment": "ex.: Dentista",
+        "placeholderTask": "ex.: Buscar remédios",
+        "timePassed": "{{time}} de hoje já passou, então fica para amanhã.",
         "pickTime": "Escolha um horário para adicionar.",
         "skip": "Pular por enquanto",
         "apptTitle": "Qual é a próxima consulta de {{name}}?",
@@ -253,10 +264,34 @@
         "sub": "Assim ele fica disponível em qualquer celular, e as pessoas que você convidar podem entrar.",
         "useEmail": "Usar e-mail"
       },
-      "progressLabel": "Progresso da configuração"
+      "progressLabel": "Progresso da configuração",
+      "dob": {
+        "title": "Quando {{name}} nasceu?",
+        "titleSelf": "Quando você nasceu?",
+        "sub": "Aparece no cartão de emergência.",
+        "subSelf": "Aparece no seu cartão de emergência.",
+        "placeholder": "Selecionar data de nascimento"
+      }
     },
     "existingNotAdded": "Você já tem um círculo. {{item}} não foi adicionado.",
-    "existingNotAddedNoItem": "Você já tem um círculo."
+    "existingNotAddedNoItem": "Você já tem um círculo.",
+    "savedPayoff": {
+      "eyebrow": "Tudo pronto",
+      "medSaved": "O medicamento de {{name}} está salvo.",
+      "medSavedSelf": "Seu medicamento está salvo.",
+      "bodyTaken": "Quando alguém marca como tomado, todo o círculo vê. Sem grupo de mensagens, sem adivinhação.",
+      "bodyDone": "Quando alguém marca como feito, todo o círculo vê. Sem grupo de mensagens, sem adivinhação.",
+      "bodyAsNeeded": "Quando alguém registra uma dose, todo o círculo vê. Sem grupo de mensagens, sem adivinhação.",
+      "bodyNone": "Quando alguém marca algo como feito, todo o círculo vê. Sem grupo de mensagens, sem adivinhação.",
+      "seeTitle": "O que sua família vai ver",
+      "example": "Exemplo",
+      "you": "Você",
+      "exampleMed": "Metformina",
+      "exampleAppointment": "Consulta médica",
+      "exampleTask": "Buscar a receita",
+      "exampleTaken": "{{time}} · Tomado, marcado por Maria às {{doneTime}}",
+      "exampleDone": "{{time}} · Feito por Maria às {{doneTime}}"
+    }
   },
   "accessLost": {
     "removedTitle": "Acesso removido",

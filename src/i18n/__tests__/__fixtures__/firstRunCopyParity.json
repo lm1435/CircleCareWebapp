@@ -2,6 +2,9 @@
   "_source": "mobile/src/i18n/locales (firstRunV2, edit.discard, welcome.haveInviteCode, addEvent quick names); Italian apostrophes typographic per the web it orthography rule; 1.4.6: circles.firstRun.v146.*, firstRun.existingNotAdded*, auth.signup.healthConsent*",
   "locales": {
     "en": {
+      "circles:firstRun.v146.item.placeholderMedication": "e.g., Metformin",
+      "circles:firstRun.v146.item.placeholderAppointment": "e.g., Dentist",
+      "circles:firstRun.v146.item.placeholderTask": "e.g., Refill pills",
       "circles:firstRun.who.sub": "Their name is all we need to start their care circle.",
       "circles:firstRun.who.preview": "{{name}}'s circle",
       "circles:firstRun.who.previewSub": "Private. Only people you invite can see it.",
@@ -64,9 +67,17 @@
       "circles:firstRun.existingNotAdded": "You already have a circle. {{item}} was not added.",
       "circles:firstRun.existingNotAddedNoItem": "You already have a circle.",
       "auth:signup.healthConsent": "I consent to CircleCare processing the health information I add, such as medications and appointments, as described in the Privacy Policy.",
-      "auth:signup.healthConsentRequired": "Please agree to continue."
+      "auth:signup.healthConsentRequired": "Please agree to continue.",
+      "circles:firstRun.v146.dob.title": "When was {{name}} born?",
+      "circles:firstRun.v146.dob.titleSelf": "When were you born?",
+      "circles:firstRun.v146.dob.sub": "It goes on their emergency card.",
+      "circles:firstRun.v146.dob.subSelf": "It goes on your emergency card.",
+      "circles:firstRun.v146.dob.placeholder": "Select date of birth"
     },
     "es": {
+      "circles:firstRun.v146.item.placeholderMedication": "ej., Metformina",
+      "circles:firstRun.v146.item.placeholderAppointment": "ej., Dentista",
+      "circles:firstRun.v146.item.placeholderTask": "ej., Surtir receta",
       "circles:firstRun.who.sub": "Con su nombre basta para empezar su círculo de cuidado.",
       "circles:firstRun.who.preview": "Círculo de {{name}}",
       "circles:firstRun.who.previewSub": "Privado. Solo lo ven las personas que invites.",
@@ -129,9 +140,17 @@
       "circles:firstRun.existingNotAdded": "Ya tienes un círculo. {{item}} no se agregó.",
       "circles:firstRun.existingNotAddedNoItem": "Ya tienes un círculo.",
       "auth:signup.healthConsent": "Doy mi consentimiento para que CircleCare trate la información de salud que yo añada, como medicamentos y citas, según se describe en la Política de Privacidad.",
-      "auth:signup.healthConsentRequired": "Acepta para continuar."
+      "auth:signup.healthConsentRequired": "Acepta para continuar.",
+      "circles:firstRun.v146.dob.title": "¿Cuándo nació {{name}}?",
+      "circles:firstRun.v146.dob.titleSelf": "¿Cuándo naciste?",
+      "circles:firstRun.v146.dob.sub": "Aparece en su tarjeta de emergencia.",
+      "circles:firstRun.v146.dob.subSelf": "Aparece en tu tarjeta de emergencia.",
+      "circles:firstRun.v146.dob.placeholder": "Seleccionar fecha de nacimiento"
     },
     "de": {
+      "circles:firstRun.v146.item.placeholderMedication": "z. B. Metformin",
+      "circles:firstRun.v146.item.placeholderAppointment": "z. B. Zahnarzt",
+      "circles:firstRun.v146.item.placeholderTask": "z. B. Rezept holen",
       "circles:firstRun.who.sub": "Mehr als den Namen brauchen wir nicht, um den Pflegekreis zu starten.",
       "circles:firstRun.who.preview": "Kreis für {{name}}",
       "circles:firstRun.who.previewSub": "Privat. Nur Personen, die Sie einladen, können ihn sehen.",
@@ -194,9 +213,17 @@
       "circles:firstRun.existingNotAdded": "Sie haben bereits einen Kreis. {{item}} wurde nicht hinzugefügt.",
       "circles:firstRun.existingNotAddedNoItem": "Sie haben bereits einen Kreis.",
       "auth:signup.healthConsent": "Ich willige ein, dass CircleCare die Gesundheitsdaten, die ich hinzufüge, etwa Medikamente und Termine, wie in der Datenschutzerklärung beschrieben verarbeitet.",
-      "auth:signup.healthConsentRequired": "Bitte stimmen Sie zu, um fortzufahren."
+      "auth:signup.healthConsentRequired": "Bitte stimmen Sie zu, um fortzufahren.",
+      "circles:firstRun.v146.dob.title": "Wann wurde {{name}} geboren?",
+      "circles:firstRun.v146.dob.titleSelf": "Wann wurden Sie geboren?",
+      "circles:firstRun.v146.dob.sub": "Es steht auf der Notfallkarte.",
+      "circles:firstRun.v146.dob.subSelf": "Es steht auf Ihrer Notfallkarte.",
+      "circles:firstRun.v146.dob.placeholder": "Geburtsdatum auswählen"
     },
     "fr": {
+      "circles:firstRun.v146.item.placeholderMedication": "p. ex. Metformine",
+      "circles:firstRun.v146.item.placeholderAppointment": "p. ex. Dentiste",
+      "circles:firstRun.v146.item.placeholderTask": "p. ex. Pharmacie",
       "circles:firstRun.who.sub": "Son prénom suffit pour créer son cercle de soins.",
       "circles:firstRun.who.preview": "Cercle de {{name}}",
       "circles:firstRun.who.previewSub": "Privé. Seules les personnes que vous invitez peuvent le voir.",
@@ -259,9 +286,17 @@
       "circles:firstRun.existingNotAdded": "Vous avez déjà un cercle. {{item}} n’a pas été ajouté.",
       "circles:firstRun.existingNotAddedNoItem": "Vous avez déjà un cercle.",
       "auth:signup.healthConsent": "Je consens à ce que CircleCare traite les informations de santé que j’ajoute, comme les médicaments et les rendez-vous, comme décrit dans la politique de confidentialité.",
-      "auth:signup.healthConsentRequired": "Veuillez accepter pour continuer."
+      "auth:signup.healthConsentRequired": "Veuillez accepter pour continuer.",
+      "circles:firstRun.v146.dob.title": "Quelle est la date de naissance de {{name}} ?",
+      "circles:firstRun.v146.dob.titleSelf": "Quelle est votre date de naissance ?",
+      "circles:firstRun.v146.dob.sub": "Elle figure sur sa fiche d’urgence.",
+      "circles:firstRun.v146.dob.subSelf": "Elle figure sur votre fiche d’urgence.",
+      "circles:firstRun.v146.dob.placeholder": "Choisir la date de naissance"
     },
     "it": {
+      "circles:firstRun.v146.item.placeholderMedication": "es. Metformina",
+      "circles:firstRun.v146.item.placeholderAppointment": "es. Dentista",
+      "circles:firstRun.v146.item.placeholderTask": "es. Ritirare farmaci",
       "circles:firstRun.who.sub": "Basta il suo nome per avviare la sua cerchia di cura.",
       "circles:firstRun.who.preview": "Cerchia di {{name}}",
       "circles:firstRun.who.previewSub": "Privata. La vedono solo le persone che inviti.",
@@ -324,9 +359,17 @@
       "circles:firstRun.existingNotAdded": "Hai già una cerchia. {{item}} non è stato aggiunto.",
       "circles:firstRun.existingNotAddedNoItem": "Hai già una cerchia.",
       "auth:signup.healthConsent": "Acconsento al trattamento da parte di CircleCare delle informazioni sanitarie che aggiungo, come farmaci e appuntamenti, come descritto nell’Informativa sulla privacy.",
-      "auth:signup.healthConsentRequired": "Accetta per continuare."
+      "auth:signup.healthConsentRequired": "Accetta per continuare.",
+      "circles:firstRun.v146.dob.title": "Qual è la data di nascita di {{name}}?",
+      "circles:firstRun.v146.dob.titleSelf": "Qual è la tua data di nascita?",
+      "circles:firstRun.v146.dob.sub": "Compare sulla sua scheda di emergenza.",
+      "circles:firstRun.v146.dob.subSelf": "Compare sulla tua scheda di emergenza.",
+      "circles:firstRun.v146.dob.placeholder": "Seleziona la data di nascita"
     },
     "pt": {
+      "circles:firstRun.v146.item.placeholderMedication": "ex.: Metformina",
+      "circles:firstRun.v146.item.placeholderAppointment": "ex.: Dentista",
+      "circles:firstRun.v146.item.placeholderTask": "ex.: Buscar remédios",
       "circles:firstRun.who.sub": "Só precisamos do nome para começar o círculo de cuidado.",
       "circles:firstRun.who.preview": "Círculo de {{name}}",
       "circles:firstRun.who.previewSub": "Privado. Só as pessoas que você convidar podem ver.",
@@ -389,9 +432,17 @@
       "circles:firstRun.existingNotAdded": "Você já tem um círculo. {{item}} não foi adicionado.",
       "circles:firstRun.existingNotAddedNoItem": "Você já tem um círculo.",
       "auth:signup.healthConsent": "Autorizo a CircleCare a tratar as informações de saúde que eu adicionar, como medicamentos e consultas, conforme descrito na Política de Privacidade.",
-      "auth:signup.healthConsentRequired": "Aceite para continuar."
+      "auth:signup.healthConsentRequired": "Aceite para continuar.",
+      "circles:firstRun.v146.dob.title": "Quando {{name}} nasceu?",
+      "circles:firstRun.v146.dob.titleSelf": "Quando você nasceu?",
+      "circles:firstRun.v146.dob.sub": "Aparece no cartão de emergência.",
+      "circles:firstRun.v146.dob.subSelf": "Aparece no seu cartão de emergência.",
+      "circles:firstRun.v146.dob.placeholder": "Selecionar data de nascimento"
     },
     "pt-PT": {
+      "circles:firstRun.v146.item.placeholderMedication": "ex.: Metformina",
+      "circles:firstRun.v146.item.placeholderAppointment": "ex.: Dentista",
+      "circles:firstRun.v146.item.placeholderTask": "ex.: Aviar receita",
       "circles:firstRun.who.sub": "Só precisamos do nome para começar o círculo de cuidado.",
       "circles:firstRun.who.preview": "Círculo de {{name}}",
       "circles:firstRun.who.previewSub": "Privado. Só as pessoas que convidar podem ver.",
@@ -439,7 +490,9 @@
       "circles:firstRun.v146.account.sub": "Assim fica disponível em qualquer telemóvel e as pessoas que convidar podem juntar-se.",
       "circles:firstRun.v146.login.startNew": "Criar um novo círculo de cuidados",
       "circles:firstRun.existingNotAdded": "Já tem um círculo. {{item}} não foi adicionado.",
-      "circles:firstRun.existingNotAddedNoItem": "Já tem um círculo."
+      "circles:firstRun.existingNotAddedNoItem": "Já tem um círculo.",
+      "circles:firstRun.v146.dob.titleSelf": "Quando nasceu?",
+      "circles:firstRun.v146.dob.subSelf": "Aparece no seu cartão de emergência."
     },
     "fr-CA": {
       "circles:firstRun.v146.account.useEmail": "Utiliser plutôt le courriel",

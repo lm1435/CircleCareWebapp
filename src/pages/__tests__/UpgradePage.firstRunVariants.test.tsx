@@ -7,7 +7,7 @@ import { ToastProvider } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { deferFirstRun } from '@/lib/onboardingPaywall';
 import { firstRunChoiceKey, recordFirstRunChoice, clearFirstRunChoices } from '@/lib/firstRunChoice';
-import { PAYWALL_VARIANT_TABLE, PAYWALL_VARIANTS } from '@/lib/paywallVariant';
+import { PAYWALL_VARIANTS } from '@/lib/paywallVariant';
 
 /**
  * FIRST-RUN PAYWALL VARIANTS (owner-approved 2026-11-26): the first thing added in first-run
@@ -114,6 +114,7 @@ const HEADLINE = {
   invite: 'Bring in everyone who helps, not just one.',
   appointment: 'Plan who covers every visit.',
 } as const;
+const NO_NAME = 'Bring everyone who helps into one circle.';
 const ALL_EIGHT = ['caregivers', 'shifts', 'circles', 'voice', 'team', 'exports', 'storage', 'ai'];
 
 const realResolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
@@ -140,14 +141,15 @@ afterEach(() => {
 
 describe('first-run paywall variants (positive)', () => {
   it.each(['medication', 'invite', 'appointment'] as const)(
-    '%s: its headline, its top three and its details order',
+    '%s: the one warm paywall (1.4.6 build 6): same headline and order, variant only in analytics',
     async (choice) => {
       recordFirstRunChoice(CIRCLE, choice);
       renderAt(ONBOARDING);
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE[choice]);
-      expect(topIds()).toEqual([...PAYWALL_VARIANT_TABLE[choice].top]);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
+      expect(topIds()).toEqual(['caregivers', 'shifts', 'team']);
       await openDetails();
-      expect(detailIds()).toEqual([...PAYWALL_VARIANT_TABLE[choice].details]);
+      expect(detailIds()).toEqual(['circles', 'voice', 'exports', 'storage', 'ai']);
+      expect(Analytics.paywallShown).toHaveBeenCalledWith('after_first_med', false, choice);
     }
   );
 
@@ -169,47 +171,39 @@ describe('first-run paywall variants (positive)', () => {
       expect.objectContaining({ variant: 'appointment' })
     );
   });
-
-  it('the default variant is exactly today: headline and order', async () => {
-    renderAt(ONBOARDING);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
-    expect(topIds()).toEqual(['caregivers', 'shifts', 'circles']);
-    await openDetails();
-    expect(detailIds()).toEqual(['voice', 'team', 'exports', 'storage', 'ai']);
-  });
 });
 
 describe('first-run paywall variants (negative)', () => {
   it.each(['emergency', 'skip', 'garbage', '<b>x</b>', '', 'Medication'])(
-    'a stored %j is the default paywall',
+    'a stored %j is reported as default',
     (stored) => {
       window.localStorage.setItem(firstRunChoiceKey(CIRCLE), stored);
       renderAt(ONBOARDING);
-      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
-      expect(topIds()).toEqual(['caregivers', 'shifts', 'circles']);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
+      expect(topIds()).toEqual(['caregivers', 'shifts', 'team']);
       expect(Analytics.paywallShown).toHaveBeenCalledWith('after_first_med', false, 'default');
     }
   );
 
-  it('nothing recorded is the default paywall', () => {
+  it('nothing recorded is reported as default', () => {
     renderAt(ONBOARDING);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
   });
 
-  it('a storage read failure is the default paywall, not a crash', () => {
+  it('a storage read failure is reported as default, not a crash', () => {
     recordFirstRunChoice(CIRCLE, 'medication');
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
     renderAt(ONBOARDING);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
-    expect(topIds()).toEqual(['caregivers', 'shifts', 'circles']);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
+    expect(topIds()).toEqual(['caregivers', 'shifts', 'team']);
   });
 
   it('a choice recorded for ANOTHER circle is not used', () => {
     recordFirstRunChoice('circle-2', 'medication');
     renderAt(ONBOARDING);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
   });
 
   it('a choice recorded by ANOTHER user is not used', () => {
@@ -217,14 +211,14 @@ describe('first-run paywall variants (negative)', () => {
     recordFirstRunChoice(CIRCLE, 'medication');
     signIn('user-1');
     renderAt(ONBOARDING);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
   });
 
-  it('no parked circle (no return target) is the default paywall', () => {
+  it('no parked circle (no return target) is reported as default', () => {
     window.sessionStorage.clear();
     recordFirstRunChoice(CIRCLE, 'medication');
     renderAt(ONBOARDING);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADLINE.default);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NO_NAME);
   });
 
   it('shifts context ignores a stored choice: its own headline, no Care shifts card (the example says it), default order otherwise', async () => {

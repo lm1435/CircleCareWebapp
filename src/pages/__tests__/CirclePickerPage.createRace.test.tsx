@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/i18n';
@@ -102,6 +102,8 @@ describe('CirclePickerPage: auto-skip never races a create in flight', () => {
     expect(screen.queryByTestId('overview-page')).not.toBeInTheDocument();
     expect(screen.getByTestId('first-run-circle-moment')).toBeInTheDocument();
 
+    // Build 6: the payoff comes first and holds the page too; Continue opens Today.
+    fireEvent.click(await screen.findByTestId('first-run-payoff-continue', {}, { timeout: 3000 }));
     await waitFor(() => expect(screen.getByTestId('overview-page')).toBeInTheDocument(), { timeout: 3000 });
     // 1.4.6: the item was asked before the account; Today opens with no first-run wizard state.
     expect((lastState as { firstRun?: unknown } | null)?.firstRun).toBeUndefined();

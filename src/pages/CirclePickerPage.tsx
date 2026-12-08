@@ -21,6 +21,7 @@ import { JoinCircleModal } from '@/components/circles/JoinCircleModal';
 import { NeedsCircleSelectionBanner } from '@/components/NeedsCircleSelectionBanner';
 import { FirstRunQuestions } from '@/components/circles/firstRun/FirstRunQuestions';
 import { FirstRunCircleMoment } from '@/components/circles/firstRun/FirstRunCircleMoment';
+import { WarmArea, WarmOutside } from '@/components/circles/firstRun/WarmArea';
 import {
   clearFirstRun,
   isFirstRunStarted,
@@ -80,6 +81,8 @@ export default function CirclePickerPage(): ReactElement {
   const openedToCreate = (location.state as PickerLocationState | null)?.openCreate === true;
   const [showCreate, setShowCreate] = useState(() => openedToCreate);
   const [showJoin, setShowJoin] = useState(false);
+  // The own-name page and the payoff live inside the circle moment; it tells the page to wear the warm look for them.
+  const [momentWarm, setMomentWarm] = useState(false);
   // A link to a circle this account is not in (AppLayout) sends the reason in router state. Read
   // once into local state, then removed from the history entry so a reload or Back never repeats it.
   const [linkNotice, setLinkNotice] = useState<CircleLinkSource | null>(() =>
@@ -390,7 +393,7 @@ export default function CirclePickerPage(): ReactElement {
 
   let content: ReactElement;
   if (momentLatchRef.current) {
-    content = <FirstRunCircleMoment draft={momentLatchRef.current} />;
+    content = <FirstRunCircleMoment draft={momentLatchRef.current} onWarmPage={setMomentWarm} />;
   } else if (isPending) {
     content = (
       <ul
@@ -422,7 +425,7 @@ export default function CirclePickerPage(): ReactElement {
       </div>
     );
   } else if (firstRunMode === 'moment' && momentLatchRef.current) {
-    content = <FirstRunCircleMoment draft={momentLatchRef.current} />;
+    content = <FirstRunCircleMoment draft={momentLatchRef.current} onWarmPage={setMomentWarm} />;
   } else if (firstRunMode === 'who') {
     content = (
       <div className="mx-auto w-full max-w-[480px] pt-2 md:pt-8">
@@ -446,7 +449,12 @@ export default function CirclePickerPage(): ReactElement {
             <SignedInFirstRunExtras
               consentBoxes={consentGate.boxes}
               onInviteCode={() => void openInviteDoor()}
-              invitations={askPending ? <PendingInvitesBanner beforeOpen={consentGate.gate} /> : null}
+              invitations={
+                // Under the answers and in the app's own colours, as on mobile. Pending boxes gate it.
+                <WarmOutside>
+                  <PendingInvitesBanner beforeOpen={askPending ? consentGate.gate : undefined} />
+                </WarmOutside>
+              }
             />
           }
         />
@@ -500,7 +508,13 @@ export default function CirclePickerPage(): ReactElement {
   // nothing to add alongside).
   const showHeaderActions = !isPending && !isError && circleCount > 0;
 
+  // 1.4.6: the signed-in first run's questions, the own-name page and the payoff wear the warm photo look. The dialogs below
+  // render outside it.
+  const warm = !linkNotice && (momentWarm || (!momentLatchRef.current && !isPending && !isError && firstRunMode === 'who'));
+
   return (
+    <>
+    <WarmArea on={warm} className="min-h-[calc(100dvh-60px)]">
     <section className={`mx-auto w-full p-6 md:p-8 ${isEmpty ? 'max-w-[1120px] md:px-12' : 'max-w-[900px]'}`}>
       {linkNotice && (
         <CircleLinkNotMemberNotice
@@ -551,9 +565,12 @@ export default function CirclePickerPage(): ReactElement {
       )}
       {/* Mirrors mobile's CircleListScreen invite banner — without it a web user
           who already has a circle has no route to /invites at all. */}
-      {/* Pending boxes: the banner sits in the first run, behind them (below). */}
-      {!(askPending && firstRunMode === 'who') && <PendingInvitesBanner />}
+      {/* The warm first-run pages keep it out of the heading (mobile): the questions carry it under the answers
+          (`whoFooter` above), the own-name page has none. */}
+      {!momentWarm && !(firstRunMode === 'who' && !momentLatchRef.current) && <PendingInvitesBanner />}
       {content}
+    </section>
+    </WarmArea>
 
       {/* THE ESCAPE HATCH OUT OF CREATE. An invitee who lands on the create
           form has, until now, had exactly two exits: finish creating a circle
@@ -586,6 +603,6 @@ export default function CirclePickerPage(): ReactElement {
           }
         />
       )}
-    </section>
+    </>
   );
 }

@@ -86,7 +86,7 @@ test.describe('first run v2: the invite on All set is OPTIONAL; Today next-step 
     expect(
       await page.evaluate((k) => window.localStorage.getItem(k), `${SEEN_KEY}:${userId}`)
     ).not.toBeNull();
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
     await expect(wizard(page)).toHaveCount(0);
     expect(invites(circleId)).toEqual([]);

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import i18n from '@/i18n';
 import { ToastProvider } from '@/components/ui';
@@ -142,7 +142,7 @@ beforeEach(() => {
  * in the page-title style. No coral accent word (one accent = moss, the buy button).
  */
 const CASES: Array<[string, string]> = [
-  ['onboarding', 'Share the care with everyone who helps.'],
+  ['onboarding', 'Bring everyone who helps into one circle.'],
   ['general', 'Unlock the full experience.'],
   ['capacity', 'More people, better care.'],
   ['invite_cap', 'More people, better care.'],
@@ -152,7 +152,7 @@ const CASES: Array<[string, string]> = [
   ['shifts', 'Share the care, shift by shift'],
 ];
 const CASES_ES: Array<[string, string]> = [
-  ['onboarding', 'Comparte el cuidado con todos los que ayudan.'],
+  ['onboarding', 'Reúne en un círculo a todos los que ayudan.'],
   ['general', 'Desbloquea la experiencia completa.'],
   ['capacity', 'Más personas, mejor cuidado.'],
   ['invite_cap', 'Más personas, mejor cuidado.'],
@@ -197,6 +197,8 @@ describe.each([
   it('renders the approved circles row, not the family-only wording', async () => {
     await i18n.changeLanguage(lng);
     const { container } = renderAt({ paywallContext: 'onboarding' });
+    // Build 6: the circles row sits under "See everything included" on the onboarding paywall.
+    fireEvent.click(screen.getByRole('button', { name: /See everything included|Ver todo lo que incluye/ }));
     expect(screen.getByText(circlesSub)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(old);
   });

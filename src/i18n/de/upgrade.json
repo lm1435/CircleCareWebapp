@@ -120,7 +120,9 @@
     "continueFree": "Mit dem kostenlosen Tarif fortfahren",
     "continueFreeSub": "1 Pflegekreis, Sie + 1 Pflegeperson. Erinnerungen und Benachrichtigungen sind immer kostenlos.",
     "notNow": "Nicht jetzt",
-    "continueFreeShort": "Kostenlos fortfahren"
+    "continueFreeShort": "Kostenlos fortfahren",
+    "subline": "Alle, die helfen, wissen, was erledigt ist und was als Nächstes kommt.",
+    "remindersAlwaysFree": "Erinnerungen und Warnungen sind immer kostenlos."
   },
   "headlineOnboarding": "Teilen Sie die Pflege mit allen, die helfen.",
   "headlineOnboardingMedication": "Alle, die helfen, sehen jede abgehakte Dosis.",
@@ -146,5 +148,6 @@
     "title": "Ihr Premium wird aktiviert",
     "body": "Ihr Abo ist aktiv. Wir schließen die Einrichtung Ihres Kontos ab.",
     "retry": "Erneut versuchen"
-  }
+  },
+  "headlineOnboardingNoName": "Alle, die helfen, in einem Kreis."
 }

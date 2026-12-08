@@ -120,7 +120,9 @@
     "continueFree": "Continue with free plan",
     "continueFreeSub": "1 care circle, you + 1 caregiver. Reminders and alerts are always free.",
     "notNow": "Not now",
-    "continueFreeShort": "Continue free"
+    "continueFreeShort": "Continue free",
+    "subline": "Everyone who helps knows what's done and what's next.",
+    "remindersAlwaysFree": "Reminders and alerts are always free."
   },
   "headlineOnboarding": "Share the care with everyone who helps.",
   "headlineOnboardingMedication": "Everyone who helps sees each dose marked.",
@@ -146,5 +148,6 @@
     "title": "Activating your Premium",
     "body": "Your subscription is active. We're finishing setting up your account.",
     "retry": "Retry"
-  }
+  },
+  "headlineOnboardingNoName": "Bring everyone who helps into one circle."
 }

@@ -81,6 +81,7 @@ export function OAuthButtons({
         disabled={disabled}
         onClick={onGoogle}
         data-testid={googleTestId}
+        data-brand="google"
         // card-shell-ok: brand button, not a card
         className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-lg border-[1.5px] border-line bg-cream text-md font-semibold text-ink transition-transform duration-fast ease-spring active:scale-[0.97] disabled:opacity-50"
       >

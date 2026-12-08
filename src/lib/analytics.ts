@@ -25,6 +25,8 @@ export const FIRST_RUN_FUNNEL_STEPS = [
   'need',
   'own_name',
   'paywall',
+  // The birthday page after the name (owner 2026-12-07): completed = added, skipped = skipped. Never the date.
+  'dob',
   'account',
   'code',
   'circle_created',
@@ -908,13 +910,20 @@ export const Analytics = {
    */
   planSelectionViewed: (
     paywallContext: PaywallContext = DEFAULT_PAYWALL_CONTEXT,
-    details: { trialShown?: boolean; defaultPlan?: PlanKey; variant?: string; hasMemberAvatars?: boolean } = {}
+    details: {
+      trialShown?: boolean;
+      defaultPlan?: PlanKey;
+      variant?: string;
+      hasMemberAvatars?: boolean;
+      /** The warm onboarding paywall (1.4.6 build 6). */
+      warm?: boolean;
+    } = {}
   ) =>
     capture('plan_selection_viewed', {
       paywall_context: paywallContext,
       ...variantProps(paywallContext, details.variant),
       // 1.4.4 build 18 design A ("Your circle"): was 'compact'. Splits the funnel before / after the redesign.
-      layout: 'your_circle',
+      layout: details.warm === true ? 'warm' : 'your_circle',
       trial_shown: details.trialShown === true,
       default_plan: pickEnum(details.defaultPlan, PLAN_KEYS, 'annual'),
       // The hero drew the circle's real members (a boolean; never who they are).
@@ -2391,12 +2400,20 @@ export const Analytics = {
     }),
 
   /** The first item was added to the draft (before the account). */
-  firstRunItemDrafted: (opts: { itemType: FirstRunItemType; hasTime: boolean; doseCount: number; asNeeded: boolean }) =>
+  firstRunItemDrafted: (opts: {
+    itemType: FirstRunItemType;
+    hasTime: boolean;
+    doseCount: number;
+    asNeeded: boolean;
+    /** Build 5: an appointment time already past today was set for tomorrow (and the page said so). */
+    movedToTomorrow?: boolean;
+  }) =>
     capture('first_run_item_drafted', {
       item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
       has_time: opts.hasTime === true,
       dose_count: Number.isFinite(opts.doseCount) ? Math.max(0, Math.min(20, Math.round(opts.doseCount))) : 0,
       as_needed: opts.asNeeded === true,
+      moved_to_tomorrow: opts.movedToTomorrow === true,
     }),
 
   /** The drafted item was sent after the circle existed (`failure_reason` is a closed-set code). */
@@ -2480,6 +2497,22 @@ export const Analytics = {
       path: opts.path,
       reminders_on: opts.remindersOn,
       first_item_type: opts.firstItemType,
+    }),
+
+  /**
+   * 1.4.6 build 6: the payoff after the new sign-up (mobile parity). Web only ever shows 'saved'. Enums and a boolean.
+   */
+  firstRunPayoffViewed: (opts: { itemType: string; state: string; asNeeded: boolean }) =>
+    capture('first_run_payoff_viewed', {
+      item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task', 'none'] as const, 'none'),
+      state: pickEnum(opts.state, ['set', 'ask', 'settings', 'saved'] as const, 'saved'),
+      as_needed: opts.asNeeded === true,
+    }),
+
+  firstRunPayoffAction: (opts: { action: string; state: string }) =>
+    capture('first_run_payoff_action', {
+      action: pickEnum(opts.action, ['continue'] as const, 'continue'),
+      state: pickEnum(opts.state, ['set', 'ask', 'settings', 'saved'] as const, 'saved'),
     }),
 
   firstRunInviteAction: (opts: {

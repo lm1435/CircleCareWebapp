@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { updateProfile } from '@/api/users';
-import { Button, TEXT_CLASS, TextField } from '@/components/ui';
+import { Button, TextField } from '@/components/ui';
 import { Analytics } from '@/lib/analytics';
 import { firstRunFailReason, firstRunFunnel, getFirstRunPath } from '@/lib/firstRunFunnel';
 import { useAuthStore } from '@/store/authStore';
 import { NAME_MAX } from './FirstRunNameStep';
 
+import { WarmHeading } from './WarmHeading';
 /**
  * 1.4.6 "What's your first name?" (contract decision 7): after sign-in, before the circle is created, ONLY when
  * GET /users/me has no first name (Apple sends it only the first time; never decided from the session object).
@@ -57,14 +58,9 @@ export function OwnFirstNameStep({ onDone }: { onDone: (firstName: string) => vo
       className="mx-auto flex w-full max-w-[480px] flex-col gap-4 pt-2 md:pt-8"
       data-testid="first-run-own-name"
     >
-      <h1
-        ref={headingRef}
-        id="first-run-own-name-heading"
-        tabIndex={-1}
-        className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}
-      >
+      <WarmHeading ref={headingRef} id="first-run-own-name-heading" subtitle={t('circles:firstRun.v146.sub.ownName')}>
         {t('circles:firstRun.v146.ownName.title')}
-      </h1>
+      </WarmHeading>
       <TextField
         id="first-run-own-name"
         name="given-name"

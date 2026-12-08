@@ -200,7 +200,7 @@ describe('FirstRunWizardModal: first_run_step_skipped', () => {
     const stepSkipped = vi.spyOn(Analytics, 'firstRunStepSkipped').mockImplementation(() => {});
     renderWizard();
     await saveFirstItem();
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(stepSkipped).not.toHaveBeenCalled();
   });
 
@@ -346,6 +346,18 @@ describe('FirstRunWizardModal v2: All set', () => {
     );
     expect(screen.getByTestId('circle-emblem-seat')).toHaveAttribute('data-filled', 'false');
     expect(screen.getByTestId('first-run-all-set-row-circle')).toHaveTextContent('Just you so far');
+  });
+
+  it('POSITIVE: the All set heading reads from the left and Done is a text button; NEGATIVE: not centred or outlined', async () => {
+    renderWizard();
+    await saveFirstItem();
+    const hero = screen.getByTestId('first-run-all-set-title').parentElement!;
+    expect(hero).toHaveClass('items-start', 'text-left');
+    expect(hero).not.toHaveClass('items-center', 'text-center');
+    const done = screen.getByTestId('first-run-go-to-today');
+    expect(done).toHaveTextContent('Done');
+    expect(done).toHaveClass('bg-transparent');
+    expect(done.className).not.toMatch(/(^| )border( |-)/);
   });
 
   it('POSITIVE: Go to Today with the paywall owed (first circle, free) shows it once, seen flag first', async () => {

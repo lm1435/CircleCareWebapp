@@ -182,3 +182,19 @@ describe('buildAsNeededPrior and healthSummaryFileTitle', () => {
     expect(healthSummaryFileTitle(' A/B:C  D ')).toBe('CircleCare_Health_Summary_ABC_D');
   });
 });
+
+// Build 5: the es report split "500mg" across two lines. Template rules are covered on mobile; this proves the web wiring.
+describe('web: the Dose column keeps a dose whole', () => {
+  const body = (html: string) => html.slice(html.indexOf('<body'));
+
+  it('P: the medication tables carry the whole-word rule in Spanish', async () => {
+    await i18n.changeLanguage('es');
+    const html = generateHealthSummaryHtml(base());
+    expect(html).toContain('table.meds td:nth-child(2) { overflow-wrap: normal; word-break: normal; }');
+    expect(body(html)).toContain('class="meds"');
+  });
+
+  it('N: an ordinary dose is never marked breakable', () => {
+    expect(body(generateHealthSummaryHtml(base()))).not.toContain('class="longdose"');
+  });
+});

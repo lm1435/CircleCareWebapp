@@ -414,11 +414,13 @@ describe('first run v2: leaving the first-item form', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('NEGATIVE: outside first run the x never asks (unchanged behaviour)', async () => {
+  it('POSITIVE: outside first run the x asks over typed text too (1.4.6, mobile parity)', async () => {
     const { onClose } = renderForm();
     await user().type(screen.getByRole('combobox', { name: /^Medication name/ }), 'Metformin');
     await user().click(screen.getByRole('button', { name: 'Close event form' }));
-    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+    expect(screen.getByText('Discard changes?')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await user().click(screen.getByRole('button', { name: 'Discard' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

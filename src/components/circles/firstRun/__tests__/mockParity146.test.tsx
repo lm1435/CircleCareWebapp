@@ -88,11 +88,11 @@ describe('account page emblem and progress (mock 05)', () => {
     expect(container.querySelector('[data-testid="circle-emblem-seat"]')).not.toBeNull();
   });
 
-  it('POSITIVE: the account step is a full bar; NEGATIVE: the item page is not full (4 of 5)', () => {
+  it('POSITIVE: the account step is a full bar; NEGATIVE: the item page is not full (5 of 6)', () => {
     const { rerender } = render(<FlowProgress current={WEB_FIRST_RUN_STEPS} />);
     expect(screen.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '100');
-    rerender(<FlowProgress current={4} />);
-    expect(screen.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '80');
+    rerender(<FlowProgress current={5} />);
+    expect(screen.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '83');
   });
 });
 

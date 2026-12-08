@@ -151,10 +151,12 @@ describe('signed in with no circle', () => {
     });
     watcher.observe(document.body, { childList: true, subtree: true });
     await user.click(forMe);
+    await user.click(await screen.findByTestId('fr-dob-skip'));
     // 1.4.6: need, then Skip for now.
     await user.click(await screen.findByTestId('fr-need-task'));
     await user.click(await screen.findByTestId('fr-item-skip'));
-    // The moment refetches the list (now one circle) while it holds, then hands over.
+    // The moment refetches the list (now one circle) while it holds, then the payoff, then Today.
+    await user.click(await screen.findByTestId('first-run-payoff-continue', {}, { timeout: 5000 }));
     expect(await screen.findByTestId('overview-page', {}, { timeout: 5000 })).toBeInTheDocument();
     watcher.disconnect();
     expect(vi.mocked(getCircles).mock.calls.length).toBeGreaterThan(1);
@@ -199,10 +201,40 @@ describe('signed in with no circle', () => {
 
     await user.click(screen.getByRole('button', { name: 'Start a care circle' }));
     await user.click(await screen.findByTestId('fr-who-self'));
+    await user.click(await screen.findByTestId('fr-dob-skip'));
     await user.click(await screen.findByTestId('fr-need-task'));
     await user.click(await screen.findByTestId('fr-item-skip'));
     expect(await screen.findByTestId('first-run-circle-moment')).toBeInTheDocument();
     await waitFor(() => expect(createCircle).toHaveBeenCalledTimes(1));
+  });
+
+  describe('invitations on the warm first-run pages', () => {
+    const startOwn = async () => {
+      const user = userEvent.setup();
+      vi.mocked(getPendingInvites).mockResolvedValue([invite]);
+      renderPicker();
+      await user.click(await screen.findByRole('button', { name: 'Start a care circle' }));
+      await screen.findByTestId('first-run-who');
+      return user;
+    };
+
+    it('POSITIVE: one banner, under the answers, in the app\'s own colours', async () => {
+      await startOwn();
+      const banners = screen.getAllByTestId('pending-invites-banner');
+      expect(banners).toHaveLength(1);
+      expect(banners[0].closest('.cc-warm-outside')).not.toBeNull();
+      expect(
+        screen.getByTestId('first-run-who').compareDocumentPosition(banners[0]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('NEGATIVE: the later questions carry no banner over their headings', async () => {
+      const user = await startOwn();
+      await user.click(screen.getByTestId('fr-who-self'));
+      await user.click(await screen.findByTestId('fr-dob-skip'));
+      await screen.findByTestId('fr-need-task');
+      expect(screen.queryByTestId('pending-invites-banner')).not.toBeInTheDocument();
+    });
   });
 
   describe('account created from the login page', () => {

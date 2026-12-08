@@ -49,7 +49,7 @@ import { firstRunFailReason, firstRunFunnel, setFirstRunPath } from '@/lib/first
 import { FirstRunQuestions } from '@/components/circles/firstRun/FirstRunQuestions';
 import { FirstRunTopBar } from '@/components/circles/firstRun/FirstRunTopBar';
 import { WEB_FIRST_RUN_STEPS } from '@/components/circles/firstRun/FlowProgress';
-import { CircleEmblem } from '@/components/circles/firstRun/CircleEmblem';
+import { WarmHeading } from '@/components/circles/firstRun/WarmHeading';
 import { JoinCodeField } from '@/components/circles/JoinCodeField';
 import { isCompleteJoinCode } from '@/lib/joinCode';
 import { NAME_MAX } from '@/components/circles/firstRun/FirstRunNameStep';
@@ -394,7 +394,7 @@ export default function SignUpPage(): ReactElement {
   // ── Pages 2-5 ──────────────────────────────────────────────────────────────────────────────────────
   if (stage === 'questions') {
     return (
-      <AuthShell align="top" heroValueProps={false}>
+      <AuthShell align="top" heroValueProps={false} warm>
         <FirstRunQuestions
           entry="web"
           initialStage={peekFirstRunDraft()?.need ? 'item' : 'who'}
@@ -410,13 +410,17 @@ export default function SignUpPage(): ReactElement {
     const emailDraft = invited ? null : peekFirstRunDraft();
     const emailRecipient = emailDraft?.isSelfCare ? null : (emailDraft?.recipientName ?? null);
     return (
-      <AuthShell align="top" heroValueProps={false}>
+      <AuthShell align="top" heroValueProps={false} warm={!invited}>
         {invited ? (
           <AuthTopBar onBack={() => setStage('account')} />
         ) : (
           <FirstRunTopBar onBack={() => setStage('account')} step={WEB_FIRST_RUN_STEPS} />
         )}
-        <h1 id="signup-email-heading" tabIndex={-1} className={`${TEXT_CLASS.pageTitle} m-0 mb-5 outline-none`}>
+        <h1
+          id="signup-email-heading"
+          tabIndex={-1}
+          className={`${TEXT_CLASS.pageTitle} m-0 outline-none ${invited ? 'mb-5' : 'cc-warm-title'}`}
+        >
           {/* Mock 05, 6a: the email form keeps the page-6 title ("Save Rosa's circle"); invited: "Create account". */}
           {invited
             ? t('signup.title')
@@ -424,6 +428,11 @@ export default function SignUpPage(): ReactElement {
               ? t('circles:firstRun.v146.account.title', { name: emailRecipient })
               : t('circles:firstRun.v146.account.titleSelf')}
         </h1>
+        {invited ? null : (
+          <p className="m-0 mt-2 mb-5 text-base text-ink-2" data-testid="first-run-subtitle">
+            {t('circles:firstRun.v146.account.sub')}
+          </p>
+        )}
         {errorCard}
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" data-testid="signup-email-form">
           <TextField
@@ -478,9 +487,8 @@ export default function SignUpPage(): ReactElement {
 
   // ── Page 6: save the circle (or, invited: create the account) ───────────────────────────────────────
   const recipient = draft?.isSelfCare ? null : (draft?.recipientName ?? null);
-  const initial = (recipient?.trim()[0] ?? '').toLocaleUpperCase();
   return (
-    <AuthShell align="top" heroValueProps={false}>
+    <AuthShell align="top" heroValueProps={false} warm={!invited}>
       {invited ? (
         <AuthTopBar
           onBack={() => {
@@ -500,16 +508,12 @@ export default function SignUpPage(): ReactElement {
       {invited ? (
         <AuthHeader title={t('signup.title')} subtitle={t('signup.subtitle')} headingId="signup-account-heading" />
       ) : (
-        <div className="mb-6 flex flex-col items-center gap-3 text-center">
-          {initial ? <CircleEmblem initial={initial} state="ready" size={120} seat={false} /> : null}
-          <h1 id="signup-account-heading" tabIndex={-1} className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}>
+        <div className="mb-6">
+          <WarmHeading id="signup-account-heading" subtitle={t('circles:firstRun.v146.account.sub')}>
             {recipient
               ? t('circles:firstRun.v146.account.title', { name: recipient })
               : t('circles:firstRun.v146.account.titleSelf')}
-          </h1>
-          <Text variant="body" className="m-0 text-ink-2!">
-            {t('circles:firstRun.v146.account.sub')}
-          </Text>
+          </WarmHeading>
         </div>
       )}
 

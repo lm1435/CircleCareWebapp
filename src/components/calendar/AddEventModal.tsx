@@ -123,6 +123,7 @@ import { apiErrorStatus, classifyFailureCode, isNonRetryableRefusal, isPermissio
 import { invalidateCircleAccessFlags } from '@/lib/circleAccessFlags';
 import { usePremiumGate } from '@/hooks/usePremiumGate';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
+import { useDiscardChangesGuard } from '@/hooks/useDiscardChangesGuard';
 import { useGuardedSubmit } from '@/hooks/useGuardedSubmit';
 import { queryClient } from '@/lib/queryClient';
 import { queryKeys } from '@/lib/queryKeys';
@@ -1251,6 +1252,27 @@ function AddEventForm({
         : ''
     );
   }, [hydrated, scheduleSource]);
+
+  // The x, Cancel, Escape, browser Back, a route change or a reload ask before dropping what was typed or picked into a
+  // NEW item (mobile parity). Prefills and the recipient's day arriving late are not changes; first run has its own.
+  const typed = [title, dosage, description, asNeededReason, locationFilledFrom ? '' : location]
+    .map((v) => v.trim())
+    .join('\n');
+  const typedAtOpenRef = useRef<string | null>(null);
+  if (typedAtOpenRef.current === null) typedAtOpenRef.current = typed;
+  // "Add to this shift" locks the day and sets it itself, so only its times can be the person's.
+  const when = [windowMode ? '' : dateStr, timeStr, endTimeStr].join('|');
+  const whenAtOpenRef = useRef(when);
+  if (!datesTouched.current) whenAtOpenRef.current = when;
+  const assigneeAtOpenRef = useRef(assignedTo);
+  const leaveGuard = useDiscardChangesGuard(
+    !isEditing &&
+      !firstRunMode &&
+      ((typed !== typedAtOpenRef.current && typed.trim() !== '') ||
+        (datesTouched.current && when !== whenAtOpenRef.current) ||
+        assignedTo !== assigneeAtOpenRef.current),
+    handleClose
+  );
 
   /**
    * Re-hydrate the Repeat controls when the series root resolves AFTER mount
@@ -3185,6 +3207,7 @@ function AddEventForm({
         }
       }
       savedRef.current = true;
+      leaveGuard.disarm();
       onSaved?.(savedInfo);
       if (windowMode && onShiftItemSaved && windowItemId && (eventType === 'medication' || eventType === 'appointment')) {
         onShiftItemSaved({ type: eventType, id: windowItemId });
@@ -3383,6 +3406,7 @@ function AddEventForm({
         detailsSaved: true,
       });
       savedRef.current = true;
+      leaveGuard.disarm();
       if (onShiftTaskSaved) onShiftTaskSaved({ mode: kindOfSave, taskId });
       else onClose();
     } catch (err) {
@@ -3417,8 +3441,10 @@ function AddEventForm({
           // View-only, lapsed Premium or a permission change: the shared handling (toast / paywall, and the
           // form closes). Anything else (network, server) stays open with the input kept.
           const outcome = handleShiftFailure(err, 'save');
-          if (outcome.close) onClose();
-          else setShiftSaveError(t('shifts:tasks.form.errorGeneric'));
+          if (outcome.close) {
+            leaveGuard.disarm();
+            onClose();
+          } else setShiftSaveError(t('shifts:tasks.form.errorGeneric'));
         }
       }
     } finally {
@@ -3598,6 +3624,7 @@ function AddEventForm({
         });
       }
     }
+    leaveGuard.disarm();
     onClose();
   }
 
@@ -5246,6 +5273,7 @@ function AddEventForm({
             expanded={timesOpen}
             panelId="edit-times-panel"
             onPress={() => toggleEditRow('times')}
+            tipTarget="med_time"
           >
             {editTimesBody}
           </EditSummaryRow>
@@ -5854,7 +5882,7 @@ function AddEventForm({
       {firstRunMode && firstRunRequired ? null : (
         <Button
           variant="secondary"
-          onClick={handleClose}
+          onClick={leaveGuard.requestClose}
           disabled={isPending}
           data-testid={firstRunMode ? 'first-run-skip' : undefined}
         >
@@ -5885,7 +5913,7 @@ function AddEventForm({
                 : t('addEvent.newTitle')
       }
       hideTitle={firstRun}
-      onClose={firstRunMode ? requestDismiss : handleClose}
+      onClose={firstRunMode ? requestDismiss : leaveGuard.requestClose}
       closeLabel={t('addEvent.close')}
       size="lg"
       // First run is onboarding, not a pop-up (owner 2026-12-01): its own opaque screen, wider column,
@@ -6017,6 +6045,8 @@ function AddEventForm({
         }}
       />
     )}
+
+    {leaveGuard.prompt}
 
     {confirmDiscard && (
       <ConfirmDialog

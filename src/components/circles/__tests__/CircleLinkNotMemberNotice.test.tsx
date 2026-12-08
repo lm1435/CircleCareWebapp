@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@/i18n';
 import i18n from '@/i18n';
@@ -39,5 +40,40 @@ describe('CircleLinkNotMemberNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Ese enlace es de un círculo en el que esta cuenta no está. Inicia sesión con la cuenta que recibió el correo.'
     );
+  });
+
+  function Host({ moveFocus = false }: { moveFocus?: boolean }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <main id="main">
+        {open && (
+          <CircleLinkNotMemberNotice
+            source="deep_link"
+            onDismiss={() => {
+              setOpen(false);
+              if (moveFocus) document.getElementById('elsewhere')?.focus();
+            }}
+          />
+        )}
+        <h1>Your circles</h1>
+        <button id="elsewhere">Elsewhere</button>
+      </main>
+    );
+  }
+
+  it('POSITIVE: Close removes the notice and hands focus to the page heading, not <body>', async () => {
+    render(<Host />);
+    screen.getByRole('button', { name: 'Close' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('status')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+  });
+
+  it('NEGATIVE: focus the host moved on purpose is not stolen by the heading', async () => {
+    render(<Host moveFocus />);
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('tabindex');
   });
 });

@@ -192,7 +192,7 @@ test.describe('first-run wizard, phone (onboarding 1.3.1: Setup -> the ONE simpl
     await expect(wizard.getByRole('heading', { name: /8:00 AM reminder is set\.$/ })).toBeVisible();
     await expect(wizard.getByText(/who.s usually there/i)).toBeVisible();
     await expect(wizard.locator(pinned)).toHaveCount(0);
-    await wizard.getByRole('button', { name: 'Go to Today', exact: true }).click();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
     // Premium scoped account: no paywall, straight to Today.
     await expect(wizard).toHaveCount(0, { timeout: 15_000 });
 

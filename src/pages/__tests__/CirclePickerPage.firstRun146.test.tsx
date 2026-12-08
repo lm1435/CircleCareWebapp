@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@/i18n';
@@ -168,7 +168,58 @@ describe('CirclePickerPage 1.4.6 first run', () => {
     expect(vi.mocked(createEvent).mock.calls[0][1]).toMatchObject({ title: 'Groceries', assigned_to: null });
     await waitFor(() => expect(peekFirstRunDraft()).toBeNull());
     expect(sent).toHaveBeenCalledWith({ itemType: 'task', success: true, failureReason: null, retried: false });
+    fireEvent.click(await screen.findByTestId('first-run-payoff-continue', {}, { timeout: 3000 }));
     expect(await screen.findByTestId('overview-page', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  // ── 1.4.6 build 6: the payoff ──
+  const arrange = (): void => {
+    vi.mocked(getCircles).mockResolvedValue([]);
+    vi.mocked(createCircle).mockResolvedValue(circle('new'));
+    vi.mocked(createEvent).mockResolvedValue({ id: 'e1' } as never);
+  };
+  const heading = (): Promise<HTMLElement> => screen.findByTestId('first-run-payoff', {}, { timeout: 3000 });
+
+  it('POSITIVE payoff: "saved" (never "reminder is set"), a labelled Example, warm page, anonymous events, Continue', async () => {
+    arrange();
+    const viewed = vi.spyOn(Analytics, 'firstRunPayoffViewed');
+    const action = vi.spyOn(Analytics, 'firstRunPayoffAction');
+    draftWithTask();
+    renderPicker();
+    const payoff = await heading();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent("Rosa's task is saved.");
+    expect(payoff).toHaveTextContent('When someone marks it done, everyone in the circle sees it.');
+    expect(screen.getByTestId('first-run-payoff-example')).toHaveTextContent('Example');
+    // NEGATIVE: the card is made up, never what the person typed; a browser promises no reminder.
+    expect(payoff).not.toHaveTextContent('Groceries');
+    expect(payoff).not.toHaveTextContent(/reminder is set|Turn on reminders/);
+    expect(screen.getByTestId('warm-area')).toContainElement(payoff);
+    expect(viewed.mock.calls).toEqual([[{ itemType: 'task', state: 'saved', asNeeded: false }]]);
+    const go = screen.getByTestId('first-run-payoff-continue');
+    fireEvent.click(go);
+    fireEvent.click(go);
+    expect(await screen.findByTestId('overview-page')).toBeInTheDocument();
+    expect(action.mock.calls).toEqual([[{ action: 'continue', state: 'saved' }]]);
+  });
+
+  it('POSITIVE payoff after Skip: the circle is ready', async () => {
+    arrange();
+    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+    setFirstRunItem(null);
+    renderPicker();
+    await heading();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent("Rosa's circle is ready.");
+    expect(vi.mocked(createEvent)).not.toHaveBeenCalled();
+  });
+
+  it('NEGATIVE payoff: an account that already has a circle (an invitee, a returning person) never sees it', async () => {
+    arrange();
+    vi.mocked(getCircles).mockResolvedValue([{ ...circle('theirs'), role: 'member' } as Circle]);
+    draftWithTask();
+    renderPicker();
+    expect(await screen.findByTestId('overview-page', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByTestId('first-run-payoff')).not.toBeInTheDocument();
+    expect(vi.mocked(createCircle)).not.toHaveBeenCalled();
   });
 
   it('NEGATIVE: an item that fails to send keeps the draft (with the circle id) and offers Retry; no second circle', async () => {
@@ -178,6 +229,8 @@ describe('CirclePickerPage 1.4.6 first run', () => {
     draftWithTask();
     renderPicker();
     expect(await screen.findByTestId('first-run-circle-retry')).toBeInTheDocument();
+    // Nothing is "saved" until it is: no payoff on a failed send.
+    expect(screen.queryByTestId('first-run-payoff')).not.toBeInTheDocument();
     expect(peekFirstRunDraft()).toMatchObject({ circleId: 'new', sentCount: 0 });
     expect(vi.mocked(createCircle)).toHaveBeenCalledTimes(1);
   });

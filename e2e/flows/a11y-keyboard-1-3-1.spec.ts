@@ -336,7 +336,7 @@ test.describe('invitee welcome, keyboard only', () => {
     await checkA11y(page, 'welcome @320', testInfo, { wcag22: true });
 
     await page.keyboard.press('Tab');
-    const go = page.getByRole('button', { name: 'Go to Today', exact: true });
+    const go = page.getByRole('button', { name: 'Done', exact: true });
     await expect(go).toBeFocused();
     await expectVisibleRing(page);
     await page.keyboard.press('Enter');
@@ -476,7 +476,7 @@ test.describe.skip('first-run wizard, keyboard only', () => {
     await expectVisibleRing(page);
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    const free = page.getByRole('button', { name: /Continue with free plan/ });
+    const free = page.getByTestId('upgrade-continue-free');
     await expect(free).toBeVisible({ timeout: 20_000 });
     await tabTo(page, free, { max: 60 });
     await expectVisibleRing(page);
@@ -497,7 +497,7 @@ test.describe.skip('first-run wizard, keyboard only', () => {
     // The first item is required (no Skip): get past it with a task (not what this test is about), then the paywall's free exit.
     await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await press(page.getByRole('button', { name: /Continue with free plan/ }));
+    await press(page.getByTestId('upgrade-continue-free'));
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
 
     const card = page.getByTestId('next-step-card');
@@ -562,11 +562,19 @@ test.describe('first run 1.4.6, keyboard only', () => {
     await expect(page.getByTestId('fr-name-input')).toBeFocused();
     await page.keyboard.type('Rosa');
     await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'When was Rosa born?' })).toBeFocused();
+    await page.getByTestId('fr-dob-skip').focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeFocused();
     await page.getByTestId('fr-need-task').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'What needs doing?' })).toBeFocused();
     await page.getByTestId('fr-item-skip').focus();
+    await page.keyboard.press('Enter');
+    // Build 6: the payoff's heading takes focus, and Continue works from the keyboard.
+    const go = page.getByTestId('first-run-payoff-continue');
+    await expect(go).toBeVisible({ timeout: 30_000 });
+    await go.focus();
     await page.keyboard.press('Enter');
     await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
   });
@@ -590,16 +598,25 @@ test.describe('removed state, keyboard only', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeFocused();
   });
 
-  test('no access: the page heading is focused, Tab reaches See your circles, Enter opens the list', async ({
+  // Since 1.4.5 a link to a circle this account is not in lands on the circle list with a notice (the removed state
+  // stays only for a circle lost while in use). The keyboard contract: the notice is a status region, Tab reaches
+  // its Close, and closing it never drops focus to <body>.
+  test('a link to a circle this account is not in: Tab reaches the notice\'s Close, Enter closes it and focus moves to the page heading', async ({
     page,
   }) => {
     await page.goto(`/circles/${NO_CIRCLE}/calendar?src=weekly_digest`, { waitUntil: 'domcontentloaded' });
-    const removed = page.getByTestId('removed-state');
-    await expect(removed.getByRole('heading', { level: 1, name: 'This was removed' })).toBeFocused({ timeout: 20_000 });
-    await page.keyboard.press('Tab');
-    await expect(removed.getByRole('link', { name: 'See your circles' })).toBeFocused();
+    const notice = page.getByTestId('circle-link-not-member');
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    await expect(notice).toHaveAttribute('role', 'status');
+    await expect(page).toHaveURL(/\/circles$/);
+    await expect(page.getByTestId('removed-state')).toHaveCount(0);
+
+    const close = notice.getByRole('button', { name: 'Close' });
+    await tabTo(page, close);
+    await expectVisibleRing(page);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/circles(\?.*)?$/);
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 });
 

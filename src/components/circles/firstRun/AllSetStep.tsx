@@ -159,10 +159,11 @@ export function AllSetStep({
     // nothing is moved or dropped.
     <div className="flex flex-col gap-1.5" data-testid="first-run-all-set" data-first-item-type={item.type}>
       <FlowProgress current={WEB_FIRST_RUN_STEPS} />
-      <div className="flex flex-col items-center gap-0.5 text-center">
+      {/* Mockup 12-07: the heading reads from the left, like every other step (mobile AllSetView). */}
+      <div className="flex flex-col items-start gap-0.5 text-left">
         <CircleEmblem initial={initial} ownerInitial={ownerInitial} state="ready" size={44} seatFilled={seatFilled} />
         <Eyebrow>{t('firstRun.payoff.eyebrow')}</Eyebrow>
-        <h3 ref={headingRef} tabIndex={-1} className={`${TEXT_CLASS.h2} m-0 outline-none`} data-testid="first-run-all-set-title">
+        <h3 ref={headingRef} tabIndex={-1} className={`${TEXT_CLASS.h2} cc-warm-title m-0 outline-none`} data-testid="first-run-all-set-title">
           {title}
         </h3>
       </div>

@@ -212,6 +212,13 @@
       "copyInviteLink": "Einladungslink kopieren"
     },
     "v146": {
+      "sub": {
+        "who": "Es gibt keine richtige Antwort, nur Ihre.",
+        "name": "So heißt dann der Betreuungskreis.",
+        "ownName": "Damit Ihr Kreis weiß, wer Sie sind.",
+        "need": "Den Rest können Sie später hinzufügen.",
+        "item": "Sie können es jederzeit ändern."
+      },
       "landing": {
         "getStarted": "Los geht’s",
         "haveAccount": "Ich habe bereits ein Konto"
@@ -236,6 +243,10 @@
         "tasks": "Aufgaben"
       },
       "item": {
+        "placeholderMedication": "z. B. Metformin",
+        "placeholderAppointment": "z. B. Zahnarzt",
+        "placeholderTask": "z. B. Rezept holen",
+        "timePassed": "{{time}} ist heute schon vorbei, daher ist es für morgen eingetragen.",
         "pickTime": "Wählen Sie eine Uhrzeit, um es hinzuzufügen.",
         "skip": "Vorerst überspringen",
         "apptTitle": "Was ist der nächste Termin von {{name}}?",
@@ -253,10 +264,34 @@
         "sub": "So ist er auf jedem Telefon da, und Personen, die Sie einladen, können beitreten.",
         "useEmail": "Stattdessen E-Mail verwenden"
       },
-      "progressLabel": "Fortschritt der Einrichtung"
+      "progressLabel": "Fortschritt der Einrichtung",
+      "dob": {
+        "title": "Wann wurde {{name}} geboren?",
+        "titleSelf": "Wann wurden Sie geboren?",
+        "sub": "Es steht auf der Notfallkarte.",
+        "subSelf": "Es steht auf Ihrer Notfallkarte.",
+        "placeholder": "Geburtsdatum auswählen"
+      }
     },
     "existingNotAdded": "Sie haben bereits einen Kreis. {{item}} wurde nicht hinzugefügt.",
-    "existingNotAddedNoItem": "Sie haben bereits einen Kreis."
+    "existingNotAddedNoItem": "Sie haben bereits einen Kreis.",
+    "savedPayoff": {
+      "eyebrow": "Alles bereit",
+      "medSaved": "Das Medikament für {{name}} ist gespeichert.",
+      "medSavedSelf": "Ihr Medikament ist gespeichert.",
+      "bodyTaken": "Wenn jemand es als eingenommen markiert, sieht es der ganze Kreis. Keine Gruppenchats, kein Rätselraten.",
+      "bodyDone": "Wenn jemand es als erledigt markiert, sieht es der ganze Kreis. Keine Gruppenchats, kein Rätselraten.",
+      "bodyAsNeeded": "Wenn jemand eine Einnahme erfasst, sieht es der ganze Kreis. Keine Gruppenchats, kein Rätselraten.",
+      "bodyNone": "Wenn jemand etwas als erledigt markiert, sieht es der ganze Kreis. Keine Gruppenchats, kein Rätselraten.",
+      "seeTitle": "Das sieht Ihre Familie",
+      "example": "Beispiel",
+      "you": "Sie",
+      "exampleMed": "Metformin",
+      "exampleAppointment": "Arzttermin",
+      "exampleTask": "Rezept abholen",
+      "exampleTaken": "{{time}} · Eingenommen, markiert von Maria um {{doneTime}}",
+      "exampleDone": "{{time}} · Erledigt von Maria um {{doneTime}}"
+    }
   },
   "accessLost": {
     "removedTitle": "Zugriff entzogen",

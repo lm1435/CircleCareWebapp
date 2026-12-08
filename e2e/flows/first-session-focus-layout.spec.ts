@@ -217,6 +217,7 @@ test.describe('Save is always visible on the add form', () => {
       await expect(save).toBeInViewport({ ratio: 1 });
 
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.getByRole('button', { name: 'Discard' }).click(); // something was entered: Cancel asks
       await expect(dialog).toBeHidden({ timeout: 10_000 });
     });
   }
@@ -268,6 +269,7 @@ test.describe('Save is solid; pressing it with a field missing takes you to that
     await expect(dialog.getByText('Please enter a title.')).toHaveCount(0);
 
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard' }).click(); // something was entered: Cancel asks
     await expect(dialog).toBeHidden({ timeout: 10_000 });
   });
 
@@ -289,6 +291,7 @@ test.describe('Save is solid; pressing it with a field missing takes you to that
     await expect(dialog.getByText('Medications need a scheduled time.')).toBeVisible();
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard' }).click(); // something was entered: Cancel asks
     await expect(dialog).toBeHidden({ timeout: 10_000 });
   });
 

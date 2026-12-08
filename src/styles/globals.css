@@ -283,6 +283,11 @@ body:has([data-modal-presentation='screen']) [data-app-chrome] {
   --dur-exit: 160ms;
   --dur-fade: 200ms;
   --ease-spring: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* First-run glide (mobile twin: spring damping 26, stiffness 200). Fallback curve here; the real
+     spring as linear() is swapped in by the @supports block below the animate-fr-glide-rise utility. */
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-glide: 400ms;
+  --dur-glide-fade: 180ms;
   /* Floating nav pill's clearance from the bottom edge (mobile FloatingNavBar:
      insets.bottom + 4). `env()` is 0 wherever there is no home indicator —
      Android, desktop, emulators — so a 12px floor keeps the pill off the
@@ -502,6 +507,42 @@ body:has([data-modal-presentation='screen']) [data-app-chrome] {
 }
 @utility animate-sheet-in {
   animation: sheet-in var(--dur-enter) var(--ease-spring);
+}
+
+/* First-run glide: transform on the real spring (damping 26, stiffness 200, mass 1, ~0.07% overshoot,
+   solved in closed form and sampled at 44 points over 400ms), opacity on its own 180ms ease-out so
+   text is never ghosted while it moves. Per-item stagger through --fr-i (0 = title, 1.. = rows):
+   50ms apart, rows start 70ms after the title. --fr-rise is the travel (default 12px; the title sets 14px).
+   Fill is `both` so the element is hidden only during its own delay; it stays focusable and clickable. */
+@utility animate-fr-glide-rise {
+  animation:
+    fr-glide-move var(--dur-glide) var(--ease-glide) both,
+    fr-glide-fade var(--dur-glide-fade) ease-out both;
+  animation-delay: calc(var(--fr-i, 0) * 50ms + min(var(--fr-i, 0), 1) * 20ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes fr-glide-move {
+  from {
+    transform: translateY(var(--fr-rise, 12px));
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes fr-glide-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-glide: linear(0, 0.0076, 0.0283, 0.0588, 0.0968, 0.14, 0.1868, 0.2357, 0.2856, 0.3354, 0.3845, 0.4324, 0.4785, 0.5225, 0.5643, 0.6038, 0.6407, 0.6751, 0.7071, 0.7367, 0.7639, 0.7888, 0.8116, 0.8324, 0.8512, 0.8683, 0.8837, 0.8976, 0.9101, 0.9212, 0.9312, 0.9401, 0.948, 0.955, 0.9612, 0.9666, 0.9714, 0.9756, 0.9793, 0.9825, 0.9853, 0.9877, 0.9898, 0.9916, 1);
+  }
 }
 
 @layer base {
@@ -1049,3 +1090,289 @@ body:has([data-modal-presentation='screen']) [data-app-chrome] {
   }
 }
 
+
+/* The app's own text and card colours, captured before the warm pages re-point them (`.cc-warm-outside`). */
+:root {
+  --app-color-ink: var(--color-ink);
+  --app-color-ink-2: var(--color-ink-2);
+  --app-color-ink-3: var(--color-ink-3);
+  --app-color-cream: var(--color-cream);
+}
+
+/* ── Warm photo onboarding (CLAUDE.md section 6, 1.4.6) ─────────────────────────────────────────────────
+ * `.cc-warm` re-points the colour tokens for the onboarding pages only; the same values in light and dark (the
+ * ground is the photo). Unlayered, so it outranks the layered utilities. The photos contain near-white pixels and
+ * the shade is as light as 0.60, so text is white or a tint a few percent off it (WCAG 4.5:1). */
+.cc-warm {
+  --color-ink: #ffffff;
+  --color-ink-2: #ffffff;
+  --color-ink-3: #ffffff;
+  --color-cream: rgba(114, 109, 105, 0.36);
+  --color-bg: #24170e;
+  --color-bg-2: rgba(114, 109, 105, 0.28);
+  --color-bg-3: rgba(114, 109, 105, 0.5);
+  --color-line: rgba(255, 255, 255, 0.22);
+  --color-line-2: rgba(255, 255, 255, 0.18);
+  --color-line-strong: rgba(255, 255, 255, 0.55);
+  --color-moss: #fafcf7;
+  --color-moss-deep: #fafcf7;
+  --color-moss-mid: #fafcf7;
+  --color-moss-soft: rgba(138, 158, 120, 0.3);
+  --color-terracotta: #fff7f5;
+  --color-terracotta-deep: #fff7f5;
+  --color-terracotta-soft: rgba(214, 130, 107, 0.3);
+  --color-clay: #fff8ee;
+  --color-clay-soft: rgba(191, 143, 100, 0.4);
+  --color-dusk: #f7fafd;
+  --color-dusk-soft: rgba(129, 155, 176, 0.4);
+  --color-amber-deep: #fffaee;
+  --color-placeholder: rgba(255, 255, 255, 0.85);
+  --color-primary-fill: #8a9e78;
+  --color-primary-fill-hover: #9aae88;
+  --color-primary-fill-active: #7d916b;
+  --color-on-primary: #14130f;
+  --color-primary-outline: #fafcf7;
+  --color-selected-fill: #8a9e78;
+  --color-on-selected: #14180f;
+  --color-apple-fill: #000000;
+  --color-on-apple: #ffffff;
+  --apple-outline: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+  position: relative;
+  isolation: isolate;
+  /* Painted under the photo (isolated stacking context): the ground while it loads, and what the text sits on. */
+  background-color: #24170e;
+}
+
+/* Sticky, so the photo stays one screen tall while a long page scrolls over it. */
+.cc-warm-bg {
+  position: sticky;
+  top: 0;
+  z-index: -1;
+  height: 100dvh;
+  margin-bottom: -100dvh;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: #24170e;
+}
+
+.cc-warm-bg-fill {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  margin: 0;
+}
+
+.cc-warm-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Pages with a text (or code) box blur the photo, whichever step they are. */
+.cc-warm:has([data-field-shell]) .cc-warm-bg img {
+  filter: blur(14px);
+  transform: scale(1.08);
+}
+
+.cc-warm-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(32, 21, 13, 0.6), rgba(22, 14, 8, 0.94));
+}
+
+/* The onboarding paywall: a darker shade, prices and terms sit on it (owner 12-07). Contrast: warmContrast.test. */
+.cc-warm.cc-warm-paywall .cc-warm-bg::after {
+  background: linear-gradient(to bottom, rgba(24, 16, 10, 0.86), rgba(14, 9, 5, 0.98));
+}
+
+/* The ONE filled button on a warm photo page (owner 2026-12-07): the LIGHT theme's moss with white text, whatever
+ * the browser or app theme, with a thin light edge against the photo. Scoped to the fill itself, so initials and
+ * other `on-primary` text keep their own colour. Welcome is included at every width. */
+.cc-warm .bg-primary-fill,
+.cc-welcome .bg-primary-fill {
+  --color-primary-fill: #5c6b4e;
+  --color-primary-fill-hover: #4a5940;
+  --color-primary-fill-active: #3a4832;
+  --color-on-primary: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), var(--shadow-md);
+}
+
+/* Disabled: see-through moss and a dimmed white label, not half-opacity over the whole button. */
+.cc-warm .bg-primary-fill:is(:disabled, [aria-disabled='true']) {
+  opacity: 1;
+  background-color: rgba(92, 107, 78, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+/* The Reminders row is see-through like the choice tiles around it, never a solid block (owner 12-07). */
+.cc-warm [data-reminders-row] {
+  background-color: var(--color-cream);
+  border-color: var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(8px);
+}
+
+/* See-through, slightly blurred answers (rows and the unselected choice tiles). */
+.cc-warm button.bg-cream:not([data-brand]),
+.cc-warm button.border-line-strong:not(.bg-ink):not([data-brand]) {
+  background-color: var(--color-cream);
+  backdrop-filter: blur(8px);
+}
+
+.cc-warm-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* The next page's words fade in slowly over the photo, which stays put. */
+.cc-warm-fade {
+  animation: fade-in 400ms ease-out both;
+}
+
+/* A selected choice is moss with a dark label AND a check mark (never colour alone). */
+.cc-warm .bg-ink {
+  background-color: #8a9e78;
+  border-color: #8a9e78;
+}
+
+.cc-warm .bg-ink,
+.cc-warm .bg-ink .text-cream,
+.cc-warm .bg-ink .text-cream\/80 {
+  color: #14180f;
+}
+
+.cc-warm button[role='radio'][aria-checked='true']::after,
+.cc-warm button[role='checkbox'].bg-ink[aria-checked='true']:not(:has([data-mark]))::after {
+  content: '\2713';
+  content: '\2713' / '';
+  align-self: flex-end;
+  font-weight: 700;
+}
+
+/* Text boxes and code boxes are solid cream with dark ink. */
+.cc-warm [data-field-shell] {
+  --color-ink: #1d1d1b;
+  --color-ink-2: #4a4742;
+  --color-ink-3: #4a4742;
+  --color-placeholder: #5b5852;
+  --color-moss: #5c6b4e;
+  --color-terracotta: #a84b3a;
+  --color-line-strong: #8a8783;
+  background-color: #faf8f3;
+  color: #1d1d1b;
+}
+
+/* A switch: a solid white knob (the see-through card colour made it vanish), 3:1 against both tracks. */
+.cc-warm [data-switch-knob] {
+  background-color: #ffffff;
+}
+
+.cc-warm [data-switch-track].bg-line-strong {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+.cc-warm [data-switch-track].bg-selected-fill {
+  background-color: #84986f;
+}
+
+/* Back to the app's own look inside a warm page (the invitations banner), as mobile's `OutsideWarm`. */
+.cc-warm .cc-warm-outside {
+  --color-ink: var(--app-color-ink);
+  --color-ink-2: var(--app-color-ink-2);
+  --color-ink-3: var(--app-color-ink-3);
+  --color-cream: var(--app-color-cream);
+  color: var(--app-color-ink);
+}
+
+.cc-warm .cc-warm-outside :focus-visible {
+  outline-color: var(--color-coral-deep);
+}
+
+/* Google keeps its own white button. */
+.cc-warm [data-brand='google'] {
+  --color-ink: #1d1d1b;
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #1d1d1b;
+}
+
+.cc-warm :focus-visible {
+  outline-color: #ffffff;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .cc-warm {
+    --color-cream: #4a3e34;
+    --color-bg-2: #43372d;
+    --color-bg-3: #55483c;
+  }
+  .cc-warm [data-reminders-row],
+  .cc-warm button.bg-cream:not([data-brand]),
+  .cc-warm button.border-line-strong:not(.bg-ink):not([data-brand]) {
+    backdrop-filter: none;
+  }
+  .cc-warm-bg img,
+  .cc-warm-bg::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-warm-fade {
+    animation: none;
+  }
+}
+
+/* The welcome page below the desktop split: the warm shade travels with the words (clear photo above them), and
+ * "Get started" is the same moss as the warm steps that follow (`.cc-welcome .bg-primary-fill` above). */
+@media (max-width: 1279.98px) {
+  .cc-welcome .bg-primary-fill:focus-visible {
+    outline-color: #ffffff;
+  }
+  .cc-welcome {
+    background: linear-gradient(to bottom, rgba(32, 21, 13, 0) 0, rgba(32, 21, 13, 0.8) 12rem, rgba(22, 14, 8, 0.96) 100%);
+  }
+}
+
+/* Reduce transparency on the welcome page: no photo behind the words (the desktop split keeps it beside them).
+ * Safari has no such media query. */
+@media (prefers-reduced-transparency: reduce) and (max-width: 1279.98px) {
+  .cc-welcome-photo {
+    display: none;
+  }
+  .cc-welcome-page,
+  .cc-welcome-page .cc-welcome {
+    background: #24170e;
+  }
+}
+
+/* First run birthday: the placeholder over an empty date input; the input's own mm/dd/yyyy hides until focus. */
+.cc-warm .cc-fr-dob-placeholder {
+  position: absolute;
+  bottom: 0;
+  left: 14px;
+  right: 56px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  color: var(--color-ink-2);
+}
+
+.cc-warm .cc-fr-dob[data-empty='true'] input:not(:focus) {
+  color: transparent;
+}
+
+.cc-warm .cc-fr-dob[data-empty='true'] input:not(:focus)::-webkit-datetime-edit {
+  opacity: 0;
+}
+
+.cc-warm .cc-fr-dob[data-empty='true']:focus-within .cc-fr-dob-placeholder {
+  display: none;
+}

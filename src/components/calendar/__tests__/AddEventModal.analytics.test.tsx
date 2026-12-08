@@ -250,6 +250,7 @@ describe('medication_form_abandoned', () => {
     await user.type(screen.getByLabelText(/^Medication name/), 'Metformin');
     await user.type(screen.getByLabelText(/^Dosage/), '500 mg');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
 
     expect(abandoned).toHaveBeenCalledTimes(1);
     expect(abandoned).toHaveBeenCalledWith({
@@ -267,6 +268,7 @@ describe('medication_form_abandoned', () => {
     const user = userEvent.setup();
     renderMed();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(abandoned).toHaveBeenCalledWith(
       expect.objectContaining({ lastField: 'none', hasName: false })
     );
@@ -286,6 +288,13 @@ describe('medication_form_abandoned', () => {
     const user = userEvent.setup();
     render(<AddEventModal circleId={CIRCLE_ID} initialType="appointment" onClose={onClose} />);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(abandoned).not.toHaveBeenCalled();
   });
 });
+
+/** 1.4.6: Cancel over a changed new item asks first; these cases are about what a real close reports. */
+async function confirmDiscardIfAsked(user: { click: (el: Element) => Promise<void> }): Promise<void> {
+  const discard = screen.queryByRole('button', { name: 'Discard' });
+  if (discard) await user.click(discard);
+}
