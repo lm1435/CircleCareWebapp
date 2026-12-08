@@ -44,8 +44,8 @@ beforeEach(async () => {
 describe('warm pages: the filled button (globals.css)', () => {
   const rule = () => block(".cc-warm .bg-primary-fill,\n.cc-welcome .bg-primary-fill {");
 
-  it('POSITIVE: the LIGHT theme moss with white text, at least 4.5:1, in every theme', () => {
-    const light = CSS.match(/--color-primary-fill: (#[0-9a-f]{6});/)![1];
+  it('POSITIVE: the darker moss with white text, at least 4.5:1, in every theme', () => {
+    const light = '#4a5940';
     expect(rule()).toContain(`--color-primary-fill: ${light};`);
     expect(rule()).toContain('--color-on-primary: #ffffff;');
     expect((lum(hex('#ffffff')) + 0.05) / (lum(hex(light)) + 0.05)).toBeGreaterThanOrEqual(4.5);
