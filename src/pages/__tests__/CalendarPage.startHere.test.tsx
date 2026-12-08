@@ -101,6 +101,21 @@ describe('Calendar Start here (circle-wide)', () => {
     expect(Analytics.startHereViewed).not.toHaveBeenCalled();
   });
 
+  it('negative: rows on screen hide the block even when presence counts nothing (a deleted medication past day)', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue({ medication: false, appointment: false, task: false });
+    vi.mocked(getEvents).mockResolvedValue([
+      {
+        id: 'med-1', circle_id: 'circle-1', event_type: 'medication', title: 'Metformin',
+        scheduled_date: '2026-06-11', scheduled_time: '08:00:00', is_deleted: true,
+      },
+    ] as never);
+    renderPage();
+    await waitFor(() => expect(getEventsPresence).toHaveBeenCalled());
+    expect((await screen.findAllByText(/Metformin/)).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+    expect(Analytics.startHereViewed).not.toHaveBeenCalled();
+  });
+
   it('negative: a failed presence read never shows the block', async () => {
     vi.mocked(getEventsPresence).mockRejectedValue({ success: false, error: { code: 'SERVER_ERROR' } });
     renderPage();

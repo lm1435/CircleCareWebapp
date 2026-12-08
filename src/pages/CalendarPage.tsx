@@ -310,8 +310,11 @@ export default function CalendarPage(): ReactElement {
     todayStr ? addDays(todayStr, -180) : '',
     todayStr ? addDays(todayStr, 180) : ''
   );
+  // Presence does not count deleted rows, but the window shows a deleted medication's past days (H17f): rows on
+  // screen mean there is something to show.
   const circleEmpty =
     !shiftsMode &&
+    events.length === 0 &&
     presence.isSuccess &&
     !!presence.data &&
     !presence.data.appointment &&
