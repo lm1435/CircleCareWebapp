@@ -45,7 +45,7 @@ import { EVENT_TYPE_DOT_CLASS } from '@/components/calendar/eventStyles';
 import type { EventType } from '@/api/calendarEvents';
 import { useCalendarEvents, useCareRecipientTimezone, useEventsPresence } from '@/hooks/useCalendarEvents';
 import { Analytics } from '@/lib/analytics';
-import { useCircleAsNeededDoses } from '@/hooks/useAsNeeded';
+import { useAsNeededSummaries, useCircleAsNeededDoses } from '@/hooks/useAsNeeded';
 import { DoseHistoryModal } from '@/components/meds/DoseHistoryModal';
 import { groupDosesByDay, type AsNeededDayEntry } from '@/components/calendar/asNeededByDay';
 import { getDateInTimezone, getTimezoneLabel } from '@/utils/timezone';
@@ -310,17 +310,6 @@ export default function CalendarPage(): ReactElement {
     todayStr ? addDays(todayStr, -180) : '',
     todayStr ? addDays(todayStr, 180) : ''
   );
-  // Presence does not count deleted rows, but the window shows a deleted medication's past days (H17f): rows on
-  // screen mean there is something to show.
-  const circleEmpty =
-    !shiftsMode &&
-    events.length === 0 &&
-    presence.isSuccess &&
-    !!presence.data &&
-    !presence.data.appointment &&
-    !presence.data.medication &&
-    !presence.data.task;
-
   // Shifts mode: its own bounded range query, only while selected.
   const shiftsQuery = useShiftsByRange(
     circleId,
@@ -361,6 +350,26 @@ export default function CalendarPage(): ReactElement {
     [asNeededDoses, timezone]
   );
   const [doseHistoryFor, setDoseHistoryFor] = useState<AsNeededDayEntry | null>(null);
+  // As-needed (PRN) medications are not in GET /events, so presence never counts them. The circle is empty only
+  // when there is no active as-needed medication either (whole-circle summary, the same read the Meds tab uses;
+  // it excludes deleted and discontinued rows) and no as-needed dose on screen. A pending or failed summary
+  // read never shows Start here, like a pending or failed presence read.
+  const asNeededSummariesQuery = useAsNeededSummaries(circleId, { enabled: !shiftsMode });
+  const circleHasNoAsNeeded =
+    asNeededSummariesQuery.isSuccess &&
+    Object.keys(asNeededSummariesQuery.summaries).length === 0 &&
+    asNeededByDay.size === 0;
+  // Presence does not count deleted rows, but the window shows a deleted medication's past days (H17f): rows on
+  // screen mean there is something to show.
+  const circleEmpty =
+    !shiftsMode &&
+    events.length === 0 &&
+    circleHasNoAsNeeded &&
+    presence.isSuccess &&
+    !!presence.data &&
+    !presence.data.appointment &&
+    !presence.data.medication &&
+    !presence.data.task;
 
   const eventsByDay = useMemo(() => {
     const byDay = new Map<string, CalendarEvent[]>();

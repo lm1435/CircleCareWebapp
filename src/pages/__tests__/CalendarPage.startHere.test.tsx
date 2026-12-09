@@ -10,12 +10,18 @@ import { ToastProvider } from '@/components/ui';
 import { AddMenuContext } from '@/components/layout/AddMenuContext';
 import { getCircleDetail, getEvents, getEventsPresence } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
+import { getAsNeededSummaries, getCircleAsNeededDoses } from '@/api/medicationAsNeeded';
 
 vi.mock('@/api/calendarEvents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/calendarEvents')>()),
   getEvents: vi.fn(),
   getEventsPresence: vi.fn(),
   getCircleDetail: vi.fn(),
+}));
+vi.mock('@/api/medicationAsNeeded', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/medicationAsNeeded')>()),
+  getAsNeededSummaries: vi.fn(),
+  getCircleAsNeededDoses: vi.fn(),
 }));
 vi.mock('@/api/circleMembers', () => ({ getCircleDetail: vi.fn() }));
 vi.mock('@/api/circles', () => ({ getCircles: vi.fn() }));
@@ -73,6 +79,8 @@ beforeEach(() => {
   vi.mocked(getMembersCircleDetail).mockResolvedValue({ ...DETAIL, can_edit: true } as never);
   vi.mocked(getEvents).mockResolvedValue([]);
   vi.mocked(getEventsPresence).mockReset();
+  vi.mocked(getAsNeededSummaries).mockResolvedValue({});
+  vi.mocked(getCircleAsNeededDoses).mockResolvedValue({ doses: [], hasMore: false });
   vi.mocked(Analytics.startHereViewed).mockClear();
   vi.mocked(Analytics.startHereActionTapped).mockClear();
   openAddMenu.mockClear();
@@ -132,5 +140,71 @@ describe('Calendar Start here (circle-wide)', () => {
     const [, params] = vi.mocked(getEventsPresence).mock.calls[0]!;
     expect(params).toEqual({ start_date: '2025-12-14', end_date: '2026-12-09' });
     expect(Analytics.startHereViewed).toHaveBeenCalledWith('calendar', true);
+  });
+
+  // As-needed (PRN) medications are not in GET /events, so presence is all-false for a PRN-only circle.
+  const NOTHING = { medication: false, appointment: false, task: false };
+  const PRN_SUMMARY = { 'prn-1': { last_dose: null } };
+
+  it('positive: a PRN-only circle with a logged dose shows the as-needed marker and NOT Start here', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue(NOTHING);
+    vi.mocked(getAsNeededSummaries).mockResolvedValue(PRN_SUMMARY as never);
+    vi.mocked(getCircleAsNeededDoses).mockResolvedValue({
+      doses: [
+        {
+          id: 'd1', event_id: 'prn-1', circle_id: 'circle-1', given_at: '2026-06-12T15:00:00Z',
+          given_by: 'u1', note: null, client_request_id: 'c1', created_at: '2026-06-12T15:00:00Z',
+          removed_at: null, removed_by: null,
+          event: { id: 'prn-1', title: 'Ibuprofen', medication_name: 'Ibuprofen', medication_dosage: null },
+        },
+      ],
+      hasMore: false,
+    } as never);
+    renderPage();
+    expect((await screen.findAllByText(/Ibuprofen/)).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+    expect(Analytics.startHereViewed).not.toHaveBeenCalled();
+  });
+
+  it('positive: a PRN-only circle with NO doses in the window is still not empty (no Start here)', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue(NOTHING);
+    vi.mocked(getAsNeededSummaries).mockResolvedValue(PRN_SUMMARY as never);
+    renderPage();
+    await waitFor(() => expect(getAsNeededSummaries).toHaveBeenCalled());
+    expect(await screen.findByText('No events this week')).toBeInTheDocument();
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+    expect(Analytics.startHereViewed).not.toHaveBeenCalled();
+  });
+
+  it('positive: a view-only member of a PRN-only circle gets the same result (no Start here)', async () => {
+    vi.mocked(getMembersCircleDetail).mockResolvedValue({ ...DETAIL, can_edit: false } as never);
+    vi.mocked(getEventsPresence).mockResolvedValue(NOTHING);
+    vi.mocked(getAsNeededSummaries).mockResolvedValue(PRN_SUMMARY as never);
+    renderPage();
+    expect(await screen.findByText('No events this week')).toBeInTheDocument();
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+  });
+
+  it('negative: only a DELETED as-needed medication (summary lists active ones only) is still empty: Start here', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue(NOTHING);
+    vi.mocked(getAsNeededSummaries).mockResolvedValue({});
+    renderPage();
+    expect(await screen.findByTestId('calendar-start-here')).toBeInTheDocument();
+  });
+
+  it('negative: a failed or pending as-needed summary read never shows Start here', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue(NOTHING);
+    vi.mocked(getAsNeededSummaries).mockRejectedValue({ success: false, error: { code: 'SERVER_ERROR' } });
+    renderPage();
+    await screen.findByText('No events this week');
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
+  });
+
+  it('negative: a circle with a scheduled medication is unaffected by an empty as-needed summary', async () => {
+    vi.mocked(getEventsPresence).mockResolvedValue({ medication: true, appointment: false, task: false });
+    vi.mocked(getAsNeededSummaries).mockResolvedValue({});
+    renderPage();
+    expect(await screen.findByText('No events this week')).toBeInTheDocument();
+    expect(screen.queryByTestId('calendar-start-here')).not.toBeInTheDocument();
   });
 });
