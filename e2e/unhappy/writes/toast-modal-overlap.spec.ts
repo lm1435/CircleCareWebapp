@@ -166,8 +166,14 @@ async function openModal(page: Page, circleId: string, modal: ModalCase, lang: L
   // the geometry measurement counts a control only when it is the topmost painted element, so measuring under the
   // splash saw an empty footer.
   await expect(page.getByTestId('boot-intro')).toHaveCount(0, { timeout: 15_000 });
+  // Vitals: a circle with no reading shows the Start here CTA ("Log a reading", empty.cta); once ANY reading exists in
+  // the worker's cloned circle (another spec ran first) the header button ("Add reading", add.cta) is the trigger.
+  const triggerName: string | RegExp =
+    modal.name === 'VitalFormModal'
+      ? new RegExp(`^(${[tr(lang, 'vitals', 'add.cta'), tr(lang, 'vitals', 'empty.cta')].join('|')})$`)
+      : tr(lang, modal.file, modal.keys.trigger);
   await page
-    .getByRole('button', { name: tr(lang, modal.file, modal.keys.trigger), exact: true })
+    .getByRole('button', typeof triggerName === 'string' ? { name: triggerName, exact: true } : { name: triggerName })
     .first()
     .click({ timeout: 20_000 });
   if (modal.menuItem) {

@@ -218,11 +218,9 @@ async function expectHandedOff(page: Page, printed: Printed, lang: Lang, control
 /**
  * The date-of-birth note's footer ("Exportar de todos modos" + "Agregar fecha de nacimiento" in Spanish;
  * "Export anyway" + "Add date of birth" in English).
- *  - Spanish: the long pair does not fit one row in the panel, at desktop width and at 500px alike.
- *    The footer wraps and the PRIMARY must sit ABOVE the secondary (same order as the stacked <480px
- *    layout), both flush right.
- *  - English: one row (primary right of secondary) or, if it wraps, primary above; never below.
- * The original viewport is restored.
+ * 1.4.6 (397774f0, "Cancel is a real button, primary at the bottom"): a plain ConfirmDialog stacks the outlined
+ * secondary ABOVE the one filled primary, in every language and at every width. So the PRIMARY must sit BELOW the
+ * secondary (it used to sit beside/above it). The original viewport is restored.
  */
 async function expectDobFooterOrder(page: Page, dobNote: ReturnType<Page['getByRole']>, lang: Lang): Promise<void> {
   const original = page.viewportSize();
@@ -235,25 +233,14 @@ async function expectDobFooterOrder(page: Page, dobNote: ReturnType<Page['getByR
     expect(secondary && primary, 'both footer buttons are laid out').toBeTruthy();
     return { secondary: secondary!, primary: primary! };
   };
-  const right = (b: { x: number; width: number }) => b.x + b.width;
-  if (lang === 'en') {
-    // Whether the English pair shares a row or wraps depends on the panel width: either way the
-    // primary is on the right of the secondary (one row) or above it (wrapped), never below it.
-    const b = await boxes();
-    const sameRow = Math.abs(b.primary.y - b.secondary.y) < 4;
-    expect(sameRow ? b.primary.x > b.secondary.x : b.primary.y < b.secondary.y, 'English: primary right of / above secondary').toBe(true);
-    return;
-  }
   for (const width of [original?.width ?? 1280, 500]) {
     await page.setViewportSize({ width, height: 900 });
     await expect
       .poll(async () => {
         const b = await boxes();
-        return b.primary.y < b.secondary.y;
-      }, { message: `${width}px: the wrapped primary sits above the secondary` })
+        return b.primary.y > b.secondary.y;
+      }, { message: `${width}px: the filled primary sits below the secondary` })
       .toBe(true);
-    const b = await boxes();
-    expect(Math.abs(right(b.primary) - right(b.secondary)), `${width}px: both flush right`).toBeLessThan(2);
   }
   if (original) await page.setViewportSize(original);
 }

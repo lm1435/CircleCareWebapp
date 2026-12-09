@@ -58,7 +58,9 @@ test('history back into another circle closes the open "+ New" modal; forward do
   await openNewAppointment(page, 'Typed in the other circle');
 
   // Browser Back: into the first circle.
+  // 1.4.6 (cc315abf): an add form with typed text guards in-app navigation, Back included ("Discard changes?").
   await page.goBack();
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/calendar`));
   await expectSameDocument(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -81,8 +83,16 @@ test('a page change inside the SAME circle keeps the modal and its input', async
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/notes`));
   await openNewAppointment(page, 'Typed in circle A');
 
+  // 1.4.6 (cc315abf): Back out of an add form with typed text asks "Discard changes?"; "Keep editing" leaves the
+  // modal, its input and the page exactly as they were, and Discard then proceeds to the previous page.
   await page.goBack();
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Keep editing', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/notes`));
+  await expectSameDocument(page);
+  await expect(page.getByRole('dialog', { name: 'New appointment' }).locator('#title')).toHaveValue('Typed in circle A');
+
+  await page.goBack();
+  await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/calendar`));
   await expectSameDocument(page);
-  await expect(page.getByRole('dialog').locator('#title')).toHaveValue('Typed in circle A');
 });

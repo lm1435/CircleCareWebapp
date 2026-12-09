@@ -131,7 +131,7 @@ test('PK9 Add reading (Spanish): a forced sign-out on Save keeps the reading; af
   await cookieLogin(context, acct, baseURL);
 
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  const add = page.getByRole('button', { name: 'Agregar lectura' }).first();
+  const add = page.getByRole('button', { name: /^(Agregar lectura|Registrar una lectura)$/ }).first();
   await expect(add).toBeVisible({ timeout: 20_000 });
   await add.click();
   let dialog = page.getByRole('dialog');
@@ -151,7 +151,7 @@ test('PK9 Add reading (Spanish): a forced sign-out on Save keeps the reading; af
   if (!new URL(page.url()).pathname.endsWith(`/circles/${circleId}/vitals`)) {
     await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
   }
-  const addAgain = page.getByRole('button', { name: 'Agregar lectura' }).first();
+  const addAgain = page.getByRole('button', { name: /^(Agregar lectura|Registrar una lectura)$/ }).first();
   await expect(addAgain).toBeVisible({ timeout: 20_000 });
   await addAgain.click();
   dialog = page.getByRole('dialog');
