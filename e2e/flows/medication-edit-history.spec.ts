@@ -263,9 +263,11 @@ test('frequency edit (daily -> weekly) keeps the taken history and prunes the of
   expect(root.scheduled_date).toBe(start);
   for (const b of takenRows) expect(rows.some((r) => r.id === b.id && !r.removed_at), `taken ${b.scheduled_date} kept`).toBe(true);
   expect(confirmations(takenRows.map((r) => r.id))).toHaveLength(3);
-  const offPattern = rows.filter((r) => r.parent_event_id && r.scheduled_date >= today && !r.removed_at && dowOf(r.scheduled_date) !== anchor);
+  // 1.4.6: a repeat change applies from the next dose still to come, so today's dose, if its time has passed, stays
+  // (old-version-checks #6). The prune is checked from tomorrow, which holds at any hour.
+  const offPattern = rows.filter((r) => r.parent_event_id && r.scheduled_date > today && !r.removed_at && dowOf(r.scheduled_date) !== anchor);
   expect(offPattern.map((r) => r.scheduled_date), 'no future child off the weekly pattern').toEqual([]);
-  const occ = await occurrences(api, circleId, rootId, today, addDays(today, 13));
+  const occ = await occurrences(api, circleId, rootId, addDays(today, 1), addDays(today, 14));
   expect(occ.length).toBeGreaterThan(0);
   expect([...new Set(occ.map((e) => dowOf(String(e.scheduled_date))))]).toEqual([anchor]);
 });

@@ -284,10 +284,19 @@ test('The change question lists old to new; "Only" leaves the other time; the ne
   expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no sideways cut').toBe(true);
   await page.screenshot({ path: join(shots, 'question-zoom-top.png') });
   const only = ask.getByRole('button', { name: /^Only 8:00\s?AM$/ });
-  await only.scrollIntoViewIfNeeded();
-  await expect(only).toBeInViewport({ ratio: 1 });
-  await expect(ask.getByRole('button', { name: 'Both times' })).toBeInViewport({ ratio: 1 });
+  // 2026-12-09 (final order): a stacked card, Cancel, Only, Both last, so at 200% zoom they no longer all fit
+  // one screen: each one must be reachable by scrolling the body, whole and not cut.
+  const cancelFirst = ask.getByRole('button', { name: 'Cancel', exact: true });
+  await cancelFirst.scrollIntoViewIfNeeded();
+  await expect(cancelFirst).toBeInViewport({ ratio: 1 });
+  for (const label of ['Only 8:00 AM', 'Both times']) {
+    const answer = label.startsWith('Only') ? only : ask.getByRole('button', { name: label, exact: true });
+    await answer.scrollIntoViewIfNeeded();
+    // 0.98, not 1: the last button ends on the card's padding edge and lands a sub-pixel short at 200%.
+    await expect(answer).toBeInViewport({ ratio: 0.98 });
+  }
   await page.screenshot({ path: join(shots, 'question-zoom-end.png') });
+  await only.scrollIntoViewIfNeeded();
   await only.click();
 
   await expect
@@ -372,7 +381,7 @@ async function linkedPair(
   return { name, start, main, evening, dialog };
 }
 
-test('"All" with a repeat change: the name goes to every time, the repeat to the opened time only, and the sheet says so', async ({
+test('"Both times" with a name and a repeat change: both go to every time, and the sheet lists them once', async ({
   page,
   request,
   circleId,
@@ -389,10 +398,9 @@ test('"All" with a repeat change: the name goes to every time, the repeat to the
   });
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   const ask = page.getByRole('dialog', { name: 'Apply these changes to both times?' });
-  await expect(ask.getByTestId('linked-change-repeat')).toContainText(/Repeat, 8:00\s?AM only.*Daily changes to Weekly/, {
-    timeout: 15_000,
-  });
-  await expect(ask.getByTestId('linked-edit-only')).toHaveText(/^Repeat and end date change for 8:00\s?AM only\.$/);
+  // 1.4.6 (owner 2026-12-04): the question names every changed field once; "Both times" copies the repeat too.
+  await expect(ask.getByTestId('linked-change-repeat')).toContainText(/Daily.*Weekly/, { timeout: 15_000 });
+  await expect(ask.getByTestId('linked-edit-only')).toHaveCount(0);
   await expect(ask).not.toContainText('Changes start today.');
   expect(writes, 'nothing is sent while the question is open').toEqual([]);
   await ask.getByRole('button', { name: 'Both times' }).click();
@@ -400,21 +408,22 @@ test('"All" with a repeat change: the name goes to every time, the repeat to the
 
   await expect
     .poll(() => schedules(start, [main, evening]), { timeout: 20_000 })
-    .toEqual(['08:00 weekly none true', '20:00 daily none true']);
-  // NEGATIVE: no request for the other time carries the repeat or end date.
-  const others = writes.filter((w) => w.url.includes(evening));
-  expect(others.length).toBeGreaterThan(0);
-  for (const write of others) expect(write.body).not.toMatch(/recurrence_/);
+    .toEqual(['08:00 weekly none true', '20:00 weekly none true']);
+  // The other time was really written (the repeat reached it), not skipped.
+  expect(writes.filter((w) => w.url.includes(evening)).length).toBeGreaterThan(0);
 });
 
-test('A repeat change alone asks nothing and changes the opened time only', async ({ page, request, circleId, account }) => {
+test('A repeat change alone asks Both or Only; "Only" changes the opened time only', async ({ page, request, circleId, account }) => {
   test.setTimeout(180_000);
   const { start, main, evening, dialog } = await linkedPair(page, request, account, circleId);
   await dialog.getByTestId('edit-when-row').click();
   await dialog.getByRole('radio', { name: 'Every week' }).click();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
+  // 1.4.6 (owner 2026-12-04): a repeat change on a linked medication asks, like every other linked change.
+  const ask = page.getByRole('dialog', { name: 'Apply the repeat change to both times?' });
+  await expect(ask).toBeVisible({ timeout: 15_000 });
+  await ask.getByRole('button', { name: /^Only 8:00\s?AM$/ }).click();
   await expect(dialog).toBeHidden({ timeout: 25_000 });
-  await expect(page.getByRole('dialog', { name: /^Apply (the .+ change|these changes) to both times\?$/ })).toHaveCount(0);
   await expect
     .poll(() => schedules(start, [main, evening]), { timeout: 20_000 })
     .toEqual(['08:00 weekly none false', '20:00 daily none false']);

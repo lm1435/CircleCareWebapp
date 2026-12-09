@@ -274,8 +274,8 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   await expect(ask.getByTestId('linked-change-name')).toContainText(`${name} changes to ${renamed}`);
   // NEGATIVE: the time did not change, so no "Time changes only..." line, and no "Only ..." sentence any more
   await expect(ask.getByTestId('linked-edit-only')).toHaveCount(0);
-  // A choice of how to apply is one row; one Cancel, and Save behind stays at rest until an answer.
-  await expect(ask.locator('[data-layout="choice"]')).toHaveCount(1);
+  // A choice of how to apply is a stacked card (Cancel, Only, All last); one Cancel, and Save behind stays at rest until an answer.
+  await expect(ask.locator('[data-layout="card"]')).toHaveCount(1);
   await expect(ask.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(1);
   await expect(page.getByTestId('add-event-save')).not.toHaveAttribute('aria-busy', 'true');
   await expect(ask.getByRole('button', { name: 'Only 2:00 PM' })).toBeVisible();
