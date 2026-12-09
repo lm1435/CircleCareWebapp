@@ -32,7 +32,7 @@ describe('ConfirmDialog', () => {
     expect(screen.getByText('This cannot be undone.')).toBeInTheDocument();
   });
 
-  it('closeAsText: one quiet Cancel at the left, no corner x with the same name; it closes without choosing', () => {
+  it('closeAsText: one Cancel (outlined, first), no corner x with the same name; it closes without choosing', () => {
     const onDismiss = vi.fn();
     const { onConfirm, onCancel } = setup({ cancelLabel: "Only 9:00 PM", confirmLabel: "Both times", closeLabel: "Cancel", closeAsText: true, onDismiss });
     const cancels = screen.getAllByRole("button", { name: "Cancel" });
@@ -54,14 +54,15 @@ describe('ConfirmDialog', () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
-  it('a plain question has one Cancel, as quiet text, and no corner x', () => {
+  it('a plain question has one Cancel, as a full-width outlined button above the filled confirm, and no corner x', () => {
     setup();
     expect(screen.queryByRole('button', { name: 'Close dialog' })).toBeNull();
     expect(screen.queryByTestId('confirm-dialog-close')).toBeNull();
     const cancel = screen.getByRole('button', { name: 'Cancel' });
-    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Delete' }), cancel]);
-    expect(cancel.className).toContain('self-start');
-    expect(cancel.className).not.toContain('border-line-strong');
+    expect(screen.getAllByRole('button')).toEqual([cancel, screen.getByRole('button', { name: 'Delete' })]);
+    expect(cancel.className).toContain('w-full');
+    expect(cancel.className).toContain('border-line-strong');
+    expect(cancel.className).not.toContain('self-start');
     expect(document.activeElement).toBe(cancel);
   });
 
@@ -90,8 +91,31 @@ describe('ConfirmDialog', () => {
     expect(other.className).toContain('w-full');
   });
 
-  it('choice: one row, Cancel far left, then the outline answer, then the filled one', () => {
-    const { names, layout } = answers({ choice: true });
+  it('non-destructive linked question: Cancel (outlined), Only (outlined), then the filled All, stacked full width', () => {
+    const { names, layout, onConfirm, onCancel, onDismiss } = answers({ choice: true });
+    expect(names()).toEqual(['Cancel', 'Only 8:00 AM', 'All 3 times']);
+    expect(layout()).toHaveAttribute('data-layout', 'card');
+    expect(layout().className).toContain('flex-col');
+    for (const n of ['Only 8:00 AM', 'Cancel']) {
+      const b = screen.getByRole('button', { name: n });
+      expect(b.className).toContain('border-line-strong');
+      expect(b.className).toContain('w-full');
+    }
+    const all = screen.getByRole('button', { name: 'All 3 times' });
+    expect(all.className).toContain('bg-primary-fill');
+    expect(all.className).toContain('w-full');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Only 8:00 AM' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    fireEvent.click(all);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('NEGATIVE: a destructive question with choice keeps the one-row layout, Cancel far left', () => {
+    const { names, layout } = answers({ choice: true, destructive: true });
     expect(names()).toEqual(['Cancel', 'Only 8:00 AM', 'All 3 times']);
     expect(layout()).toHaveAttribute('data-layout', 'choice');
     expect(layout().className).toContain('justify-end');
@@ -163,13 +187,81 @@ describe('ConfirmDialog', () => {
     expect(onCancel).toHaveBeenCalledTimes(3);
   });
 
-  it('uses the danger variant when destructive', () => {
+  // Owner 2026-12-08 (approved dialog mockups): the plain destructive confirm is Delete OUTLINED in warm red on top,
+  // Cancel the ONE filled moss button, full width, at the bottom.
+  it('destructive: Delete is outlined warm red (never filled), above a filled full-width Cancel', () => {
     setup({ destructive: true });
-    const confirm = screen.getByRole('button', { name: 'Delete' });
-    expect(confirm.className).toContain('bg-terracotta-soft');
-    expect(confirm.className).toContain('text-terracotta-deep');
-    expect(confirm.className).not.toContain('bg-primary-fill ');
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['Delete', 'Cancel']);
+    const del = screen.getByRole('button', { name: 'Delete' });
+    expect(del.className).toContain('bg-transparent');
+    expect(del.className).toContain('border-terracotta-deep');
+    expect(del.className).toContain('text-terracotta-deep');
+    expect(del.className.split(' ')).not.toContain('bg-terracotta-soft');
+    expect(del.className).not.toContain('bg-primary-fill');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.className).toContain('bg-primary-fill');
+    expect(cancel.className).toContain('w-full');
+    expect(cancel.className).not.toContain('bg-transparent');
   });
+
+  it('destructive: Delete confirms once even when clicked twice; Cancel never confirms', () => {
+    const { onConfirm, onCancel } = setup({ destructive: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    clickTwice(screen.getByRole('button', { name: 'Delete' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('NEGATIVE: a destructive QUESTION (closeAsText) keeps its filled danger answer, no filled Cancel', () => {
+    answersFor();
+    const all = screen.getByRole('button', { name: 'All 3 times' });
+    expect(all.className.split(' ')).toContain('bg-terracotta-soft');
+    expect(all.className).not.toContain('border-terracotta-deep');
+    expect(screen.getByRole('button', { name: 'Cancel' }).className).not.toContain('bg-primary-fill');
+  });
+
+  it('non-destructive confirm: outlined Cancel above, filled confirm last; Cancel never confirms', () => {
+    const { onConfirm, onCancel } = setup();
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(['Cancel', 'Delete']);
+    expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('bg-primary-fill');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.className).toContain('border-line-strong');
+    expect(cancel.className).not.toContain('bg-primary-fill');
+    fireEvent.click(cancel);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('NEGATIVE: a destructive confirm still has Delete outlined red first and a filled Cancel last', () => {
+    setup({ destructive: true });
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Delete', 'Cancel']);
+    expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('border-terracotta-deep');
+    expect(screen.getByRole('button', { name: 'Cancel' }).className).toContain('bg-primary-fill');
+  });
+
+  it('NEGATIVE: an info-only dialog (no Cancel needed) is not forced to grow one: cornerClose has no Cancel button', () => {
+    setup({ cancelLabel: 'Export anyway', closeLabel: 'Close', cornerClose: true, onDismiss: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    // Other answer (outlined) sits above the filled confirm.
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names.slice(-2)).toEqual(['Export anyway', 'Delete']);
+  });
+
+  function answersFor() {
+    setup({
+      destructive: true,
+      confirmLabel: 'All 3 times',
+      cancelLabel: 'Only 8:00 AM',
+      closeLabel: 'Cancel',
+      closeAsText: true,
+      onDismiss: vi.fn(),
+    });
+  }
 
   it('uses the primary variant by default', () => {
     setup();
@@ -245,7 +337,9 @@ describe('ConfirmDialog', () => {
   // environment, not of the DOM shipped to users — so these assert the busy
   // state and the label text rather than the computed name.
   function confirmButton(): HTMLElement {
-    return screen.getAllByRole('button')[0];
+    // Non-destructive: the filled primary is LAST (Cancel is above it).
+    const all = screen.getAllByRole('button');
+    return all[all.length - 1];
   }
 
   it('disables both buttons and swaps the confirm label while loading', () => {

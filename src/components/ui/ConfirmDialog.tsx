@@ -104,12 +104,14 @@ const MARK: Record<ConfirmDialogVariant, { tone: IconTileTone; name: IconName } 
  * Confirmation dialog built on top of the shared Modal, with confirm/destructive/success/error variants.
  * Always a centred card, everything left-aligned: mark, title, message, answers.
  *
- * "Answers are buttons, leaving is text" (1.4.6 redesign, parity with mobile `ConfirmModal`). The confirm is
- * stacked full width on top.
- *   - default: `cancelLabel` is quiet text at the far left, no × (one Cancel only);
- *   - `closeAsText`: both are answers, so `cancelLabel` is an outline button and the quiet text is `closeLabel`;
- *   - `cornerClose`: `cancelLabel` is an outline button and the × is the way out.
- * `choice` puts the same controls in one row instead (stacked, filled first, below 480px).
+ * Owner 2026-12-09, parity with mobile: a NON-destructive dialog is a stacked card of full-width buttons, the
+ * ONE filled moss primary LAST (at the thumb): Cancel (outlined), other answers (outlined), then confirm.
+ * DOM order equals screen order. `choice` (the one-row layout) applies to destructive questions only.
+ *   - default: `cancelLabel` is the outlined Cancel;
+ *   - `closeAsText`: `cancelLabel` is an outlined answer and `closeLabel` the outlined Cancel (`onDismiss`);
+ *   - `cornerClose`: `cancelLabel` is an outlined answer and the x is the way out.
+ * Destructive: Delete outlined red on top, Cancel the filled moss button at the bottom (a destructive QUESTION
+ * keeps filled danger answer, other answer, quiet text).
  *
  * Escape and the backdrop call `onDismiss ?? onCancel` (backdrop disabled for destructive). All copy comes
  * from props — no English literals are embedded (`closeLabel` falls back to `cancelLabel`).
@@ -123,7 +125,7 @@ export function ConfirmDialog({
   cancelLabel,
   closeLabel,
   closeAsText,
-  choice = false,
+  choice: choiceProp = false,
   cornerClose = false,
   onConfirm,
   onCancel,
@@ -143,6 +145,10 @@ export function ConfirmDialog({
   // same terracotta mark (something went wrong) but its confirm is just an
   // acknowledgment, so it stays primary.
   const isDestructive = resolvedVariant === 'destructive';
+  // Owner 2026-12-09: a NON-destructive dialog is always the stacked card (other answers and Cancel as full-width
+  // outlined buttons, the filled primary last, at the thumb). The one-row `choice` layout is only for a
+  // destructive question.
+  const choice = choiceProp && isDestructive;
   // THE SYNCHRONOUS DOUBLE-CONFIRM GUARD. `loading` puts `disabled` on the
   // confirm button below, but that is React state committed a render AFTER the
   // click that started the action — so two clicks dispatched in the SAME tick
@@ -193,36 +199,82 @@ export function ConfirmDialog({
   const textClose = !!(closeAsText && closeLabel && onDismiss);
   const withX = !!(cornerClose && onDismiss && !textClose);
   const cancelIsAnswer = textClose || withX;
+  // The outlined-red look is for the plain two-button delete confirm only; a destructive QUESTION (both answers
+  // are buttons) keeps its filled danger answer.
+  const outlinedDelete = isDestructive && !choice && !cancelIsAnswer;
   const leaveRef = useRef<HTMLButtonElement>(null);
   const leaveClass = choice
     ? 'mr-auto !px-0 hover:!bg-transparent hover:underline max-[479px]:self-start'
     : 'self-start !px-0 hover:!bg-transparent hover:underline';
 
   const leave = textClose ? (
+    isDestructive ? (
+      <Button
+        key="leave"
+        ref={leaveRef}
+        variant="ghost"
+        tone="neutral"
+        onClick={onDismiss}
+        disabled={loading}
+        data-testid="confirm-dialog-close"
+        className={leaveClass}
+      >
+        {closeLabel}
+      </Button>
+    ) : (
+      <Button
+        key="leave"
+        ref={leaveRef}
+        variant="secondary"
+        size="lg"
+        fullWidth
+        onClick={onDismiss}
+        disabled={loading}
+        data-testid="confirm-dialog-close"
+      >
+        {closeLabel}
+      </Button>
+    )
+  ) : outlinedDelete ? (
+    // Destructive two-button confirm (owner 2026-12-08, parity with mobile): Delete is the outlined warm-red button
+    // on top, Cancel the ONE filled moss button, full width, at the bottom.
     <Button
       key="leave"
       ref={leaveRef}
-      variant="ghost"
-      tone="neutral"
-      onClick={onDismiss}
-      disabled={loading}
-      data-testid="confirm-dialog-close"
-      className={leaveClass}
-    >
-      {closeLabel}
-    </Button>
-  ) : !cancelIsAnswer ? (
-    <Button
-      key="leave"
-      ref={leaveRef}
-      variant="ghost"
-      tone="neutral"
+      variant="primary"
+      size="lg"
+      fullWidth
       onClick={onCancel}
       disabled={loading}
-      className={leaveClass}
     >
       {cancelLabel}
     </Button>
+  ) : !cancelIsAnswer ? (
+    isDestructive ? (
+      <Button
+        key="leave"
+        ref={leaveRef}
+        variant="ghost"
+        tone="neutral"
+        onClick={onCancel}
+        disabled={loading}
+        className={leaveClass}
+      >
+        {cancelLabel}
+      </Button>
+    ) : (
+      <Button
+        key="leave"
+        ref={leaveRef}
+        variant="secondary"
+        size="lg"
+        fullWidth
+        onClick={onCancel}
+        disabled={loading}
+      >
+        {cancelLabel}
+      </Button>
+    )
   ) : null;
   const other = cancelIsAnswer ? (
     <Button
@@ -240,7 +292,7 @@ export function ConfirmDialog({
     <Button
       // Keyed: a dialog that turns from "loading" into a question must never hand focus to an answer.
       key="confirm"
-      variant={isDestructive ? 'dangerFilled' : 'primary'}
+      variant={outlinedDelete ? 'dangerOutline' : isDestructive ? 'dangerFilled' : 'primary'}
       size={choice ? 'md' : 'lg'}
       fullWidth={!choice}
       onClick={handleConfirm}
@@ -290,9 +342,21 @@ export function ConfirmDialog({
         </div>
       ) : (
         <div data-modal-footer="inline" data-layout="card" className="mr-1 mt-2 flex shrink-0 flex-col gap-3">
-          {confirm}
-          {other}
-          {leave}
+          {isDestructive ? (
+            <>
+              {confirm}
+              {other}
+              {leave}
+            </>
+          ) : (
+            // Non-destructive: Cancel first (the escape), then the other answer, then the filled primary last, so the
+            // two real answers sit together (owner, final 2026-12-09; same order in the DOM).
+            <>
+              {leave}
+              {other}
+              {confirm}
+            </>
+          )}
         </div>
       )}
     </Modal>
