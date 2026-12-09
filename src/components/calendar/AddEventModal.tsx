@@ -44,6 +44,9 @@ import { runEditSave, type EditSaveStepId } from '@/utils/medicationEditSave';
 import {
   firstDayGroups,
   scheduleChangeOf,
+  pastOneOffRepeatDaysSince,
+  endTodayFor,
+  daysSinceBucket,
   scheduleChangedEvent,
   scheduleFailureOf,
   scheduleRequestBody,
@@ -1217,6 +1220,13 @@ function AddEventForm({
   // EDIT ONLY: no roll happens, the row stays on today; the only consequence is that today's
   // reminder will not fire. (Creating shows an inline note instead; see `startsNextDose`.)
   const [pendingPastTime, setPendingPastTime] = useState<CreateEventRequest | null>(null);
+  /** BUG 4: the warning before a one-time medication with a past first day is made to repeat (one per Save tap). */
+  const [pendingOneOffRepeat, setPendingOneOffRepeat] = useState<{
+    data: CreateEventRequest;
+    withExtraDoses: boolean;
+    firstDay: string;
+    bucket: ReturnType<typeof daysSinceBucket>;
+  } | null>(null);
   /** The ⓘ explainer behind the Reminders heading (mobile's info bottom sheet). */
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   /** First run v2: "Discard changes?" before the x / Escape drops what was typed. */
@@ -1854,7 +1864,10 @@ function AddEventForm({
     isEditing && !!seriesAnchorDate && !!recipientToday && seriesAnchorDate <= recipientToday;
   /** 1.4.6 H20 (owner decision 2): a medication whose first day has passed keeps its start day, read-only. */
   const startLocked = isEditing && isMedication && startDayLocked(seriesAnchorDate, recipientToday ?? '');
-  const lockedDay = seriesStarted && seriesAnchorDate ? getDayOfWeek(seriesAnchorDate) : null;
+  // A STARTED MEDICATION (first day before the recipient's today) is free to leave its start weekday out: since H16
+  // the server accepts it and every past read stays identical. Tasks, appointments and a medication that has not
+  // started keep the lock (their path still refuses RECURRENCE_DAYS_EXCLUDE_START).
+  const lockedDay = seriesStarted && seriesAnchorDate && !startLocked ? getDayOfWeek(seriesAnchorDate) : null;
   /** The effective selection — the locked weekday is always part of it. */
   const selectedDays = useMemo(
     () =>
@@ -2493,6 +2506,20 @@ function AddEventForm({
   }
 
   /** EDIT: asks first when the change could also apply to other linked times; otherwise saves as before. */
+  /** The notice for a refusal from a request that has no hook (shared by the save's catch and the dry-run preview). */
+  function showDirectRefusal(error: unknown) {
+    if (isSubscriptionRequiredError(error)) {
+      promptLapsed(circleId);
+    } else if (isPermissionDeniedError(error)) {
+      showToast(t('calendar:errors.permissionDenied'), 'error');
+    } else {
+      // Any other 4xx a retry cannot fix (the hooks name the known ones; these requests have no hook).
+      showToast(t('calendar:errors.saveFailed'), 'error');
+    }
+    invalidateCircleAccessFlags(queryClient, circleId);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+  }
+
   async function saveOrAsk(
     data: CreateEventRequest,
     withExtraDoses = false,
@@ -2506,7 +2533,7 @@ function AddEventForm({
     // other linked times = ask (Try again / Only this time), never a silent "this time alone".
     if (isEditing && event && linkedRosterWanted && roster === null) {
       roster = await reloadMedicationRoster();
-      if (roster === null && (linkedEditCouldShare(event, data) || details !== null)) {
+      if (roster === null && (linkedEditCouldShare(event, data, getDateInTimezone(timezone ?? 'America/New_York')) || details !== null)) {
         setLinkedUnchecked({ data, withExtraDoses });
         return;
       }
@@ -2562,6 +2589,11 @@ function AddEventForm({
             getDateInTimezone(timezone ?? 'America/New_York')
           );
         } catch (err) {
+          // A 402/403 (view-only member, lapsed plan) is the same refusal a single-time save shows: the notice, no Retry.
+          if (isNonRetryableRefusal(err) && isPermissionDeniedError(err)) {
+            showDirectRefusal(err);
+            return;
+          }
           const failure = scheduleFailureOf(err);
           if (failure === 'link_changed' && redraws < 3) {
             // The times changed meanwhile: redraw from fresh data, nothing saved.
@@ -2849,7 +2881,12 @@ function AddEventForm({
         // details, then the photo of added times. A failed step stops the order (Retry resumes at that step).
         const timesPlan = times?.plan ?? null;
         const root = scheduleSource as CalendarEvent | null | undefined;
-        const schedule = root && data.event_type === 'medication' ? scheduleChangeOf(root, data) : null;
+        // "Repeat: Once" on a started time that has other linked times (a question was asked) ends the repeat from
+        // today through the same schedule request as every other repeat change.
+        const schedule =
+          root && data.event_type === 'medication'
+            ? scheduleChangeOf(root, data, linked || only ? { endToday: endTodayFor(event, getDateInTimezone(timezone ?? 'America/New_York')) } : {})
+            : null;
         const timesCtx = times ? newTimeContext(data, times, schedule?.repeatChanged && only ? only.anchorDate : null) : null;
         const useSteps = data.event_type === 'medication' && (!!timesPlan || !!linked || !!schedule);
         let photoFailure: 'upload' | 'remove' | null = null;
@@ -3218,16 +3255,7 @@ function AddEventForm({
       // The mutation hooks surface their own permission/subscription/save toasts. A refusal from a request that
       // has no hook (the stepped save's status / schedule / link PATCH) gets the same notice here.
       if (error !== null && typeof error === 'object' && directRefusals.current.has(error)) {
-        if (isSubscriptionRequiredError(error)) {
-          promptLapsed(circleId);
-        } else if (isPermissionDeniedError(error)) {
-          showToast(t('calendar:errors.permissionDenied'), 'error');
-        } else {
-          // Any other 4xx a retry cannot fix (the hooks name the known ones; these requests have no hook).
-          showToast(t('calendar:errors.saveFailed'), 'error');
-        }
-        invalidateCircleAccessFlags(queryClient, circleId);
-        void queryClient.invalidateQueries({ queryKey: queryKeys.calendarEvents(circleId) });
+        showDirectRefusal(error);
       }
       // A REAL failure (the API refused or was unreachable): `error_code` is
       // the closed-set classifier, never a message.
@@ -3544,6 +3572,24 @@ function AddEventForm({
       return;
     }
     setErrors({});
+
+    // BUG 4 (owner decision): a ONE-TIME medication whose first day has passed, made to repeat, starts the series on
+    // that old day (Start is locked), so each day since with no record shows as not marked. Saving is unchanged; the
+    // person is asked first, once per Save tap (the confirm below calls `saveOrAsk` directly, never this check again).
+    if (isEditing && event && scheduleSource && !event.parent_event_id) {
+      const daysSince = pastOneOffRepeatDaysSince(scheduleSource as CalendarEvent, built.data, getDateInTimezone(timezone ?? 'America/New_York'));
+      if (daysSince !== null) {
+        const bucket = daysSinceBucket(daysSince);
+        Analytics.medicationPastOneOffRepeatWarned({ daysSince: bucket });
+        setPendingOneOffRepeat({
+          data: built.data,
+          withExtraDoses: extraTimes.length > 0,
+          firstDay: String(scheduleSource.scheduled_date).slice(0, 10),
+          bucket,
+        });
+        return;
+      }
+    }
 
     // EDIT only (mobile parity): saving a MEDICATION whose time already passed TODAY (care
     // recipient's timezone — never device-local) gets a non-blocking notice first; confirming
@@ -6164,6 +6210,32 @@ function AddEventForm({
             timeChanges: editTimeChanges,
           });
           setLinkedAsk(null);
+        }}
+      />
+    )}
+
+    {/* Repeat from the first dose? (BUG 4): a one-time medication with a past first day is made to repeat. */}
+    {pendingOneOffRepeat && (
+      <ConfirmDialog
+        offlineKind="save"
+        title={t('addEvent.alerts.oneOffRepeatTitle')}
+        message={t('addEvent.alerts.oneOffRepeatMessage', {
+          date: formatDateForDisplay(pendingOneOffRepeat.firstDay, { month: 'short', day: 'numeric', year: 'numeric' }, language),
+        })}
+        confirmLabel={t('addEvent.alerts.oneOffRepeatConfirm', {
+          date: formatDateForDisplay(pendingOneOffRepeat.firstDay, { month: 'short', day: 'numeric', year: 'numeric' }, language),
+        })}
+        cancelLabel={t('common:cancel')}
+        onConfirm={() => {
+          const { data, withExtraDoses, bucket } = pendingOneOffRepeat;
+          setPendingOneOffRepeat(null);
+          Analytics.medicationPastOneOffRepeatAnswered({ choice: 'confirmed', daysSince: bucket });
+          // RETURNED so the dialog's submit guard covers the whole save (same as the past-time confirm).
+          return saveOrAsk(data, withExtraDoses);
+        }}
+        onCancel={() => {
+          Analytics.medicationPastOneOffRepeatAnswered({ choice: 'cancelled', daysSince: pendingOneOffRepeat.bucket });
+          setPendingOneOffRepeat(null);
         }}
       />
     )}

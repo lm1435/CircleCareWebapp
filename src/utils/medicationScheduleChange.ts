@@ -61,9 +61,16 @@ const daysKey = (v: unknown): string =>
  */
 export function scheduleChangeOf(
   stored: CalendarEvent,
-  data: Partial<CreateEventRequest>
+  data: Partial<CreateEventRequest>,
+  /**
+   * `endToday` (the recipient's today) is given ONLY where the medication has other linked times (the question is
+   * asked): there "Repeat: Once" on a STARTED time is an end-of-repeat change from today (see `endRepeatChangeOf`).
+   * A single-time medication and a not-yet-started one never pass it and keep the ordinary PATCH.
+   */
+  opts: { endToday?: string } = {}
 ): ScheduleChange | null {
   if (stored.event_type !== 'medication' || stored.as_needed) return null;
+  if (opts.endToday && data.recurrence_rule === null) return endRepeatChangeOf(stored, opts.endToday);
   const rule = typeof data.recurrence_rule === 'string' ? data.recurrence_rule : null;
   if (!stored.recurrence_rule || !rule) return null;
   const days = rule === 'weekly' && Array.isArray(data.recurrence_days) && data.recurrence_days.length > 0
@@ -77,6 +84,73 @@ export function scheduleChangeOf(
   const endChanged = hasEndKey && (endDate ?? '') !== textOf(stored.recurrence_end_date).slice(0, 10);
   if (!repeatChanged && !endChanged) return null;
   return { rule, days, endDate, hasEnd: endChanged, repeatChanged, endChanged };
+}
+
+const dayBefore = (day: string): string => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * "Repeat: Once" (rule -> null) on a STARTED, recurring medication with linked times: the schedule request cannot
+ * clear a rule, so it ENDS the repeat from today exactly as the server does for a single time (`endRepeatFromToday`):
+ * the rule and days as stored, the end date = yesterday. Past days stay as they were. `null` = the ordinary path
+ * (not started, not recurring, or already ended before today).
+ */
+export function endRepeatChangeOf(stored: CalendarEvent, today: string): ScheduleChange | null {
+  if (!stored.recurrence_rule) return null;
+  const start = textOf(stored.scheduled_date).slice(0, 10);
+  if (!start || start >= today) return null;
+  const storedEnd = textOf(stored.recurrence_end_date).slice(0, 10);
+  if (storedEnd && storedEnd < today) return null;
+  const endDate = dayBefore(today);
+  const days =
+    stored.recurrence_rule === 'weekly' && Array.isArray(stored.recurrence_days) && stored.recurrence_days.length > 0
+      ? [...stored.recurrence_days]
+      : null;
+  return { rule: stored.recurrence_rule, days, endDate, hasEnd: true, repeatChanged: false, endChanged: true };
+}
+
+/**
+ * BUG 4 (owner decision, build 11): editing a ONE-TIME medication whose first day is before the recipient's today and
+ * making it repeat starts the series on that old day (Start is locked), so every day since without a record shows as
+ * "not marked". Saving is unchanged; the screen WARNS first. Returns the whole days since the first day, or `null`
+ * when no warning applies (a task or appointment, as-needed, a child row, an already-repeating medication, a repeat
+ * turned off or unchanged, a first day of today or later).
+ */
+export function pastOneOffRepeatDaysSince(
+  stored: Pick<CalendarEvent, 'event_type' | 'as_needed' | 'parent_event_id' | 'recurrence_rule' | 'scheduled_date'>,
+  data: Partial<CreateEventRequest>,
+  today: string
+): number | null {
+  if (stored.event_type !== 'medication' || stored.as_needed || data.as_needed) return null;
+  if (stored.parent_event_id || stored.recurrence_rule) return null;
+  if (data.event_type !== undefined && data.event_type !== 'medication') return null;
+  if (typeof data.recurrence_rule !== 'string' || !data.recurrence_rule) return null;
+  const first = textOf(stored.scheduled_date).slice(0, 10);
+  if (!first || !today || first >= today) return null;
+  const ms = Date.parse(`${today}T12:00:00Z`) - Date.parse(`${first}T12:00:00Z`);
+  return Math.max(1, Math.round(ms / 86_400_000));
+}
+
+/** The analytics bucket of "days since the first dose" (never the day itself). */
+export function daysSinceBucket(days: number): '1' | '2_7' | '8_30' | '31_plus' {
+  if (days <= 1) return '1';
+  if (days <= 7) return '2_7';
+  return days <= 30 ? '8_30' : '31_plus';
+}
+
+/**
+ * `endToday` for `scheduleChangeOf`, only when the OPENED row is a ROOT that has a repeat. A child or virtual row
+ * stores no rule of its own, and its form saves `recurrence_rule: null` without the person choosing Once, so that
+ * null must never read as "end the repeat".
+ */
+export function endTodayFor(
+  opened: Pick<CalendarEvent, 'parent_event_id' | 'recurrence_rule'> | null | undefined,
+  today: string | undefined
+): string | undefined {
+  return opened && !opened.parent_event_id && opened.recurrence_rule ? today : undefined;
 }
 
 /** The form's save without the three fields the schedule request owns (no PATCH ever carries them again). */

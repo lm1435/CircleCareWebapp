@@ -341,13 +341,19 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     expect(row).toHaveTextContent(/12:00\sPM: .*20mg changes to 40mg/);
   });
 
-  it('NEGATIVE: Cancel is quiet text at the far left (not a full button); it saves nothing and keeps the form', async () => {
+  it('Cancel is a full-width outlined button above Only (outlined) and All (filled, last); it saves nothing and keeps the form', async () => {
     cachedEvents = linked();
     const user = await editName(linked()[0]);
     const ask = await dialog();
     const cancel = within(ask).getByTestId('confirm-dialog-close');
     expect(cancel).toHaveTextContent('Cancel');
-    expect(cancel.className).toContain('mr-auto');
+    expect(cancel.className).toContain('w-full');
+    expect(cancel.className).toContain('border-line-strong');
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cancel',
+      expect.stringMatching(/^Only /),
+      'All 3 times',
+    ]);
     await user.click(cancel);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Apply the .+ change to all \d times\?$/ })).toBeNull());
     expect(mutateUpdate).not.toHaveBeenCalled();

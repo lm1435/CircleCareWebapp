@@ -268,6 +268,9 @@
     "alerts": {
       "pastTimeEditTitle": "Horário já passou",
       "pastTimeEditMessage": "Este horário já passou hoje. Nenhum lembrete será enviado para a dose de hoje.",
+      "oneOffRepeatTitle": "Repetir desde a primeira dose?",
+      "oneOffRepeatMessage": "A repetição vai começar em {{date}}, o dia da primeira dose. Os dias desde então sem registro aparecerão como não marcados e a adesão vai mudar. Para começar a partir de hoje, adicione como um novo medicamento.",
+      "oneOffRepeatConfirm": "Repetir desde {{date}}",
       "continue": "Continuar",
       "closePastTime": "Fechar aviso de horário passado",
       "someDoseTimesFailed_one": "Salvo, mas horários de dose não adicionados: {{count}} ({{times}}). Abra o medicamento e adicione novamente.",

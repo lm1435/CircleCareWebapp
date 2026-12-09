@@ -6,7 +6,7 @@ import {
   sameDosage,
   type SameDoseLinkedTime,
 } from '@/utils/medicationGrouping';
-import { scheduleChangeOf, type ScheduleChange } from '@/utils/medicationScheduleChange';
+import { endTodayFor, scheduleChangeOf, type ScheduleChange } from '@/utils/medicationScheduleChange';
 
 /**
  * THE EDIT QUESTION (owner decision 2026-12-03, docs/medication-rules.md): the app asks, the customer decides.
@@ -219,7 +219,7 @@ export function linkedEditQuestion(
     patch.medication_dosage = data.medication_dosage;
     changes.push({ field: 'dose' });
   }
-  const schedule = scheduleChangeOf(stored, data);
+  const schedule = scheduleChangeOf(stored, data, { endToday: endTodayFor(med, recipientToday) });
   if (schedule?.repeatChanged) changes.push({ field: 'repeat' });
   if (schedule?.endChanged) changes.push({ field: 'ends' });
   let remindersChanged = false;
@@ -261,9 +261,9 @@ export function linkedEditQuestion(
  * OPENED row alone, so it works when the roster cannot be read. Used only to decide if an unreadable roster must
  * stop the save ("the app asks": a save that could reach other times is never sent as "this time alone" silently).
  */
-export function linkedEditCouldShare(med: CalendarEvent, data: Partial<CreateEventRequest>): boolean {
+export function linkedEditCouldShare(med: CalendarEvent, data: Partial<CreateEventRequest>, endToday?: string): boolean {
   if (med.event_type !== 'medication' || med.as_needed) return false;
-  if (scheduleChangeOf(med, data) !== null) return true;
+  if (scheduleChangeOf(med, data, { endToday: endTodayFor(med, endToday) }) !== null) return true;
   const newName = data.medication_name?.trim();
   if (newName && newName !== (med.medication_name || med.title || '').trim()) return true;
   if (data.medication_dosage !== undefined && (data.medication_dosage ?? '').trim() !== (med.medication_dosage ?? '').trim()) {

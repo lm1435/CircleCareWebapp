@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent } from '@/api/calendarEvents';
 import {
+  daysSinceBucket,
+  endTodayFor,
   expectedRootIds,
+  pastOneOffRepeatDaysSince,
   firstDayGroups,
   joinTimes,
   ruleKindOf,
@@ -157,5 +160,44 @@ describe('failures, analytics, words', () => {
     expect(startDayLocked('2026-12-03', '2026-12-03')).toBe(false);
     expect(startDayLocked('2026-12-20', '2026-12-03')).toBe(false);
     expect(startDayLocked(null, '2026-12-03')).toBe(false);
+  });
+});
+
+describe('pastOneOffRepeatDaysSince (BUG 4 warning)', () => {
+  const stored = (over: Record<string, unknown> = {}) =>
+    ({ event_type: 'medication', scheduled_date: '2026-12-01', recurrence_rule: null, parent_event_id: null, as_needed: false, ...over }) as unknown as CalendarEvent;
+  const TODAY = '2026-12-08';
+  it('P: a one-time medication with a past first day made to repeat = whole days since', () => {
+    expect(pastOneOffRepeatDaysSince(stored(), { recurrence_rule: 'daily' }, TODAY)).toBe(7);
+    expect(pastOneOffRepeatDaysSince(stored({ scheduled_date: '2026-12-07' }), { recurrence_rule: 'weekly' }, TODAY)).toBe(1);
+  });
+  it.each([
+    ['a first day of today', stored({ scheduled_date: TODAY }), { recurrence_rule: 'daily' }],
+    ['a first day in the future', stored({ scheduled_date: '2026-12-09' }), { recurrence_rule: 'daily' }],
+    ['an already-repeating medication', stored({ recurrence_rule: 'weekly' }), { recurrence_rule: 'daily' }],
+    ['a repeat turned to Never', stored(), { recurrence_rule: null }],
+    ['an unchanged one-time rule (key absent)', stored(), {}],
+    ['a child row', stored({ parent_event_id: 'root' }), { recurrence_rule: 'daily' }],
+    ['an appointment', stored({ event_type: 'appointment' }), { recurrence_rule: 'daily' }],
+    ['a task', stored({ event_type: 'task' }), { recurrence_rule: 'daily' }],
+    ['an as-needed medication', stored({ as_needed: true }), { recurrence_rule: 'daily' }],
+  ])('N: no warning for %s', (_n, row, data) => {
+    expect(pastOneOffRepeatDaysSince(row, data as never, TODAY)).toBeNull();
+  });
+  it('buckets the days (never the day itself)', () => {
+    expect([1, 2, 7, 8, 30, 31, 400].map(daysSinceBucket)).toEqual(['1', '2_7', '2_7', '8_30', '8_30', '31_plus', '31_plus']);
+  });
+});
+
+describe('endTodayFor (BUG 7 guard: a child row with a null rule is not "Once")', () => {
+  it('P: a root that has a repeat passes today through', () => {
+    expect(endTodayFor({ parent_event_id: null, recurrence_rule: 'daily' }, '2026-12-08')).toBe('2026-12-08');
+  });
+  it.each([
+    ['a physical child row (rule null, parent set)', { parent_event_id: 'root', recurrence_rule: null }],
+    ['a virtual occurrence', { parent_event_id: 'root', recurrence_rule: 'daily' }],
+    ['a one-time root (no rule)', { parent_event_id: null, recurrence_rule: null }],
+  ])('N: %s never ends a repeat', (_n, row) => {
+    expect(endTodayFor(row, '2026-12-08')).toBeUndefined();
   });
 });

@@ -268,6 +268,9 @@
     "alerts": {
       "pastTimeEditTitle": "La hora ya pasó",
       "pastTimeEditMessage": "Esta hora ya pasó hoy; no se enviará ningún recordatorio para la dosis de hoy.",
+      "oneOffRepeatTitle": "¿Repetir desde la primera dosis?",
+      "oneOffRepeatMessage": "Se repetirá a partir del {{date}}, el día de la primera dosis. Los días desde entonces sin registro aparecerán como sin marcar y la adherencia cambiará. Para empezar desde hoy, agrégalo como un medicamento nuevo.",
+      "oneOffRepeatConfirm": "Repetir desde el {{date}}",
       "continue": "Continuar",
       "closePastTime": "Cerrar el aviso de hora pasada",
       "someDoseTimesFailed_one": "Se guardó, pero no se pudo agregar {{count}} horario de dosis ({{times}}). Abre el medicamento y agrégalo de nuevo.",

@@ -268,6 +268,9 @@
     "alerts": {
       "pastTimeEditTitle": "Orario già passato",
       "pastTimeEditMessage": "Questo orario è già passato oggi: per la dose di oggi non verrà inviato alcun promemoria.",
+      "oneOffRepeatTitle": "Ripetere dalla prima dose?",
+      "oneOffRepeatMessage": "La ripetizione inizierà il {{date}}, il giorno della prima dose. I giorni da allora senza registrazione risulteranno non segnati e l’aderenza cambierà. Per iniziare da oggi, aggiungilo come nuovo farmaco.",
+      "oneOffRepeatConfirm": "Ripeti dal {{date}}",
       "continue": "Continua",
       "closePastTime": "Chiudi l'avviso sull'orario passato",
       "someDoseTimesFailed_one": "Salvato, ma non è stato possibile aggiungere {{count}} orario di dose ({{times}}). Apri il farmaco e aggiungilo di nuovo.",

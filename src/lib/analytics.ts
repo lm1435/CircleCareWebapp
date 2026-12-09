@@ -2092,6 +2092,17 @@ export const Analytics = {
       has_end_date: opts.hasEndDate,
     }),
 
+  /** BUG 4 (build 11; mobile sends the same events): a one-time medication with a past first day is being made to repeat. Enum bucket only. */
+  medicationPastOneOffRepeatWarned: (opts: { daysSince: '1' | '2_7' | '8_30' | '31_plus' }) =>
+    capture('medication_past_one_off_repeat_warned', {
+      days_since: pickEnum(opts.daysSince, ['1', '2_7', '8_30', '31_plus'], '1'),
+    }),
+  medicationPastOneOffRepeatAnswered: (opts: { choice: 'confirmed' | 'cancelled'; daysSince: '1' | '2_7' | '8_30' | '31_plus' }) =>
+    capture(
+      opts.choice === 'confirmed' ? 'medication_past_one_off_repeat_confirmed' : 'medication_past_one_off_repeat_cancelled',
+      { days_since: pickEnum(opts.daysSince, ['1', '2_7', '8_30', '31_plus'], '1') }
+    ),
+
   /** Some discontinues or added times of an edit did not save (the customer was told which, with Retry). */
   medicationTimeSaveFailed: (opts: { failed: number; total: number }) =>
     capture('medication_time_save_failed', { times_failed: opts.failed, times_total: opts.total }),

@@ -268,6 +268,9 @@
     "alerts": {
       "pastTimeEditTitle": "Uhrzeit bereits vorbei",
       "pastTimeEditMessage": "Diese Uhrzeit ist heute bereits vorbei – für die heutige Dosis wird keine Erinnerung gesendet.",
+      "oneOffRepeatTitle": "Ab der ersten Einnahme wiederholen?",
+      "oneOffRepeatMessage": "Die Wiederholung beginnt am {{date}}, dem Tag der ersten Einnahme. Tage seitdem ohne Eintrag werden als nicht markiert angezeigt, und die Einnahmetreue ändert sich. Um ab heute zu starten, füge es stattdessen als neues Medikament hinzu.",
+      "oneOffRepeatConfirm": "Ab {{date}} wiederholen",
       "continue": "Weiter",
       "closePastTime": "Hinweis zur vergangenen Uhrzeit schließen",
       "someDoseTimesFailed_one": "Gespeichert, aber {{count}} Einnahmezeit konnte nicht hinzugefügt werden ({{times}}). Öffnen Sie das Medikament und fügen Sie sie erneut hinzu.",

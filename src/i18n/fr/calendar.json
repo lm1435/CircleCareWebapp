@@ -268,6 +268,9 @@
     "alerts": {
       "pastTimeEditTitle": "Heure déjà passée",
       "pastTimeEditMessage": "Cette heure est déjà passée aujourd’hui : aucun rappel ne sera envoyé pour la dose du jour.",
+      "oneOffRepeatTitle": "Répéter depuis la première prise ?",
+      "oneOffRepeatMessage": "La répétition commencera le {{date}}, jour de la première prise. Les jours écoulés sans enregistrement apparaîtront comme non cochés et l’observance changera. Pour commencer à partir d’aujourd’hui, ajoutez-le comme un nouveau médicament.",
+      "oneOffRepeatConfirm": "Répéter depuis le {{date}}",
       "continue": "Continuer",
       "closePastTime": "Fermer l’avis d’heure passée",
       "someDoseTimesFailed_one": "Enregistré, mais {{count}} heure de prise n’a pas pu être ajoutée ({{times}}). Ouvrez le médicament et ajoutez-la de nouveau.",
