@@ -436,9 +436,13 @@ test.describe('Week view at iPhone width: the page is the only vertical scroll',
       expect(moved.before).toBe(0);
       expect(moved.after).toBe(600);
 
-      // Mid-page the head is stuck under the 60px app header.
+      // Mid-page the head is stuck under the 60px app header AND the page's pinned slim bar (99d93d23, 1.4.6):
+      // its top is the bar's bottom (the bar itself sits at 60).
       const headTop = await page.getByTestId('week-pinned-head').evaluate((el) => el.getBoundingClientRect().top);
-      expect(headTop).toBeCloseTo(60, 0);
+      const barBox = await page.getByTestId('calendar-slim-bar').boundingBox();
+      expect(barBox!.y, 'the slim bar is pinned under the app header').toBeCloseTo(60, 0);
+      expect(barBox!.height, 'the slim bar has a height').toBeGreaterThan(0);
+      expect(headTop).toBeCloseTo(barBox!.y + barBox!.height, 0);
 
       // Pan the grid one column: the head pans with it, so Monday's header sits over Monday's column.
       const monday = addDaysISO(sunday, 1);
@@ -545,6 +549,7 @@ test.describe('Week view at iPhone width: the page never scrolls by itself; "Now
         const doc = document.scrollingElement as HTMLElement;
         return {
           headTop: head.getBoundingClientRect().top,
+          barBottom: (document.querySelector('[data-testid="calendar-slim-bar"]') as HTMLElement).getBoundingClientRect().bottom,
           headBottom: head.getBoundingClientRect().bottom,
           lineTop: line.getBoundingClientRect().top,
           gridTop: (document.querySelector('[data-testid="week-scroller"]') as HTMLElement).getBoundingClientRect().top,
@@ -557,8 +562,9 @@ test.describe('Week view at iPhone width: the page never scrolls by itself; "Now
       expect(g.lineTop, `now-line hidden under the head (${note})`).toBeGreaterThanOrEqual(g.headBottom - EPS);
       expect(g.lineTop, `now-line below the nav pill (${note})`).toBeLessThanOrEqual(g.navTop);
       if (g.scrollY > 0 && g.scrollY < g.maxScrollY - EPS) {
-        // Not clamped at either end: the head is stuck and the lead-in is exactly one hour.
-        expect(g.headTop, note).toBeCloseTo(60, 0);
+        // Not clamped at either end: the head is stuck (under the app header and the slim bar, 99d93d23) and the
+        // lead-in is exactly one hour.
+        expect(g.headTop, note).toBeCloseTo(g.barBottom, 0);
         // Within the day's first hour the lead-in is the line's own offset.
         const want = Math.min(g.lineTop - g.gridTop, 80);
         expect(g.lineTop - g.headBottom, `lead-in is not one hour (${note})`).toBeCloseTo(want, 0);

@@ -114,7 +114,7 @@ test('log, edit, and delete a manual vital reading', async ({
 
   try {
     await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-    const addBtn = page.getByRole('button', { name: 'Add reading' }).first();
+    const addBtn = page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first();
     await expect(addBtn).toBeVisible({ timeout: 15_000 });
 
     // --- Log (create) ---

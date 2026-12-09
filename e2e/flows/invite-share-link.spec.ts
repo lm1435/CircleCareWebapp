@@ -75,8 +75,9 @@ test('share invite link: no email, link + copy, "Shared link" row, own-link guar
   )[0];
   expect(row).toEqual({ invited_email: null, status: 'pending' });
 
-  await expect(dialog.getByRole('heading', { name: 'Invite link ready' })).toBeVisible({ timeout: 20_000 });
-  await expect(dialog.getByText('Anyone with this link can join once. It expires in 7 days.')).toBeVisible();
+  // 1.4.6 (c4c39183): one invite per person, so the ready screen says the link is for ONE person.
+  await expect(dialog.getByText('Link ready for one person', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByText('This link is for one person. Send each person their own link. It expires in 7 days.')).toBeVisible();
   await expect(dialog.getByText(/We also emailed/)).toHaveCount(0);
   const shown = (await dialog.getByText(LINK_RE).textContent())?.trim() ?? '';
   expect(shown).toMatch(LINK_RE);

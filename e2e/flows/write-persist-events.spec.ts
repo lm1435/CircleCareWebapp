@@ -178,7 +178,8 @@ async function expectGoneOnDay(page: Page, circleId: string, today: string, date
     await page.getByRole('button', { name: weeks < 0 ? 'Previous week' : 'Next week' }).click();
     await expect(range).not.toHaveText(before, { timeout: 25_000 });
   }
-  const empty = page.getByText('No events this week');
+  // 1.4.6 (9ec5ffbd): a circle emptied by the test's own delete shows Start here instead of the week card.
+  const empty = page.getByText('No events this week').or(page.getByTestId('calendar-start-here'));
   const cell = page.locator(`[role="gridcell"][data-date="${date}"]`).first();
   await expect(empty.or(cell)).toBeVisible({ timeout: 25_000 });
   await expect(page.locator(`[role="gridcell"][data-date="${date}"]`).getByRole('button', { name: titleRe })).toHaveCount(0);
@@ -502,9 +503,15 @@ test('(d) deleting a one-off MEDICATION that has a recorded dose through the UI 
   const feed = feedRows(s.circleId, id, 'medication_deleted');
   expect(feed).toHaveLength(1);
   expect(feed[0].description).toBe(`Deleted Medication: ${name}`);
-  // Hidden from every surface that reads: a fresh API read and a fresh page load.
+  // Hidden from a direct read: the event itself is 404.
   expect((await s.api.get(`/api/circles/${s.circleId}/events/${id}`)).status()).toBe(404);
-  await expectGoneOnDay(page, s.circleId, s.today, doseDate, nameRe);
+  // 1.4.6 H17f (backend 1264e6d, owner 12-05): a deleted medication KEEPS its past days on the calendar, so the
+  // recorded dose's day (yesterday) still shows it after a fresh load; from the delete day on it is gone.
+  await gotoWeekContaining(page, s.circleId, s.today, doseDate);
+  await assertChipPresent(page, doseDate, nameRe);
+  await expect(
+    page.locator(`[role="gridcell"][data-date="${s.today}"]`).getByRole('button', { name: nameRe })
+  ).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------

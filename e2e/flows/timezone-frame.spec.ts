@@ -78,6 +78,17 @@ async function fillSimpleMedTimes(dialog: import('@playwright/test').Locator, da
  * viewer whose browser zone differs from the stored one.
  */
 test.beforeEach(async ({ page }) => {
+  // This spec imports Playwright's own `test` (not ../fixtures), so it gets none of the suite's "keep away" switches:
+  // the 1.4.6 What's New note (a modal over Today, shown to this long-seeded owner) blocked the New button, and the
+  // first-time tips card is noise. Same app overrides the fixtures set (fixtures.ts TIPS_OFF_SCRIPT).
+  await page.addInitScript(() => {
+    try {
+      window.localStorage.setItem('cc:tips:force', 'off');
+      window.localStorage.setItem('cc:whats-new:force', 'off');
+    } catch {
+      // storage unavailable: nothing to override
+    }
+  });
   await page.route(/\/api\/users\/me$/, (route) =>
     route.request().method() === 'PATCH' ? route.abort() : route.continue()
   );

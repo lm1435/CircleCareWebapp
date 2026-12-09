@@ -604,10 +604,12 @@ test('delete the account through the Profile page: auth user gone, public.users 
     await after
       .poll(() => hasRefreshCookie(context), { message: 'the refresh cookie was cleared', timeout: SETTLE })
       .toBe(false);
+    // Account deletion clears cc.signedInBefore (useProfile.ts): /circles on this browser lands on the first-run
+    // /welcome again, not /login (AuthGuard.signedOutLanding).
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-    await after(page).toHaveURL(/\/login/, { timeout: SETTLE });
+    await after(page).toHaveURL(/\/welcome$/, { timeout: SETTLE });
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await after(page).toHaveURL(/\/login/, { timeout: SETTLE });
+    await after(page).toHaveURL(/\/welcome$/, { timeout: SETTLE });
 
     const relogin = await request.post('/api/auth/login', {
       data: { email: acct.email, password: acct.password },

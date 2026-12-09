@@ -142,7 +142,7 @@ const MODALS: ModalCase[] = [
     path: '/api/circles/:id/vitals',
     toast: "Couldn't save your changes. Please try again.",
     file: 'vitals',
-    keys: { trigger: 'add.cta', dialog: 'add.title', save: 'add.save' },
+    keys: { trigger: 'empty.cta', dialog: 'add.title', save: 'add.save' },
     async fill(dialog) {
       await dialog.locator('#vital_type').selectOption('heart_rate');
       await dialog.locator('#value1').fill('72');
@@ -162,6 +162,10 @@ const PAGE_OF: Record<string, string> = {
 
 async function openModal(page: Page, circleId: string, modal: ModalCase, lang: Lang): Promise<{ dialog: Locator; save: Locator }> {
   await page.goto(`/circles/${circleId}/${PAGE_OF[modal.name]}`, { waitUntil: 'domcontentloaded' });
+  // The splash intro (BootScreen, fixed, z-1000, pointer-events none) paints over everything for its first ~1.2 s;
+  // the geometry measurement counts a control only when it is the topmost painted element, so measuring under the
+  // splash saw an empty footer.
+  await expect(page.getByTestId('boot-intro')).toHaveCount(0, { timeout: 15_000 });
   await page
     .getByRole('button', { name: tr(lang, modal.file, modal.keys.trigger), exact: true })
     .first()
@@ -403,6 +407,10 @@ test.describe('Spanish', () => {
           }));
           expect(lines, 'two visible lines, with text beyond them').toEqual({ rendered: 2, clipped: true });
 
+          // 1.4.6 (46b2f66f): below 480px a dialog pins no footer; its buttons are the last thing in the scrolling body
+          // (Modal.tsx). Spanish stacks three full-width buttons, so with the seat-cap card up they sit under the
+          // fold: scroll them into view, or the measurement sees no footer at all.
+          await page.locator('[data-modal-footer]').first().scrollIntoViewIfNeeded();
           assertClear(await measure(page), `${vp.label}] [${modal.name} ES long`, tr('es', modal.file, modal.keys.save));
 
           // …and the full message is one press away.

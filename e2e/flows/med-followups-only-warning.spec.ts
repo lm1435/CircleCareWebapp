@@ -28,6 +28,8 @@ interface Copy {
   title: string;
   body: string;
   close: string;
+  discardTitle: string;
+  discard: string;
 }
 
 const EN: Copy = {
@@ -42,6 +44,8 @@ const EN: Copy = {
   title: 'Reminders are off — follow-up alerts are not',
   body: "If a dose isn't marked as taken, CircleCare still alerts the circle: after 15 minutes, 30 minutes, and 1 hour. Turn off Notifications above to silence everything for this medication.",
   close: 'Close event form',
+  discardTitle: 'Discard changes?',
+  discard: 'Discard',
 };
 
 const ES: Copy = {
@@ -56,6 +60,8 @@ const ES: Copy = {
   title: 'Los recordatorios están desactivados — las alertas de seguimiento no',
   body: 'Si una dosis no se marca como tomada, CircleCare igual avisa al círculo: a los 15 minutos, a los 30 minutos y a la hora. Desactiva Notificaciones arriba para silenciar todo para este medicamento.',
   close: 'Cerrar el formulario de evento',
+  discardTitle: '¿Descartar los cambios?',
+  discard: 'Descartar',
 };
 
 /** Every event WRITE the page sends; the test backs out, so this must stay empty. */
@@ -137,6 +143,8 @@ async function runFlow(page: Page, circleId: string, copy: Copy, a11yLabel: stri
 
   // Back out without saving.
   await dialog.getByRole('button', { name: copy.close }).first().click();
+  // 1.4.6 (cc315abf): a typed new medication asks "Discard changes?" before closing.
+  await page.getByRole('dialog', { name: copy.discardTitle }).getByRole('button', { name: copy.discard, exact: true }).click();
   await expect(dialog).toBeHidden({ timeout: 10_000 });
   expect(writes.map((r) => `${r.method()} ${r.url()}`)).toEqual([]);
 }

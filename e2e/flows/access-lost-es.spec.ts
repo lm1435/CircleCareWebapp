@@ -89,5 +89,8 @@ test('ES: a member removed while the tab is open sees "Acceso eliminado", the Sp
   // The action works: back to the (now empty) picker, in Spanish.
   await back.click();
   await expect(page).toHaveURL(/\/circles$/, { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Crear un círculo de cuidado', exact: true })).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: a signed-in person with no circle is asked the first-run question (in Spanish), not shown the old button.
+  await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1, name: '¿A quién estás cuidando?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Crear un círculo de cuidado', exact: true })).toHaveCount(0);
 });

@@ -192,7 +192,7 @@ test.describe('phone writes', () => {
     await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/vitals`), { timeout: 20_000 });
     await expectNoSidewaysScroll(page, 'Vitals');
 
-    await page.getByRole('button', { name: 'Add reading' }).first().click();
+    await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Add reading' });
     await expect(dialog).toBeVisible({ timeout: 20_000 });
     await dialog.locator('#vital_type').selectOption('heart_rate');

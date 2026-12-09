@@ -637,6 +637,8 @@ test.describe('shift tasks', () => {
     await add.getByTestId('add-event-save').click();
     await expect(add.getByText('Outside this shift: 8:00 AM. Pick a time inside the shift hours.')).toBeVisible();
     await add.getByRole('button', { name: 'Cancel' }).click();
+    // 1.4.6 (cc315abf): a typed new task asks "Discard changes?" before closing.
+    await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard', exact: true }).click();
 
     // edit
     const back = page.getByRole('dialog', { name: 'Afternoons' });

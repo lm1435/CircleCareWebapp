@@ -20,7 +20,7 @@ test('vital add: double save while the POST is pending logs one reading', async 
   const bpm = 240 + Math.floor(Math.random() * 50);
   try {
     await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Add reading' }).first().click();
+    await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Add reading' });
     await expect(dialog).toBeVisible({ timeout: 20_000 });
     await dialog.locator('#vital_type').selectOption('heart_rate');

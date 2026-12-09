@@ -556,7 +556,7 @@ export const SURFACES: Surface[] = [
       await gotoCirclePage(page, d.circleId, 'vitals');
       await expect(page.getByText(need(d.vitalText, 'a vital')).first()).toBeVisible({ timeout: 20_000 });
       return [
-        { label: 'Add reading', locator: page.getByRole('button', { name: 'Add reading', exact: true }) },
+        { label: 'Add reading', locator: page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }) },
         { label: 'reading row actions', locator: page.getByRole('button', { name: /^Actions for reading / }) },
       ];
     },

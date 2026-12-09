@@ -69,7 +69,7 @@ test('weight: 160 lb is stored as 72.5748 kg, and the row follows the profile un
   const { circleId } = await login(request, context, baseURL);
   const note = uniqueLabel('VU');
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#vital_type').selectOption('weight');
@@ -118,7 +118,7 @@ test('PK15 weight: "72,5" lb (decimal comma) is stored as 72.5 lb in kg', async 
   const { circleId } = await login(request, context, baseURL);
   const note = uniqueLabel('VU');
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#vital_type').selectOption('weight');
@@ -135,7 +135,7 @@ test('PK15 heart rate: "1,200" is read as 1.2 and refused by the range check; no
   const { circleId } = await login(request, context, baseURL);
   const note = uniqueLabel('VU');
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#vital_type').selectOption('heart_rate');
@@ -152,7 +152,7 @@ test('PK15 heart rate: "1,200" is read as 1.2 and refused by the range check; no
 // The form now stops at 1100 lb / 500 kg: over it is refused inline, AT it saves.
 async function addWeight(page: Page, circleId: string, value: string, note: string) {
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#vital_type').selectOption('weight');

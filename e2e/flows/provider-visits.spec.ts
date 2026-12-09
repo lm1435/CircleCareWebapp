@@ -412,7 +412,8 @@ test.describe('Visits & notes: the empty state', () => {
     await row.click();
 
     await expect(page.getByTestId('provider-visits-empty')).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByText(`No visits with ${kim.name} yet`)).toBeVisible();
+    // 1.4.6 (9ec5ffbd): the empty state is a Start here card; its title no longer names the doctor (the body still does).
+    await expect(page.getByText('Every visit, and what was said', { exact: true })).toBeVisible();
     await expect(
       page.getByText(`Visits show up here once you choose ${kim.name} as the doctor on an appointment`, { exact: false })
     ).toBeVisible();
