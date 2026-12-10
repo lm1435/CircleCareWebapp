@@ -196,6 +196,22 @@ describe('folded rows', () => {
     expect(screen.queryByTestId('edit-times-changed')).toBeNull();
   });
 
+  it('P (owner 12-09): with other times the "Editing" line is bold; the "Also" line is not', () => {
+    openEdit();
+    const [editing, also] = screen.getAllByTestId('edit-times-line');
+    expect(editing).toHaveClass('font-semibold');
+    expect(also).not.toHaveClass('font-semibold');
+  });
+
+  it('N (owner 12-09): a medication with ONE time shows it as plain text, like When? and Reminders', () => {
+    roster = [row(OWNER, '08:00:00')];
+    openEdit(roster[0]);
+    const all = screen.getAllByTestId('edit-times-line');
+    expect(all).toHaveLength(1);
+    expect(all[0]).toHaveTextContent('Editing 8:00 AM');
+    expect(all[0]).not.toHaveClass('font-semibold');
+  });
+
   it('P: the form top line names the time as it was when the edit began, never the newly typed time (v5)', () => {
     openEdit();
     const intro = () => screen.getByTestId('edit-times-intro');

@@ -5313,7 +5313,8 @@ function AddEventForm({
             icon="time-outline"
             title={t('addEvent.simple.whatTime')}
             lines={timesSummaryLines}
-            leadStrong
+            // Bold only when other lines ("Also ...", a pending stop) need telling apart from it (owner 12-09).
+            leadStrong={timesSummaryLines.length > 1}
             changed={timesChanged}
             was={timesWasText}
             expanded={timesOpen}
