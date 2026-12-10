@@ -88,6 +88,9 @@ describe('the date of birth page (web)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(input().value).toBe('1948-03-09');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    // 1.4.6 time zone page sits between the name and the birthday.
+    expect(screen.getByTestId('first-run-timezone')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByTestId('first-run-name')).toBeInTheDocument();
     expect(JSON.stringify(vi.mocked(Analytics.firstRunBackTapped).mock.calls)).toContain('dob');
   });

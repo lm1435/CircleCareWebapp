@@ -11,6 +11,7 @@ import { Analytics } from '@/lib/analytics';
 import { classifyFailureCode } from '@/lib/apiErrors';
 import { recordFirstRunChoice } from '@/lib/firstRunChoice';
 import { createFirstCircleOnce, sendFirstRunItems } from '@/lib/firstRunCreate';
+import { timezoneForCreate } from '@/lib/firstRunTimezone';
 import { clearFirstRun, peekFirstRunDraft, updateFirstRunDraft, type FirstRunDraft } from '@/lib/firstRunDraft';
 import { isUsableDob } from '@/lib/firstRunDob';
 import { itemsOwed, localDateIn } from '@/lib/firstRunItem';
@@ -149,6 +150,8 @@ export function FirstRunCircleMoment({ draft, onWarmPage }: FirstRunCircleMoment
               is_self_care: current.isSelfCare,
               // Optional, and only a real past date: the API has always accepted the field.
               ...(isUsableDob(current.recipientDob, localDateIn()) ? { recipient_dob: current.recipientDob } : {}),
+              // Only a zone picked under "Somewhere else": keeping the browser's zone sends no key (automatic).
+              ...timezoneForCreate(current),
             },
             current.createKey
           );

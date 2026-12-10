@@ -1253,6 +1253,11 @@ body:has([data-modal-presentation='screen']) [data-app-chrome] {
   font-weight: 700;
 }
 
+/* The time zone page's two answer rows draw their own check (a real icon), not the choice tile's. */
+.cc-warm button[data-fr-tz-row]::after {
+  content: none !important;
+}
+
 /* Text boxes and code boxes are solid cream with dark ink. */
 .cc-warm [data-field-shell] {
   --color-ink: #1d1d1b;

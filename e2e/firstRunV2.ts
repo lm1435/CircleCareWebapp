@@ -6,7 +6,7 @@ import { expect } from './fixtures';
  * Language-agnostic: ids and test ids, never copy.
  *
  *   /welcome        the landing (never signed in on this browser): Get started -> /signup
- *   /signup         who > their first name (not for self-care) > birthday (optional) > need > first item (or Skip) > account page
+ *   /signup         who > their first name (not for self-care) > time zone (not for self-care) > birthday (optional) > need > first item (or Skip) > account page
  *                   (Apple / Google / "Use email instead" + the required 18+/Terms box) > email form
  *   /circles empty  the same questions when signed in -> the circle forms (and the item is sent) -> Today
  *
@@ -24,6 +24,33 @@ export interface FirstRunAnswers {
   item?: string;
 }
 
+/** A zone to pick under "Somewhere else": what to type in the search and the option to click (en-US, "City (GMT+x)"). */
+export interface FirstRunZonePick {
+  search: string;
+  option: string | RegExp;
+}
+/** Phoenix never changes its offset (no DST), so its label is stable all year. */
+export const PHOENIX: FirstRunZonePick = { search: 'Phoenix', option: 'Phoenix (GMT-7)' };
+
+/**
+ * The time zone page after the name (1.4.6, not for self-care): Continue on the browser's zone (automatic, no
+ * `timezone` key on the create) unless a zone is given: "Somewhere else", search, pick, Continue.
+ */
+export async function answerTimezone(page: Page, pick?: FirstRunZonePick): Promise<void> {
+  await expect(page.getByTestId('first-run-timezone')).toBeVisible();
+  if (pick) {
+    await page.getByTestId('fr-tz-elsewhere').click();
+    const field = page.getByRole('combobox');
+    await expect(field).toBeFocused();
+    await field.fill(pick.search);
+    await page.getByRole('option', { name: pick.option }).click();
+  } else {
+    await expect(page.getByTestId('fr-tz-browser')).toHaveAttribute('aria-checked', 'true');
+  }
+  await expect(page.getByTestId('fr-tz-continue')).toBeEnabled();
+  await page.getByTestId('fr-tz-continue').click();
+}
+
 /** The birthday page after the name (after "Who" for self-care): "Skip for now" unless a date is given. */
 export async function answerDob(page: Page, dob?: string): Promise<void> {
   await expect(page.getByTestId('first-run-dob')).toBeVisible();
@@ -36,8 +63,13 @@ export async function answerDob(page: Page, dob?: string): Promise<void> {
   await page.getByTestId('fr-dob-continue').click();
 }
 
-/** Who (+ their first name) and the birthday. */
-export async function answerWho(page: Page, name: string | null = 'E2E Rosa', dob?: string): Promise<void> {
+/** Who (+ their first name), their time zone (not self-care) and the birthday. */
+export async function answerWho(
+  page: Page,
+  name: string | null = 'E2E Rosa',
+  dob?: string,
+  zone?: FirstRunZonePick
+): Promise<void> {
   await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
   if (name === null) {
     await page.getByTestId('fr-who-self').click();
@@ -47,6 +79,7 @@ export async function answerWho(page: Page, name: string | null = 'E2E Rosa', do
   await page.getByTestId('fr-who-parent').click();
   await page.getByTestId('fr-name-input').fill(name);
   await page.getByTestId('fr-name-continue').click();
+  await answerTimezone(page, zone);
   await answerDob(page, dob);
 }
 

@@ -217,7 +217,8 @@
         "name": "Ce prénom donne son nom à son cercle de soins.",
         "ownName": "Pour que votre cercle sache qui vous êtes.",
         "need": "Vous pourrez ajouter le reste plus tard.",
-        "item": "Vous pouvez le modifier à tout moment."
+        "item": "Vous pouvez le modifier à tout moment.",
+        "timezone": "Les heures des médicaments suivent ce fuseau."
       },
       "landing": {
         "getStarted": "Commencer",
@@ -271,6 +272,11 @@
         "sub": "Elle figure sur sa fiche d’urgence.",
         "subSelf": "Elle figure sur votre fiche d’urgence.",
         "placeholder": "Choisir la date de naissance"
+      },
+      "timezone": {
+        "fromBrowser": "D’après votre navigateur",
+        "elsewhere": "Ailleurs",
+        "note": "Vous pouvez le modifier à tout moment dans les paramètres du cercle."
       }
     },
     "existingNotAdded": "Vous avez déjà un cercle. {{item}} n’a pas été ajouté.",

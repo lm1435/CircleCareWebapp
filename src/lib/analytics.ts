@@ -27,6 +27,8 @@ export const FIRST_RUN_FUNNEL_STEPS = [
   'paywall',
   // The birthday page after the name (owner 2026-12-07): completed = added, skipped = skipped. Never the date.
   'dob',
+  // The time zone page after the name (not for self-care). Page view only: no zone, no free text, no ids.
+  'timezone',
   'account',
   'code',
   'circle_created',

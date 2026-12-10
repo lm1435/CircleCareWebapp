@@ -217,7 +217,8 @@
         "name": "Isso dá nome ao círculo de cuidado.",
         "ownName": "Para o seu círculo saber quem você é.",
         "need": "Você pode adicionar o resto depois.",
-        "item": "Você pode mudar quando quiser."
+        "item": "Você pode mudar quando quiser.",
+        "timezone": "Os horários dos medicamentos seguem este fuso."
       },
       "landing": {
         "getStarted": "Começar",
@@ -271,6 +272,11 @@
         "sub": "Aparece no cartão de emergência.",
         "subSelf": "Aparece no seu cartão de emergência.",
         "placeholder": "Selecionar data de nascimento"
+      },
+      "timezone": {
+        "fromBrowser": "Do seu navegador",
+        "elsewhere": "Outro lugar",
+        "note": "Você pode alterar quando quiser nas configurações do círculo."
       }
     },
     "existingNotAdded": "Você já tem um círculo. {{item}} não foi adicionado.",

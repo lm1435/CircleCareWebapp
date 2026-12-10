@@ -94,6 +94,36 @@ describe('FirstRunCircleMoment', () => {
     expect(navigate).toHaveBeenCalledWith('/circles/c1', { replace: true });
   });
 
+  it('POSITIVE: a zone picked under "Somewhere else" travels on the create call', async () => {
+    mockCreate.mockResolvedValue({ circle: CIRCLE, existed: false });
+    // Auckland is never the machine's own zone, so the "same as the browser" rule cannot swallow it.
+    renderMoment({ ...ROSA, timezone: 'Pacific/Auckland' });
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate).toHaveBeenCalledWith(
+      { recipient_name: 'Rosa', is_self_care: false, timezone: 'Pacific/Auckland' },
+      KEY
+    );
+  });
+
+  it('NEGATIVE: no zone in the draft (automatic, or an old draft) sends no timezone key at all', async () => {
+    mockCreate.mockResolvedValue({ circle: CIRCLE, existed: false });
+    renderMoment(ROSA);
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('timezone');
+  });
+
+  it('NEGATIVE: a self-care circle never sends a zone, and an invalid stored zone is dropped', async () => {
+    mockCreate.mockResolvedValue({ circle: CIRCLE, existed: false });
+    renderMoment({ ...BASE, recipientName: null, isSelfCare: true, relationship: 'self', timezone: 'Pacific/Auckland' });
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('timezone');
+    cleanup();
+    mockCreate.mockClear();
+    renderMoment({ ...ROSA, timezone: 'Mars/Olympus' });
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('timezone');
+  });
+
   it('POSITIVE: "It\'s for me" creates a self-care circle in the owner\'s own name', async () => {
     mockCreate.mockResolvedValue({ circle: { ...(CIRCLE as object), recipient_name: 'Maria Lopez' } as never, existed: false });
     renderMoment({ ...BASE, recipientName: null, isSelfCare: true, relationship: 'self' });

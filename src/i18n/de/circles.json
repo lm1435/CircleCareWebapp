@@ -217,7 +217,8 @@
         "name": "So heißt dann der Betreuungskreis.",
         "ownName": "Damit Ihr Kreis weiß, wer Sie sind.",
         "need": "Den Rest können Sie später hinzufügen.",
-        "item": "Sie können es jederzeit ändern."
+        "item": "Sie können es jederzeit ändern.",
+        "timezone": "Medikamentenzeiten richten sich nach dieser Zeitzone."
       },
       "landing": {
         "getStarted": "Los geht’s",
@@ -271,6 +272,11 @@
         "sub": "Es steht auf der Notfallkarte.",
         "subSelf": "Es steht auf Ihrer Notfallkarte.",
         "placeholder": "Geburtsdatum auswählen"
+      },
+      "timezone": {
+        "fromBrowser": "Aus Ihrem Browser",
+        "elsewhere": "Anderswo",
+        "note": "Sie können sie jederzeit in den Kreiseinstellungen ändern."
       }
     },
     "existingNotAdded": "Sie haben bereits einen Kreis. {{item}} wurde nicht hinzugefügt.",

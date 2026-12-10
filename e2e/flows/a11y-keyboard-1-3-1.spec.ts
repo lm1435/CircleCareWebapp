@@ -562,6 +562,10 @@ test.describe('first run 1.4.6, keyboard only', () => {
     await expect(page.getByTestId('fr-name-input')).toBeFocused();
     await page.keyboard.type('Rosa');
     await page.keyboard.press('Enter');
+    // 1.4.6: the time zone page sits between the name and the birthday; Continue (the browser's zone) from the keyboard.
+    await expect(page.getByRole('heading', { level: 1, name: 'Where does Rosa live?' })).toBeFocused();
+    await page.getByTestId('fr-tz-continue').focus();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'When was Rosa born?' })).toBeFocused();
     await page.getByTestId('fr-dob-skip').focus();
     await page.keyboard.press('Enter');

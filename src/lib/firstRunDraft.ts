@@ -70,6 +70,11 @@ export interface FirstRunDraft {
   isSelfCare: boolean;
   /** "When was Rosa born?" (naive YYYY-MM-DD); absent = skipped, or a draft from before the page existed. */
   recipientDob?: string;
+  /**
+   * "Where does Rosa live?": an IANA zone picked under "Somewhere else". ABSENT = automatic (the browser's zone was
+   * kept, or the draft is from before the page existed): the create then sends no `timezone` key (lib/firstRunTimezone).
+   */
+  timezone?: string;
   need: FirstRunNeed | null;
   item: FirstRunItemDraft | null;
   itemSkipped: boolean;
@@ -207,6 +212,8 @@ export function setFirstRunDraft(
     isSelfCare: answer.isSelfCare,
     relationship,
     recipientDob: samePerson ? base.recipientDob : undefined,
+    // Where they live belongs to the person too (and never to a self-care circle).
+    timezone: samePerson && !answer.isSelfCare ? base.timezone : undefined,
     createKey: changed && current ? newKey() : base.createKey,
     savedAt: now,
   });

@@ -5,18 +5,19 @@ import type { FirstRunFunnelStep } from '@/lib/analytics';
 import { FirstRunTopBar } from './FirstRunTopBar';
 import { FirstRunWhoStep } from './FirstRunWhoStep';
 import { FirstRunNameStep } from './FirstRunNameStep';
+import { FirstRunTimezoneStep } from './FirstRunTimezoneStep';
 import { FirstRunDobStep } from './FirstRunDobStep';
 import { FirstRunNeedStep } from './FirstRunNeedStep';
 import { FirstRunItemStep } from './FirstRunItemStep';
 
 /**
- * 1.4.6 pages 2 to 6, in order: who > their first name (skipped for "It's for me") > birthday (optional) > what
- * they need first > the first item (or Skip for now). Everything goes to the draft (lib/firstRunDraft); nothing is sent. The host shows
+ * 1.4.6 pages 2 to 7, in order: who > their first name (skipped for "It's for me") > where they live (time zone;
+ * skipped for "It's for me" too) > birthday (optional) > what they need first > the first item (or Skip for now). Everything goes to the draft (lib/firstRunDraft); nothing is sent. The host shows
  * what comes after (the account page signed out; the circle forming when already signed in).
  *
- * The back arrow walks back one page; on the first page it calls `onExit`. Progress: who 1 to item 5 (of 6).
+ * The back arrow walks back one page; on the first page it calls `onExit`. Progress: who 1 to item 6 (of 7).
  */
-export type QuestionStage = 'who' | 'name' | 'dob' | 'need' | 'item';
+export type QuestionStage = 'who' | 'name' | 'timezone' | 'dob' | 'need' | 'item';
 
 export interface FirstRunQuestionsProps {
   entry: 'web' | 'signed_in';
@@ -35,13 +36,14 @@ export interface FirstRunQuestionsProps {
 const FUNNEL: Record<QuestionStage, FirstRunFunnelStep> = {
   who: 'who',
   name: 'name',
+  timezone: 'timezone',
   dob: 'dob',
   need: 'need',
   item: 'first_item',
 };
-const STEP: Record<QuestionStage, number> = { who: 1, name: 2, dob: 3, need: 4, item: 5 };
-/** Self-care: who 1/6, then birthday 2/5, need 3/5, item 4/5, account 5/5. */
-const SELF_STEP: Record<QuestionStage, number> = { who: 1, name: 2, dob: 2, need: 3, item: 4 };
+const STEP: Record<QuestionStage, number> = { who: 1, name: 2, timezone: 3, dob: 4, need: 5, item: 6 };
+/** Self-care: who 1/7, then birthday 2/5, need 3/5, item 4/5, account 5/5 (no name, no time zone page). */
+const SELF_STEP: Record<QuestionStage, number> = { who: 1, name: 2, timezone: 2, dob: 2, need: 3, item: 4 };
 
 export function FirstRunQuestions({
   entry,
@@ -55,10 +57,12 @@ export function FirstRunQuestions({
   const draft = peekFirstRunDraft();
 
   const back = (): void => {
-    firstRunFunnel.back(FUNNEL[stage]);
+    // The time zone page is measured by its page view only (owner 2026-12-09): no back event for it.
+    if (stage !== 'timezone') firstRunFunnel.back(FUNNEL[stage]);
     if (stage === 'who') onExit();
     else if (stage === 'name') setStage('who');
-    else if (stage === 'dob') setStage(draft?.isSelfCare ? 'who' : 'name');
+    else if (stage === 'timezone') setStage('name');
+    else if (stage === 'dob') setStage(draft?.isSelfCare ? 'who' : 'timezone');
     else if (stage === 'need') setStage('dob');
     else setStage('need');
   };
@@ -84,6 +88,13 @@ export function FirstRunQuestions({
         <FirstRunNameStep
           relationship={draft?.relationship ?? null}
           initialName={draft?.isSelfCare ? '' : (draft?.recipientName ?? '')}
+          onDone={() => setStage('timezone')}
+        />
+      )}
+      {stage === 'timezone' && (
+        <FirstRunTimezoneStep
+          recipientName={draft?.recipientName ?? null}
+          initialZone={draft?.timezone}
           onDone={() => setStage('dob')}
         />
       )}

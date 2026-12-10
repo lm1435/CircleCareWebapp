@@ -5,14 +5,15 @@ import { sqlExec } from '../db';
 import { ACCOUNT_PASSWORD, createAccount, runScopedEmail } from '../isolation';
 import { dbCount, dbQuery, generateSignupOtp, sqlStr } from '../unhappy';
 import { cookieLogin, createCircle, createScopedAccount, ownerApi, typeOtp, uniq } from '../unhappy/auth-invites/_helpers';
-import { acceptAndUseEmail, answerNeedAndItem, answerWho, passPayoff } from '../firstRunV2';
+import { acceptAndUseEmail, answerNeedAndItem, answerWho, passPayoff, PHOENIX } from '../firstRunV2';
 
 // FIRST RUN 1.4.6 (docs/prep-146/commit-5-onboarding.md), web, end to end against the real backend. Named cases:
 //
 //   EMAIL PATH   /welcome -> who -> name -> need -> medication (Morning) -> account (18+/Terms box) -> email form
 //                (no last name) -> code -> the circle forms AND the medication is sent -> Today / paywall
 //   SIGNED IN    an account with no circle: the same questions, an appointment, sent once
-//   SELF-CARE    "It's for me": no name page, a self-care circle
+//   SELF-CARE    "It's for me": no name page, no time zone page, a self-care circle
+//   TIME ZONE    who > name > TIME ZONE (page 3 of 7) > birthday: kept = no `timezone` key, "Somewhere else" = that zone
 //   EXISTING     an account WITH a circle: answers typed before sign-in are not added; it is said once
 //   INVITED      an invite link never shows the questions and never makes a circle
 //   TERMS        every method blocked until the box is ticked
@@ -182,6 +183,8 @@ test.describe('first run 1.4.6 (web)', () => {
     await page.getByRole('button', { name: 'Create an account to join' }).click();
     await expect(page).toHaveURL(/\/signup$/, { timeout: 20_000 });
     await expect(page.getByTestId('first-run-who')).toHaveCount(0);
+    // NEGATIVE: the joiner never sees the time zone page either.
+    await expect(page.getByTestId('first-run-timezone')).toHaveCount(0);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
 
     const email = runScopedEmail(uniq('fr6-invitee'));
@@ -341,6 +344,145 @@ test.describe('first run 1.4.6 (web)', () => {
     });
   });
 
+  // ---- 1.4.6 time zone page (page 3 of 7). The create call is captured, then the stored row is read. ----
+  const circlePost = (page: Page) =>
+    page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/circles');
+  const storedZone = (circleId: string): string | null =>
+    dbQuery<{ tz: string | null }>(`select timezone as tz from care_circles where id = ${sqlStr(circleId)}::uuid`)[0]?.tz ?? null;
+
+  test('POSITIVE time zone, default: Continue keeps the browser zone, so the create carries NO timezone key', async ({ page, context, baseURL }) => {
+    test.slow();
+    const account = await createScopedAccount('fr7-tz-auto');
+    await cookieLogin(context, account, baseURL);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    const posted = circlePost(page);
+    await answerWho(page, 'Lupe');
+    await answerNeedAndItem(page, 'task');
+    const body = (await posted).postDataJSON() as Record<string, unknown>;
+    expect(body).toMatchObject({ recipient_name: 'Lupe', is_self_care: false });
+    expect(body, 'automatic: no timezone key').not.toHaveProperty('timezone');
+    await passPayoff(page);
+    await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
+    const [circle] = ownedCircles(account.userId);
+    expect(storedZone(circle.id), 'automatic stores no owner-set zone').toBeNull();
+  });
+
+  test('POSITIVE time zone, "Somewhere else" > Phoenix: the create carries timezone and the circle stores it', async ({ page, context, baseURL }) => {
+    test.slow();
+    const account = await createScopedAccount('fr7-tz-phx');
+    await cookieLogin(context, account, baseURL);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    const posted = circlePost(page);
+    await answerWho(page, 'Lupe', undefined, PHOENIX);
+    await answerNeedAndItem(page, 'task');
+    const body = (await posted).postDataJSON() as Record<string, unknown>;
+    expect(body).toMatchObject({ recipient_name: 'Lupe', timezone: 'America/Phoenix' });
+    await passPayoff(page);
+    await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})/, { timeout: 30_000 });
+    const [circle] = ownedCircles(account.userId);
+    expect(storedZone(circle.id)).toBe('America/Phoenix');
+  });
+
+  test('POSITIVE time zone page: title with the name, 3rd of 7 on the bar, Back keeps the pick, the draft holds the zone', async ({ page }, testInfo) => {
+    test.slow();
+    await page.goto('/signup', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('fr-who-parent').click();
+    await page.getByTestId('fr-name-input').fill('Rosa');
+    await page.getByTestId('fr-name-continue').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Where does Rosa live?' })).toBeFocused();
+    await expect(page.getByTestId('first-run-subtitle')).toHaveText('Medication times follow this zone.');
+    await expect(page.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '43');
+    await expect(page.getByTestId('fr-tz-browser')).toContainText('From your browser');
+    await expect(page.getByTestId('fr-tz-note')).toHaveText('You can change it any time in Circle settings.');
+    await checkA11y(page, 'first-run time zone', testInfo);
+    await page.getByTestId('fr-tz-elsewhere').click();
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await page.getByRole('combobox').fill('Phoenix');
+    await page.getByRole('option', { name: 'Phoenix (GMT-7)' }).click();
+    await page.getByTestId('fr-tz-continue').click();
+    await expect(page.getByTestId('first-run-dob')).toBeVisible();
+    await expect(page.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '57');
+    expect((await draftStored(page)).session).toContain('America/Phoenix');
+    expect((await draftStored(page)).local, 'sessionStorage only').not.toContain('America/Phoenix');
+    // Back keeps the selection.
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByTestId('fr-tz-elsewhere')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('combobox')).toHaveValue('Phoenix (GMT-7)');
+    await expect(page.getByTestId('fr-tz-continue')).toBeEnabled();
+  });
+
+  test('NEGATIVE time zone page: "It\'s for me" never shows it, keeps the 5-page bar, and sends no timezone', async ({ page, context, baseURL }) => {
+    test.slow();
+    const account = await createScopedAccount('fr7-tz-self');
+    await cookieLogin(context, account, baseURL);
+    await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    const posted = circlePost(page);
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('fr-who-self').click();
+    await expect(page.getByTestId('first-run-dob')).toBeVisible();
+    await expect(page.getByTestId('first-run-timezone')).toHaveCount(0);
+    await expect(page.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '40');
+    await page.getByTestId('fr-dob-skip').click();
+    await answerNeedAndItem(page, 'task');
+    const body = (await posted).postDataJSON() as Record<string, unknown>;
+    expect(body).toMatchObject({ is_self_care: true });
+    expect(body).not.toHaveProperty('timezone');
+  });
+
+  test('NEGATIVE time zone page: no zone from the browser hides its row and Continue waits for a pick', async ({ page }) => {
+    test.slow();
+    await page.addInitScript(() => {
+      // The browser reports no zone when none is asked for; explicit zones (the picker's labels) are untouched.
+      const Orig = Intl.DateTimeFormat;
+      Intl.DateTimeFormat = new Proxy(Orig, {
+        construct(target, args) {
+          const inst = Reflect.construct(target, args) as Intl.DateTimeFormat;
+          if (!(args[1] && (args[1] as Intl.DateTimeFormatOptions).timeZone)) {
+            const real = inst.resolvedOptions.bind(inst);
+            inst.resolvedOptions = () => ({ ...real(), timeZone: '' });
+          }
+          return inst;
+        },
+      }) as typeof Intl.DateTimeFormat;
+    });
+    await page.goto('/signup', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('fr-who-parent').click();
+    await page.getByTestId('fr-name-input').fill('Rosa');
+    await page.getByTestId('fr-name-continue').click();
+    await expect(page.getByTestId('first-run-timezone')).toBeVisible();
+    await expect(page.getByTestId('fr-tz-browser')).toHaveCount(0);
+    await expect(page.getByRole('combobox')).toBeFocused();
+    await expect(page.getByTestId('fr-tz-continue')).toBeDisabled();
+    await page.getByRole('combobox').fill('Phoenix');
+    await page.getByRole('option', { name: 'Phoenix (GMT-7)' }).click();
+    await expect(page.getByTestId('fr-tz-continue')).toBeEnabled();
+  });
+
+  test('NEGATIVE time zone page at 320px with 200% text: the title wraps, nothing is clipped or scrolls sideways', async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/signup', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('fr-who-parent').click();
+    await page.getByTestId('fr-name-input').fill('Maria de los Angeles');
+    await page.getByTestId('fr-name-continue').click();
+    await expect(page.getByTestId('first-run-timezone')).toBeVisible();
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.getByTestId('fr-tz-elsewhere').click();
+    await expect(page.getByRole('combobox')).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, 'no sideways scroll').toBeLessThanOrEqual(1);
+    for (const id of ['fr-tz-browser', 'fr-tz-elsewhere', 'fr-tz-continue']) {
+      const box = await page.getByTestId(id).boundingBox();
+      expect(box!.x, `${id} inside the left edge`).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, `${id} inside the right edge`).toBeLessThanOrEqual(321);
+    }
+    const heading = await page.getByRole('heading', { level: 1 }).evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+    expect(heading.sh, 'the title is not clipped').toBeLessThanOrEqual(heading.ch + 1);
+  });
+
   test('POSITIVE keyboard only: Tab + Enter answer every page to the account page; focus is always visible', async ({ page }) => {
     test.slow();
     await page.goto('/signup', { waitUntil: 'domcontentloaded' });
@@ -360,6 +502,12 @@ test.describe('first run 1.4.6 (web)', () => {
     await expect(page.getByTestId('fr-name-input')).toBeVisible();
     await tabTo('fr-name-input');
     await page.keyboard.type('Rosa');
+    await page.keyboard.press('Enter');
+    // 1.4.6 time zone page: the browser row is the one Tab stop of its radio group, then Continue.
+    await expect(page.getByTestId('first-run-timezone')).toBeVisible();
+    await tabTo('fr-tz-browser');
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('fr-tz-continue')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('first-run-dob')).toBeVisible();
     await tabTo('fr-dob-skip');
@@ -412,6 +560,9 @@ test.describe('first run 1.4.6 (web)', () => {
       await measure('name');
       await page.getByTestId('fr-name-input').fill('Rosa');
       await page.getByTestId('fr-name-continue').click();
+      await expect(page.getByTestId('first-run-timezone')).toBeVisible();
+      await measure('timezone');
+      await page.getByTestId('fr-tz-continue').click();
       await expect(page.getByTestId('first-run-dob')).toBeVisible();
       await measure('dob');
       await page.getByTestId('fr-dob-skip').click();

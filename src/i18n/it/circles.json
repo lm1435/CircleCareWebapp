@@ -217,7 +217,8 @@
         "name": "Darà il nome alla sua cerchia di cura.",
         "ownName": "Così la tua cerchia sa chi sei.",
         "need": "Puoi aggiungere il resto più tardi.",
-        "item": "Puoi cambiarlo quando vuoi."
+        "item": "Puoi cambiarlo quando vuoi.",
+        "timezone": "Gli orari dei farmaci seguono questo fuso."
       },
       "landing": {
         "getStarted": "Inizia",
@@ -271,6 +272,11 @@
         "sub": "Compare sulla sua scheda di emergenza.",
         "subSelf": "Compare sulla tua scheda di emergenza.",
         "placeholder": "Seleziona la data di nascita"
+      },
+      "timezone": {
+        "fromBrowser": "Dal tuo browser",
+        "elsewhere": "Altrove",
+        "note": "Puoi cambiarlo quando vuoi nelle impostazioni della cerchia."
       }
     },
     "existingNotAdded": "Hai già una cerchia. {{item}} non è stato aggiunto.",

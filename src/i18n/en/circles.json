@@ -217,7 +217,8 @@
         "name": "This names their care circle.",
         "ownName": "So your circle knows who you are.",
         "need": "You can add the rest later.",
-        "item": "You can change it any time."
+        "item": "You can change it any time.",
+        "timezone": "Medication times follow this zone."
       },
       "landing": {
         "getStarted": "Get started",
@@ -271,6 +272,11 @@
         "sub": "It goes on their emergency card.",
         "subSelf": "It goes on your emergency card.",
         "placeholder": "Select date of birth"
+      },
+      "timezone": {
+        "fromBrowser": "From your browser",
+        "elsewhere": "Somewhere else",
+        "note": "You can change it any time in Circle settings."
       }
     },
     "existingNotAdded": "You already have a circle. {{item}} was not added.",

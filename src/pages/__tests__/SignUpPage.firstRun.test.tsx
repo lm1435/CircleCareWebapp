@@ -83,7 +83,7 @@ function answered(name = 'Rosa'): void {
 }
 
 describe('SignUpPage 1.4.6 first run', () => {
-  it('POSITIVE: who > name > need > item, in order, with the thin progress bar, then the account page', async () => {
+  it('POSITIVE: who > name > time zone > birthday > need > item, in order, with the thin progress bar, then the account page', async () => {
     renderSignUp();
     const u = userEvent.setup();
     expect(screen.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeInTheDocument();
@@ -91,6 +91,9 @@ describe('SignUpPage 1.4.6 first run', () => {
     await u.click(screen.getByTestId('fr-who-parent'));
     expect(screen.getByRole('heading', { level: 1, name: 'What is their first name?' })).toBeInTheDocument();
     await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
+    expect(screen.getByRole('heading', { level: 1, name: 'Where does Rosa live?' })).toBeInTheDocument();
+    expect(screen.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '43');
+    await u.click(screen.getByTestId('fr-tz-continue'));
     await u.click(await screen.findByTestId('fr-dob-skip'));
     expect(screen.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeInTheDocument();
     await u.click(screen.getByTestId('fr-need-task'));
@@ -227,6 +230,7 @@ describe('SignUpPage 1.4.6 first run', () => {
     const u = userEvent.setup();
     await u.click(screen.getByTestId('fr-who-parent'));
     await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
+    await u.click(await screen.findByTestId('fr-tz-continue'));
     await u.click(await screen.findByTestId('fr-dob-skip'));
     await u.click(screen.getByTestId('fr-need-task'));
     await u.type(screen.getByTestId('fr-item-title'), 'Groceries');

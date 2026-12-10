@@ -47,7 +47,7 @@ interface Row {
 export interface TimezoneComboboxProps {
   id: string;
   label: ReactNode;
-  /** The zone the closed field shows ("Mexico City (GMT-6)"). */
+  /** The zone the closed field shows ("Mexico City (GMT-6)"). Empty: nothing chosen yet, the field is blank. */
   displayZone: string;
   /**
    * The chosen value, for the checkmark: an IANA id, or `null` when the
@@ -66,6 +66,8 @@ export interface TimezoneComboboxProps {
   /** A save is in flight: picks are ignored, the field stays focusable. */
   busy?: boolean;
   testId?: string;
+  /** Focus the field on mount (the first-run page opens the list for a search). */
+  autoFocus?: boolean;
 }
 
 export function TimezoneCombobox({
@@ -78,6 +80,7 @@ export function TimezoneCombobox({
   describedBy,
   busy = false,
   testId,
+  autoFocus = false,
 }: TimezoneComboboxProps): ReactElement {
   const { t, i18n } = useTranslation('circles');
   const listboxId = useId();
@@ -154,8 +157,8 @@ export function TimezoneCombobox({
     // the keystroke landed after it ("Denver (GMT-7)M"). The search is only
     // what was typed, never the label.
     if (!open) {
-      const shown = zoneOptionLabel(displayZone);
-      if (next.startsWith(shown)) next = next.slice(shown.length);
+      const shown = displayZone ? zoneOptionLabel(displayZone) : '';
+      if (shown && next.startsWith(shown)) next = next.slice(shown.length);
     }
     setQuery(next);
     setOpen(true);
@@ -257,10 +260,11 @@ export function TimezoneCombobox({
           aria-describedby={describedBy}
           aria-busy={busy || undefined}
           placeholder={t('timezone.searchPlaceholder')}
+          autoFocus={autoFocus}
           className={INPUT_TEXT}
           // Open = a search box (empty until typed; the current choice is the
           // checked option). Closed = the chosen zone.
-          value={open ? (query ?? '') : zoneOptionLabel(displayZone)}
+          value={open || !displayZone ? (query ?? '') : zoneOptionLabel(displayZone)}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onFocus={() => setOpen(true)}
