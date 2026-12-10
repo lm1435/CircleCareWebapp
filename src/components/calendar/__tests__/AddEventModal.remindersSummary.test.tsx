@@ -382,9 +382,8 @@ describe('More details is the one shared card on every form', () => {
       expect(group.className).toContain('gap-3');
       expect(group).toContainElement(row());
       expect(group).toContainElement(toggle);
-      // Collapsed it ends in the same "Change >" slot as the Reminders card.
-      expect(toggle).toHaveTextContent('Change');
-      expect(screen.getByTestId('more-details-change')).toBeInTheDocument();
+      // No "Change" text on the More details card.
+      expect(toggle).not.toHaveTextContent('Change');
     }
   );
 
@@ -399,9 +398,6 @@ describe('More details is the one shared card on every form', () => {
       expect(morePanel()).not.toHaveAttribute('inert');
       // The hint stays (it is the card's value line, like Reminders').
       expect(screen.getByTestId('more-details-toggle')).toHaveTextContent(HINTS[type]);
-      // Open: no "Change", the turned chevron instead.
-      expect(screen.getByTestId('more-details-toggle')).not.toHaveTextContent('Change');
-      expect(screen.getByTestId('more-details-collapse')).toBeInTheDocument();
       await user.click(screen.getByTestId('more-details-toggle'));
       expect(morePanel()).toHaveAttribute('inert');
     }
@@ -411,34 +407,5 @@ describe('More details is the one shared card on every form', () => {
     renderNew('task');
     expect(screen.getAllByTestId('more-details-toggle')).toHaveLength(1);
     expect(screen.getByTestId('more-details-card').className).not.toContain('border-b');
-  });
-});
-
-// The OPEN state, one look for every expandable card (owner 2026-12-09). PRESENTATION ONLY.
-describe('an open card looks different, with its body attached under it', () => {
-  it.each([
-    ['more-details-toggle', 'more-details-panel'],
-    ['reminders-summary-row', 'reminders-summary-panel'],
-  ])('P %s: closed = plain card; open = moss border, square bottom, body in the attached inset container', async (rowId, panelId) => {
-    const user = userEvent.setup();
-    renderNew('medication');
-    const rowEl = () => screen.getByTestId(rowId);
-    const panelEl = () => document.getElementById(panelId) ?? screen.getByTestId(panelId);
-    expect(rowEl().className).not.toContain('border-moss!');
-    expect(rowEl().className).not.toContain('rounded-b-none');
-    await user.click(rowEl());
-    expect(rowEl().className).toContain('border-moss!');
-    expect(rowEl().className).toContain('rounded-b-none');
-    // The body sits in the attached container (inset surface, no top border), inside the card's own wrapper.
-    const container = rowId === 'more-details-toggle' ? panelEl().querySelector('.bg-bg-2') : panelEl();
-    expect(container?.className).toContain('bg-bg-2');
-    expect(container?.className).toContain('border-t-0');
-    expect(container?.className).toContain('p-3');
-  });
-
-  it('N: closed, there is no attached container', () => {
-    renderNew('medication');
-    expect(document.querySelector('#more-details-panel .bg-bg-2')).toBeNull();
-    expect(screen.getByTestId('reminders-summary-panel').className).not.toContain('bg-bg-2');
   });
 });

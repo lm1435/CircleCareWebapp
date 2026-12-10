@@ -2,7 +2,7 @@ import { useId, type ReactElement, type ReactNode } from 'react';
 import { tipTargetProps } from '@/tips/targets';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui';
-import { FIELD_BOX_OFF, OPEN_CARD_PANEL, OPEN_CARD_ROW, fieldShell } from '@/components/ui/inputStyles';
+import { FIELD_BOX_OFF, fieldShell } from '@/components/ui/inputStyles';
 import {
   reminderSummaryLabel,
   reminderSummaryText,
@@ -99,7 +99,7 @@ export function RemindersSummaryRow(props: RemindersSummaryRowProps): ReactEleme
       onClick={props.onPress}
       // The form's own field shell (cream, line-strong border, rounded-md, px-3.5, 44px min) and its
       // moss focus edge, so the row reads as one of the form's fields.
-      className={fieldShell({ extra: `w-full cursor-pointer py-2 text-left outline-none${expanded ? ` ${OPEN_CARD_ROW}` : ''}` })}
+      className={fieldShell({ extra: 'w-full cursor-pointer py-2 text-left outline-none' })}
     >
       <span className="shrink-0 text-ink-2">
         <Icon name="notifications-outline" size="inline" />
@@ -129,17 +129,17 @@ export function RemindersSummaryRow(props: RemindersSummaryRowProps): ReactEleme
       )}
       {expanded && (
         // chevron-up: the down chevron turned over (no separate icon; the registry needs mobile precedent).
-        <span data-testid="reminders-summary-collapse" className="flex shrink-0 text-moss">
+        <span data-testid="reminders-summary-collapse" className="flex shrink-0 text-moss-deep">
           <Icon name="chevron-down" size="inline" className="rotate-180" />
         </span>
       )}
     </button>
   );
   return (
-    <div className={`flex flex-col ${props.expanded ? 'gap-0' : 'gap-3'}`} data-testid="reminders-summary" data-open={props.expanded ? 'true' : 'false'}>
+    <div className="flex flex-col gap-3" data-testid="reminders-summary">
       {button}
       {/* Full width under the row, no extra indent. */}
-      <div id={props.panelId} data-testid="reminders-summary-panel" hidden={!props.expanded} className={props.expanded ? OPEN_CARD_PANEL : undefined}>
+      <div id={props.panelId} data-testid="reminders-summary-panel" hidden={!props.expanded}>
         {props.children}
       </div>
     </div>
