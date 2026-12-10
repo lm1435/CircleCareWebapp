@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // The simple-UI form funnel on the wire: names and props are the cross-platform
 // contract (docs/plans/simple-ui-1-3-1.md). Enums, counts and booleans only; never
@@ -37,8 +36,6 @@ async function load() {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

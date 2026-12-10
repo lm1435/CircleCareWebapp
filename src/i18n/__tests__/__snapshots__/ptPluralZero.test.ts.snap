@@ -62,14 +62,19 @@ exports[`pt / pt-PT plural keys read correctly at count 0 > review artifact: eve
     "Tarefas: 1",
     "2 tarefas",
   ],
+  "pt calendar:deleteAppointment.notesWarning": [
+    "Tem 0 notas de consulta. Elas também serão excluídas e não aparecerão no relatório para o médico.",
+    "Tem 1 nota de consulta. Ela também será excluída e não aparecerá no relatório para o médico.",
+    "Tem 2 notas de consulta. Elas também serão excluídas e não aparecerão no relatório para o médico.",
+  ],
   "pt calendar:eventCount": [
     "Eventos: 0",
     "Eventos: 1",
     "2 eventos",
   ],
   "pt calendar:notes.noteCount": [
-    "Notas: 0",
-    "Notas: 1",
+    "0 notas",
+    "1 nota",
     "2 notas",
   ],
   "pt calendar:recurrence.everyNDays": [
@@ -582,14 +587,19 @@ exports[`pt / pt-PT plural keys read correctly at count 0 > review artifact: eve
     "Tarefas: 1",
     "2 tarefas",
   ],
+  "pt-PT calendar:deleteAppointment.notesWarning": [
+    "Tem 0 notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+    "Tem 1 nota de consulta. Também será eliminada e não aparecerá no relatório para o médico.",
+    "Tem 2 notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+  ],
   "pt-PT calendar:eventCount": [
     "Eventos: 0",
     "Eventos: 1",
     "2 eventos",
   ],
   "pt-PT calendar:notes.noteCount": [
-    "Notas: 0",
-    "Notas: 1",
+    "0 notas",
+    "1 nota",
     "2 notas",
   ],
   "pt-PT calendar:recurrence.everyNDays": [

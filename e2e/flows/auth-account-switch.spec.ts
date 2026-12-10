@@ -106,7 +106,7 @@ async function switchFlow(
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
   await assertClean('B overview');
   await page.goto(`/circles/${bCircle}/notes`);
-  await expect(page.getByRole('heading', { name: 'No notes yet' })).toBeVisible({
+  await expect(page.getByTestId('notes-start-here')).toBeVisible({
     timeout: 20_000,
   });
   await assertClean('B notes');

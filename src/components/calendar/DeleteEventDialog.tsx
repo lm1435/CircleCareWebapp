@@ -1,6 +1,7 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CalendarEvent, EventType } from '@/api/calendarEvents';
+import { getDeleteImpact, type CalendarEvent, type EventType } from '@/api/calendarEvents';
+import { eventNoteCount } from './eventChipMeta';
 import { useDeleteEvent } from '@/hooks/useCalendarEvents';
 import { ConfirmDialog, RadioGroup, useToast } from '@/components/ui';
 import { Analytics, type MedicationLifecycleSurface } from '@/lib/analytics';
@@ -91,6 +92,58 @@ interface DeleteCopy {
   deleted: string;
 }
 
+
+/** How long the visit-notes count may take before the dialog goes on without it. */
+const IMPACT_TIMEOUT_MS = 3000;
+
+/**
+ * 1.4.6 (owner 12-05): how many visit notes this appointment delete would remove, per choice. WARN ONLY.
+ *  - one-off: the loaded `note_count` (no request).
+ *  - repeating: GET /delete-impact for "this appointment only" and "this and all future" in parallel
+ *    (3 s limit). A failed or slow request NEVER blocks the delete: `single` falls back to the loaded
+ *    count, `future` is `null` (unknown) and the dialog says "Any visit notes are deleted too".
+ * Appointments only: a task or a medication never asks.
+ */
+function useAppointmentNoteImpact(
+  circleId: string,
+  event: CalendarEvent,
+  targetEventId: string,
+  repeating: boolean,
+  enabled: boolean
+): { ready: boolean; single: number; future: number | null } {
+  const loaded = eventNoteCount(event);
+  const [state, setState] = useState<{ ready: boolean; single: number; future: number | null }>({
+    ready: !enabled || !repeating,
+    single: loaded,
+    future: null,
+  });
+  useEffect(() => {
+    if (!enabled || !repeating) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), IMPACT_TIMEOUT_MS);
+    let live = true;
+    const ask = (deleteScope: 'single' | 'future'): Promise<number | null> =>
+      getDeleteImpact(
+        circleId,
+        targetEventId,
+        { deleteScope, scheduledDate: event.scheduled_date },
+        controller.signal
+      ).catch(() => null);
+    void Promise.all([ask('single'), ask('future')]).then(([single, future]) => {
+      clearTimeout(timer);
+      if (live) setState({ ready: true, single: single ?? loaded, future });
+    });
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // The answer is for THIS appointment and day; `loaded` is its fallback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [circleId, targetEventId, event.scheduled_date, repeating, enabled]);
+  return state;
+}
+
 export function DeleteEventDialog({
   circleId,
   event,
@@ -118,6 +171,18 @@ export function DeleteEventDialog({
 
   // Deletes target the parent series; pass the instance's scheduled_date.
   const targetEventId = event.parent_event_id || event.id;
+  // Visit-notes warning (appointments only, doseScoped = the calendar/day dialog, never the Meds card path).
+  const isAppointment = event.event_type === 'appointment';
+  const impact = useAppointmentNoteImpact(circleId, event, targetEventId, isRecurring, isAppointment);
+  const oneOffNotes = isAppointment && !isRecurring ? eventNoteCount(event) : 0;
+  // Repeating: counts per choice; unknown `future` = the generic sentence, no counts.
+  const impactUnknown = isAppointment && isRecurring && impact.ready && impact.future === null;
+  const warnRepeating =
+    isAppointment && isRecurring && impact.ready && (impactUnknown || impact.single > 0 || (impact.future ?? 0) > 0);
+  const warnOneOff = oneOffNotes > 0;
+  const warningShown = warnOneOff || warnRepeating;
+  const warnedRef = useRef(false);
+  warnedRef.current = warningShown;
   const title = event.medication_name || event.title;
 
   // Every item type names itself: a medication says "medication"/"dose", a
@@ -162,6 +227,12 @@ export function DeleteEventDialog({
     deleted: t('deleteEvent.deleted'),
   };
 
+  /** Cancelling a dialog that showed the visit-notes warning is measured (a boolean, nothing else). */
+  function cancelDialog(): void {
+    if (warnedRef.current) Analytics.appointmentDeleteWarningCancelled({ repeating: isRecurring });
+    onClose();
+  }
+
   async function runDelete(options: Parameters<typeof deleteEvent.mutateAsync>[0]): Promise<void> {
     try {
       const result = await deleteEvent.mutateAsync(options);
@@ -174,9 +245,23 @@ export function DeleteEventDialog({
           surface,
           scope: options.deleteScope ?? 'series',
           historyKept: result?.historyKept,
+          keptPastDays: result?.keptPastDays,
           // The SERVER's count of dose-time series removed (absent on an older
           // backend and on a single-dose / "this and future" delete).
           seriesCount: result?.seriesCount,
+        });
+      }
+      if (isAppointment) {
+        // Enums, counts and booleans only. The count is the CHOSEN scope's (0 when unknown).
+        const chosen: 'one_off' | 'single' | 'future' =
+          options.deleteScope === 'single' || options.deleteScope === 'future' ? options.deleteScope : 'one_off';
+        const noteCount =
+          chosen === 'one_off' ? oneOffNotes : chosen === 'single' ? impact.single : impact.future ?? 0;
+        Analytics.appointmentDeleted({
+          scope: chosen,
+          hadNotes: noteCount > 0,
+          noteCount,
+          warningShown,
         });
       }
       showToast(deletedMessage ?? copy.deleted, 'success');
@@ -277,9 +362,14 @@ export function DeleteEventDialog({
         offlineKind="change"
         title={copy.title}
         message={
-          mainKeptLine ? (
+          mainKeptLine || warnOneOff ? (
             <div className="flex flex-col gap-3">
               <p className="m-0 text-base text-ink-2">{t('deleteEvent.confirmMessage', { title })}</p>
+              {warnOneOff && (
+                <p className="m-0 text-base text-ink-2" data-testid="delete-notes-warning">
+                  {t('deleteAppointment.notesWarning', { count: oneOffNotes })}
+                </p>
+              )}
               {mainKeptLine}
             </div>
           ) : (
@@ -297,7 +387,7 @@ export function DeleteEventDialog({
         // double-submit guard for as long as it is pending, so a second press
         // is refused for the whole request rather than only for the tick.
         onConfirm={() => (mainKeptPlan ? keepMainInstead(mainKeptPlan) : runDelete({ eventId: event.id }))}
-        onCancel={onClose}
+        onCancel={cancelDialog}
       />
     );
   }
@@ -322,6 +412,29 @@ export function DeleteEventDialog({
               { value: 'future', label: copy.scopeFuture },
             ]}
           />
+          {warnRepeating && (
+            <div className="flex flex-col gap-2" data-testid="delete-notes-warning">
+              <p className="m-0 text-base text-ink-2">
+                {impactUnknown ? t('deleteAppointment.notesUnknown') : t('deleteAppointment.notesRepeating')}
+              </p>
+              {!impactUnknown && (
+                <dl className="m-0 flex flex-col gap-1 text-sm text-ink-3">
+                  {impact.single > 0 && (
+                    <div className="flex justify-between gap-3" data-testid="delete-notes-count-single">
+                      <dt>{copy.scopeSingle}</dt>
+                      <dd className="m-0 font-medium text-ink">{t('notes.noteCount', { count: impact.single })}</dd>
+                    </div>
+                  )}
+                  {(impact.future ?? 0) > 0 && (
+                    <div className="flex justify-between gap-3" data-testid="delete-notes-count-future">
+                      <dt>{copy.scopeFuture}</dt>
+                      <dd className="m-0 font-medium text-ink">{t('notes.noteCount', { count: impact.future ?? 0 })}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+            </div>
+          )}
           {mainKeptLine}
         </div>
       }
@@ -331,7 +444,7 @@ export function DeleteEventDialog({
       destructive
       loading={deleteEvent.isPending || running}
       loadingLabel={t('deleteEvent.deleting')}
-      confirmDisabled={readsRoster && rosterPending}
+      confirmDisabled={(readsRoster && rosterPending) || (isAppointment && !impact.ready)}
       // Returned, not discarded — see the non-recurring branch above. This is
       // the path that matters most: delete-one-occurrence is one of the three
       // backend routes that insert against the partial unique index with no
@@ -346,7 +459,7 @@ export function DeleteEventDialog({
               scheduledDate: event.scheduled_date,
             })
       }
-      onCancel={onClose}
+      onCancel={cancelDialog}
     />
   );
 }

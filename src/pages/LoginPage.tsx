@@ -5,9 +5,12 @@ import { authApi, getApiError } from '@/api/auth';
 import { useAuthStore } from '@/store/authStore';
 import { peekPendingInviteCode } from '@/lib/pendingInviteCode';
 import { setPendingAuthMethod } from '@/lib/pendingAuthMethod';
+import { clearPendingTermsConsent, setPendingTermsConsent } from '@/lib/pendingTermsConsent';
+import { clearPendingHealthConsent } from '@/lib/pendingHealthConsent';
 import { setPendingReturnPath, toReturnPath } from '@/lib/returnPath';
 import { markEmailLinkNeededLogin } from '@/lib/emailLinkLanding';
 import { supabase } from '@/lib/supabase';
+import { hasSignedInBefore } from '@/lib/signedInBefore';
 import { Analytics } from '@/lib/analytics';
 import { authFailureCode, isAuthRateLimitedError, isRateLimitError } from '@/lib/apiErrors';
 import { useGuardedSubmit } from '@/hooks/useGuardedSubmit';
@@ -35,7 +38,7 @@ interface FieldErrors {
 }
 
 export default function LoginPage(): ReactElement {
-  const { t } = useTranslation('auth');
+  const { t } = useTranslation(['auth', 'circles']);
   const navigate = useNavigate();
   const location = useLocation();
   const signIn = useAuthStore((state) => state.signIn);
@@ -68,6 +71,8 @@ export default function LoginPage(): ReactElement {
   // must not be relayed by an OAuth sign-in from here.
   useEffect(() => {
     clearEmailPreferencesIntent();
+    // 1.4.6: Sign in is the landing for someone signed in on this browser before.
+    if (hasSignedInBefore()) Analytics.firstRunLandingViewed('returning');
   }, []);
   useEffect(() => {
     if (stateDestination) markEmailLinkNeededLogin(stateDestination);
@@ -176,6 +181,12 @@ export default function LoginPage(): ReactElement {
     setPendingAuthMethod(provider);
     // Same for the return path: router state (`from`) is gone after the redirect.
     setPendingReturnPath(stateDestination);
+    // These buttons also CREATE accounts. The line under them is not a tick (Fable, 1.4.6): it is parked as
+    // 'login', so /auth/callback relays it for a RETURNING account only (the backend fills a NULL, as before);
+    // a NEW account is asked the required boxes on its first run and records them once ticked.
+    setPendingTermsConsent('login');
+    // Sign in asks no health question: a box ticked on an abandoned sign-up must not be relayed from here.
+    clearPendingHealthConsent();
     const failureMessage =
       provider === 'google' ? t('login.errors.googleFailed') : t('login.errors.appleFailed');
     try {
@@ -191,10 +202,13 @@ export default function LoginPage(): ReactElement {
         },
       });
       if (error) {
+        // The handshake never started: nothing parked may reach a later sign-in.
+        clearPendingTermsConsent();
         Analytics.loginFailed(provider, 'OAUTH_INIT_FAILED');
         setFormError(failureMessage);
       }
     } catch {
+      clearPendingTermsConsent();
       Analytics.loginFailed(provider, 'OAUTH_INIT_FAILED');
       setFormError(failureMessage);
     }
@@ -291,12 +305,25 @@ export default function LoginPage(): ReactElement {
         onGoogle={() => void handleOAuth('google')}
       />
 
-      <p className="m-0 mt-6 text-center text-sm text-ink-3">
-        {t('login.noAccount')}{' '}
-        <Link to="/signup" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-moss">
-          {t('login.createAccount')}
+      {/* 1.4.6 (mock 02, right): the sign-up row becomes the two doors a returning person needs: a new circle
+          (the first run) and an invite code. */}
+      <div className="mt-6 flex flex-col items-center border-t border-line pt-4">
+        <Link
+          to="/signup"
+          data-testid="login-start-new-circle"
+          className="inline-flex min-h-[44px] items-center text-md font-semibold text-moss"
+        >
+          {t('circles:firstRun.v146.login.startNew')}
         </Link>
-      </p>
+        <Link
+          to="/signup"
+          state={{ stage: 'code' }}
+          data-testid="login-invite-code"
+          className="inline-flex min-h-[44px] items-center text-md font-semibold text-moss"
+        >
+          {t('signup.inviteCode.haveCode')}
+        </Link>
+      </div>
 
       {/* The pre-auth walkthrough, for a visitor who has no account yet. */}
       <p className="m-0 text-center">

@@ -41,8 +41,8 @@
       "tasksDesc": "Wenn Ihnen etwas zugewiesen wird und bevor es fällig ist",
       "notes": "Notizen",
       "notesDesc": "Wenn jemand eine Notiz hinzufügt",
-      "tips": "Tagesübersicht und Tipps",
-      "tipsDesc": "Ihre Tagesübersicht und hilfreiche Hinweise",
+      "tips": "Tagesübersicht",
+      "tipsDesc": "Ihre Tagesübersicht und Vorschläge zur Nutzung von CircleCare.",
       "shifts": "Schichten",
       "shiftsDesc": "Neue offene Schichten, Erinnerungen und Änderungen an Ihren Schichten",
       "dosesTaken": "Eingenommene Dosen",
@@ -131,11 +131,6 @@
     "success": "Ihr Konto wurde gelöscht.",
     "error": "Wir konnten Ihr Konto nicht löschen. Ihr Konto ist unverändert – bitte versuchen Sie es erneut oder schreiben Sie an support@circlecare.app."
   },
-  "analytics": {
-    "description": "Legen Sie fest, welche Nutzungsdaten Sie mit uns teilen.",
-    "enable": "Nutzungsdaten teilen",
-    "hint": "Mit Ihrem Konto verknüpft. Hilft uns, CircleCare zu verbessern – enthält niemals Ihre Messwerte, Medikamentennamen oder Nachrichteninhalte. Wenn dies ausgeschaltet ist, erfassen wir weiterhin anonyme, nur sitzungsbezogene Nutzungs- und Absturzdaten, die nie mit Ihnen verknüpft werden."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Hinweise",
       "units": "Einheiten",
-      "privacySecurity": "Datenschutz & Sicherheit",
       "help": "Hilfe & Support",
       "myCircles": "Meine Kreise"
     },
@@ -221,7 +215,13 @@
       "allOn": "Alle an",
       "someOff": "Einige aus",
       "allOff": "Alle aus",
-      "off": "Aus"
+      "off": "Aus",
+      "on": "An"
     }
+  },
+  "howToEmails": {
+    "row": "Anleitungen per E-Mail",
+    "rowDescription": "Kurze Anleitungen zur Nutzung von CircleCare, per E-Mail. Pflege-E-Mails (Codes, Einladungen, Ihre Wochenübersicht) sind nicht betroffen.",
+    "saveFailed": "Speichern nicht möglich. Bitte versuchen Sie es erneut."
   }
 }

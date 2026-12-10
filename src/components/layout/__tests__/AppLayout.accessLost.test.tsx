@@ -21,6 +21,9 @@ vi.mock('@/components/layout/NotificationBell', () => ({ NotificationBell: () =>
 vi.mock('@/components/StoreReviewBanner', () => ({
   StoreReviewBanner: () => null,
 }));
+vi.mock('@/components/WhatsNewNotice', () => ({
+  WhatsNewNotice: () => null,
+}));
 
 vi.mock('@/hooks/useCircles', () => ({
   useCircles: vi.fn(() => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() })),

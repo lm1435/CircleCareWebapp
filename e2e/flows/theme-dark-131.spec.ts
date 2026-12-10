@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
-import { answerFirstRunQuestion, completeFirstItem, waitForNewCircle } from '../firstRunV2';
+import { answerFirstRunQuestion, completeFirstItem, waitForNewCircle, passPayoff } from '../firstRunV2';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
 import {
   cookieLogin,
@@ -120,7 +120,8 @@ test.describe('dark: onboarding', () => {
     await darkScan(page, 'invitee welcome', testInfo);
   });
 
-  test('first run v2: the one question, the first-item form, All set, the onboarding paywall, Today', async ({
+  // 1.4.6: the first-item form and All set are retired (the item is asked before the account).
+  test.skip('first run v2: the one question, the first-item form, All set, the onboarding paywall, Today', async ({
     page,
     context,
     baseURL,
@@ -138,9 +139,9 @@ test.describe('dark: onboarding', () => {
     // Go to Today -> the onboarding paywall once -> Today.
     await page.getByTestId('first-run-go-to-today').click();
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await expect(page.getByText('Everyone who helps sees each dose marked.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Bring everyone/ })).toBeVisible();
     await darkScan(page, 'onboarding paywall', testInfo);
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
     await darkScan(page, 'today after the wizard', testInfo);
@@ -154,7 +155,7 @@ test.describe('dark: onboarding', () => {
     const { circleId } = await freshOwnerWithFirstCircle(page, context, baseURL!, 'dkam');
     await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
 
     const card = page.getByTestId('next-step-card');
@@ -186,9 +187,8 @@ async function freshOwnerWithFirstCircle(
   const email = runScopedEmail(uniq(prefix));
   await createAccount(email, 'free');
   await cookieLogin(context, { email, password: ACCOUNT_PASSWORD }, baseURL);
-  // First run v2: "Start a care circle" -> the one question (scanned dark) -> the circle forms.
+  // First run v2: no circle yet -> the one question (scanned dark) -> the circle forms.
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('empty-circles').getByRole('button').first().click();
   await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
   if (testInfo) await darkScan(page, 'first run who', testInfo);
   // The first-run form refuses to save before the circle detail (its timezone) has loaded.
@@ -197,8 +197,8 @@ async function freshOwnerWithFirstCircle(
     { timeout: 30_000 }
   );
   await answerFirstRunQuestion(page, uniq(prefix).slice(0, 40));
+  await passPayoff(page);
   const circleId = await waitForNewCircle(page);
-  await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
   await circleLoaded;
   return { circleId };
 }

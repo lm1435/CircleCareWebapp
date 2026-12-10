@@ -276,11 +276,9 @@ describe('TasksPage', () => {
     mockUseTasks.mockReturnValue(tasksResult([]));
     renderPage();
 
-    expect(screen.getByText('No open tasks')).toBeInTheDocument();
-    // The empty state offers its own primary CTA when the user can edit (the
-    // masthead's right action also renders "Add task" — twice, mobile-round +
-    // xl-labelled — hence getAllByRole).
-    expect(screen.getAllByRole('button', { name: 'Add task' }).length).toBeGreaterThan(1);
+    expect(screen.getByText("Who's doing what")).toBeInTheDocument();
+    // 1.4.6: the block carries the ONE Add task button; the masthead's own Add is hidden while it shows.
+    expect(screen.getAllByRole('button', { name: 'Add task' })).toHaveLength(1);
   });
 
   it('empty: links the Tasks help article, like the other Care empty pages (owner 2026-11-25)', () => {
@@ -306,7 +304,7 @@ describe('TasksPage', () => {
     mockUseTasks.mockReturnValue(tasksResult([]));
     renderPage();
 
-    expect(screen.getByText('No open tasks')).toBeInTheDocument();
+    expect(screen.getByText("Who's doing what")).toBeInTheDocument();
     expect(screen.getByText('Tasks the care team adds will show up here.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add task' })).not.toBeInTheDocument();
   });
@@ -329,17 +327,17 @@ describe('TasksPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(screen.getByText('No open tasks')).toBeInTheDocument();
+    expect(screen.getByText("Who's doing what")).toBeInTheDocument();
     expect(
       screen.queryByRole('group', { name: 'Start with a common task' })
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getAllByRole('button', { name: 'Add task' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Add task' }));
     const dialog = screen.getByRole('dialog', { name: 'add-event-modal' });
     expect(dialog).toHaveTextContent('create-mode');
     expect(dialog).toHaveTextContent('no-initial-title');
-    // entry_form_opened.entry: the masthead control is "header" (owner 2026-11-08)...
-    expect(dialog).toHaveAttribute('data-entry', 'header');
+    // entry_form_opened.entry: the block's button is "empty_state" (the masthead Add is hidden here).
+    expect(dialog).toHaveAttribute('data-entry', 'empty_state');
   });
 
   it('the empty state\'s own Add task button opens the form with entry="empty_state"', async () => {

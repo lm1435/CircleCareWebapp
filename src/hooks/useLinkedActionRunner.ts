@@ -27,6 +27,8 @@ export interface LinkedPass {
   allOk: boolean;
   /** A delete in this pass kept the recorded doses (soft delete). */
   historyKept: boolean;
+  /** 1.4.6: a deleted time kept its past days on the calendar. */
+  keptPastDays?: boolean;
   /** Series the deletes in this pass removed (the SERVER's count, 1 when it sent none). */
   deletedSeries: number;
   /** true for the pass a Retry started. */
@@ -79,11 +81,13 @@ export function useLinkedActionRunner(circleId: string): {
       isRetry = false
     ): Promise<void> {
       let historyKept = false;
+      let keptPastDays: boolean | undefined;
       let deletedSeries = 0;
       const failed = await runLinkedRequests(requests, async (request) => {
         if (request.kind === 'delete') {
           const result = await deleteEvent(circleId, request.rootId);
           historyKept = historyKept || result?.historyKept === true;
+          if (typeof result?.keptPastDays === 'boolean') keptPastDays = (keptPastDays ?? false) || result.keptPastDays;
           deletedSeries += result?.seriesCount ?? 1;
         } else {
           await setMedicationStatus(circleId, request.rootId, request.kind === 'discontinue', 'series');
@@ -106,6 +110,7 @@ export function useLinkedActionRunner(circleId: string): {
         succeeded: requests.length - failed.length,
         allOk: failed.length === 0,
         historyKept,
+        keptPastDays,
         deletedSeries,
         isRetry,
       });

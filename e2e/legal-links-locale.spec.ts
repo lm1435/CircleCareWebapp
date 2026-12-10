@@ -83,14 +83,15 @@ for (const c of CASES) {
 
     test(`/signup legal links open the ${c.seg || 'English'} pages`, async ({ page }) => {
       await page.goto('/signup', { waitUntil: 'domcontentloaded' });
-      // First run v2: the account form (with its legal links) is step 2.
+      // 1.4.6: the account page (Apple / Google / "Use email instead" + the required box) comes after the questions.
       await answerFirstRunQuestion(page);
-      await expect(page.locator('#first_name')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('fr-account-email')).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${c.appLocale.split('-')[0]}`));
 
       for (const kind of ['terms', 'privacy'] as const) {
-        // Terms checkbox link + the Google/Apple caption link: both, same href.
-        const names = new Set([tagText(checkbox, kind), tagText(social, kind)]);
+        // 1.4.6: the account page hides the Google/Apple caption (OAuthButtons hideLegal); only the required box's
+        // Terms / Privacy links remain: one each, same href.
+        const names = new Set([tagText(checkbox, kind)]);
         const want = expected(c.seg, kind);
         let total = 0;
         for (const name of names) {
@@ -99,7 +100,7 @@ for (const c of CASES) {
           total += n;
           for (let i = 0; i < n; i++) await expect(links.nth(i)).toHaveAttribute('href', want);
         }
-        expect(total, `${kind} links on /signup`).toBe(2);
+        expect(total, `${kind} links on /signup`).toBe(1);
       }
     });
 

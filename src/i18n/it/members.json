@@ -76,10 +76,7 @@
     "errorTitle": "Impossibile caricare i membri",
     "errorBody": "Controlla la connessione e riprova.",
     "empty": "Ancora nessun membro in questa cerchia.",
-    "soloTitle": "Insieme è più facile prendersi cura",
-    "soloBody": "Invita un familiare o un caregiver ad aiutarti a coordinare la cura di {{name}}. Condividete incarichi, appuntamenti e aggiornamenti e prendetevene cura insieme.",
-    "soloBodySelfCare": "Invita un familiare o un caregiver ad aiutarti. Condividi incarichi, appuntamenti e aggiornamenti con le persone che ti vogliono bene.",
-    "soloCta": "Invita il tuo primo caregiver"
+    "soloBodySelfCare": "Invita un familiare o un caregiver ad aiutarti. Condividi incarichi, appuntamenti e aggiornamenti con le persone che ti vogliono bene."
   },
   "errors": {
     "permissionDenied": "Non hai il permesso di fare questa modifica.",
@@ -116,7 +113,6 @@
     "circleLabel": "Cerchia di cura",
     "send": "Invia invito",
     "sending": "Invio in corso…",
-    "success": "Condividi il link così potrà entrare subito.",
     "capReached": "Le cerchie gratuite includono fino a due caregiver. Passa a Premium per aggiungerne altri.",
     "pendingSeat": "Hai già usato il tuo invito: il posto gratuito è occupato da un invito in sospeso per {{email}}. Annullalo in Inviti in sospeso per liberare il posto, oppure passa a Premium per aggiungere altri caregiver.",
     "capCardTitle": "Fai l'upgrade per invitare altri caregiver",
@@ -141,7 +137,7 @@
     "shareTitle": "Unisciti alla nostra cerchia di cura",
     "sentTitle": "Invito inviato",
     "emailNote": "Abbiamo inviato anche a {{email}} le istruzioni per entrare come {{role}}.",
-    "sendAnother": "Invita un'altra persona",
+    "sendAnother": "Invita un’altra persona",
     "dailyUpdateLine": "Le persone che inviti ricevono un riepilogo quotidiano su {{name}}.",
     "dailyUpdateLineSelfCare": "Le persone che inviti ricevono un riepilogo quotidiano sulla tua giornata.",
     "capReachedAskOwner": "Le cerchie gratuite includono fino a due caregiver. Solo il titolare della cerchia può passare a Premium per aggiungerne altri.",
@@ -149,12 +145,17 @@
     "pendingSeatAskOwner": "Il posto gratuito è occupato da un invito in sospeso per {{email}}. Annullalo in Inviti in sospeso per liberare il posto, oppure chiedi al titolare della cerchia di passare a Premium.",
     "pendingSeatAskOwnerUnknown": "Il posto gratuito è occupato da un altro invito in sospeso. Annullalo in Inviti in sospeso per liberare il posto, oppure chiedi al titolare della cerchia di passare a Premium.",
     "creatingLink": "Creazione del link…",
-    "linkSentTitle": "Link di invito pronto",
-    "linkSentMessage": "Chiunque abbia questo link può unirsi una sola volta. Scade tra 7 giorni.",
+    "linkSentTitle": "Link pronto per una persona",
+    "linkSentMessage": "Questo link vale per una sola persona. Manda a ogni persona il suo link. Scade tra 7 giorni.",
     "pendingSeatLink": "Hai già usato il tuo invito: il posto gratuito è occupato da un link di invito condiviso. Annullalo in Inviti in sospeso per liberare il posto, oppure passa a Premium per aggiungere altri caregiver.",
     "pendingSeatAskOwnerLink": "Il posto gratuito è occupato da un link di invito condiviso. Annullalo in Inviti in sospeso per liberare il posto, oppure chiedi al proprietario della cerchia di passare a Premium.",
     "pendingSeatCardMessageLink": "La tua cerchia gratuita include un invito per un caregiver, ed è occupato da un link di invito condiviso. Annulla quell’invito per liberare il posto, oppure passa a Premium per aggiungere altri caregiver.",
-    "pendingSeatCardMessageAskOwnerLink": "Il posto da caregiver di questa cerchia gratuita è occupato da un link di invito condiviso. Annulla quell’invito per liberare il posto, oppure chiedi al proprietario della cerchia di passare a Premium."
+    "pendingSeatCardMessageAskOwnerLink": "Il posto da caregiver di questa cerchia gratuita è occupato da un link di invito condiviso. Annulla quell’invito per liberare il posto, oppure chiedi al proprietario della cerchia di passare a Premium.",
+    "onePerPersonBold": "Un invito per persona.",
+    "onePerPersonRest": "Inviti due persone? Manda a ciascuna il suo.",
+    "newInviteBold": "Questo è un nuovo invito.",
+    "newInviteRest": "Il precedente funziona ancora per la persona a cui l’hai mandato.",
+    "emailSentMessage": "Questo invito è solo per {{email}}. Scade tra 7 giorni."
   },
   "manage": {
     "subheading": "Tutte le persone di questa cerchia di cura. Qui sotto puoi invitare, rimuovere o gestire i membri.",
@@ -215,7 +216,8 @@
     "sharedLink": "Link condiviso",
     "sharedLinkInline": "un link condiviso",
     "inviteLinkRenewed": "Link di invito rinnovato",
-    "cancelLinkInviteConfirmBody": "Chi ha questo link non potrà più usarlo per unirsi."
+    "cancelLinkInviteConfirmBody": "Chi ha questo link non potrà più usarlo per unirsi.",
+    "forOnePerson": "Per una persona"
   },
   "pending": {
     "heading": "I tuoi inviti",
@@ -226,8 +228,6 @@
     "accept": "Accetta",
     "accepting": "Ingresso in corso…",
     "ignoreHint": "Non vuoi entrare adesso? Puoi lasciare l'invito qui: non succede nulla finché non lo accetti.",
-    "emptyTitle": "Nessun invito in sospeso",
-    "emptyBody": "Quando qualcuno ti inviterà in una cerchia di cura, lo vedrai qui.",
     "errorTitle": "Impossibile caricare gli inviti",
     "errorBody": "Controlla la connessione e riprova.",
     "banner": {

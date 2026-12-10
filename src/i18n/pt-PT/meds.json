@@ -32,9 +32,6 @@
     "stock": {
       "lowStock": "Stock baixo"
     },
-    "empty": {
-      "hintReadOnly": "Quando a equipa de cuidado adicionar medicamentos, eles aparecerão aqui."
-    },
     "actions": {
       "delete": "Eliminar"
     },
@@ -100,9 +97,7 @@
     },
     "history": {
       "subtitle": "Todas as doses registadas de {{name}}, da mais recente para a mais antiga.",
-      "loading": "A carregar doses…",
-      "empty": "Nenhuma dose registada ainda",
-      "emptyHint": "As doses aparecem aqui conforme são registadas."
+      "loading": "A carregar doses…"
     },
     "remove": {
       "actionA11y": "Remover esta dose, registada às {{time}}",
@@ -111,11 +106,12 @@
   },
   "doseAlerts": {
     "notice": {
-      "title": "Os alertas de acompanhamento estão em pausa",
-      "body": "Nenhuma dose foi marcada recentemente, por isso pausámos os alertas adicionais. Marcar qualquer dose volta a ativá-los.",
-      "bodyKept": "Escolheu manter os alertas de acompanhamento em pausa por agora. Marcar qualquer dose volta a ativá-los.",
       "since": "Em pausa desde {{date}}",
-      "resumeFailed": "Não foi possível reativar os alertas. Tente novamente."
+      "resumeFailed": "Não foi possível reativar os alertas. Tente novamente.",
+      "lineText": "Os alertas de acompanhamento estão em pausa. Os lembretes à hora da dose continuam a chegar.",
+      "lineResume": "Ativar",
+      "notNow": "Agora não",
+      "saveFailed": "Não foi possível guardar. Tente novamente."
     },
     "checkin": {
       "titleSelf": "A sua rotina mudou?",
@@ -123,8 +119,7 @@
       "stillGiving": "Ainda os estamos a dar",
       "stillTaking": "Ainda os estou a tomar",
       "stillHint": "Os alertas voltam de imediato.",
-      "keep": "Manter os alertas em pausa por agora",
-      "keepHint": "Pode reativá-los quando quiser em Hoje.",
+      "keep": "Agora não",
       "alertsOnBody": "Vai voltar a receber alertas de acompanhamento quando uma dose não for marcada.",
       "viewOnly": "Só os cuidadores que podem fazer alterações neste círculo podem responder.",
       "answerFailed": "Não foi possível guardar a sua resposta. Tente novamente.",

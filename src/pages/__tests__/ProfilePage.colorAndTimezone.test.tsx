@@ -7,7 +7,6 @@ import '@/i18n';
 import ProfilePage from '@/pages/ProfilePage';
 import type { User, UnitPreferences } from '@/api/users';
 import { avatarGradientForKey } from '@/components/ui/Avatar';
-import { __resetAnalyticsConsentCache } from '@/lib/analyticsConsent';
 
 // approved-recs-2026-09-30 B6 — ProfilePage: member colour picker + the PK10
 // time-zone change warning. (Original header follows.)
@@ -122,10 +121,6 @@ vi.mock('@/store/authStore', () => ({
 
 // Analytics-consent server sync: assert the page calls it with the right
 // (enabled, userId) pair without exercising the real network call.
-const syncAnalyticsConsent = vi.fn((_enabled: boolean, _userId: string) => Promise.resolve());
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  syncAnalyticsConsent: (enabled: boolean, userId: string) => syncAnalyticsConsent(enabled, userId),
-}));
 
 
 const mockLanguageChanged = vi.fn();
@@ -167,7 +162,6 @@ beforeEach(() => {
   subscriptionTier = 'free';
   currentUser = USER;
   localStorage.clear();
-  __resetAnalyticsConsentCache();
 });
 
 
@@ -181,7 +175,6 @@ beforeEach(() => {
   updateAvatarColor.mockReset();
   updateProfile.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
 });
 
 const zoneRow = () => screen.getByTestId('profile-timezone');

@@ -31,10 +31,6 @@
   },
   "emptyState": {
     "neverLogged": {
-      "title": {
-        "oxygen_saturation": "Nenhuma medição de oxigénio no sangue ainda"
-      },
-      "description": "Registe medições para reparar em tendências antes da próxima consulta.",
       "cta": {
         "blood_pressure": "Registar pressão arterial",
         "heart_rate": "Registar frequência cardíaca",

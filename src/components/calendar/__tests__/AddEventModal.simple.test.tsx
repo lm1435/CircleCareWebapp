@@ -869,6 +869,7 @@ describe('new medication: analytics', () => {
     const { unmount } = renderMed({ entry: 'next_step', onClose });
     await user.type(screen.getByRole('combobox', { name: /Medication name/ }), 'Metformin');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(medAbandoned).toHaveBeenCalledTimes(1);
     expect(medAbandoned.mock.calls[0][0]).toMatchObject({
       entrySource: 'next_step',
@@ -1107,6 +1108,7 @@ describe('new appointment', () => {
     ]);
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(apptAbandoned).toHaveBeenCalledTimes(1);
     expect(apptAbandoned.mock.calls[0][0].lastField).toBe('who');
     expect(medAbandoned).not.toHaveBeenCalled();
@@ -1116,6 +1118,7 @@ describe('new appointment', () => {
     const user = userEvent.setup();
     const { unmount } = renderAppt();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await confirmDiscardIfAsked(user);
     expect(apptAbandoned).toHaveBeenCalledWith(expect.objectContaining({ lastField: 'none' }));
     unmount();
 
@@ -1185,3 +1188,9 @@ describe('first-run medication step = the regular form', () => {
     }
   });
 });
+
+/** 1.4.6: Cancel over a changed new item asks first; these cases are about what a real close reports. */
+async function confirmDiscardIfAsked(user: { click: (el: Element) => Promise<void> }): Promise<void> {
+  const discard = screen.queryByRole('button', { name: 'Discard' });
+  if (discard) await user.click(discard);
+}

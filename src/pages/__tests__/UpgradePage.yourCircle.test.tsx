@@ -54,6 +54,9 @@ import { useSubscriptionStatus } from '@/hooks/useSubscriptionStatus';
 import { Analytics } from '@/lib/analytics';
 import UpgradePage from '@/pages/UpgradePage';
 
+// The shifts paywall's example times read the viewer's clock (needs a QueryClient the page tests do not mount).
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+
 const mockedPlans = useWebPlans as unknown as ReturnType<typeof vi.fn>;
 
 function plan(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -144,7 +147,7 @@ describe('paywall hero (design A)', () => {
   });
 
   it('N_no_circle_or_no_members_shows_the_logo_alone_with_no_ring_and_no_fake_avatars', () => {
-    renderAt({ paywallContext: 'onboarding' });
+    renderAt({ paywallContext: 'general' });
     const hero = screen.getByTestId('paywall-hero');
     expect(within(hero).queryAllByTestId('paywall-hero-avatar')).toHaveLength(0);
     expect(within(hero).queryByTestId('paywall-hero-ring')).toBeNull();
@@ -163,7 +166,7 @@ describe('paywall hero (design A)', () => {
 });
 
 describe('named headline (design A)', () => {
-  it.each(['general', 'feature', 'shifts'] as const)('P_%s_names_the_person_cared_for', (ctx) => {
+  it.each(['general', 'feature'] as const)('P_%s_names_the_person_cared_for', (ctx) => {
     heroCircle.current = FIVE;
     renderAt({ paywallContext: ctx });
     expect(h1()).toHaveTextContent(/^Bring everyone into Mom's care\.$/);
@@ -185,7 +188,6 @@ describe('named headline (design A)', () => {
   it.each([
     ['general', 'Unlock the full experience.'],
     ['feature', 'Get more from CircleCare.'],
-    ['shifts', 'Share the care, shift by shift.'],
   ] as const)('N_%s_falls_back_to_its_own_headline_without_a_name', (ctx, text) => {
     // usePaywallCircle returns no name for self-care, for a viewer who IS the recipient and for a
     // blank name (unit-tested in usePaywallCircle.test.ts); the page then keeps the context headline.
@@ -194,12 +196,18 @@ describe('named headline (design A)', () => {
     expect(h1().textContent).toBe(text);
   });
 
+  it.each([true, false])('P_shifts_keeps_the_shifts_title_with_or_without_a_name (name known: %s)', (named) => {
+    heroCircle.current = named ? FIVE : { ...FIVE, recipientName: null };
+    renderAt({ paywallContext: 'shifts' });
+    expect(h1().textContent).toBe('Share the care, shift by shift');
+    expect(h1().textContent).not.toMatch(/Mom/);
+  });
+
   it.each([
     ['capacity', 'More people, better care.'],
     ['invite_cap', 'More people, better care.'],
     ['earned_meds', "You're keeping on track."],
     ['earned_invite', 'Your circle is growing.'],
-    ['onboarding', 'Share the care with everyone who helps.'],
   ] as const)('N_%s_keeps_its_headline_even_when_the_name_is_known', (ctx, text) => {
     heroCircle.current = FIVE;
     renderAt({ paywallContext: ctx });
@@ -289,11 +297,13 @@ describe('feature cards and footer (design A)', () => {
     expect(within(footer).queryByRole('button', { name: /Continue with free plan/i })).toBeNull();
   });
 
-  it('P_onboarding_footer_keeps_the_free_plan_button', () => {
+  it('P_onboarding_names_the_person_cared_for_and_draws_no_hero_or_free_card', () => {
+    heroCircle.current = FIVE;
     renderAt({ paywallContext: 'onboarding' });
-    const free = within(screen.getByTestId('upgrade-footer')).getByRole('button', { name: /Continue with free plan/i });
-    // The second line wraps instead of being clipped off a phone's edges (Button is nowrap by default; the `!` wins over it).
-    expect(free.className.split(/\s+/)).toContain('whitespace-normal!');
+    expect(h1().textContent).toBe("Bring everyone into Mom's care.");
+    expect(screen.queryByTestId('paywall-hero')).toBeNull();
+    expect(screen.queryByTestId('upgrade-free-card')).toBeNull();
+    expect(within(screen.getByTestId('upgrade-footer')).queryByRole('button', { name: /^Continue free$/ })).toBeNull();
   });
 });
 

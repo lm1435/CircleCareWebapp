@@ -210,6 +210,93 @@
       "optional": "Facultatif",
       "inviteFree": "Votre forfait gratuit inclut un aidant.",
       "copyInviteLink": "Copier le lien d’invitation"
+    },
+    "v146": {
+      "sub": {
+        "who": "Pas de bonne réponse, juste la vôtre.",
+        "name": "Ce prénom donne son nom à son cercle de soins.",
+        "ownName": "Pour que votre cercle sache qui vous êtes.",
+        "need": "Vous pourrez ajouter le reste plus tard.",
+        "item": "Vous pouvez le modifier à tout moment.",
+        "timezone": "Les heures des médicaments suivent ce fuseau."
+      },
+      "landing": {
+        "getStarted": "Commencer",
+        "haveAccount": "J’ai déjà un compte"
+      },
+      "login": {
+        "startNew": "Créer un nouveau cercle de soins"
+      },
+      "who": {
+        "parent": "Un parent",
+        "partner": "Mon ou ma partenaire",
+        "child": "Mon enfant",
+        "someoneElse": "Quelqu’un d’autre",
+        "forMeSub": "Suivez vos propres soins. Invitez de l’aide plus tard."
+      },
+      "name": {
+        "title": "Quel est son prénom ?"
+      },
+      "need": {
+        "title": "Que voulez-vous suivre en premier ?",
+        "medications": "Médicaments",
+        "appointments": "Rendez-vous",
+        "tasks": "Tâches"
+      },
+      "item": {
+        "placeholderMedication": "p. ex. Metformine",
+        "placeholderAppointment": "p. ex. Dentiste",
+        "placeholderTask": "p. ex. Pharmacie",
+        "timePassed": "L’heure ({{time}}) est déjà passée aujourd’hui, c’est donc prévu pour demain.",
+        "pickTime": "Choisissez une heure pour l’ajouter.",
+        "skip": "Passer pour l’instant",
+        "apptTitle": "Quel est le prochain rendez-vous de {{name}} ?",
+        "apptTitleSelf": "Quel est votre prochain rendez-vous ?",
+        "taskTitle": "Que faut-il faire ?",
+        "day": "Jour",
+        "time": "Heure"
+      },
+      "ownName": {
+        "title": "Quel est votre prénom ?"
+      },
+      "account": {
+        "title": "Enregistrer le cercle de {{name}}",
+        "titleSelf": "Enregistrer votre cercle",
+        "sub": "Ainsi, il est là sur n’importe quel téléphone, et les personnes que vous invitez peuvent le rejoindre.",
+        "useEmail": "Utiliser plutôt l’e-mail"
+      },
+      "progressLabel": "Progression de la configuration",
+      "dob": {
+        "title": "Quelle est la date de naissance de {{name}} ?",
+        "titleSelf": "Quelle est votre date de naissance ?",
+        "sub": "Elle figure sur sa fiche d’urgence.",
+        "subSelf": "Elle figure sur votre fiche d’urgence.",
+        "placeholder": "Choisir la date de naissance"
+      },
+      "timezone": {
+        "fromBrowser": "D’après votre navigateur",
+        "elsewhere": "Ailleurs",
+        "note": "Vous pouvez le modifier à tout moment dans les paramètres du cercle."
+      }
+    },
+    "existingNotAdded": "Vous avez déjà un cercle. {{item}} n’a pas été ajouté.",
+    "existingNotAddedNoItem": "Vous avez déjà un cercle.",
+    "savedPayoff": {
+      "eyebrow": "Tout est prêt",
+      "medSaved": "Le médicament de {{name}} est enregistré.",
+      "medSavedSelf": "Votre médicament est enregistré.",
+      "bodyTaken": "Quand quelqu’un confirme la prise, tout le cercle le voit. Sans messages de groupe, sans deviner.",
+      "bodyDone": "Quand quelqu’un confirme que c’est fait, tout le cercle le voit. Sans messages de groupe, sans deviner.",
+      "bodyAsNeeded": "Quand quelqu’un note une prise, tout le cercle le voit. Sans messages de groupe, sans deviner.",
+      "bodyNone": "Quand quelqu’un confirme qu’une chose est faite, tout le cercle le voit. Sans messages de groupe, sans deviner.",
+      "seeTitle": "Ce que votre famille verra",
+      "example": "Exemple",
+      "you": "Vous",
+      "exampleMed": "Metformine",
+      "exampleAppointment": "Visite chez le médecin",
+      "exampleTask": "Récupérer l’ordonnance",
+      "exampleTaken": "{{time}} · Pris, noté par Maria à {{doneTime}}",
+      "exampleDone": "{{time}} · Fait par Maria à {{doneTime}}"
     }
   },
   "accessLost": {

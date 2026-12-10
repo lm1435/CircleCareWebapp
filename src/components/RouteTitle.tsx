@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next';
  * titles still win where they set one.
  */
 const STATIC_TITLES: Record<string, string> = {
+  '/welcome': 'pageTitles.welcome',
   '/login': 'pageTitles.login',
   '/signup': 'pageTitles.signup',
   '/how-it-works': 'pageTitles.howItWorks',

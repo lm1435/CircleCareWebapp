@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { checkA11y } from '../helpers';
 import { sqlExec } from '../db';
@@ -29,6 +29,27 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.setTimeout(150_000);
 
 const FIRST_B = 'Beatriz';
+
+/**
+ * Move a real pointer onto the centre of `target` (no force, no actionability wait): park it at the page corner first
+ * so the move counts as entering, then glide in. Returns whether the element under the pointer sits inside the
+ * target's note row (`li`), so a hover that missed the card cannot make a "no popover" check pass for free.
+ */
+async function hoverCentre(page: Page, target: Locator): Promise<{ insideRow: boolean }> {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  expect(box, 'target laid out').not.toBeNull();
+  const x = box!.x + box!.width / 2;
+  const y = box!.y + box!.height / 2;
+  await page.mouse.move(2, 2);
+  await page.mouse.move(x, y, { steps: 8 });
+  const insideRow = await page.evaluate(
+    ([px, py]) => !!document.elementFromPoint(px, py)?.closest('li'),
+    [x, y]
+  );
+  return { insideRow };
+}
+
 
 async function loginCtx(browser: Browser, baseURL: string | undefined, acc: ScopedAccount): Promise<BrowserContext> {
   const origin = new URL(baseURL ?? 'http://localhost:5173').origin;
@@ -208,8 +229,9 @@ test('4 readers: caption is a button; hover shows the full list, focus + Escape 
     await expect(caption).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('group', { name: 'Seen by' })).toHaveCount(0);
 
-    // Hover shows the whole list, in order.
-    await caption.hover();
+    // Hover shows the whole list, in order. Same helper as the 2-reader negative below.
+    const over = await hoverCentre(page, caption);
+    expect(over.insideRow, 'the pointer is over this note card').toBe(true);
     const list = page.getByRole('group', { name: 'Seen by' });
     await expect(list).toBeVisible();
     await expect(list.getByRole('listitem')).toHaveText(firstNames);
@@ -272,7 +294,13 @@ test('negative: 2 readers have no button and no popover', async ({ browser, requ
     const row = page.locator('li', { hasText: body });
     const line = row.getByText(`Seen by ${FIRST_B} and Carla`);
     await expect(line).toBeVisible({ timeout: 20_000 });
-    await line.hover();
+    // The note card is one full-card "open" button (note-card-open) laid over the plain-text line, so Playwright's
+    // actionability check never sees the line as hoverable (locator.hover() waited out the 150 s test timeout) and a
+    // forced hover would only hit that overlay. Real pointer instead: park the mouse away, then move it onto the
+    // centre of the line (no force), the exact action the positive test (4 readers) uses on its caption.
+    const over = await hoverCentre(page, line);
+    expect(over.insideRow, 'the pointer really is over this note card (not empty space)').toBe(true);
+    await page.waitForTimeout(600); // longer than any hover delay: a popover would be open by now
     await expect(row.getByRole('button', { name: /Seen by/ })).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Seen by' })).toHaveCount(0);
   } finally {

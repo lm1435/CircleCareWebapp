@@ -79,7 +79,7 @@ interface ListPlacement {
 function placeList(anchor: HTMLElement): ListPlacement {
   const rect = anchor.getBoundingClientRect();
   const dialog = anchor.closest('[role="dialog"]');
-  const footer = dialog?.querySelector('[data-modal-footer]');
+  const footer = dialog?.querySelector('[data-modal-footer]:not([data-modal-footer="inline"])');
   const footerRect = footer?.getBoundingClientRect();
   const floor =
     footerRect && footerRect.height > 0

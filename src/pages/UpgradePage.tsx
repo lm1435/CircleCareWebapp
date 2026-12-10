@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,6 +11,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  WarmCard,
   Avatar,
   Button,
   Card,
@@ -24,6 +26,9 @@ import {
 import type { IconName } from '@/components/ui/iconNames';
 import { usePaywallCircle, type PaywallCircle } from '@/hooks/usePaywallCircle';
 import { StoreBadges } from '@/components/layout/StoreBadges';
+import { ShiftsPaywallPreview } from '@/components/shifts/ShiftsPaywallPreview';
+import { WarmArea } from '@/components/circles/firstRun/WarmArea';
+import { footerFitsPinned, FOOTER_PIN_MAX_SHARE, WARM_FOOTER_PIN_MAX_SHARE } from '@/lib/paywallFooter';
 import { useEffectivePremium } from '@/hooks/useEffectivePremium';
 import { useWebPlans, usePurchasePlan, useManageSubscription } from '@/hooks/useWebBilling';
 import { useSubmitGuard } from '@/hooks/useGuardedSubmit';
@@ -36,6 +41,7 @@ import { trialChargeFrom, trialStartedMessage } from '@/lib/trialCharge';
 import { entitlementPeriodType } from '@/lib/effectivePremium';
 import { isWebBillingConfigured } from '@/lib/webBillingConfig';
 import { legalUrl } from '@/lib/legalLinks';
+import { firstRunFunnel } from '@/lib/firstRunFunnel';
 import { Analytics, type PaywallDismissMethod } from '@/lib/analytics';
 import {
   asOnboardingPaywallTrigger,
@@ -50,7 +56,7 @@ import {
   takeDeferredFirstRun,
 } from '@/lib/onboardingPaywall';
 import { readFirstRunVariant } from '@/lib/firstRunChoice';
-import { PAYWALL_VARIANT_TABLE, type PaywallVariant, type PremiumFeatureId } from '@/lib/paywallVariant';
+import { ONBOARDING_REASON_ORDER, PAYWALL_VARIANT_TABLE, type PaywallVariant, type PremiumFeatureId } from '@/lib/paywallVariant';
 
 /**
  * Web purchase page (RevenueCat Web Billing). Free users land here from the
@@ -163,6 +169,8 @@ export default function UpgradePage(): ReactElement {
     if (!isOnboarding || paywallShownRef.current) return;
     paywallShownRef.current = true;
     Analytics.paywallShown(paywallTrigger, false, variant);
+    // First-run funnel (mobile PlanSelectionScreen): a no-op once the run has reached Today.
+    if (firstRunFunnel.isActive()) firstRunFunnel.viewed('paywall');
   }, [isOnboarding, paywallTrigger, variant]);
 
   /**
@@ -196,8 +204,12 @@ export default function UpgradePage(): ReactElement {
   const ensureViewed = useCallback((): void => {
     if (viewedRef.current) return;
     viewedRef.current = true;
-    Analytics.planSelectionViewed(paywallContext, { ...viewInfoRef.current, variant });
-  }, [paywallContext, variant]);
+    Analytics.planSelectionViewed(paywallContext, {
+      ...viewInfoRef.current,
+      variant,
+      ...(isOnboarding ? { warm: true } : {}),
+    });
+  }, [paywallContext, variant, isOnboarding]);
 
   const dismissalRecordedRef = useRef(false);
   const recordDismissal = useCallback((method: PaywallDismissMethod): void => {
@@ -261,6 +273,11 @@ export default function UpgradePage(): ReactElement {
    */
   const goToDeferredFirstRun = useCallback((): void => {
     const pending = takeDeferredFirstRun();
+    // Leaving the paywall ends the first run: its step is done and Today is next.
+    if (firstRunFunnel.isActive()) {
+      firstRunFunnel.completed('paywall');
+      firstRunFunnel.viewed('today', pending?.circleId);
+    }
     if (pending) {
       navigate(`/circles/${pending.circleId}`, { replace: true });
     } else {
@@ -353,7 +370,8 @@ export default function UpgradePage(): ReactElement {
   // Web billing IS configured but the offering came back empty or errored (bad
   // key, CSP block, RC outage). Degrade to the in-app upgrade path instead of
   // rendering a dead, permanently-disabled Subscribe button.
-  const noPlans = isError || !plans || (!plans.monthly && !plans.annual);
+  // A plan with no store price is no plan (never a button reading "Subscribe: /yr").
+  const noPlans = isError || !plans || !(plans.monthly?.formattedPrice || plans.annual?.formattedPrice);
 
   // ── plan_selection_viewed, once the page has SETTLED ───────────────────────
   const billingConfigured = isWebBillingConfigured();
@@ -377,8 +395,8 @@ export default function UpgradePage(): ReactElement {
   viewInfoRef.current = {
     trialShown: showsPlans && trialShownFor(defaultPlan),
     defaultPlan: plans?.annual ? 'annual' : plans?.monthly ? 'monthly' : 'annual',
-    // The hero drew real members (only ever on the plans view).
-    hasMemberAvatars: showsPlans && paywallCircle.avatars.length > 0,
+    // The hero drew real members (only ever on the plans view; the warm onboarding paywall has no hero).
+    hasMemberAvatars: !isOnboarding && showsPlans && paywallCircle.avatars.length > 0,
   };
   useEffect(() => {
     if (settled) ensureViewed();
@@ -474,7 +492,7 @@ export default function UpgradePage(): ReactElement {
     </Card>
   );
 
-  return (
+  const page = (
     <section
       className={
         showsPlans && !purchased
@@ -579,7 +597,6 @@ export default function UpgradePage(): ReactElement {
           ctaHeld={premium.entitlementChecking}
           isOnboarding={isOnboarding}
           paywallContext={paywallContext}
-          variant={variant}
           circle={paywallCircle}
           onSubscribe={handleSubscribe}
           onContinueFree={handleContinueFree}
@@ -592,6 +609,10 @@ export default function UpgradePage(): ReactElement {
       )}
     </section>
   );
+
+  // ONLY the onboarding paywall wears the warm photo (owner 12-07). The in-app paywall's markup is untouched
+  // (UpgradePage.inAppFrozen).
+  return isOnboarding ? <WarmArea className="cc-warm-paywall min-h-[calc(100dvh-60px)]">{page}</WarmArea> : page;
 }
 
 /* ------------------------------------------------------------------ */
@@ -732,8 +753,7 @@ const HEADLINE_KEY = {
   feature: 'feature',
   earned_meds: 'earnedMeds',
   earned_invite: 'earnedInvite',
-  shifts: 'shifts',
-} as const satisfies Record<Exclude<PaywallContext, 'onboarding'>, string>;
+} as const satisfies Record<Exclude<PaywallContext, 'onboarding' | 'shifts'>, string>;
 
 type PlanKey = 'annual' | 'monthly';
 
@@ -795,10 +815,10 @@ const DETAILS_ID = 'upgrade-details';
  * price, so there it flows at the end of the content instead (N8). From `sm` up
  * the card fits without pinning.
  */
-const FOOTER_CLASS = [
-  'mt-6 flex w-full flex-col gap-2 border-t border-line bg-bg pt-3 pb-4',
-  'pin-footer:sticky pin-footer:bottom-0 pin-footer:z-10 pin-footer:-mx-6 pin-footer:w-auto pin-footer:px-6',
-].join(' ');
+const FOOTER_BASE_CLASS = 'mt-6 flex w-full flex-col gap-2 border-t border-line bg-bg pt-3 pb-4';
+const WARM_FOOTER_BASE_CLASS = 'mt-6 flex w-full flex-col gap-2 pt-3 pb-4';
+const FOOTER_PINNED_CLASS =
+  'pin-footer:sticky pin-footer:bottom-0 pin-footer:z-10 pin-footer:-mx-6 pin-footer:w-auto pin-footer:px-6';
 
 interface PlansViewProps {
   plans: { monthly: WebPlan | null; annual: WebPlan | null } | undefined;
@@ -808,8 +828,6 @@ interface PlansViewProps {
   /** The once-ever post-first-circle ask: its own headline and the free-plan button. */
   isOnboarding: boolean;
   paywallContext: PaywallContext;
-  /** First-run variant (lib/paywallVariant.ts): headline + reason order. Onboarding only. */
-  variant?: PaywallVariant;
   /** The circle the hero and the named headline speak about (hooks/usePaywallCircle.ts). */
   circle?: PaywallCircle;
   /** `planKey` is passed alongside the plan because analytics must send
@@ -842,7 +860,6 @@ function PlansView({
   ctaHeld = false,
   isOnboarding,
   paywallContext,
-  variant = 'default',
   circle = NO_CIRCLE,
   onSubscribe,
   onContinueFree,
@@ -850,7 +867,8 @@ function PlansView({
   onDetailsToggled,
   secondsSinceView,
 }: PlansViewProps): ReactElement {
-  const { t, i18n } = useTranslation(['upgrade', 'common']);
+  const { t, i18n } = useTranslation(['upgrade', 'common', 'circles', 'shifts']);
+  const isShifts = paywallContext === 'shifts';
 
   // Literal keys (the static key audit cannot resolve a template string).
   const contextHeadlines = {
@@ -859,23 +877,21 @@ function PlansView({
     feature: `${t('headline.feature.lead')} ${t('headline.feature.accent')}`,
     earnedMeds: `${t('headline.earnedMeds.lead')} ${t('headline.earnedMeds.accent')}`,
     earnedInvite: `${t('headline.earnedInvite.lead')} ${t('headline.earnedInvite.accent')}`,
-    shifts: `${t('headline.shifts.lead')} ${t('headline.shifts.accent')}`,
   };
-  // Literal keys again (static key audit). Only the onboarding context reads the variant table.
-  const onboardingHeadlines = {
-    headlineOnboarding: t('headlineOnboarding'),
-    headlineOnboardingMedication: t('headlineOnboardingMedication'),
-    headlineOnboardingInvite: t('headlineOnboardingInvite'),
-    headlineOnboardingAppointment: t('headlineOnboardingAppointment'),
-  };
-  const order = PAYWALL_VARIANT_TABLE[paywallContext === 'onboarding' ? variant : 'default'];
+  // 1.4.6 build 6: the onboarding paywall has one order and its own headline; the rest keep the default order.
+  const order = isOnboarding ? ONBOARDING_REASON_ORDER : PAYWALL_VARIANT_TABLE.default;
   // Design A: the generic contexts name the person cared for when we know who it is. Capacity,
   // invite cap, earned and onboarding keep their own sentence.
   const named = circle.recipientName && NAMED_HEADLINE_CONTEXTS.has(paywallContext);
+  // 1.4.6 option B: locked Shifts carries the shifts title with or without a name (mobile agrees).
   const headline =
     paywallContext === 'onboarding'
-      ? onboardingHeadlines[order.headlineKey]
-      : named
+      ? circle.recipientName
+        ? t('headlineNamed', { name: circle.recipientName })
+        : t('headlineOnboardingNoName')
+      : paywallContext === 'shifts'
+        ? t('shifts:teaser.title')
+        : named
         ? t('headlineNamed', { name: circle.recipientName })
         : contextHeadlines[HEADLINE_KEY[paywallContext]];
 
@@ -890,8 +906,9 @@ function PlansView({
     ai: { title: t('benefits.ai.title'), sub: t('benefits.ai.sub') },
   };
 
-  const monthly = plans?.monthly ?? null;
-  const annual = plans?.annual ?? null;
+  // A plan without a store price is not offered (no dead "Subscribe: /yr").
+  const monthly = plans?.monthly?.formattedPrice ? plans.monthly : null;
+  const annual = plans?.annual?.formattedPrice ? plans.annual : null;
 
   /**
    * The store's trial length in words. `trialPeriod` = "7-day" (the EN adjective,
@@ -970,6 +987,14 @@ function PlansView({
     (key): key is PlanKey => key !== null
   );
 
+  // The warm onboarding paywall's see-through card: no icon (mockup paywall-final).
+  const warmRow = (id: BenefitId): ReactElement => (
+    <WarmCard as="li" key={id} data-benefit={id} className="px-4 py-3">
+      <span className="block text-md font-semibold text-ink">{benefits[id].title}</span>
+      <span className="block text-sm text-ink">{benefits[id].sub}</span>
+    </WarmCard>
+  );
+
   // A feature card (design A): a plain moss line icon, a semibold title and one muted line, in the
   // shared outlined card. Static content, never a control.
   const reasonRow = (id: BenefitId): ReactElement => (
@@ -984,29 +1009,137 @@ function PlansView({
     </li>
   );
 
+  // 1.4.6: pinned only while the footer's MEASURED height is at most 35% of the window (the viewport rule above
+  // still decides WHERE pinning can happen at all). Too tall: it flows at the end of the content.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [footerTooTall, setFooterTooTall] = useState(false);
+  useLayoutEffect(() => {
+    const el = footerRef.current;
+    if (!el) return undefined;
+    const measure = (): void => {
+      setFooterTooTall(
+        !footerFitsPinned(
+          el.getBoundingClientRect().height,
+          window.innerHeight,
+          isOnboarding ? WARM_FOOTER_PIN_MAX_SHARE : FOOTER_PIN_MAX_SHARE
+        )
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => {
+      window.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
+  }, [selected, expanded, selectedPlan, isOnboarding]);
+  // On the photo the footer has no rule or flat ground; pinned, it needs the shade's own dark behind its words.
+  const baseClass = isOnboarding ? WARM_FOOTER_BASE_CLASS : FOOTER_BASE_CLASS;
+  const footerClass = footerTooTall
+    ? baseClass
+    : `${baseClass} ${FOOTER_PINNED_CLASS}${isOnboarding ? ' pin-footer:bg-[#140d08]' : ''}`;
+
   const showSaveTag = selectedKey === 'annual' && savePercent !== null && savePercent > 0;
+
+  // The warm onboarding paywall's plan tiles: the store's own billed price is the largest price on the page
+  // (Apple 3.1.2); per-month and the saving sit smaller under the annual one. Mobile twin: WarmPlanTiles.
+  const warmTiles = (
+    <div data-testid="plan-price-card" aria-live="polite">
+      <div role="group" aria-label={t('choosePlan')} data-testid="plan-toggle" className="flex flex-wrap items-stretch gap-3">
+        {planOrder.map((key) => {
+          const plan = key === 'annual' ? annual : monthly;
+          if (!plan) return null;
+          const on = selectedKey === key;
+          return (
+            <WarmCard
+              as="button"
+              key={key}
+              type="button"
+              aria-pressed={on}
+              data-testid={`plan-toggle-tab-${key}`}
+              onClick={() => choose(key)}
+              selected={on}
+              className="flex min-h-16 flex-1 basis-36 flex-col items-center justify-center px-2 py-2 text-center"
+            >
+              <span className="text-md font-semibold">{key === 'annual' ? t('plans.annual') : t('plans.monthly')}</span>
+              <span>
+                <span className="text-lg font-bold tabular-nums" {...(on ? { 'data-price': '' } : {})}>
+                  {plan.formattedPrice}
+                </span>{' '}
+                <span className="text-sm">{`${plan.currency}${key === 'annual' ? t('plans.perYear') : t('plans.perMonth')}`}</span>
+              </span>
+              {key === 'annual' && perMonthEquivalent ? (
+                <span className="text-sm" data-per-month="" data-testid="plan-per-month">
+                  {t('plans.perMonthEquivalent', { perMonth: perMonthEquivalent })}
+                </span>
+              ) : null}
+              {key === 'annual' && savePercent !== null && savePercent > 0 ? (
+                <span className="text-sm font-semibold" data-testid="plan-save-tag">
+                  {t('plans.saveTag', { percent: savePercent })}
+                </span>
+              ) : null}
+            </WarmCard>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col text-left">
-      {/* The close X stays at the top right, on its own row so it never sits over the hero. */}
+      {/* The exit stays at the top right, on its own row so it never sits over the hero: the X, except on the
+          onboarding paywall (1.4.6), where "Continue free" as a text link replaces it. */}
       <div className="flex justify-end">
-        <CircleButton
-          name="close-outline"
-          label={t('common:close')}
-          shadow={false}
-          onClick={onClose}
-          data-testid="upgrade-close"
-        />
+        {isOnboarding ? (
+          <Button
+            variant="ghost"
+            className="font-semibold text-ink-2"
+            onClick={onContinueFree}
+            data-testid="upgrade-continue-free"
+          >
+            {t('onboarding.continueFreeShort')}
+          </Button>
+        ) : (
+          <CircleButton
+            name="close-outline"
+            label={t('common:close')}
+            shadow={false}
+            onClick={onClose}
+            data-testid="upgrade-close"
+          />
+        )}
       </div>
 
-      <PaywallHero circle={circle} />
+      {isOnboarding ? (
+        <>
+          <Eyebrow className="block font-semibold" data-testid="upgrade-eyebrow">
+            {t('eyebrow')}
+          </Eyebrow>
+          <Text variant="pageTitle" as="h1" className="cc-warm-title mt-2">
+            {headline}
+          </Text>
+          <p className="m-0 mt-2 text-base text-ink" data-testid="upgrade-onboarding-subline">
+            {t('onboarding.subline')}
+          </p>
+          <ul data-reasons="" className="m-0 mt-5 flex list-none flex-col gap-2 p-0">
+            {order.top.map(warmRow)}
+          </ul>
+        </>
+      ) : (
+        <>
+      {isShifts ? null : <PaywallHero circle={circle} />}
 
-      {/* Eyebrow and ONE <h1>, centred under the hero. Onboarding has its own sentence; the
-          generic contexts name the person cared for when known (design A). */}
-      <Eyebrow className="mt-4 block text-center font-semibold">{t('eyebrow')}</Eyebrow>
+      {/* Eyebrow and ONE <h1>, centred under the hero. The generic contexts name the person cared for when known
+          (design A). */}
+      <Eyebrow className="mt-4 block text-center font-semibold" data-testid="upgrade-eyebrow">
+        {t('eyebrow')}
+      </Eyebrow>
       <Text variant="pageTitle" as="h1" className="mt-2 text-center">
         {headline}
       </Text>
+
+      {isShifts ? <ShiftsPaywallPreview /> : null}
 
       {/* Annual / monthly toggle (no savings badge in it any more: the price line carries the
           tag) and ONE centred price line. Prices come from the store (RevenueCat Web Billing)
@@ -1075,8 +1208,10 @@ function PlansView({
 
       {/* Three feature cards, each with a moss line icon (design A). */}
       <ul data-reasons="" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
-        {order.top.map(reasonRow)}
+        {(isShifts ? order.top.filter((id) => id !== 'shifts') : order.top).map(reasonRow)}
       </ul>
+        </>
+      )}
 
       <button
         type="button"
@@ -1092,12 +1227,13 @@ function PlansView({
       <div id={DETAILS_ID}>
         {expanded && (
           <ul data-details="" className="m-0 flex list-none flex-col gap-2 p-0">
-            {order.details.map(reasonRow)}
+            {order.details.map(isOnboarding ? warmRow : reasonRow)}
           </ul>
         )}
       </div>
 
-      <div data-testid="upgrade-footer" className={FOOTER_CLASS}>
+      <div ref={footerRef} data-testid="upgrade-footer" className={footerClass}>
+        {isOnboarding ? warmTiles : null}
         <Button
           variant="primary"
           size="lg"
@@ -1117,17 +1253,10 @@ function PlansView({
           </Text>
         )}
 
-        {/* CONTINUE FREE — onboarding context only, exactly as mobile. THE USER
-            MUST BE ABLE TO DECLINE: this is a soft paywall shown to someone who
-            has owned a care circle for a few seconds. In the pinned footer, so it
-            is on the first view. */}
         {isOnboarding && (
-          // `whitespace-normal`: the shared Button is nowrap, which clipped the free-plan line off both
-          // edges of a 390px phone (seen in the 1.4.4 e2e screenshots). It wraps now.
-          <Button variant="ghost" fullWidth className="flex-col gap-0.5 py-2 text-center whitespace-normal!" onClick={onContinueFree}>
-            <span className="font-semibold text-ink">{t('onboarding.continueFree')}</span>
-            <span className="text-sm font-normal text-ink-2">{t('onboarding.continueFreeSub')}</span>
-          </Button>
+          <p className="m-0 text-center text-sm text-ink" data-testid="upgrade-always-free">
+            {t('onboarding.remindersAlwaysFree')}
+          </p>
         )}
 
         <div className="flex items-center justify-center gap-3 text-sm">

@@ -129,7 +129,7 @@ test.describe('daily update', () => {
     await expect(page.getByTestId('daily-update-card')).toHaveCount(0);
   });
 
-  test('no Turn off on the card; the Profile "Daily update & tips" switch hides and restores it', async ({
+  test('no Turn off on the card; the Profile "Daily update" switch hides and restores it', async ({
     page,
     circleId,
     account,
@@ -148,7 +148,7 @@ test.describe('daily update', () => {
     await expect(card.getByRole('button', { name: 'Hide until tomorrow' })).toBeVisible();
 
     await page.goto('/profile/alerts', { waitUntil: 'domcontentloaded' });
-    const tipsSwitch = page.getByRole('switch', { name: /^Daily update & tips/ });
+    const tipsSwitch = page.getByRole('switch', { name: /^Daily update/ });
     await expect(tipsSwitch).toHaveAttribute('aria-checked', 'true', { timeout: NAV_TIMEOUT });
     await tipsSwitch.click();
     await expect(tipsSwitch).toHaveAttribute('aria-checked', 'false');

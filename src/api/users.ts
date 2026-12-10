@@ -46,22 +46,6 @@ export interface User {
   email_digest_enabled?: boolean;
   email_digest_day?: number; // 0=Sunday, 1=Monday, etc.
   /**
-   * THE ACCOUNT'S half of the analytics consent decision. `GET /users/me` has
-   * returned both columns all along (backend/src/routes/users.ts, the
-   * `/users/me` select list) — `getCurrentUser` is an untyped passthrough, so
-   * they have been arriving and being discarded.
-   *
-   * THREE STATES, and the third is the reason these are typed as they are:
-   *   - a STRING is a stamp: the account withdrew / granted at that moment.
-   *   - `null` is the backend answering "no stamp".
-   *   - `undefined` is the backend NOT ANSWERING — a build that predates the
-   *     columns. It is NOT "no decision", and reading it as one lets a stale
-   *     backend overwrite a real decision on every page load.
-   *
-   * Never read these with a falsy check. `lib/analyticsConsentServerReconcile`
-   * is the one place that interprets them; go through `deriveServerConsent`.
-   */
-  /**
    * TIPS (docs/plans/tips-whole-picture.md). Returned by `GET /users/me` ONLY; another profile response must never wipe them
    * (the tips store holds its own copy). Absent = a backend that predates tips: tips off, no switches.
    */
@@ -72,8 +56,13 @@ export interface User {
   tips_supported?: boolean;
   tips_note_until?: string | null;
   tips_offer_open?: boolean;
-  analytics_consent_withdrawn_at?: string | null;
-  analytics_consent_granted_at?: string | null;
+  /**
+   * 1.4.6 European how-to-emails question. `GET /users/me` ONLY. `ask` = show the Today card, `expired` = unanswered
+   * past its window, null/absent = nothing (outside Europe, answered, or a backend that predates it).
+   * `tips_emails_enabled` absent = an older backend: the Settings row is hidden.
+   */
+  tips_email_question?: 'ask' | 'expired' | null;
+  tips_emails_enabled?: boolean;
   /**
    * The member's chosen avatar colour: a palette KEY, never a hex. NULL /
    * absent = no choice, so avatars keep the name-derived gradient. A backend
@@ -275,43 +264,6 @@ export async function deleteAccount(): Promise<void> {
 }
 
 /**
- * Tell the server the user withdrew analytics consent, so their PostHog person
- * and events are deleted server-side and every future server-originated
- * capture is suppressed (POST /users/me/withdraw-analytics-consent).
- *
- * Rides alongside a settings toggle — the local teardown (disableAnalytics +
- * writing the local flag) has already happened by the time this is called.
- * A privacy action must never surface an error, so this never throws; the
- * result IS reported (true/false) so `analyticsConsentSync` can tell delivery
- * from failure and retry rather than silently dropping the decision.
- */
-export async function withdrawAnalyticsConsent(): Promise<boolean> {
-  try {
-    await apiClient.post('/users/me/withdraw-analytics-consent');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Tell the server the user granted analytics consent again, clearing the
- * `analytics_consent_withdrawn_at` stamp that suppresses server-side capture
- * (POST /users/me/restore-analytics-consent).
- *
- * Same shape as its sibling above: never throws, reports true/false so a
- * failed restore can be retried instead of silently lapsing.
- */
-export async function restoreAnalyticsConsent(): Promise<boolean> {
-  try {
-    await apiClient.post('/users/me/restore-analytics-consent');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * With `responseType: 'blob'` axios parses ERROR bodies as Blobs too, so the
  * response interceptor's rejection (`error.response.data`) is a Blob instead of
  * the usual `{ success, error: { code } }` envelope. Re-hydrate it so callers
@@ -354,6 +306,30 @@ export interface EmailPreferencesBody {
 export async function putEmailPreferences(body: EmailPreferencesBody): Promise<EmailPreferencesBody> {
   const response = (await apiClient.put('/users/me/email-preferences', body)) as unknown as {
     data: EmailPreferencesBody;
+  };
+  return response.data;
+}
+
+export type HowToEmailAction = 'shown' | 'yes' | 'no' | 'ignored';
+
+export interface HowToEmailState {
+  recorded?: boolean;
+  tips_email_question: 'ask' | 'expired' | null;
+  tips_emails_enabled: boolean;
+}
+
+/** POST /users/me/tips-email-question: idempotent, first write wins on the server. Throws (the caller retries). */
+export async function postTipsEmailQuestion(action: HowToEmailAction): Promise<HowToEmailState> {
+  const response = (await apiClient.post('/users/me/tips-email-question', { action })) as unknown as {
+    data: HowToEmailState;
+  };
+  return response.data;
+}
+
+/** PUT /users/me/tips-emails: the Settings switch for how-to emails. Throws. */
+export async function putTipsEmails(enabled: boolean): Promise<HowToEmailState> {
+  const response = (await apiClient.put('/users/me/tips-emails', { enabled })) as unknown as {
+    data: HowToEmailState;
   };
   return response.data;
 }

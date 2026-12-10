@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // 1.4.3 items 2, 4 and 7: the new client events. Enums, counts and booleans only,
 // every value coerced through a whitelist (never free text, health data, ids or
@@ -38,31 +37,11 @@ async function load() {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');
-  vi.doUnmock('@/lib/analyticsMode');
 });
 
-/** The declined mode forced to 'off' (the shipped flag is anonymous; see analytics.test.ts). */
-function forceDeclinedModeOff(): void {
-  vi.doMock('@/lib/analyticsMode', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('@/lib/analyticsMode')>();
-    const resolveAnalyticsMode = (consented: boolean): 'full' | 'off' =>
-      consented ? 'full' : 'off';
-    const consent = await import('@/lib/analyticsConsent');
-    const currentAnalyticsMode = () => resolveAnalyticsMode(consent.getAnalyticsConsent());
-    return {
-      ...actual,
-      ANONYMOUS_ANALYTICS_WHEN_DECLINED: false,
-      resolveAnalyticsMode,
-      currentAnalyticsMode,
-      analyticsCollectionAllowed: () => actual.collectionAllowed(currentAnalyticsMode()),
-    };
-  });
-}
 
 describe('purchase and trial events (item 4)', () => {
   it('trial_started carries plan, store, source and paywall_context', async () => {
@@ -102,23 +81,11 @@ describe('purchase and trial events (item 4)', () => {
     });
   });
 
-  it('N4-2 declined with the anonymous pipeline ON: the event goes out, but nobody is identified', async () => {
+  it('N4-2 anonymous for everyone: the event goes out, but nobody is identified', async () => {
     const Analytics = await load();
-    setAnalyticsConsent(false);
     Analytics.trialStarted({ plan: 'annual', store: 'web', source: 'promise' });
     expect(capture).toHaveBeenCalledTimes(1);
     expect(identify).not.toHaveBeenCalled();
-  });
-
-  it('N4-2b declined with the pipeline OFF: nothing is emitted', async () => {
-    forceDeclinedModeOff();
-    const Analytics = await load();
-    setAnalyticsConsent(false);
-    Analytics.trialStarted({ plan: 'annual', store: 'web', source: 'promise' });
-    Analytics.purchaseCompleted({ plan: 'annual', store: 'web', source: 'promise' });
-    Analytics.paywallSuppressedEntitled('paywall');
-    Analytics.writeRetryScheduled('task_complete', 3);
-    expect(capture).not.toHaveBeenCalled();
   });
 });
 

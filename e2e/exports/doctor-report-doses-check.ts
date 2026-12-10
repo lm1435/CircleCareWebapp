@@ -63,11 +63,17 @@ export function checkDosesSectionText(text: string, exp: ExpectedAdherence, opts
     problems.push('trend printed although nothing was due in one half of the window');
   }
 
+  // 1.4.5 (medication identity = the link, 6f1a79b7): a medication taken at two times is two schedules, and the
+  // By medication table prints one row per schedule, telling them apart by time: "Metformin (8:00 AM)  500mg ...".
+  // The truth is per name + dose, so the printed rows (suffix optional) are summed and compared to it; the rate is
+  // re-derived from the summed counts. One row (no suffix) is the plain case.
   for (const m of exp.byMedication || []) {
-    const row = new RegExp(`${esc(m.name)}\\s+${esc(m.dosage)}\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)%`, 'i');
-    const got = t.match(row);
+    const row = new RegExp(`${esc(m.name)}(?: \\([^)]*\\))?\\s+${esc(m.dosage)}\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)%`, 'gi');
+    const rows = [...t.matchAll(row)].map((r) => r.slice(1, 6).map(Number));
+    const sum = rows.reduce((acc, r) => acc.map((v, i) => v + r[i]), [0, 0, 0, 0, 0]);
+    const got = rows.length ? [sum[0], sum[1], sum[2], sum[3], rate(sum[1], sum[0])] : null;
     const want = [m.total, m.taken, m.not_marked, m.skipped, m.rate].join(',');
-    if (!got || got.slice(1).join(',') !== want) problems.push(`by-medication ${m.name} ${m.dosage}: want ${want}, got ${got ? got.slice(1).join(',') : '(no row)'}`);
+    if (!got || got.join(',') !== want) problems.push(`by-medication ${m.name} ${m.dosage}: want ${want}, got ${got ? got.join(',') : '(no row)'}`);
   }
 
   // By time of day: the seeded per-clock-time truth rolled up into the four parts.

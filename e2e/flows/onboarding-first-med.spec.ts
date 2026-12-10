@@ -7,6 +7,9 @@ import { refuseZoneSync } from '../helpers';
 import { cookieLogin, stubJson, uniq } from '../unhappy/auth-invites/_helpers';
 import { completeFirstItem, startFirstCircle } from '../firstRunV2';
 
+// RETIRED (1.4.6, commit 5): 1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).
+test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).');
+
 // Onboarding 1.3.1 (docs/plans/onboarding-1-3-1.md), the FIRST-MED path end to end against the
 // real backend: owner creates their first circle -> Setup (1) -> the ONE simple form in
 // first-run mode with a PAST time -> payoff "Already given today? Mark it" -> Continue -> the
@@ -26,7 +29,7 @@ async function freeAccount(prefix: string) {
 /** First run v2: the All set dialog (its hidden title is the eyebrow). */
 const wizard = (page: Page) => page.getByRole('dialog', { name: 'ALL SET' });
 // A first MEDICATION leads the first-run paywall with the medication headline (1.4.4, lib/paywallVariant.ts).
-const offerHeading = (page: Page) => page.getByText('Everyone who helps sees each dose marked.');
+const offerHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Bring everyone/ });
 const ls = (page: Page, key: string) => page.evaluate((k) => window.localStorage.getItem(k), key);
 
 function trackPaths(page: Page): string[] {
@@ -144,7 +147,7 @@ test.describe('onboarding first med (web)', () => {
     await expect(offerHeading(page)).toBeVisible();
     expect(await ls(page, `${SEEN_KEY}:${a.userId}`)).toBe('1');
 
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
     await expect(wizard(page)).toHaveCount(0);
@@ -185,7 +188,7 @@ test.describe('onboarding first med (web)', () => {
     // First item is required: save a task (not a medication), take the paywall exit, land on Today with no medication.
     await completeFirstItem(page);
     await page.waitForURL(/\/upgrade$/, { timeout: 30_000 });
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(new RegExp(`/circles/${circleId}$`), { timeout: 30_000 });
 
     const card = page.getByTestId('next-step-card');

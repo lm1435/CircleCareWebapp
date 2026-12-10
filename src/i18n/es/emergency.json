@@ -12,7 +12,6 @@
   "downloadToEdit": "Descarga la app de CircleCare para agregar o editar esta información.",
   "downloadCta": "Descargar la app",
   "emptyTitle": "Aún no hay información de emergencia",
-  "emptyHint": "Ten lista en un solo lugar la información que los paramédicos necesitan para tu ser querido: alergias, doctores, seguro y a quién llamar. Agrégala en la app de CircleCare y aparecerá aquí.",
   "primary": "Principal",
   "callAria": "Llamar a {{name}}",
   "atAGlance": {
@@ -57,11 +56,7 @@
     "rxGroup": "Grupo Rx"
   },
   "empty": {
-    "medicalInfo": "Agrega tipo de sangre, alergias y condiciones para que los paramédicos conozcan a tu ser querido en segundos.",
-    "doctors": "Agrega a los doctores que atienden a tu ser querido para que el círculo pueda contactarlos rápido.",
-    "contacts": "Agrega a las personas a quienes llamar primero en una emergencia para que nadie quede en la duda.",
-    "insurance": "Agrega los datos del seguro para que la cobertura esté lista cuando el cuidado no pueda esperar.",
-    "noMedications": "Sin medicamentos actuales"
+    "medicalInfo": "Agrega tipo de sangre, alergias y condiciones para que los paramédicos conozcan a tu ser querido en segundos."
   },
   "edit": {
     "add": "Agregar",
@@ -422,7 +417,6 @@
       "showEarlier": "Mostrar visitas más antiguas",
       "earlierLoaded": "Visitas más antiguas cargadas.",
       "earlierFailed": "No se pudieron cargar las visitas más antiguas. Inténtalo de nuevo.",
-      "emptyTitle": "Aún no hay visitas con {{name}}",
       "emptyBody": "Las visitas aparecerán aquí cuando elijas a {{name}} como doctor en una cita.",
       "addAppointment": "Agregar una cita",
       "unnamedAuthor": "Alguien"

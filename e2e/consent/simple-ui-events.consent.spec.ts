@@ -232,6 +232,8 @@ test('Add menu + medication form funnel: add_menu_opened, option tapped, entry_f
 
   // Abandon it: the existing medication_form_abandoned fires with the origin.
   await dialog.getByRole('button', { name: 'Cancel' }).click();
+  const discard = page.getByRole('button', { name: 'Discard' });
+  if (await discard.isVisible()) await discard.click();
   const abandoned = await posthog.waitForEvent('medication_form_abandoned', { timeoutMs: 20_000 });
   expect(abandoned.properties.entry_source).toBe('add_menu');
   expect(abandoned.properties).not.toHaveProperty('circle_id');
@@ -276,6 +278,7 @@ test('Appointment form: entry_form_opened + the who/what/when steps + appointmen
   expect(props(lgForm)).toEqual({ screen: 'appt_form', active: false });
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Discard' }).click(); // something was entered: Cancel asks
   const abandoned = await posthog.waitForEvent('appointment_form_abandoned', { timeoutMs: 20_000 });
   expect(abandoned.properties.entry_source).toBe('add_menu');
   expect(typeof abandoned.properties.last_field).toBe('string');

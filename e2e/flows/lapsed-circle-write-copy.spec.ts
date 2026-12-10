@@ -20,7 +20,7 @@ test('vitals: a reading refused on a lapsed circle gives the OWNER the lapse cop
 }) => {
   const note = uniqueLabel('Lapsed vital');
   await gotoCirclePage(page, h.circleId, 'vitals');
-  const add = page.getByRole('button', { name: 'Add reading', exact: true });
+  const add = page.getByRole('button', { name: /^(Add reading|Log a reading)$/ });
   await expect(add).toBeVisible({ timeout: 20_000 });
   await add.click();
   const dialog = page.getByRole('dialog');
@@ -81,6 +81,12 @@ test('events: an appointment refused on a lapsed circle gives the OWNER the laps
     'no event row'
   ).toBe(0);
 
+  // 1.4.6 (cc315abf): the kept appointment draft is an unsaved edit too, so leaving for /upgrade asks
+  // "Discard changes?" first and does NOT navigate on its own; Discard lets the Upgrade action through.
   await page.getByRole('button', { name: 'Upgrade', exact: true }).click();
+  const discard = page.getByRole('dialog', { name: 'Discard changes?' });
+  await expect(discard).toBeVisible();
+  await expect(page).not.toHaveURL(/\/upgrade/);
+  await discard.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page).toHaveURL(/\/upgrade/);
 });

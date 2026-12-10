@@ -1,3 +1,4 @@
+import { clearFirstRun, setFirstRunDraft } from '@/lib/firstRunDraft';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -121,7 +122,7 @@ describe('VerifyEmailPage', () => {
     // Cookie-mode session in memory only; the body refresh token is discarded.
     expect(tokenAccessor.getAuthToken()).toBe('exchanged-access');
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(localStorage.length).toBe(0);
+    expect(Object.keys(localStorage).filter((k) => k !== 'cc.signedInBefore')).toEqual([]); // 1.4.6: only the no-personal-data landing flag may persist
     expect(sessionStorage.length).toBe(0);
   });
 
@@ -760,5 +761,50 @@ describe('VerifyEmailPage — first run funnel (code step)', () => {
     renderVerify();
     await userEvent.setup().click(screen.getByRole('button', { name: /back/i }));
     expect(backTapped).toHaveBeenCalledWith('code');
+  });
+});
+
+describe('VerifyEmailPage in the first run', () => {
+  afterEach(() => {
+    sessionStorage.clear();
+    clearFirstRun();
+  });
+
+  it('POSITIVE: keeps the back arrow and progress bar of the steps before it, with the standard button', () => {
+    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+    renderVerify();
+    expect(screen.getByTestId('first-run-topbar')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: an ordinary email verification has no onboarding progress bar', () => {
+    renderVerify();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByTestId('first-run-topbar')).toBeNull();
+  });
+});
+
+describe('VerifyEmailPage — what a failed code says (1.4.6)', () => {
+  const NEW_CODE = "That code didn't work. It may have expired, so send a new one.";
+
+  it('POSITIVE: a wrong or expired code says so, with the new-code action on the page', async () => {
+    mockedPost.mockRejectedValue(rejectedCode as never);
+    renderVerify();
+    await enterOtp();
+    expect(await screen.findByRole('alert')).toHaveTextContent(NEW_CODE);
+    expect(screen.getByRole('button', { name: 'Send a new code' })).toBeEnabled();
+  });
+
+  it.each([
+    ['no response', networkError, 'Verification failed'],
+    ['a server fault', () => ({ success: false, error: { code: 'SERVER_ERROR' } }), 'Verification failed'],
+    ['the 429 lock', () => ({ success: false, error: { code: 'RATE_LIMIT' } }), null],
+  ])('NEGATIVE: %s never says the code expired', async (_name, failure, copy) => {
+    mockedPost.mockRejectedValue(failure() as never);
+    renderVerify();
+    await enterOtp();
+    const alert = await screen.findByRole('alert');
+    expect(alert).not.toHaveTextContent(/may have expired/);
+    if (copy) expect(alert).toHaveTextContent(copy);
   });
 });

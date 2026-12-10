@@ -25,30 +25,14 @@
   "codeCopied": "Code d’invitation copié dans le presse-papiers",
   "copyFailed": "Copie impossible — le code est affiché ci-dessus.",
   "loading": "Chargement de votre invitation",
-  "error": {
-    "title": "Cette invitation a expiré ou n’est pas valide",
-    "suggestion": "Demandez à la personne à l’origine de l’invitation de vous en envoyer une nouvelle. En attendant, vous pouvez télécharger l’application et rejoindre le cercle dès l’arrivée de votre nouvelle invitation."
-  },
   "og": {
     "title": "{{inviterName}} vous invite sur CircleCare",
     "description": "Rejoignez le cercle « {{circleName}} » pour coordonner les soins pour {{recipientName}}",
     "descriptionRecipient": "Rejoignez votre cercle de soins sur CircleCare"
   },
-  "errorUsed": {
-    "title": "Cette invitation a déjà été utilisée",
-    "suggestion": "Si vous avez déjà rejoint le cercle, connectez-vous : le cercle de soins se trouve dans votre liste de cercles. Sinon, demandez à la personne à l’origine de l’invitation de vous en envoyer une nouvelle."
-  },
   "expiresLabel": "Expiration",
   "acceptArchived": "Ce cercle n’est plus actif : l’invitation ne peut donc pas être utilisée. Demandez à la personne à l’origine de l’invitation de se renseigner auprès du propriétaire du cercle.",
   "acceptRecipientExists": "Ce cercle a déjà une personne aidée : cette invitation ne peut donc pas être utilisée. Demandez à la personne à l’origine de l’invitation de vous envoyer plutôt une invitation d’aidant.",
-  "errorArchived": {
-    "title": "Ce cercle de soins n’est plus actif",
-    "suggestion": "Le cercle a été supprimé après l’envoi de votre invitation : elle ne peut donc plus être utilisée. Votre code n’est pas en cause — demandez à la personne à l’origine de l’invitation de se renseigner auprès du propriétaire du cercle."
-  },
-  "errorRecipientExists": {
-    "title": "Ce cercle a déjà une personne aidée",
-    "suggestion": "Un cercle ne peut avoir qu’une seule personne aidée : cette invitation ne peut donc pas être utilisée. Demandez à la personne à l’origine de l’invitation de vous envoyer plutôt une invitation d’aidant."
-  },
   "acceptExpired": "Cette invitation a expiré. Demandez à la personne à l’origine de l’invitation de vous en envoyer une nouvelle.",
   "acceptAlreadyUsed": "Cette invitation a déjà été utilisée.",
   "ownLink": {
@@ -68,7 +52,7 @@
     "titleSelfNoInviter": "Vous êtes dans votre cercle.",
     "lede": "Vous êtes maintenant dans le cercle de {{name}}. Voici ce que vous pouvez faire :",
     "ledeSelf": "Vous êtes maintenant dans votre cercle. Voici ce que vous pouvez faire :",
-    "goToToday": "Aller à Aujourd’hui",
+    "goToToday": "Terminé",
     "getAppTitle": "Recevez les alertes sur votre téléphone",
     "getAppBody": "Ce site web ne peut pas envoyer de notifications. Installez l’application CircleCare et connectez-vous avec le même compte pour recevoir les rappels et les alertes.",
     "caregiver": {
@@ -87,5 +71,57 @@
       "tasksSub": "Tout ce qui est à venir pour {{name}}.",
       "tasksSubSelf": "Tout ce qui est à venir pour vous."
     }
+  },
+  "refused": {
+    "used": {
+      "title": "Cette invitation a déjà été utilisée",
+      "body": "Chaque invitation est pour une seule personne. Si vous avez déjà rejoint, connectez-vous et le cercle sera là. Sinon, demandez votre propre lien à la personne qui vous a invité."
+    },
+    "usedOther": {
+      "title": "Un autre compte a utilisé cette invitation",
+      "body": "Chaque invitation est pour une seule personne. Demandez votre propre lien à la personne qui vous a invité."
+    },
+    "signedInAs": "Vous êtes connecté en tant que {{email}}.",
+    "inactive": {
+      "title": "Cette invitation n’est plus active",
+      "body": "Elle a été annulée ou refusée. Demandez à la personne qui vous a invité de vous en envoyer une nouvelle."
+    },
+    "unspecified": {
+      "title": "Cette invitation ne peut plus être utilisée",
+      "body": "Si vous avez déjà rejoint, connectez-vous. Sinon, demandez un nouveau lien à la personne qui vous a invité."
+    },
+    "expired": {
+      "title": "Cette invitation a expiré",
+      "body": "Les invitations durent 7 jours. Demandez à la personne qui vous a invité de vous en envoyer une nouvelle."
+    },
+    "invalid": {
+      "title": "Nous n’avons pas trouvé cette invitation",
+      "body": "Le lien est peut-être tronqué. Rouvrez-le depuis le message ou saisissez le code.",
+      "bodyNoCode": "Le lien est peut-être tronqué. Rouvrez-le depuis le message."
+    },
+    "network": {
+      "title": "Nous n’avons pas pu vérifier votre invitation",
+      "body": "Votre invitation est peut-être valide. Vérifiez votre connexion et réessayez."
+    },
+    "rateLimited": {
+      "body": "Trop de tentatives. Attendez quelques minutes et réessayez."
+    },
+    "deleted": {
+      "title": "Ce cercle n’est plus actif",
+      "body": "L’invitation ne peut pas être utilisée. Demandez à la personne qui vous a invité de voir avec le propriétaire du cercle."
+    },
+    "taken": {
+      "title": "Ce cercle a déjà une personne aidée",
+      "body": "Demandez à la personne qui vous a invité de vous envoyer plutôt une invitation d’aidant."
+    },
+    "signIn": "Se connecter",
+    "askNew": "Demander un nouveau lien",
+    "enterCode": "Saisir le code",
+    "tryAgain": "Réessayer",
+    "notNow": "Pas maintenant",
+    "askMessage": "Bonjour, mon invitation CircleCare n’a pas fonctionné. Pouvez-vous m’envoyer un nouveau lien ?",
+    "messageCopied": "Message copié",
+    "pasteHint": "Collez-le dans un message ou un e-mail à la personne qui vous a invité.",
+    "alreadyMember": "Vous faites déjà partie de ce cercle."
   }
 }

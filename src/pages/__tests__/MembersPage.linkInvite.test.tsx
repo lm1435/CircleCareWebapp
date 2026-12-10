@@ -186,6 +186,16 @@ describe('MembersPage — shared-link invites (1.4.3)', () => {
     expect(document.body.textContent).not.toMatch(/\bnull\b/);
   });
 
+  it('ML-P1b (1.4.6): a shared-link row says "For one person"; an emailed invite row does not', () => {
+    setCircle([owner], {
+      pending_invites: [linkInvite(), linkInvite({ id: 'em1', invited_email: 'pat@example.com' })],
+      declined_invites: undefined,
+    });
+    renderPage();
+    expect(screen.getAllByTestId('invite-for-one-person')).toHaveLength(1);
+    expect(screen.getByTestId('invite-for-one-person')).toHaveTextContent('For one person');
+  });
+
   it('ML-P2: Copy link is offered on a live link invite', async () => {
     const user = userEvent.setup();
     setCircle([owner], { pending_invites: [linkInvite()], declined_invites: undefined });

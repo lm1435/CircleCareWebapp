@@ -93,15 +93,6 @@
   },
   "emptyState": {
     "neverLogged": {
-      "title": {
-        "blood_pressure": "Noch keine Blutdruckwerte",
-        "heart_rate": "Noch keine Herzfrequenzwerte",
-        "glucose": "Noch keine Blutzuckerwerte",
-        "weight": "Noch keine Gewichtswerte",
-        "temperature": "Noch keine Temperaturwerte",
-        "oxygen_saturation": "Noch keine Blutsauerstoffwerte"
-      },
-      "description": "Tragen Sie Messwerte ein, um vor dem nächsten Termin Trends zu erkennen.",
       "cta": {
         "blood_pressure": "Blutdruck eintragen",
         "heart_rate": "Herzfrequenz eintragen",
@@ -153,5 +144,9 @@
     "lastYesterday": "Letzte Messung: {{type}}, gestern {{time}}",
     "lastOn": "Letzte Messung: {{type}}, {{date}} {{time}}",
     "none": "Noch nichts erfasst"
+  },
+  "picker": {
+    "typesLogged": "{{count}} von {{total}} Arten erfasst",
+    "typesToChoose": "{{total}} Arten zur Auswahl"
   }
 }

@@ -4,6 +4,7 @@
 
 /** Public routes — reachable without auth. */
 export const PUBLIC_ROUTES: string[] = [
+  '/welcome',
   '/login',
   '/signup',
   '/how-it-works',

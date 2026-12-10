@@ -210,6 +210,93 @@
       "optional": "Opcional",
       "inviteFree": "Tu plan gratuito incluye un cuidador.",
       "copyInviteLink": "Copiar enlace de invitación"
+    },
+    "v146": {
+      "sub": {
+        "who": "No hay respuesta correcta, solo la tuya.",
+        "name": "Así se llamará su círculo de cuidado.",
+        "ownName": "Para que tu círculo sepa quién eres.",
+        "need": "Puedes agregar lo demás después.",
+        "item": "Puedes cambiarlo cuando quieras.",
+        "timezone": "Los horarios de los medicamentos siguen esta zona."
+      },
+      "landing": {
+        "getStarted": "Comenzar",
+        "haveAccount": "Ya tengo una cuenta"
+      },
+      "login": {
+        "startNew": "Crear un nuevo círculo de cuidado"
+      },
+      "who": {
+        "parent": "Mi mamá o mi papá",
+        "partner": "Mi pareja",
+        "child": "Mi hijo o hija",
+        "someoneElse": "Otra persona",
+        "forMeSub": "Lleva tu propio cuidado. Invita a alguien después."
+      },
+      "name": {
+        "title": "¿Cuál es su nombre?"
+      },
+      "need": {
+        "title": "¿Qué necesitas organizar primero?",
+        "medications": "Medicamentos",
+        "appointments": "Citas",
+        "tasks": "Tareas"
+      },
+      "item": {
+        "placeholderMedication": "ej., Metformina",
+        "placeholderAppointment": "ej., Dentista",
+        "placeholderTask": "ej., Surtir receta",
+        "timePassed": "Hoy ya pasó la hora ({{time}}), así que queda para mañana.",
+        "pickTime": "Elige una hora para agregarlo.",
+        "skip": "Omitir por ahora",
+        "apptTitle": "¿Cuál es la próxima cita de {{name}}?",
+        "apptTitleSelf": "¿Cuál es tu próxima cita?",
+        "taskTitle": "¿Qué hay que hacer?",
+        "day": "Día",
+        "time": "Hora"
+      },
+      "ownName": {
+        "title": "¿Cuál es tu nombre?"
+      },
+      "account": {
+        "title": "Guarda el círculo de {{name}}",
+        "titleSelf": "Guarda tu círculo",
+        "sub": "Así estará en cualquier teléfono y las personas que invites podrán unirse.",
+        "useEmail": "Usar correo electrónico"
+      },
+      "progressLabel": "Progreso de la configuración",
+      "dob": {
+        "title": "¿Cuándo nació {{name}}?",
+        "titleSelf": "¿Cuándo naciste?",
+        "sub": "Aparece en su tarjeta de emergencia.",
+        "subSelf": "Aparece en tu tarjeta de emergencia.",
+        "placeholder": "Seleccionar fecha de nacimiento"
+      },
+      "timezone": {
+        "fromBrowser": "De tu navegador",
+        "elsewhere": "Otro lugar",
+        "note": "Puedes cambiarla cuando quieras en la configuración del círculo."
+      }
+    },
+    "existingNotAdded": "Ya tienes un círculo. {{item}} no se agregó.",
+    "existingNotAddedNoItem": "Ya tienes un círculo.",
+    "savedPayoff": {
+      "eyebrow": "Todo listo",
+      "medSaved": "El medicamento de {{name}} está guardado.",
+      "medSavedSelf": "Tu medicamento está guardado.",
+      "bodyTaken": "Cuando alguien lo marca como tomado, todo el círculo lo ve. Sin chats de grupo y sin adivinar.",
+      "bodyDone": "Cuando alguien lo marca como hecho, todo el círculo lo ve. Sin chats de grupo y sin adivinar.",
+      "bodyAsNeeded": "Cuando alguien registra una dosis, todo el círculo lo ve. Sin chats de grupo y sin adivinar.",
+      "bodyNone": "Cuando alguien marca algo como hecho, todo el círculo lo ve. Sin chats de grupo y sin adivinar.",
+      "seeTitle": "Lo que verá tu familia",
+      "example": "Ejemplo",
+      "you": "Tú",
+      "exampleMed": "Metformina",
+      "exampleAppointment": "Cita médica",
+      "exampleTask": "Recoger la receta",
+      "exampleTaken": "{{time}} · Tomado, marcado por María a las {{doneTime}}",
+      "exampleDone": "{{time}} · Hecho por María a las {{doneTime}}"
     }
   },
   "accessLost": {

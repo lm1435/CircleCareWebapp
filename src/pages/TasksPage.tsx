@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   EmptyState,
+  StartHere,
   Icon,
   MoreMenu,
   Skeleton,
@@ -138,6 +139,9 @@ export default function TasksPage(): ReactElement {
     </ul>
   );
 
+  // The Start here block carries its own Add button, so the title-row Add hides while it shows (1.4.6).
+  const startHereShowing =
+    !tasksQuery.isLoading && !tasksQuery.isError && tasks.length === 0 && status === 'open';
   let body: ReactElement;
   if (tasksQuery.isLoading) {
     body = loadingSkeleton;
@@ -154,31 +158,34 @@ export default function TasksPage(): ReactElement {
   } else if (tasks.length === 0) {
     body = (
       <div className="px-5">
-        <EmptyState
-          tone="moss"
-          icon="checkbox-outline"
-          title={t(`empty.${status}`)}
-          description={
-            status === 'open' && !canEdit ? t('empty.openHintReadOnly') : t(`empty.${status}Hint`)
-          }
-          actions={
-            canEdit && (
-              <Button
-                onClick={() => {
-                  setCreateEntry('empty_state');
-                  setShowCreate(true);
-                }}
-                offlineKind="change"
-              >
-                {t('empty.cta')}
-              </Button>
-            )
-          }
-        />
-        {/* Every other Care empty page links its help article; Tasks too (owner 2026-11-25: consistency). */}
-        <div className="flex justify-center">
-          <HowDoesThisWork slug="tasks" />
-        </div>
+        {status === 'open' ? (
+          <StartHere
+            testId="tasks-start-here"
+            surface="tasks"
+            helpSlug="tasks"
+            title={t('common:startHere.tasks.title')}
+            body={t('common:startHere.tasks.body')}
+            viewOnlyBody={t('common:startHere.tasks.viewBody')}
+            viewOnly={!canEdit}
+            examples={[{ title: t('common:startHere.tasks.exTitle'), meta: t('common:startHere.tasks.exMeta'), tone: 'moss' }]}
+            cta={{
+              label: t('empty.cta'),
+              testId: 'tasks-empty-add',
+              onClick: () => {
+                setCreateEntry('empty_state');
+                setShowCreate(true);
+              },
+            }}
+          />
+        ) : (
+          <>
+            <EmptyState tone="moss" icon="checkbox-outline" title={t(`empty.${status}`)} description={t(`empty.${status}Hint`)} />
+            {/* Every other Care empty page links its help article; Tasks too (owner 2026-11-25: consistency). */}
+            <div className="flex justify-center">
+              <HowDoesThisWork slug="tasks" />
+            </div>
+          </>
+        )}
       </div>
     );
   } else {
@@ -238,7 +245,7 @@ export default function TasksPage(): ReactElement {
           tasksQuery.isLoading || tasksQuery.isError ? HOLD : tasksSummary(t, tasks, { status, today })
         }
         rightAction={
-          canEdit
+          canEdit && !startHereShowing
             ? {
                 name: 'add-outline',
                 label: t('addTask'),

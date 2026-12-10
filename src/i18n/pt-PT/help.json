@@ -52,7 +52,7 @@
         },
         {
           "question": "Que notificações vou receber?",
-          "answer": "Receberá alertas em seis grupos que pode ativar ou desativar em Definições, em Alertas: Doses tomadas (quando alguém marca uma dose como tomada ou saltada), Doses não marcadas (quando uma dose ainda não foi marcada depois da hora), Tarefas e consultas (quando algo lhe é atribuído e antes do prazo), Notas (quando alguém adiciona uma nota), Resumo do dia e dicas e Turnos (novos turnos por preencher, lembretes e alterações nos seus turnos). Se for a pessoa cuidada, também recebe os seus próprios lembretes de dose, que ficam sempre ativados."
+          "answer": "Receberá alertas em seis grupos que pode ativar ou desativar em Definições, em Alertas: Doses tomadas (quando alguém marca uma dose como tomada ou saltada), Doses não marcadas (quando uma dose ainda não foi marcada depois da hora), Tarefas e consultas (quando algo lhe é atribuído e antes do prazo), Notas (quando alguém adiciona uma nota), Resumo do dia e Turnos (novos turnos por preencher, lembretes e alterações nos seus turnos). Se for a pessoa cuidada, também recebe os seus próprios lembretes de dose, que ficam sempre ativados."
         },
         {
           "question": "O que são horários de silêncio?",

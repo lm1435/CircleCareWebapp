@@ -152,7 +152,7 @@ const OPENERS: Opener[] = [
   { route: 'C/emergency', name: /^Add contact$/, kind: 'dialog' },
   { route: 'C/emergency', name: /^Add insurance$/, kind: 'dialog' },
   { route: 'C/documents', name: /^Upload document$/, kind: 'dialog' },
-  { route: 'C/vitals', name: /^Add reading$/, kind: 'dialog' },
+  { route: 'C/vitals', name: /^(Add reading|Log a reading)$/, kind: 'dialog' },
   { route: 'C/members', name: /^Invite member$/, kind: 'dialog' },
   // The create menu: the sidebar's at desktop, the floating pill's AddMenu
   // (80%-white labels on its scrim) below xl.

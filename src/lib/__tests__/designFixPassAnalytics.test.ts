@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Design fix pass 1.4.4 (docs/plans/design-fix-pass-1-4-4.md): the empty Pending invitations page's
 // "Enter an invite code" button reports `pending_invites_enter_code_tapped`, named identically to
@@ -39,8 +38,6 @@ async function load(key: string | null = 'phc_test') {
 beforeEach(() => {
   capture.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => vi.resetModules());
 

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // AI notes path (FIND_NOTES): `ai_notes_path_suggested`, `ai_notes_path_action_tapped`,
 // and `provider_visits_opened.source = 'ai_chat'`. Enums, booleans and a bounded
@@ -38,8 +37,6 @@ async function load() {
 
 beforeEach(() => {
   capture.mockClear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');

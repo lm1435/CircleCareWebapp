@@ -11,6 +11,10 @@ import { classifyFailureCode, isEmailRateLimitError, isRateLimitError } from '@/
 import { useGuardedSubmit } from '@/hooks/useGuardedSubmit';
 import { Button, Card, Text, TextField } from '@/components/ui';
 import { AuthShell } from '@/components/auth/AuthShell';
+import { FirstRunTopBar } from '@/components/circles/firstRun/FirstRunTopBar';
+import { WEB_FIRST_RUN_STEPS } from '@/components/circles/firstRun/FlowProgress';
+import { WarmHeading } from '@/components/circles/firstRun/WarmHeading';
+import { peekFirstRunDraft } from '@/lib/firstRunDraft';
 import { AuthTopBar } from '@/components/auth/AuthTopBar';
 import { AuthHeader } from '@/components/auth/AuthHeader';
 import { OtpInput, type OtpInputHandle } from '@/components/auth/OtpInput';
@@ -116,6 +120,9 @@ export default function VerifyEmailPage(): ReactElement {
     return null;
   };
 
+  // The warm photo look is the FIRST-RUN path only (answers waiting). Decided once, so the form never remounts.
+  const [warm] = useState(() => peekFirstRunDraft() !== null);
+
   // First run funnel: the code step (email path only; Apple / Google never see this page).
   useEffect(() => {
     firstRunFunnel.viewed('code');
@@ -179,7 +186,14 @@ export default function VerifyEmailPage(): ReactElement {
       }
     } catch (err) {
       // A 429 says wait — "tap Resend" would spend the same limiter bucket.
-      setError(isRateLimitError(err) ? t('rateLimited') : t('verifyOtp.errors.invalidCode'));
+      // Only a refused code points to a new one; a dropped connection or a server fault does not.
+      setError(
+        isRateLimitError(err)
+          ? t('rateLimited')
+          : classifyFailureCode(err) === CODE_REJECTED
+            ? t('verifyOtp.errors.invalidCode')
+            : t('verifyOtp.errors.verificationFailed')
+      );
       Analytics.otpFailed();
       // VERIFICATION_FAILED (wrong OR expired: the backend does not say which) -> invalid_code;
       // the 429 lock -> rate_limited; nothing answered -> network.
@@ -271,21 +285,44 @@ export default function VerifyEmailPage(): ReactElement {
   const handleResend = useGuardedSubmit(resend);
 
   return (
-    <AuthShell>
-      <AuthTopBar
-        onBack={() => {
-          firstRunFunnel.back('code');
-          goBack();
-        }}
-      />
-      <AuthHeader
-        title={t('verifyOtp.title')}
-        subtitle={
-          hasStateEmail
-            ? t('verifyOtp.subtitle', { email: stateEmail })
-            : t('verifyOtp.subtitleNoEmail')
-        }
-      />
+    <AuthShell warm={warm}>
+      {/* First run: the same back arrow and progress bar as every step before it (mobile VerifyOTPScreen). */}
+      {warm ? (
+        <FirstRunTopBar
+          step={WEB_FIRST_RUN_STEPS}
+          onBack={() => {
+            firstRunFunnel.back('code');
+            goBack();
+          }}
+        />
+      ) : (
+        <AuthTopBar
+          onBack={() => {
+            firstRunFunnel.back('code');
+            goBack();
+          }}
+        />
+      )}
+      {warm ? (
+        <div className="mb-7">
+          <WarmHeading
+            subtitle={
+              hasStateEmail ? t('verifyOtp.subtitle', { email: stateEmail }) : t('verifyOtp.subtitleNoEmail')
+            }
+          >
+            {t('verifyOtp.title')}
+          </WarmHeading>
+        </div>
+      ) : (
+        <AuthHeader
+          title={t('verifyOtp.title')}
+          subtitle={
+            hasStateEmail
+              ? t('verifyOtp.subtitle', { email: stateEmail })
+              : t('verifyOtp.subtitleNoEmail')
+          }
+        />
+      )}
 
       {/* Always mounted: a live region that appears together with its text is
           often not announced, so the in-page "we just sent one" (resend hit the
@@ -345,7 +382,7 @@ export default function VerifyEmailPage(): ReactElement {
           />
         </div>
 
-        <Button type="submit" variant="primary" size="lg" fullWidth loading={isVerifying}>
+        <Button type="submit" variant="primary" size={warm ? 'md' : 'lg'} fullWidth loading={isVerifying}>
           {isVerifying ? t('verifyOtp.verifying') : t('verifyOtp.verifyButton')}
         </Button>
       </form>

@@ -183,6 +183,19 @@ export function shiftRootId(shift: Pick<CalendarEvent, 'id' | 'parent_event_id'>
 }
 
 /**
+ * The id "This shift" edits. The calendar list gives the first day of a repeating ROOT the bare root id
+ * (rule, no parent), which the server cannot tell from "All upcoming" (no from_date). Send the occurrence
+ * id form `${rootId}_${date}` instead; a virtual / physical occurrence and a one-off keep their own id.
+ */
+export function shiftOwnId(
+  event: Pick<CalendarEvent, 'id' | 'parent_event_id' | 'recurrence_rule' | 'scheduled_date'>
+): string {
+  return event.recurrence_rule && !event.parent_event_id
+    ? `${event.id}_${event.scheduled_date}`
+    : event.id;
+}
+
+/**
  * Is the series DEFAULT person open, as far as the rows we hold can tell?
  * `true` / `false` when known, `undefined` when nothing we hold says. Read from, in
  * order: the root row when it is loaded (or fetched), the event itself when it is

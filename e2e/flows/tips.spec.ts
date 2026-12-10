@@ -162,7 +162,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await expect(tipOverlay(page), 'a skipped guide never auto-plays again').toHaveCount(0);
   });
 
-  test('POSITIVE the Tips switch (Settings only): off hides the guide, on starts a fresh period but does NOT replay a skipped guide (Replay tips does); Today holds no switch', async ({
+  test('POSITIVE the Tips switch (Settings only): off hides the guide, on starts a fresh period but does NOT replay a skipped guide (Replay page tips does); Today holds no switch', async ({
     page,
     context,
     request,
@@ -171,7 +171,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     const a = await arrange(request, 'tipse');
     sqlExec(`update users set tips_seen = '{"today":"skipped","menu_bar":"done"}'::jsonb where id = ${sqlStr(a.owner.userId)}::uuid;`);
     await cookieLogin(context, a.owner, baseURL);
-    // CHANGED in build 14: the switch is only in Settings (Today shows "Replay tips" instead).
+    // CHANGED in build 14: the switch is only in Settings (Today shows "Replay page tips" instead).
     await page.goto('/profile/tips', { waitUntil: 'domcontentloaded' });
     const sw = page.locator('#profile-tips-switch');
     await expect(sw).toBeChecked();
@@ -190,7 +190,7 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     await openToday(page, a.circleId);
     await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0);
-    // "Replay tips" on Today is what brings it back.
+    // "Replay page tips" on Today is what brings it back.
     await page.getByTestId('tips-replay-today').click();
     await waitForGuide(page, 'today');
   });
@@ -260,17 +260,19 @@ test.describe('tips: Today, menu bar, Care, forms', () => {
     });
     await cookieLogin(context, owner, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Start a care circle', exact: true }).click();
-    await page.locator('#first-run-recipient-name').fill('E2E Rosa');
-    await page.getByTestId('first-run-who-continue').click();
-    await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-    await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
+    // 1.4.6: the required first run is the questions BEFORE the circle (Today has no first-run form any more), so
+    // that is where nothing may show: the who page, after a reload mid-run, and the need page.
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2_500);
     await expect(tipOverlay(page)).toHaveCount(0);
-    // After a reload mid-run it is the same.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('tablist')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2_500);
+    await expect(tipOverlay(page)).toHaveCount(0);
+    await page.getByTestId('fr-who-self').click();
+    await page.getByTestId('fr-dob-skip').click();
+    await expect(page.getByTestId('first-run-need')).toBeVisible();
+    await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0);
   });
 

@@ -4,9 +4,6 @@ import '@/i18n';
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
 import { apiClient } from '@/lib/api';
 import { setEmailPreferencesIntent, clearEmailPreferences } from '@/lib/emailPreferencesSync';
-import {
-  __resetAnalyticsConsentCache,
-} from '@/lib/analyticsConsent';
 import { tokenAccessor } from '@/lib/tokenAccessor';
 import { useAuthStore } from '@/store/authStore';
 import { supabase } from '@/lib/supabase';
@@ -115,7 +112,6 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   clearEmailPreferences();
-  __resetAnalyticsConsentCache();
   useAuthStore.setState({ signIn: REAL_SIGN_IN });
 });
 

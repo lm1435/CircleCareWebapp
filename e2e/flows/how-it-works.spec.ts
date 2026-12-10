@@ -25,9 +25,9 @@ test('Sign up -> See how it works -> step 2 -> Get started -> Sign up', async ({
   await page.route('**/storage/v1/object/public/help-videos/**', (route) =>
     route.fulfill({ status: 404, body: 'gone' })
   );
-  await page.goto('/signup', { waitUntil: 'domcontentloaded' });
-  // First run v2: /signup opens on "Who are you caring for?", with the walkthrough link kept.
-  await expect(page.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeVisible();
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  // 1.4.6: "See how it works" lives on Sign in; the sign-up questions no longer carry it.
+  await expect(page.getByRole('link', { name: 'See how it works' })).toBeVisible();
 
   await page.getByRole('link', { name: 'See how it works' }).click();
   await expect(page).toHaveURL(/\/how-it-works$/);

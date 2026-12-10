@@ -1,0 +1,99 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > capacity: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "56303669116f1007425400bec0dd9a9a32c1970d",
+  "words": "CircleCare PremiumMore people, better care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > capacity: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "467bfbc7e9d03e4b09414961887c7e199c1d2a66",
+  "words": "CircleCare PremiumMore people, better care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > earned_invite: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "a7d36713a20f67882a0767f1d6e2ec8bbbedc90e",
+  "words": "CircleCare PremiumYour circle is growing.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > earned_invite: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "e12bb3aea80c8ecc4f42a80edc8fe0bb1dc857ba",
+  "words": "CircleCare PremiumYour circle is growing.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > earned_meds: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "0f93198d11027ead363a04eadf5debc3e9c2dd7a",
+  "words": "CircleCare PremiumYou're keeping on track.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > earned_meds: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "d7cdc848a5864a0d1c59d94ab597a08262b5ab25",
+  "words": "CircleCare PremiumYou're keeping on track.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > feature: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "7d16c3496c1a06d3935de9f5a34a6f7f5e0a6020",
+  "words": "CircleCare PremiumBring everyone into Mom's care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > feature: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "4abbe5bd60cfe89425c75c4d7407b6d0df88bb72",
+  "words": "CircleCare PremiumBring everyone into Mom's care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > general: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "7d16c3496c1a06d3935de9f5a34a6f7f5e0a6020",
+  "words": "CircleCare PremiumBring everyone into Mom's care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > general: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "4abbe5bd60cfe89425c75c4d7407b6d0df88bb72",
+  "words": "CircleCare PremiumBring everyone into Mom's care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > invite_cap: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "56303669116f1007425400bec0dd9a9a32c1970d",
+  "words": "CircleCare PremiumMore people, better care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > invite_cap: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "467bfbc7e9d03e4b09414961887c7e199c1d2a66",
+  "words": "CircleCare PremiumMore people, better care.AnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Care shiftsPlan who covers when. Everyone sees who's on.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > shifts: same words and markup, closed and with everything included open > closed 1`] = `
+{
+  "markup": "ba96aa6a302dce384871ec63cd6640bd4858eb97",
+  "words": "CircleCare PremiumShare the care, shift by shiftSee who covers each block of time and which ones nobody has taken yet, with a reminder for whoever is on.Example: a morning and an afternoon shift each have someone on them, and the night shift is open.AMorning8:00 AM – 2:00 PMAnaMAfternoon2:00 PM – 8:00 PMMarcoNight8:00 PM – 8:00 AMOpenAnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Up to 5 care circlesOne for each person you care for.See everything includedSubscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;
+
+exports[`in-app upgrade page: unchanged by the warm onboarding paywall > shifts: same words and markup, closed and with everything included open > everything included 1`] = `
+{
+  "markup": "5543d867b378e50e83c337dfbf6f22d17eaa1447",
+  "words": "CircleCare PremiumShare the care, shift by shiftSee who covers each block of time and which ones nobody has taken yet, with a reminder for whoever is on.Example: a morning and an afternoon shift each have someone on them, and the night shift is open.AMorning8:00 AM – 2:00 PMAnaMAfternoon2:00 PM – 8:00 PMMarcoNight8:00 PM – 8:00 AMOpenAnnualMonthly$59.99USD/year· $5.00/moSave 28%Unlimited caregiversEveryone who helps, in one circle. Only you pay.Up to 5 care circlesOne for each person you care for.Show lessAdd by voiceSay a medication, appointment or task and the form fills in. On supported phones.Managers and weekly care summaryA member can help you invite and manage people. Each member gets a weekly email.Adherence reports and calendar importExport doses taken, skipped and not marked. Import appointments from your phone's calendar.1 GB of documents per circleRoom for records, photos and paperwork. The free plan has 200 MB.Care assistantAnswers questions about the schedule, medications and doses. It can't change anything and doesn't give medical advice.Subscribe: $59.99/yr$59.99 per year. Renews every year until you cancel in your account settings.Terms·PrivacySecure checkout by Stripe.Prefer the app? You can also upgrade in the CircleCare app and pay through your app store.Download on theApp StoreGet it onGoogle Play",
+}
+`;

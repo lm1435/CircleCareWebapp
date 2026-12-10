@@ -302,6 +302,8 @@ HTTP cache for that page, so use them only in the tests that need them.
 
 ## Consent project
 
+> 1.4.6: the usage-data consent was removed. Analytics are anonymous for everyone, so this project now only proves the anonymous pipeline (no identify, no *_id). `presetAnalyticsConsent` writes the LEGACY local value an older build left behind, to prove it changes nothing. The toggle/withdraw/reconcile specs were deleted.
+
 The main suite's Vite has no `VITE_POSTHOG_KEY`, so posthog-js never loads.
 `*.consent.spec.ts` run in the `consent` project against a SECOND server pair
 built with a fake key, and every request to `*.posthog.com` is intercepted,

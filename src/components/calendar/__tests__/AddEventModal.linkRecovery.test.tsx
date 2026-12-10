@@ -257,13 +257,21 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     await user.click(screen.getByTestId('add-event-save'));
     return user;
   };
-  const dialog = () => screen.findByRole('dialog', { name: /Change (both|all \d) times\?/ });
+  const chips = (el: HTMLElement) => within(within(el).getByTestId('linked-timeline')).getAllByRole('listitem').map((li) => (li.textContent ?? '').replace(/\u00a0/g, ' '));
+  const dialog = () => screen.findByRole('dialog', { name: /^Apply the (name|dose) change to (both|all \d) times\?$/ });
 
   it('POSITIVE the cancelled customer: rename the 6 PM time -> asked, "All 3 times" saves it and sends ONLY the name to 8 AM and 12 PM', async () => {
     cachedEvents = linked();
     const user = await editName(linked()[2]);
     const ask = await dialog();
-    expect(ask).toHaveTextContent('Ibuprofen is also taken at 8:00 AM, 12:00 PM.');
+    expect(ask).toHaveAccessibleName('Apply the name change to all 3 times?');
+    // v5: the times are a timeline (the time only; the opened one carries the "this one" pill), no lead sentence
+    expect(ask).not.toHaveTextContent('is taken at');
+    expect(chips(ask)).toEqual(['8:00 AM', '12:00 PM', '6:00 PMthis one']);
+    // Save stays at rest while the question is open: nothing is sent and nothing spins.
+    expect(screen.getByTestId('add-event-save')).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('add-event-save')).not.toBeDisabled();
+    expect(mutateUpdate).not.toHaveBeenCalled();
     await user.click(within(ask).getByRole('button', { name: 'All 3 times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(2));
     expect(mutateUpdate.mock.calls[0][0].eventId).toBe(EVENING);
@@ -271,7 +279,7 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
       [OWNER, { title: 'Advil', medication_name: 'Advil' }],
       [AFTERNOON, { title: 'Advil', medication_name: 'Advil' }],
     ]);
-    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 3, doseDiffers: false });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 3, doseDiffers: false, timeChanges: 0 });
     expect(showToast).toHaveBeenCalledWith(expect.any(String), 'success');
   });
 
@@ -281,10 +289,10 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     await user.click(within(await dialog()).getByRole('button', { name: 'Only 6:00 PM' }));
     await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
     expect(updateApi).not.toHaveBeenCalled();
-    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'one', total: 3, doseDiffers: false });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'one', total: 3, doseDiffers: false, timeChanges: 0 });
   });
 
-  it('POSITIVE two times: "Change both times?" / "Both times"', async () => {
+  it('POSITIVE two times: "Apply the name change to both times?" / "Both times"', async () => {
     cachedEvents = linked().slice(0, 2);
     await editName(cachedEvents[0]);
     const ask = await dialog();
@@ -297,27 +305,28 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     const user = await editName(linked()[0]);
     await dialog();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Change all/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Apply the .+ change to all \d times\?$/ })).toBeNull());
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(updateApi).not.toHaveBeenCalled();
     expect(screen.getByTestId('add-event-save')).toBeInTheDocument();
   });
 
-  it('POSITIVE (owner 2026-12-04): a linked time with a DIFFERENT dose is asked about; the body shows the change and what the other time has now; only the name travels', async () => {
+  it('POSITIVE (owner 2026-12-04): a linked time with a DIFFERENT dose is asked about; the list shows the change; only the name travels', async () => {
     const [a, b] = linked();
     cachedEvents = [a, { ...b, medication_dosage: '20mg' }];
     const user = await editName(a);
     const ask = await dialog();
-    expect(ask).toHaveTextContent('Name: Ibuprofen \u2192 Advil');
-    expect(ask).toHaveTextContent('Ibuprofen is also taken at');
-    expect(ask).not.toHaveTextContent('Dose:');
+    expect(within(ask).getByTestId('linked-change-name')).toHaveTextContent('Ibuprofen changes to Advil');
+    expect(ask).toHaveAccessibleName('Apply the name change to both times?');
+    expect(within(within(ask).getByTestId('linked-timeline')).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(ask).queryByTestId('linked-change-dose')).toBeNull();
     await user.click(within(ask).getByRole('button', { name: 'Both times' }));
     await waitFor(() => expect(updateApi).toHaveBeenCalledTimes(1));
     expect(updateApi.mock.calls[0][2]).toEqual({ title: 'Advil', medication_name: 'Advil' });
-    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 2, doseDiffers: true });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'all', total: 2, doseDiffers: true, timeChanges: 0 });
   });
 
-  it('POSITIVE: a dose change lists "old to new" and the other time\'s dose now', async () => {
+  it('POSITIVE: a dose change splits "old to new" by time when the old doses differ', async () => {
     const [a, b] = linked();
     cachedEvents = [a, { ...b, medication_dosage: '20mg' }];
     const user = userEvent.setup();
@@ -327,22 +336,30 @@ describe('editing a linked medication: the app asks, the customer decides (2026-
     await user.type(field, '40mg');
     await user.click(screen.getByTestId('add-event-save'));
     const ask = await dialog();
-    expect(ask).toHaveTextContent(/Dose: .* \u2192 40mg \(12:00 PM has 20mg now\)/);
+    const row = within(ask).getByTestId('linked-change-dose');
+    expect(row).toHaveTextContent(/8:00\sAM: .* changes to 40mg/);
+    expect(row).toHaveTextContent(/12:00\sPM: .*20mg changes to 40mg/);
   });
 
-  it('NEGATIVE: Cancel is quiet text at the far left (not a full button); it saves nothing and keeps the form', async () => {
+  it('Cancel is a full-width outlined button above Only (outlined) and All (filled, last); it saves nothing and keeps the form', async () => {
     cachedEvents = linked();
     const user = await editName(linked()[0]);
     const ask = await dialog();
     const cancel = within(ask).getByTestId('confirm-dialog-close');
     expect(cancel).toHaveTextContent('Cancel');
-    expect(cancel.className).toContain('mr-auto');
+    expect(cancel.className).toContain('w-full');
+    expect(cancel.className).toContain('border-line-strong');
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Cancel',
+      expect.stringMatching(/^Only /),
+      'All 3 times',
+    ]);
     await user.click(cancel);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Change all/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Apply the .+ change to all \d times\?$/ })).toBeNull());
     expect(mutateUpdate).not.toHaveBeenCalled();
     expect(updateApi).not.toHaveBeenCalled();
     expect(screen.getByTestId('add-event-save')).toBeInTheDocument();
-    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'dismissed', total: 3, doseDiffers: false });
+    expect(choice).toHaveBeenCalledWith({ action: 'edit', choice: 'dismissed', total: 3, doseDiffers: false, timeChanges: 0 });
   });
 
   it('NEGATIVE one time fails: the toast names it, says it did not change, and Retry sends ONLY that one', async () => {

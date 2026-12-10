@@ -11,6 +11,9 @@ import {
   type ScopedAccount,
 } from '../unhappy/auth-invites/_helpers';
 
+// RETIRED (1.4.6, commit 5): 1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).
+test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).');
+
 // K8 (docs/plans/web-test-gaps-2026-09-29-reviewed.md): the first-run wizard
 // END TO END against the real backend, plus the open "clipped autocomplete"
 // bug (memory project_first_run_wizard_autocomplete_clip.md).
@@ -113,7 +116,7 @@ async function measureLastOption(listbox: Locator): Promise<Geometry> {
     // (The list may be portalled out of the dialog, so look the dialog up
     // from the document, not from the list.)
     const dialog = document.querySelector('[role="dialog"][aria-modal="true"]') as HTMLElement;
-    const footer = dialog.querySelector('[data-modal-footer]') as HTMLElement | null;
+    const footer = dialog.querySelector('[data-modal-footer]:not([data-modal-footer="inline"])') as HTMLElement | null;
     const dr = dialog.getBoundingClientRect();
     const sr = { top: dr.top, bottom: footer ? footer.getBoundingClientRect().top : dr.bottom };
     const r = last.getBoundingClientRect();
@@ -186,7 +189,7 @@ test.describe('first-run wizard (first run v2: the first-item form -> All set)',
     await expect(wizard.getByTestId('first-run-all-set')).toBeVisible({ timeout: 20_000 });
     await expect(wizard.getByRole('heading', { name: /8:00 AM reminder is set\.$/ })).toBeVisible();
     await expect(wizard.getByText(/who.s usually there/i)).toBeVisible();
-    await wizard.getByRole('button', { name: 'Go to Today', exact: true }).click();
+    await wizard.getByRole('button', { name: 'Done', exact: true }).click();
     // Premium scoped account: no paywall, straight to Today.
     await expect(wizard).toHaveCount(0, { timeout: 15_000 });
 

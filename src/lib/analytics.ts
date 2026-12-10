@@ -19,6 +19,16 @@ import {
 export const FIRST_RUN_FUNNEL_STEPS = [
   'welcome',
   'who',
+  // 1.4.6 onboarding: their first name (skipped for self-care), what they need first, the person's OWN first name
+  // (only when the account has none), and the paywall. The order below is not the page order.
+  'name',
+  'need',
+  'own_name',
+  'paywall',
+  // The birthday page after the name (owner 2026-12-07): completed = added, skipped = skipped. Never the date.
+  'dob',
+  // The time zone page after the name (not for self-care). Page view only: no zone, no free text, no ids.
+  'timezone',
   'account',
   'code',
   'circle_created',
@@ -30,7 +40,8 @@ export const FIRST_RUN_FUNNEL_STEPS = [
   'invitee_welcome',
 ] as const;
 export type FirstRunFunnelStep = (typeof FIRST_RUN_FUNNEL_STEPS)[number];
-export const FIRST_RUN_PATHS = ['email', 'apple', 'google', 'invited'] as const;
+/** `unknown`: the 1.4.6 pages before the account, before a way to sign up was chosen. */
+export const FIRST_RUN_PATHS = ['email', 'apple', 'google', 'invited', 'unknown'] as const;
 export type FirstRunPath = (typeof FIRST_RUN_PATHS)[number];
 /**
  * `first_run_step_failed.reason` (owner 2026-11-22: "we have to know where we drop users"). A CLOSED
@@ -92,7 +103,7 @@ function noteDraftSource(source: unknown): NoteDraftSource {
 
 // The new-note / edit-note screen and the note sheet (owner 2026-11-30, mobile parity). Enums and booleans only.
 export const NOTE_SCREEN_MODES = ['new', 'edit'] as const;
-export const NOTE_SCREEN_FROMS = ['entry_line', 'plus', 'sheet', 'deep_link'] as const;
+export const NOTE_SCREEN_FROMS = ['entry_line', 'plus', 'sheet', 'deep_link', 'empty_state'] as const;
 export const NOTE_SHEET_FROMS = ['card', 'ellipsis'] as const;
 function oneOf<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
   return list.includes(value as T) ? (value as T) : fallback;
@@ -610,7 +621,24 @@ function sanitizeCoarseCode(code: unknown): string {
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,31}$/.test(code) ? code : 'UNKNOWN';
 }
 
+// 1.4.6 "Start here" empty states. Closed enums only: no ids, no free text.
+export const START_HERE_SURFACES = [
+  'calendar', 'tasks', 'medications', 'notes', 'vitals', 'shifts', 'care_team', 'activity',
+  'doctor_visits', 'pending_invites', 'notifications', 'as_needed_history', 'emergency',
+] as const;
+export type StartHereSurface = (typeof START_HERE_SURFACES)[number];
+export const VITALS_PICKER_TYPES = [
+  'all', 'blood_pressure', 'heart_rate', 'glucose', 'weight', 'temperature', 'oxygen_saturation',
+] as const;
+export type VitalsPickerType = (typeof VITALS_PICKER_TYPES)[number];
+
 /** Coerce an unknown value to one of a fixed set; anything else gets the fallback. */
+const INVITE_REFUSED_REASONS = [
+  'used', 'used_other_account', 'already_member', 'cancelled', 'declined', 'expired',
+  'invalid', 'network', 'rate_limited', 'deleted', 'taken', 'unspecified',
+] as const;
+const INVITE_REFUSED_SURFACES = ['invite_page', 'join_dialog', 'pending_invites', 'invited_signup'] as const;
+
 function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value)
     ? (value as T)
@@ -687,7 +715,7 @@ const SHIFT_SOURCES = ['add_menu', 'shifts_view', 'empty_state', 'add_next', 'he
 const SHIFT_SCOPES = ['occurrence', 'future'] as const;
 const SHIFT_DROP_ROLES = ['self', 'manager', 'owner'] as const;
 const SHIFT_ASSIGN_ROLES = ['owner', 'manager'] as const;
-const SHIFT_TEASER_SOURCES = ['toggle', 'add_menu', 'shifts_nudge', 'today_link'] as const;
+const SHIFTS_PAYWALL_SOURCES = ['toggle', 'add_menu', 'shifts_nudge', 'today_link'] as const;
 // Shift tasks (docs/plans/shift-tasks.md section 8): closed enums, identical on mobile.
 const SHIFT_TASK_SOURCES = ['saved_sheet', 'shift_detail'] as const;
 const SHIFT_ITEM_TYPES = ['task', 'medication', 'appointment'] as const;
@@ -798,8 +826,18 @@ export function drugSearchDurationBucket(ms: number): '<500ms' | '500-1000ms' | 
 export const Analytics = {
   // --- Auth ---
   signupStarted: (method: AuthMethod) => capture('signup_started', { method }),
-  signupCompleted: (method: AuthMethod) =>
-    capture('signup_completed', { method, ...getSignupAttributionProps() }),
+  /**
+   * `health_consent` (1.4.6): the European health-data box was shown AND ticked. Omitted where the call site
+   * cannot know (an older path); false outside Europe, where the box is not shown.
+   */
+  signupCompleted: (method: AuthMethod, opts?: { healthConsent?: boolean }) =>
+    capture('signup_completed', {
+      method,
+      ...(typeof opts?.healthConsent === 'boolean' ? { health_consent: opts.healthConsent } : {}),
+      ...getSignupAttributionProps(),
+    }),
+  /** 1.4.6: the European health-data consent box was shown on a sign-up page. No properties. */
+  signupHealthConsentShown: () => capture('signup_health_consent_shown', {}),
   // `error` is expected to be a stable backend CODE; `sanitizeErrorText` is a
   // guard for future call sites that pass a raw message (see its doc comment).
   signupFailed: (method: AuthMethod, error: string) =>
@@ -874,13 +912,20 @@ export const Analytics = {
    */
   planSelectionViewed: (
     paywallContext: PaywallContext = DEFAULT_PAYWALL_CONTEXT,
-    details: { trialShown?: boolean; defaultPlan?: PlanKey; variant?: string; hasMemberAvatars?: boolean } = {}
+    details: {
+      trialShown?: boolean;
+      defaultPlan?: PlanKey;
+      variant?: string;
+      hasMemberAvatars?: boolean;
+      /** The warm onboarding paywall (1.4.6 build 6). */
+      warm?: boolean;
+    } = {}
   ) =>
     capture('plan_selection_viewed', {
       paywall_context: paywallContext,
       ...variantProps(paywallContext, details.variant),
       // 1.4.4 build 18 design A ("Your circle"): was 'compact'. Splits the funnel before / after the redesign.
-      layout: 'your_circle',
+      layout: details.warm === true ? 'warm' : 'your_circle',
       trial_shown: details.trialShown === true,
       default_plan: pickEnum(details.defaultPlan, PLAN_KEYS, 'annual'),
       // The hero drew the circle's real members (a boolean; never who they are).
@@ -1230,6 +1275,8 @@ export const Analytics = {
       to: navValue(props.level, props.to),
       from: navValue(props.level, props.from),
       method: 'tap',
+      // Mobile twin of `week_layout` (1.4.6): web Week is always the grid (no text-size setting, no agenda).
+      ...(props.level === 'calendar_range' && props.to === 'week' ? { week_layout: 'grid' } : {}),
     }),
   navReselected: (props: { level: NavLevel; to: string }) =>
     capture('nav_reselected', { level: navLevel(props.level), to: navValue(props.level, props.to) }),
@@ -1262,7 +1309,7 @@ export const Analytics = {
     guide: string;
     /** Today's guide only: what the first tip points at. */
     nextUpKind?: 'dose' | 'task' | 'appointment' | 'none';
-    /** Started by "Replay tips" rather than by the screen settling. */
+    /** Started by "Replay page tips" rather than by the screen settling. */
     replay?: boolean;
   }) =>
     capture('tip_guide_started', {
@@ -1309,7 +1356,7 @@ export const Analytics = {
       at_index: tipCount(props.atIndex),
       reason: (['navigation', 'blocker', 'target_lost', 'timeout'] as const).includes(props.reason) ? props.reason : 'navigation',
     }),
-  /** "Replay tips" was tapped on a page (Today, Care, an add / edit form). */
+  /** "Replay page tips" was tapped on a page (Today, Care, an add / edit form). */
   tipsReplayTapped: (props: { surface: 'today' | 'care' | 'form'; guide: string }) =>
     capture('tips_replay_tapped', {
       surface: props.surface === 'care' || props.surface === 'form' ? props.surface : 'today',
@@ -1318,8 +1365,18 @@ export const Analytics = {
   /** Back on the tip card; `from_index` is the 1-based tip the person left. A revisited tip does not re-fire tip_shown. */
   tipBack: (props: { guide: string; fromIndex: number }) =>
     capture('tip_back', { guide: tipGuide(props.guide), from_index: tipCount(props.fromIndex) }),
-  /** The note "Tips are off. Turn them back on in Settings." was shown (the period ended by itself). */
+  /** The note "Page tips are off. Turn them back on in Settings." was shown (the period ended by itself). */
   tipsPeriodEndedNoteShown: () => capture('tips_period_ended_note_shown', {}),
+  /** 1.4.6 European how-to-emails question: the Today card appeared (once per page session). No properties. */
+  howToEmailQuestionShown: () => capture('how_to_email_question_shown', {}),
+  /** The question was answered (`yes` / `no`) or lapsed unanswered (`ignored`, recorded by the server). */
+  howToEmailAnswered: (props: { answer: 'yes' | 'no' | 'ignored' }) =>
+    capture('how_to_email_answered', {
+      answer: props.answer === 'yes' || props.answer === 'no' ? props.answer : 'ignored',
+    }),
+  /** The Settings > How-to emails switch was changed. */
+  howToEmailSettingChanged: (props: { enabled: boolean }) =>
+    capture('how_to_email_setting_changed', { enabled: props.enabled === true }),
   tipsNoteAction: (props: { action: 'open_settings' | 'dismiss' }) =>
     capture('tips_note_action', { action: props.action === 'open_settings' ? 'open_settings' : 'dismiss' }),
   tipsToggled: (props: { enabled: boolean; surface: 'today' | 'settings' | 'first_run' }) =>
@@ -1572,6 +1629,30 @@ export const Analytics = {
   inviteDeclineConfirmed: (memberType: 'caregiver' | 'care_recipient', alreadyDeclined: boolean) =>
     capture('invite_decline_confirmed', { member_type: memberType, already_declined: alreadyDeclined }),
   inviteDeclineFailed: (errorCode: string) => capture('invite_decline_failed', { error_code: errorCode }),
+  // 1.4.6 "one invite per person". Enums and booleans only: never the code, link, email or name.
+  inviteRefused: (reason: string, surface: string, signedIn: boolean) =>
+    capture('invite_refused', {
+      reason: pickEnum(reason, INVITE_REFUSED_REASONS, 'unspecified'),
+      surface: pickEnum(surface, INVITE_REFUSED_SURFACES, 'invite_page'),
+      signed_in: signedIn === true,
+    }),
+  askNewLinkTapped: (reason: string, surface: string, method: 'share' | 'copy') =>
+    capture('ask_new_link_tapped', {
+      reason: pickEnum(reason, INVITE_REFUSED_REASONS, 'unspecified'),
+      surface: pickEnum(surface, INVITE_REFUSED_SURFACES, 'invite_page'),
+      method: pickEnum(method, ['share', 'copy'] as const, 'share'),
+    }),
+  inviteAnotherTapped: (surface: string, method: 'link' | 'email') =>
+    capture('invite_another_tapped', {
+      surface: pickEnum(surface, ['invite_dialog'] as const, 'invite_dialog'),
+      method: pickEnum(method, ['link', 'email'] as const, 'link'),
+    }),
+  inviteRefusedAction: (action: string, reason: string, surface: string) =>
+    capture('invite_refused_action', {
+      action: pickEnum(action, ['sign_in', 'enter_code', 'retry', 'not_now'] as const, 'not_now'),
+      reason: pickEnum(reason, INVITE_REFUSED_REASONS, 'unspecified'),
+      surface: pickEnum(surface, INVITE_REFUSED_SURFACES, 'invite_page'),
+    }),
   declinedInviteReinvited: (memberType: 'caregiver' | 'care_recipient') =>
     capture('declined_invite_reinvited', { member_type: memberType }),
   declinedInviteRemoved: (memberType: 'caregiver' | 'care_recipient') =>
@@ -1595,6 +1676,18 @@ export const Analytics = {
       surface: 'circle_list',
       has_pending_invite: hasPendingInvite === true,
     }),
+
+  // --- 1.4.6 "Start here" empty states --- same names/props as mobile.
+  startHereViewed: (surface: StartHereSurface, viewOnly: boolean) =>
+    capture('start_here_viewed', {
+      surface: pickEnum(surface, START_HERE_SURFACES, 'calendar'),
+      view_only: viewOnly === true,
+    }),
+  startHereActionTapped: (surface: StartHereSurface) =>
+    capture('start_here_action_tapped', { surface: pickEnum(surface, START_HERE_SURFACES, 'calendar') }),
+  vitalsTypePickerOpened: () => capture('vitals_type_picker_opened', {}),
+  vitalsTypeSelected: (type: VitalsPickerType) =>
+    capture('vitals_type_selected', { type: pickEnum(type, VITALS_PICKER_TYPES, 'all') }),
 
   // --- Onboarding 1.3.1 (invitee welcome) --- same names/props as mobile.
   // Enums and counts only: never names, circle_id or the invite code.
@@ -1879,6 +1972,8 @@ export const Analytics = {
       scope: MedicationDeleteScope;
       /** PK3: the whole-medication delete kept its recorded doses (soft delete). */
       historyKept?: boolean;
+      /** 1.4.6: the delete left the medication's past days on the calendar (server `kept_past_days`). */
+      keptPastDays?: boolean;
       /**
        * How many dose-time series the delete removed: the SERVER's
        * `series_count`, never a client count (it sees linked times this client
@@ -1893,9 +1988,36 @@ export const Analytics = {
       surface: opts.surface,
       scope: opts.scope,
       ...(opts.historyKept !== undefined ? { history_kept: opts.historyKept } : {}),
+      ...(typeof opts.keptPastDays === 'boolean' ? { kept_past_days: opts.keptPastDays } : {}),
       ...(typeof opts.seriesCount === 'number'
         ? { series_count: opts.seriesCount, multi_time: opts.seriesCount > 1 }
         : {}),
+    }),
+
+  /**
+   * 1.4.6: an appointment delete went through. Enums, counts and booleans only: no id, no title.
+   * `scope`: 'one_off' (no picker), 'single' (this appointment only), 'future' (this and all future).
+   * `note_count`: the visit notes that went with it (0 when none or when the count was unavailable).
+   */
+  appointmentDeleted: (opts: {
+    scope: 'one_off' | 'single' | 'future';
+    hadNotes: boolean;
+    noteCount: number;
+    warningShown: boolean;
+  }) =>
+    capture('appointment_deleted', {
+      scope: opts.scope,
+      had_notes: opts.hadNotes === true,
+      note_count: Math.max(0, Math.floor(opts.noteCount) || 0),
+      warning_shown: opts.warningShown === true,
+    }),
+  /** 1.4.6: the appointment delete dialog that showed the visit-notes warning was cancelled. */
+  appointmentDeleteWarningCancelled: (opts: { repeating: boolean }) =>
+    capture('appointment_delete_warning_cancelled', { repeating: opts.repeating === true }),
+  /** 1.4.6: a deleted medication's kept past dose was opened (read-only). Enum only. */
+  deletedMedicationPastDoseOpened: (opts: { status: 'taken' | 'skipped' | 'not_marked' }) =>
+    capture('deleted_medication_past_dose_opened', {
+      status: pickEnum(opts.status, ['taken', 'skipped', 'not_marked'] as const, 'not_marked'),
     }),
 
   /**
@@ -1915,12 +2037,15 @@ export const Analytics = {
     total: number;
     /** Edit only: another linked time has a different dose (boolean). */
     doseDiffers?: boolean;
+    /** Edit only (1.4.6): times moved, added or discontinued in the same save (a count). */
+    timeChanges?: number;
   }) =>
     capture('medication_linked_choice', {
       action: opts.action,
       choice: opts.choice,
       times_total: opts.total,
       ...(opts.doseDiffers === undefined ? {} : { dose_differs: opts.doseDiffers }),
+      ...(opts.timeChanges === undefined ? {} : { time_changes: opts.timeChanges }),
     }),
 
   /** The other linked times could not be read when a shared change was saved: what the customer chose (enum only). */
@@ -1930,6 +2055,63 @@ export const Analytics = {
   /** "All times" saved the opened time but some of the others failed (counts only). */
   medicationLinkedEditFailed: (opts: { failed: number; total: number }) =>
     capture('medication_linked_edit_failed', { times_failed: opts.failed, times_total: opts.total }),
+
+  // --- Edit medication V2 (1.4.6): times added / discontinued from the edit form, folded rows ---
+  // Mobile sends the same names and properties. Counts and enums only: never a time, a name or a dose.
+
+  /** A time was added to a medication from its edit form, after the write went through (`reactivated`: a stopped one). */
+  medicationTimeAdded: (opts: { source: 'edit'; timesAfter: number; reactivated: boolean }) =>
+    capture('medication_time_added', {
+      source: opts.source,
+      times_after: opts.timesAfter,
+      reactivated: opts.reactivated,
+    }),
+
+  /** One of a medication's times was discontinued from the edit form's list, after the write went through. */
+  medicationTimeDiscontinued: (opts: { source: 'edit'; timesAfter: number }) =>
+    capture('medication_time_discontinued', { source: opts.source, times_after: opts.timesAfter }),
+
+  /**
+   * 1.4.6 H20 (mobile sends the same event): the repeat and/or end date was saved by the schedule request. Enums,
+   * counts and booleans only. Anonymous: no `circle_id`.
+   */
+  medicationScheduleChanged: (opts: {
+    scope: 'all' | 'only';
+    ruleKind: 'daily' | 'every_other_day' | 'weekly' | 'monthly' | 'yearly' | 'custom' | 'cycle';
+    timesChanged: number;
+    timesAdded: number;
+    hasEndDate: boolean;
+  }) =>
+    capture('medication_schedule_changed', {
+      scope: pickEnum(opts.scope, ['all', 'only'], 'only'),
+      rule_kind: pickEnum(
+        opts.ruleKind,
+        ['daily', 'every_other_day', 'weekly', 'monthly', 'yearly', 'custom', 'cycle'],
+        'daily'
+      ),
+      times_changed: opts.timesChanged,
+      times_added: opts.timesAdded,
+      has_end_date: opts.hasEndDate,
+    }),
+
+  /** BUG 4 (build 11; mobile sends the same events): a one-time medication with a past first day is being made to repeat. Enum bucket only. */
+  medicationPastOneOffRepeatWarned: (opts: { daysSince: '1' | '2_7' | '8_30' | '31_plus' }) =>
+    capture('medication_past_one_off_repeat_warned', {
+      days_since: pickEnum(opts.daysSince, ['1', '2_7', '8_30', '31_plus'], '1'),
+    }),
+  medicationPastOneOffRepeatAnswered: (opts: { choice: 'confirmed' | 'cancelled'; daysSince: '1' | '2_7' | '8_30' | '31_plus' }) =>
+    capture(
+      opts.choice === 'confirmed' ? 'medication_past_one_off_repeat_confirmed' : 'medication_past_one_off_repeat_cancelled',
+      { days_since: pickEnum(opts.daysSince, ['1', '2_7', '8_30', '31_plus'], '1') }
+    ),
+
+  /** Some discontinues or added times of an edit did not save (the customer was told which, with Retry). */
+  medicationTimeSaveFailed: (opts: { failed: number; total: number }) =>
+    capture('medication_time_save_failed', { times_failed: opts.failed, times_total: opts.total }),
+
+  /** A folded section of the edit form was opened. Which one only, never its values. */
+  medicationEditSectionExpanded: (opts: { section: 'when' | 'times' }) =>
+    capture('medication_edit_section_expanded', { section: pickEnum(opts.section, ['when', 'times'], 'when') }),
 
   // --- Medication creation funnel (first-run wizard) ---
   //
@@ -2217,10 +2399,66 @@ export const Analytics = {
    */
   pendingInvitesEnterCodeTapped: () => capture('pending_invites_enter_code_tapped', {}),
 
+  // --- 1.4.6 onboarding (contract "Analytics"): enums, booleans and counts ONLY. Never a name, a relationship,
+  // an item title, a dosage, a reason or an email. Pre-account events carry no id at all.
+
+  /** The first page a signed-out visitor sees: the new landing, or Sign in for someone signed in here before. */
+  firstRunLandingViewed: (variant: 'new' | 'returning') =>
+    capture('first_run_landing_viewed', { variant: pickEnum(variant, ['new', 'returning'] as const, 'new') }),
+
+  /** "What do you need to keep track of first?" was answered. */
+  firstRunNeedSelected: (itemType: FirstRunItemType) =>
+    capture('first_run_need_selected', {
+      item_type: pickEnum(itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+    }),
+
+  /** The first item was added to the draft (before the account). */
+  firstRunItemDrafted: (opts: {
+    itemType: FirstRunItemType;
+    hasTime: boolean;
+    doseCount: number;
+    asNeeded: boolean;
+    /** Build 5: an appointment time already past today was set for tomorrow (and the page said so). */
+    movedToTomorrow?: boolean;
+  }) =>
+    capture('first_run_item_drafted', {
+      item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+      has_time: opts.hasTime === true,
+      dose_count: Number.isFinite(opts.doseCount) ? Math.max(0, Math.min(20, Math.round(opts.doseCount))) : 0,
+      as_needed: opts.asNeeded === true,
+      moved_to_tomorrow: opts.movedToTomorrow === true,
+    }),
+
+  /** The drafted item was sent after the circle existed (`failure_reason` is a closed-set code). */
+  firstRunItemSent: (opts: {
+    itemType: FirstRunItemType;
+    success: boolean;
+    failureReason: FirstRunFailReason | null;
+    retried: boolean;
+  }) =>
+    capture('first_run_item_sent', {
+      item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+      success: opts.success === true,
+      failure_reason: opts.failureReason === null ? null : pickEnum(opts.failureReason, FIRST_RUN_FAIL_REASONS, 'unknown'),
+      retried: opts.retried === true,
+    }),
+
+  /** "What's your first name?" was shown because the account has none. */
+  firstRunOwnNameAsked: (provider: 'apple' | 'google' | 'email') =>
+    capture('first_run_own_name_asked', {
+      provider: pickEnum(provider, ['apple', 'google', 'email'] as const, 'email'),
+    }),
+
+  /** An account that already had a circle signed in with a drafted item: it was NOT added (contract decision 6). */
+  firstRunExistingAccountItemDropped: (itemType: FirstRunItemType | null) =>
+    capture('first_run_existing_account_item_dropped', {
+      item_type: itemType === null ? null : pickEnum(itemType, ['medication', 'appointment', 'task'] as const, 'medication'),
+    }),
+
   firstRunAbandoned: (lastStep: FirstRunFunnelStep) =>
     capture('first_run_abandoned', { last_step: lastStep }),
 
-  firstRunRecipientViewed: (entry: 'welcome' | 'web') =>
+  firstRunRecipientViewed: (entry: 'welcome' | 'web' | 'signed_in') =>
     capture('first_run_recipient_viewed', { entry }),
 
   firstRunRecipientSubmitted: (isSelfCare: boolean) =>
@@ -2272,6 +2510,22 @@ export const Analytics = {
       path: opts.path,
       reminders_on: opts.remindersOn,
       first_item_type: opts.firstItemType,
+    }),
+
+  /**
+   * 1.4.6 build 6: the payoff after the new sign-up (mobile parity). Web only ever shows 'saved'. Enums and a boolean.
+   */
+  firstRunPayoffViewed: (opts: { itemType: string; state: string; asNeeded: boolean }) =>
+    capture('first_run_payoff_viewed', {
+      item_type: pickEnum(opts.itemType, ['medication', 'appointment', 'task', 'none'] as const, 'none'),
+      state: pickEnum(opts.state, ['set', 'ask', 'settings', 'saved'] as const, 'saved'),
+      as_needed: opts.asNeeded === true,
+    }),
+
+  firstRunPayoffAction: (opts: { action: string; state: string }) =>
+    capture('first_run_payoff_action', {
+      action: pickEnum(opts.action, ['continue'] as const, 'continue'),
+      state: pickEnum(opts.state, ['set', 'ask', 'settings', 'saved'] as const, 'saved'),
     }),
 
   firstRunInviteAction: (opts: {
@@ -2649,9 +2903,10 @@ export const Analytics = {
       count_bucket: pickEnum(opts.countBucket, SHIFT_EDIT_WARNING_BUCKETS, '1'),
       kind: pickEnum(opts.kind, SHIFT_EDIT_WARNING_KINDS, 'time'),
     }),
-  shiftsTeaserShown: (opts: { source: string }) =>
-    capture('shifts_teaser_shown', { source: pickEnum(opts.source, SHIFT_TEASER_SOURCES, 'toggle') }),
-  shiftsTeaserCtaTapped: () => capture('shifts_teaser_cta_tapped', {}),
+  // 1.4.6: a free owner tapped locked Shifts and went straight to the paywall (the teaser dialog is gone; the old
+  // shifts_teaser_shown / shifts_teaser_cta_tapped events stopped with it). Enum only; same event as mobile.
+  shiftsPaywallOpened: (opts: { source: string }) =>
+    capture('shifts_paywall_opened', { source: pickEnum(opts.source, SHIFTS_PAYWALL_SOURCES, 'toggle') }),
 
   // --- Event notes (notes-first-class plan) — NEVER include note text.
   // Same event as mobile's Analytics.dataExportDownloaded — no properties (a GDPR
@@ -2866,6 +3121,11 @@ export const Analytics = {
     }),
   storeReviewAskResolved: (action: 'rated' | 'dismissed', platform: 'ios' | 'android') =>
     capture('store_review_ask_resolved', { action, platform }),
+  /** The What's New note (components/WhatsNewNotice) opened; `version` is the release it describes. Same event names as mobile. */
+  whatsNewShown: (version: string) => capture('whats_new_shown', { version }),
+  whatsNewDismissed: (action: 'got_it' | 'close') => capture('whats_new_dismissed', { action }),
+  /** The Privacy Policy line on the note was followed (the note stays up). No properties. */
+  whatsNewPrivacyLinkTapped: () => capture('whats_new_privacy_link_tapped'),
   /** Browser auto-translate detected; banner offered switching the account language. */
   translatePromptShown: (suggested: string) => capture('translate_prompt_shown', { suggested }),
   translatePromptResolved: (action: 'accepted' | 'dismissed', suggested: string) =>

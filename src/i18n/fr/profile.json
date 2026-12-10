@@ -41,8 +41,8 @@
       "tasksDesc": "Quand quelque chose vous est confié, et avant l’échéance",
       "notes": "Notes",
       "notesDesc": "Quand quelqu’un ajoute une note",
-      "tips": "Point du jour et conseils",
-      "tipsDesc": "Votre point du jour et de petits rappels utiles",
+      "tips": "Point du jour",
+      "tipsDesc": "Votre point du jour et des suggestions pour utiliser CircleCare.",
       "shifts": "Gardes",
       "shiftsDesc": "Nouvelles gardes à pourvoir, rappels et changements de vos gardes",
       "dosesTaken": "Doses prises",
@@ -131,11 +131,6 @@
     "success": "Votre compte a été supprimé.",
     "error": "Nous n’avons pas pu supprimer votre compte. Votre compte n’a pas été modifié : réessayez, ou écrivez à support@circlecare.app."
   },
-  "analytics": {
-    "description": "Contrôlez les données d’utilisation que vous partagez avec nous.",
-    "enable": "Partager les données d’utilisation",
-    "hint": "Liées à votre compte. Elles nous aident à améliorer CircleCare et n’incluent jamais vos mesures, les noms de vos médicaments ni le contenu de vos messages. Si cette option est désactivée, nous collectons tout de même des données anonymes d’utilisation et de plantage, limitées à la session, qui ne sont jamais liées à vous."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alertes",
       "units": "Unités",
-      "privacySecurity": "Confidentialité et sécurité",
       "help": "Aide et assistance",
       "myCircles": "Mes cercles"
     },
@@ -221,7 +215,13 @@
       "allOn": "Toutes activées",
       "someOff": "Certaines désactivées",
       "allOff": "Toutes désactivées",
-      "off": "Désactivé"
+      "off": "Désactivé",
+      "on": "Activé"
     }
+  },
+  "howToEmails": {
+    "row": "Guides par e-mail",
+    "rowDescription": "De courts guides pour utiliser CircleCare, par e-mail. Les e-mails de soin (codes, invitations, votre résumé hebdomadaire) ne sont pas concernés.",
+    "saveFailed": "Impossible d’enregistrer. Veuillez réessayer."
   }
 }

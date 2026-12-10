@@ -210,6 +210,93 @@
       "optional": "Optional",
       "inviteFree": "Your free plan includes one caregiver.",
       "copyInviteLink": "Copy invite link"
+    },
+    "v146": {
+      "sub": {
+        "who": "No right answer, just yours.",
+        "name": "This names their care circle.",
+        "ownName": "So your circle knows who you are.",
+        "need": "You can add the rest later.",
+        "item": "You can change it any time.",
+        "timezone": "Medication times follow this zone."
+      },
+      "landing": {
+        "getStarted": "Get started",
+        "haveAccount": "I already have an account"
+      },
+      "login": {
+        "startNew": "Start a new care circle"
+      },
+      "who": {
+        "parent": "A parent",
+        "partner": "My partner",
+        "child": "My child",
+        "someoneElse": "Someone else",
+        "forMeSub": "Track your own care. Invite help later."
+      },
+      "name": {
+        "title": "What is their first name?"
+      },
+      "need": {
+        "title": "What do you need to keep track of first?",
+        "medications": "Medications",
+        "appointments": "Appointments",
+        "tasks": "Tasks"
+      },
+      "item": {
+        "placeholderMedication": "e.g., Metformin",
+        "placeholderAppointment": "e.g., Dentist",
+        "placeholderTask": "e.g., Refill pills",
+        "timePassed": "{{time}} has already passed today, so it is set for tomorrow.",
+        "pickTime": "Pick a time to add it.",
+        "skip": "Skip for now",
+        "apptTitle": "What is {{name}}'s next appointment?",
+        "apptTitleSelf": "What is your next appointment?",
+        "taskTitle": "What needs doing?",
+        "day": "Day",
+        "time": "Time"
+      },
+      "ownName": {
+        "title": "What's your first name?"
+      },
+      "account": {
+        "title": "Save {{name}}'s circle",
+        "titleSelf": "Save your circle",
+        "sub": "So it is here on any phone, and people you invite can join.",
+        "useEmail": "Use email instead"
+      },
+      "progressLabel": "Setup progress",
+      "dob": {
+        "title": "When was {{name}} born?",
+        "titleSelf": "When were you born?",
+        "sub": "It goes on their emergency card.",
+        "subSelf": "It goes on your emergency card.",
+        "placeholder": "Select date of birth"
+      },
+      "timezone": {
+        "fromBrowser": "From your browser",
+        "elsewhere": "Somewhere else",
+        "note": "You can change it any time in Circle settings."
+      }
+    },
+    "existingNotAdded": "You already have a circle. {{item}} was not added.",
+    "existingNotAddedNoItem": "You already have a circle.",
+    "savedPayoff": {
+      "eyebrow": "All set",
+      "medSaved": "{{name}}'s medication is saved.",
+      "medSavedSelf": "Your medication is saved.",
+      "bodyTaken": "When someone marks it taken, everyone in the circle sees it. No group texts, no guessing.",
+      "bodyDone": "When someone marks it done, everyone in the circle sees it. No group texts, no guessing.",
+      "bodyAsNeeded": "When someone records a dose, everyone in the circle sees it. No group texts, no guessing.",
+      "bodyNone": "When someone marks something done, everyone in the circle sees it. No group texts, no guessing.",
+      "seeTitle": "What your family will see",
+      "example": "Example",
+      "you": "You",
+      "exampleMed": "Metformin",
+      "exampleAppointment": "Doctor visit",
+      "exampleTask": "Pick up prescription",
+      "exampleTaken": "{{time}} · Taken by Maria at {{doneTime}}",
+      "exampleDone": "{{time}} · Done by Maria at {{doneTime}}"
     }
   },
   "accessLost": {

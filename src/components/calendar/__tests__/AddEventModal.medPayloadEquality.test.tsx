@@ -7,6 +7,7 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
 import { resetLargeTextReports } from '@/lib/largeText';
 import { AddEventModal } from '../AddEventModal';
+import { CHIP_CLOCK, changeEditTime, openEditMedicationRows } from '@/test/editMedicationRows';
 
 // THE MEDICATION FORM ON THE TASK / SHIFT PATTERN (owner 2026-11-08, "cohesiveness"): the start date moved up
 // into "When?" ("Starts"), How often? became the shared grid (Every day / Every week / Custom… / When needed)
@@ -35,6 +36,22 @@ const ME_ID = 'aaaaaaaa-1111-4111-8111-111111111111';
 
 const mutateCreate = vi.fn();
 const mutateUpdate = vi.fn();
+// 1.4.6 H20: a repeat or end-date change of a recurring medication goes by the schedule request, so the PATCH no
+// longer carries those three keys (everything else must still equal the pinned old body).
+const scheduleApi = vi.fn(async () => ({ anchor_date: '2026-12-06', changed: [], unchanged: [], first_day: {}, removed_doses: [] }));
+vi.mock('@/api/calendarEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/calendarEvents')>()),
+  changeMedicationSchedule: (...args: unknown[]) => (scheduleApi as (...a: unknown[]) => unknown)(...args),
+}));
+const REPEAT_KEYS = ['recurrence_rule', 'recurrence_days', 'recurrence_end_date'];
+/** The old body minus the three keys, when this run used the schedule request. */
+const expectedBody = (old: unknown, scheduled: boolean): unknown => {
+  if (!scheduled) return old;
+  const copy = JSON.parse(JSON.stringify(old)) as { data: Record<string, unknown> };
+  for (const k of REPEAT_KEYS) delete copy.data[k];
+  return copy;
+};
+let lastRunScheduled = false;
 vi.mock('../DoseQuietHoursNote', () => ({ DoseQuietHoursNote: () => null }));
 vi.mock('@/api/drugs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/drugs')>()),
@@ -152,9 +169,12 @@ async function dose(user: User, text: string) {
   await user.type(screen.getByLabelText('Dosage'), text);
 }
 async function chip(user: User, c: Chip) {
+  // 1.4.6: an edit has no chips; its Change time picker sets the same recipient clock the chip saved.
+  if (!document.getElementById('time-chips')) return changeEditTime(CHIP_CLOCK[c]);
   await user.click(chipRadio(c));
 }
 async function otherTime(user: User, time: string) {
+  if (!document.getElementById('time-chips')) return changeEditTime(time);
   // "Other…" is the time picker itself (a PickerTile over the hidden `#scheduled_time`).
   await user.click(screen.getByTestId('time-chip-other'));
   fireEvent.change(screen.getByLabelText('Other time', { selector: 'input' }), { target: { value: time } });
@@ -380,10 +400,13 @@ async function runCreate(c: CreateCase, layout: Layout): Promise<unknown> {
 async function runEdit(c: EditCase, layout: Layout): Promise<unknown> {
   const user = userEvent.setup();
   const view = render(<AddEventModal circleId={CIRCLE_ID} event={c.event} onClose={vi.fn()} />);
+  openEditMedicationRows();
   if (c.act) await c.act(layout === 'old' ? oldDriver(user) : newDriver(user), user);
   mutateUpdate.mockClear();
+  scheduleApi.mockClear();
   await user.click(screen.getByTestId('add-event-save'));
   await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
+  lastRunScheduled = scheduleApi.mock.calls.length > 0;
   view.unmount();
   return JSON.parse(JSON.stringify(mutateUpdate.mock.calls[0][0]));
 }
@@ -416,14 +439,16 @@ if (CAPTURE) {
     });
 
     it.each(EDIT_CASES.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
-      expect(await runEdit(c, 'new')).toEqual(OLD[c.name]);
+      const body = await runEdit(c, 'new');
+      expect(body).toEqual(expectedBody(OLD[c.name], lastRunScheduled));
     });
 
     it('byte-identical, not just deep-equal: key order too', async () => {
       const c = CREATE_CASES.find((x) => x.name === 'create-everything') as CreateCase;
       expect(JSON.stringify(await runCreate(c, 'new'))).toBe(JSON.stringify(OLD[c.name]));
       const e = EDIT_CASES.find((x) => x.name === 'edit-some-days-change') as EditCase;
-      expect(JSON.stringify(await runEdit(e, 'new'))).toBe(JSON.stringify(OLD[e.name]));
+      const body = await runEdit(e, 'new');
+      expect(JSON.stringify(body)).toBe(JSON.stringify(expectedBody(OLD[e.name], lastRunScheduled)));
     });
 
     it('the fixture is not vacuous: extra doses saved as separate rows, the start date moved', () => {

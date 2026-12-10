@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // docs/plans/shift-tasks.md section 8: enums / booleans / buckets only, whitelisted. NEVER circle_id,
 // an id, a title or a time.
@@ -38,8 +37,6 @@ async function load() {
 beforeEach(() => {
   capture.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => vi.resetModules());
 

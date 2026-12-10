@@ -8,6 +8,7 @@ export {
 export { Avatar, avatarGradientFor, avatarGradientForKey, AVATAR_COLOR_KEYS, AVATAR_GRADIENTS, type AvatarProps, type AvatarSize } from './Avatar';
 export { AvatarStack, type AvatarStackProps, type AvatarStackPerson } from './AvatarStack';
 export { EmptyState, type EmptyStateProps, type EmptyStateTone } from './EmptyState';
+export { StartHere, type StartHereProps, type StartHereExample } from './StartHere';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export {
   MoreMenu,
@@ -18,6 +19,7 @@ export {
   type MoreMenuTriggerProps,
 } from './MoreMenu';
 export { Card, type CardProps, type CardVariant, type CardPadding } from './Card';
+export { WarmCard, type WarmCardProps } from './WarmCard';
 export { SectionHeader, type SectionHeaderProps, type SectionHeaderTone } from './SectionHeader';
 export {
   Badge,

@@ -1,3 +1,4 @@
+import { openEditMedicationRows } from '../helpers';
 import { test, expect } from '../fixtures';
 import { apiSession, dbQuery, sqlStr } from '../unhappy';
 import { cookieLogin, createCircle, createScopedAccount, uniq } from '../unhappy/auth-invites/_helpers';
@@ -43,6 +44,8 @@ test('an imported custom:14 medication: the edit form names "Every 14 days", lig
     await card.getByRole('button', { name: `More actions for ${name}` }).click();
     await page.getByRole('menuitem', { name: 'Edit' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit medication' });
+    await expect(edit.getByTestId('edit-when-row')).toBeVisible({ timeout: 20_000 });
+    await openEditMedicationRows(edit); // 1.4.6: When? is a folded row on an edit
 
     await expect(edit.getByTestId('how-often-summary')).toHaveText('Every 14 days');
     const howOften = edit.getByRole('radiogroup', { name: 'How often?' });

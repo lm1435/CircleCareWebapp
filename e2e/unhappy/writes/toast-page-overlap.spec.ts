@@ -331,7 +331,9 @@ test.describe('save failures', () => {
         await injected.expectHits(1);
         await expect(errorToast(page, "Couldn't save your changes. Please try again.")).toBeVisible({ timeout: 15_000 });
         await settledToast(page);
-        assertClear(await measure(page), `${vp.label}] [EditCirclePage`, ['Save changes', 'Cancel']);
+        // 1.4.6 (46b2f66f, never two pinned buttons): on a narrow screen only Save is pinned; Cancel sits in the page
+        // under it, usually below the fold, so it is only measured where it shares the pinned row (>= tablet).
+        assertClear(await measure(page), `${vp.label}] [EditCirclePage`, vp.width < 480 ? ['Save changes'] : ['Save changes', 'Cancel']);
       });
 
       // These two forms report their OWN submit failure inline, not as a toast.

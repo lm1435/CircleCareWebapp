@@ -1,33 +1,35 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Avatar, Button, Card, TEXT_CLASS, Text, TextField } from '@/components/ui';
-import { prefersReducedMotion } from '@/components/ui/motion';
+import { WarmHeading } from './WarmHeading';
 import { Analytics } from '@/lib/analytics';
-import { setFirstRunDraft } from '@/lib/firstRunDraft';
+import { setFirstRunDraft, updateFirstRunDraft, type FirstRunRelationship } from '@/lib/firstRunDraft';
 import { firstRunFunnel } from '@/lib/firstRunFunnel';
+import { FirstRunRows } from './FirstRunRows';
 
 /**
- * First run v2, screen 2 (docs/mocks-144/first-run-v2/02-start.png): "Who are you caring for?".
- * ONE question. Continue (primary) is disabled until a non-blank name is typed; "It's for me" (outline,
- * same size) continues as a self-care circle with no name to type. The answer goes to the IN-MEMORY
- * draft only (lib/firstRunDraft), never storage, router state or analytics (only `is_self_care`).
- *
- * Presentation + the draft write; the host decides what comes next (`onDone`).
+ * 1.4.6 page 2 (mock 03): "Who are you caring for?" as tap rows. A parent / My partner / My child / Someone else go
+ * on to their first name; "It's for me" (with "Track your own care. Invite help later.") skips it. The relationship
+ * only changes wording: it is kept in the draft (lib/firstRunDraft), never sent to the server or analytics (only
+ * `is_self_care`). The host decides what comes next.
  */
 export interface FirstRunWhoStepProps {
-  /** `first_run_recipient_viewed.entry`. Web always reports 'web'. */
-  entry?: 'welcome' | 'web';
-  onDone: (answer: { isSelfCare: boolean }) => void;
-  /** Initial value (coming back from the account step in the same page). */
-  initialName?: string;
+  /** `first_run_recipient_viewed.entry`: 'web' signed out, 'signed_in' on the circle picker. */
+  entry?: 'welcome' | 'web' | 'signed_in';
+  onDone: (answer: { isSelfCare: boolean; relationship: FirstRunRelationship }) => void;
+  /** Runs before an answer is stored; false keeps the page (the signed-in consent gate). */
+  beforeAnswer?: () => Promise<boolean>;
 }
 
-export function FirstRunWhoStep({ entry = 'web', onDone, initialName = '' }: FirstRunWhoStepProps): ReactElement {
+const ROWS: Array<{ id: FirstRunRelationship; key: string; testId: string }> = [
+  { id: 'parent', key: 'firstRun.v146.who.parent', testId: 'fr-who-parent' },
+  { id: 'partner', key: 'firstRun.v146.who.partner', testId: 'fr-who-partner' },
+  { id: 'child', key: 'firstRun.v146.who.child', testId: 'fr-who-child' },
+  { id: 'someone', key: 'firstRun.v146.who.someoneElse', testId: 'fr-who-someone' },
+];
+
+export function FirstRunWhoStep({ entry = 'web', onDone, beforeAnswer }: FirstRunWhoStepProps): ReactElement {
   const { t } = useTranslation('circles');
-  const [name, setName] = useState(initialName);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const trimmed = name.trim();
-  const still = prefersReducedMotion();
 
   useEffect(() => {
     Analytics.firstRunRecipientViewed(entry);
@@ -36,78 +38,40 @@ export function FirstRunWhoStep({ entry = 'web', onDone, initialName = '' }: Fir
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
 
-  const submit = (event?: FormEvent): void => {
-    event?.preventDefault();
-    // NEGATIVE GUARD: an empty or whitespace-only name never continues (Enter included). Continue is
-    // disabled then, so only Enter gets here: the funnel still hears the blocked step.
-    if (!trimmed) {
-      firstRunFunnel.failed('who', 'validation');
-      return;
+  const pick = async (id: string): Promise<void> => {
+    if (beforeAnswer && !(await beforeAnswer())) return;
+    const relationship = id as FirstRunRelationship;
+    if (relationship === 'self') {
+      setFirstRunDraft({ recipientName: null, isSelfCare: true, relationship: 'self' });
+    } else {
+      updateFirstRunDraft({ relationship });
     }
-    setFirstRunDraft({ recipientName: trimmed, isSelfCare: false });
-    Analytics.firstRunRecipientSubmitted(false);
+    Analytics.firstRunRecipientSubmitted(relationship === 'self');
     firstRunFunnel.completed('who');
-    onDone({ isSelfCare: false });
-  };
-
-  const forMe = (): void => {
-    setFirstRunDraft({ recipientName: null, isSelfCare: true });
-    Analytics.firstRunRecipientSubmitted(true);
-    firstRunFunnel.completed('who');
-    onDone({ isSelfCare: true });
+    onDone({ isSelfCare: relationship === 'self', relationship });
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-5" data-testid="first-run-who">
-      <div>
-        <h1 ref={headingRef} tabIndex={-1} className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}>
-          {t('create.whoCaringFor')}
-        </h1>
-        <Text variant="body" className="mt-3 text-ink-2!">
-          {t('firstRun.who.sub')}
-        </Text>
-      </div>
-
-      <TextField
-        id="first-run-recipient-name"
-        name="recipient_name"
-        label={t('firstRun.who.label')}
-        placeholder={t('create.personalizedPlaceholder.parent')}
-        autoComplete="off"
-        required
-        maxLength={100}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
+    <div className="flex flex-col gap-5" data-testid="first-run-who">
+      <WarmHeading ref={headingRef} id="first-run-who-heading" subtitle={t('firstRun.v146.sub.who')}>
+        {t('create.whoCaringFor')}
+      </WarmHeading>
+      <FirstRunRows
+        labelledBy="first-run-who-heading"
+        onPick={(id) => void pick(id)}
+        options={[
+          ...ROWS.map((r) => ({ id: r.id, label: t(r.key), testId: r.testId })),
+          {
+            id: 'self',
+            label: t('firstRun.who.forMe'),
+            sub: t('firstRun.v146.who.forMeSub'),
+            icon: 'person-outline',
+            tone: 'moss',
+            iconSize: 36,
+            testId: 'fr-who-self',
+          },
+        ]}
       />
-
-      {/* M1: the preview row fades up once the first letter is typed. Nothing is sent yet. */}
-      <div aria-live="polite">
-        {trimmed ? (
-          <Card
-            variant="elevated"
-            padding="sm"
-            className={`flex items-center gap-3 ${still ? '' : 'cc-fr-rise'}`}
-            data-testid="first-run-who-preview"
-          >
-            <Avatar name={trimmed} size="sm" />
-            <span className="min-w-0">
-              <span className="block break-words text-md font-semibold text-ink">
-                {t('firstRun.who.preview', { name: trimmed })}
-              </span>
-              <span className="block text-sm text-ink-2">{t('firstRun.who.previewSub')}</span>
-            </span>
-          </Card>
-        ) : null}
-      </div>
-
-      <div className="mt-2 flex flex-col gap-3">
-        <Button type="submit" size="lg" fullWidth disabled={!trimmed} data-testid="first-run-who-continue">
-          {t('firstRun.continue')}
-        </Button>
-        <Button type="button" variant="outline" size="lg" fullWidth onClick={forMe} data-testid="first-run-who-for-me">
-          {t('firstRun.who.forMe')}
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }

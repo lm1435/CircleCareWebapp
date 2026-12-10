@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiClient } from '@/lib/api';
+import type { ScheduleAnswer, ScheduleRequestBody } from '@/utils/medicationScheduleChange';
 import { isRetryableWriteFailure, newIdempotencyKey, sendIdempotentWrite } from '@/lib/idempotentWrite';
 import { ENTRY_SOURCES, type EntrySource } from '@/utils/entrySource';
 import { EVENT_FIELD_LIMITS, MEDICATION_FIELD_LIMITS } from '@/constants/eventFieldLimits';
@@ -95,6 +96,11 @@ export interface CalendarEvent {
    * their confirmation state and render with an "Inactive" text marker.
    */
   discontinued_at?: string | null;
+  /**
+   * 1.4.6 (H17f): a DELETED medication's kept past day, read-only. Only on rows from a request that passed
+   * `include_deleted_past` (the Calendar). Absent everywhere else.
+   */
+  deleted?: boolean;
 
   /**
    * AS-NEEDED (PRN) medication (docs/plans/prn-medications.md). True = no
@@ -152,6 +158,8 @@ export interface CalendarEvent {
   parent_event_id?: string | null;
   /** Read-only, never sent. True day 1 of a rotation (recipient frame); null/absent = fall back to the root's date. */
   recurrence_anchor_date?: string | null;
+  /** Medication root only, read-only: the day the current repeat is measured from (YYYY-MM-DD). Absent = never changed. */
+  schedule_anchor_date?: string;
   is_virtual?: boolean;
 
   related_event_id?: string | null;
@@ -269,6 +277,11 @@ export interface GetEventsParams {
    * read is unchanged. Only the Shifts view passes it.
    */
   includeShifts?: boolean;
+  /**
+   * 1.4.6 (H17f): also return a deleted medication's days BEFORE its delete day, each `deleted: true`. Sent by
+   * the Calendar's window reads ONLY (never Today, Meds, widgets or reminders). Serialized as `1`.
+   */
+  include_deleted_past?: 1;
 }
 
 interface EventsEnvelope {
@@ -293,6 +306,7 @@ export async function getEvents(
     if (params.includeInactiveRoots) requestParams.includeInactiveRoots = 'true';
     if (params.includeAsNeeded) requestParams.includeAsNeeded = 'true';
     if (params.includeShifts) requestParams.includeShifts = 'true';
+    if (params.include_deleted_past) requestParams.include_deleted_past = '1';
   }
   // apiClient's response interceptor unwraps axios' response.data, so the
   // resolved value IS the `{ success, data }` envelope.
@@ -559,6 +573,7 @@ export type SeriesRoot = Pick<
   | 'recurrence_days'
   | 'recurrence_end_date'
   | 'recurrence_anchor_date'
+  | 'schedule_anchor_date'
 > &
   Partial<Pick<CalendarEvent, SeriesRootContentField>>;
 
@@ -620,6 +635,7 @@ export async function getSeriesRoot(circleId: string, eventId: string): Promise<
     recurrence_days: event.recurrence_days ?? null,
     recurrence_end_date: event.recurrence_end_date ?? null,
     recurrence_anchor_date: event.recurrence_anchor_date ?? null,
+    ...(event.schedule_anchor_date ? { schedule_anchor_date: event.schedule_anchor_date } : {}),
     // Series CONTENT (never the signed photo URL). Explicit keys, nulls
     // included, so "the root has no description" is told apart from "unknown".
     title: event.title,
@@ -728,11 +744,16 @@ const updateKeys = new WeakMap<object, { key: string; eventId: string }>();
 
 export async function createEvent(
   circleId: string,
-  data: CreateEventRequest
+  data: CreateEventRequest,
+  /**
+   * A caller-held key (1.4.6 first run: minted with the draft and stored, so a reload or a second tab sends the
+   * SAME key with the same body). Default: one key per body object, as before.
+   */
+  opts: { idempotencyKey?: string } = {}
 ): Promise<CalendarEvent> {
   // One Idempotency-Key per save: a lost response is retried with it and the
   // backend replays the first answer instead of writing a second event.
-  const key = createKeys.get(data) ?? newIdempotencyKey();
+  const key = opts.idempotencyKey ?? createKeys.get(data) ?? newIdempotencyKey();
   createKeys.set(data, key);
   try {
     const response = (await sendIdempotentWrite(
@@ -788,6 +809,8 @@ export async function updateEvent(
 export interface DeleteEventResult {
   /** True when a whole-medication delete kept its recorded doses for the reports. */
   historyKept: boolean;
+  /** 1.4.6: a medication delete left its past days on the calendar (`data.kept_past_days`). */
+  keptPastDays?: boolean;
   /**
    * How many dose-time series a medication delete removed (the server's
    * additive `series_count`). Absent on a backend that predates it and on every
@@ -812,14 +835,35 @@ export async function deleteEvent(
   const qs = params.toString();
   const response = (await apiClient.delete(
     `/circles/${circleId}/events/${eventId}${qs ? `?${qs}` : ''}`
-  )) as unknown as { data?: { history_kept?: boolean; series_count?: number } } | undefined;
+  )) as unknown as { data?: { history_kept?: boolean; kept_past_days?: boolean; series_count?: number } } | undefined;
   // PK3: the server answers `data.history_kept: true` when a whole-medication delete kept
   // the recorded doses (soft delete). Absent on an older server and on every other delete.
   const seriesCount = response?.data?.series_count;
   return {
     historyKept: response?.data?.history_kept === true,
+    // Only when the server answered with a body: true = kept, false = answered without keeping.
+    ...(response?.data ? { keptPastDays: response.data.kept_past_days === true } : {}),
     ...(typeof seriesCount === 'number' ? { seriesCount } : {}),
   };
+}
+
+/**
+ * GET /circles/:circleId/events/:eventId/delete-impact — how many visit notes the same DELETE would remove
+ * (tasks and appointments only; 1.4.6). `scheduledDate` is required for both scopes.
+ */
+export async function getDeleteImpact(
+  circleId: string,
+  eventId: string,
+  options: { deleteScope: 'single' | 'future'; scheduledDate: string },
+  signal?: AbortSignal
+): Promise<number> {
+  const response = (await apiClient.get(`/circles/${circleId}/events/${eventId}/delete-impact`, {
+    params: { deleteScope: options.deleteScope, scheduledDate: options.scheduledDate },
+    signal,
+  })) as unknown as { data?: { note_count?: number } };
+  const n = response?.data?.note_count;
+  if (typeof n !== 'number') throw new Error('delete-impact: no count');
+  return n;
 }
 
 /**
@@ -926,6 +970,43 @@ export async function setMedicationStatus(
     scope ? { discontinued, scope } : { discontinued }
   )) as unknown as MedicationStatusEnvelope;
   return response.data;
+}
+
+/**
+ * 1.4.6 H20: the repeat and end date of a medication, from now on: ONE request for "All" (`scope: 'link'`) or
+ * "Only" (`scope: 'only'`). `dry_run: true` answers what it would do (first day per time) and writes nothing.
+ * One Idempotency-Key per request OBJECT (a Retry of the same body replays), dropped on success or refusal.
+ * Refusals are `err.error.code`: LINK_CHANGED / NOT_RECURRING / INVALID_RECURRENCE (409/400),
+ * SCHEDULE_CHANGES_OFF and a busy 503 (retryable).
+ */
+const scheduleKeys = new WeakMap<object, { key: string; target: string }>();
+
+export async function changeMedicationSchedule(
+  circleId: string,
+  eventId: string,
+  body: ScheduleRequestBody
+): Promise<ScheduleAnswer> {
+  const path = `/circles/${circleId}/medications/${eventId}/schedule`;
+  if (body.dry_run) {
+    const response = (await apiClient.post(path, body)) as unknown as { data: ScheduleAnswer };
+    return response.data;
+  }
+  const target = `${circleId}/${eventId}`;
+  const held = scheduleKeys.get(body);
+  const key = held && held.target === target ? held.key : newIdempotencyKey();
+  scheduleKeys.set(body, { key, target });
+  try {
+    const response = (await sendIdempotentWrite(
+      'event_update',
+      (config) => (config ? apiClient.post(path, body, config) : apiClient.post(path, body)),
+      key
+    )) as unknown as { data: ScheduleAnswer };
+    scheduleKeys.delete(body);
+    return response.data;
+  } catch (err) {
+    if (!isRetryableWriteFailure(err)) scheduleKeys.delete(body);
+    throw err;
+  }
 }
 
 // ===========================================================================

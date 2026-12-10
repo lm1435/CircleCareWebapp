@@ -66,8 +66,7 @@ async function loadFreshWithKey(key: string | undefined) {
   const buffer = await import('@/lib/bootErrorBuffer');
   const posthog = await import('@/lib/posthog');
   const loader = await import('@/lib/posthogLoader');
-  const consent = await import('@/lib/analyticsConsent');
-  return { ...buffer, ...posthog, ...loader, ...consent };
+  return { ...buffer, ...posthog, ...loader };
 }
 
 // Vitest's jsdom environment wraps `window.addEventListener` and, while NO
@@ -244,13 +243,11 @@ describe('unit: buffering before flush', () => {
 });
 
 describe('integration: initAnalytics decides flush vs discard', () => {
-  it('a consenting visitor: boot errors reach posthog.captureException as boundary "boot"', async () => {
+  it('every visitor (anonymous): boot errors reach posthog.captureException as boundary "boot"', async () => {
     const mod = await loadFreshWithKey('phc_test_key');
     mod.installBootErrorBuffer();
     dispatchError(new RangeError('boot crash'));
     dispatchRejection(new Error('boot rejection'));
-
-    mod.setAnalyticsConsent(true);
     mod.initAnalytics();
     await mod.loadPosthogModule();
     await flushMicrotasks();
@@ -273,42 +270,11 @@ describe('integration: initAnalytics decides flush vs discard', () => {
     expect(mod.__bootErrorCountForTests()).toBe(0);
   });
 
-  it('a declining visitor: boot errors are replayed ANONYMOUSLY at init, once, and not again on a later consent', async () => {
-    const mod = await loadFreshWithKey('phc_test_key');
-    mod.installBootErrorBuffer();
-    dispatchError(new Error('private crash'));
-    expect(mod.__bootErrorCountForTests()).toBe(1);
-
-    mod.setAnalyticsConsent(false);
-    mod.initAnalytics(); // declined -> 'anonymous' -> the client IS constructed
-    await mod.loadPosthogModule();
-    await flushMicrotasks();
-
-    // Crash data from the declined cohort is the whole point of the flag
-    // (analyticsMode.ts); it goes out under a random memory-only id.
-    expect(init).toHaveBeenCalledTimes(1);
-    expect(captureExceptionSpy).toHaveBeenCalledTimes(1);
-    expect(captureExceptionSpy).toHaveBeenCalledWith(expect.any(Error), {
-      boundary: 'boot',
-      platform: 'web',
-    });
-    expect(mod.__bootErrorCountForTests()).toBe(0);
-
-    // Consenting afterwards re-configures, but the buffer was flushed and the
-    // listeners removed — nothing is replayed a second time.
-    mod.setAnalyticsConsent(true);
-    mod.initAnalytics();
-    await flushMicrotasks();
-    expect(captureExceptionSpy).toHaveBeenCalledTimes(1);
-  });
-
   it('no PostHog key: the buffer is released rather than held forever', async () => {
     const mod = await loadFreshWithKey(undefined);
     mod.installBootErrorBuffer();
     dispatchError(new Error('keyless crash'));
     expect(mod.__bootErrorCountForTests()).toBe(1);
-
-    mod.setAnalyticsConsent(true);
     mod.initAnalytics();
     await flushMicrotasks();
 

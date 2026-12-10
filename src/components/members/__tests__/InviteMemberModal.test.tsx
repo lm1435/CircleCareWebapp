@@ -139,7 +139,7 @@ describe('InviteMemberModal — email-required', () => {
     expect(screen.getByText('https://my.circlecare.app/invite/ABC123')).toBeInTheDocument();
   });
 
-  // Done used to sit next to "Invite someone else" in the sent-step footer.
+  // Done used to sit next to "Invite another person" in the sent-step footer.
   // The Modal's × already closes the dialog and there is no unsaved state
   // left to protect once the invite has sent, so Done is gone — Send
   // another is the only footer action, and closing goes through the ×.
@@ -166,7 +166,7 @@ describe('InviteMemberModal — email-required', () => {
     await user.click(screen.getByRole('button', { name: 'Send invitation' }));
 
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Invite someone else' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Invite another person' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -775,7 +775,7 @@ describe('InviteMemberModal — double-submit guard', () => {
     expect(mutate).toHaveBeenCalledTimes(2);
   });
 
-  it('is submittable again after a SUCCESS and "Invite someone else"', async () => {
+  it('is submittable again after a SUCCESS and "Invite another person"', async () => {
     const user = userEvent.setup();
     let pending: Parameters<typeof mutate>[1] | undefined;
     mutate.mockImplementation((_vars, opts) => {
@@ -793,7 +793,7 @@ describe('InviteMemberModal — double-submit guard', () => {
       });
       pending?.onSettled?.();
     });
-    await user.click(screen.getByRole('button', { name: 'Invite someone else' }));
+    await user.click(screen.getByRole('button', { name: 'Invite another person' }));
 
     await user.type(screen.getByLabelText(/^Email/), 'ben@example.com');
     await user.click(screen.getByRole('button', { name: 'Send invitation' }));
@@ -1139,8 +1139,8 @@ describe('InviteMemberModal — share invite link (1.4.3)', () => {
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate.mock.calls[0][0]).toEqual({ member_type: 'caregiver' });
     expect(Object.keys(mutate.mock.calls[0][0])).not.toContain('email');
-    expect(await screen.findByRole('heading', { name: 'Invite link ready' })).toBeInTheDocument();
-    expect(screen.getByText('Anyone with this link can join once. It expires in 7 days.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Link ready for one person' })).toBeInTheDocument();
+    expect(screen.getByText('This link is for one person. Send each person their own link. It expires in 7 days.')).toBeInTheDocument();
     expect(screen.getByText(LINK)).toBeInTheDocument();
     // SL-N1: no "We also emailed ..." receipt, and never the word null.
     expect(screen.queryByTestId('invite-email-receipt')).toBeNull();
@@ -1219,5 +1219,72 @@ describe('InviteMemberModal — share invite link (1.4.3)', () => {
     expect(note).toHaveTextContent(/shared invite link/i);
     expect(note).not.toHaveTextContent(/another pending invite/i);
     expect(note).not.toHaveTextContent(/null/);
+  });
+});
+
+// ── 1.4.6: one invite per person ────────────────────────────────────────────
+describe('InviteMemberModal — one invite per person (1.4.6)', () => {
+  const emailOk = () =>
+    mutate.mockImplementation((_vars, opts) => {
+      opts?.onSuccess?.({
+        invite: { invited_email: 'ana@example.com', invite_code: 'ABC123', invite_url: 'https://x/invite/ABC123' },
+      });
+      opts?.onSettled?.();
+    });
+
+  it('P1: the form says "One invite per person." before either action, and no "new invite" note on a first visit (N9)', () => {
+    render(<InviteMemberModal viewerIsOwner circleId={CIRCLE_ID} isSelfCare={false} onClose={vi.fn()} />);
+    expect(screen.getByTestId('invite-one-per-person')).toHaveTextContent(
+      'One invite per person. Inviting two people? Send each their own.'
+    );
+    expect(screen.queryByTestId('invite-new-invite-note')).toBeNull();
+  });
+
+  it('P1b: the block shows for self-care circles (no role choice) too', () => {
+    render(<InviteMemberModal viewerIsOwner circleId={CIRCLE_ID} isSelfCare onClose={vi.fn()} />);
+    expect(screen.getByTestId('invite-one-per-person')).toBeInTheDocument();
+  });
+
+  it('P2: the email panel names who the invite is for; "Invite another person" gives an empty form with the new-invite note and logs the tap', async () => {
+    const user = userEvent.setup();
+    const another = vi.spyOn(Analytics, 'inviteAnotherTapped');
+    emailOk();
+    render(<InviteMemberModal viewerIsOwner circleId={CIRCLE_ID} isSelfCare={false} onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText(/^Email/), 'ana@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send invitation' }));
+    expect(
+      await screen.findByText('This invite is for ana@example.com only. It expires in 7 days.')
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Invite another person' }));
+    expect(another).toHaveBeenCalledWith('invite_dialog', 'email');
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('');
+    expect(screen.getByTestId('invite-new-invite-note')).toHaveTextContent('This is a new invite.');
+    expect(screen.queryByTestId('invite-one-per-person')).toBeNull();
+    another.mockRestore();
+  });
+
+  it('N: the analytics call carries only enums (no address, code or link)', async () => {
+    const user = userEvent.setup();
+    const another = vi.spyOn(Analytics, 'inviteAnotherTapped');
+    emailOk();
+    render(<InviteMemberModal viewerIsOwner circleId={CIRCLE_ID} isSelfCare={false} onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText(/^Email/), 'ana@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send invitation' }));
+    await user.click(await screen.findByRole('button', { name: 'Invite another person' }));
+    expect(JSON.stringify(another.mock.calls)).not.toMatch(/ana@|ABC123|invite\//);
+    another.mockRestore();
+  });
+
+  it('N: the old reusable-sounding copy is gone', async () => {
+    const user = userEvent.setup();
+    mutate.mockImplementation((_v, opts) => {
+      opts?.onSuccess?.({ invite: { invited_email: null, invite_code: 'ABC123', invite_url: 'https://x/invite/ABC123' } });
+      opts?.onSettled?.();
+    });
+    render(<InviteMemberModal viewerIsOwner circleId={CIRCLE_ID} isSelfCare={false} onClose={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Share invite link' }));
+    await screen.findByRole('heading', { name: 'Link ready for one person' });
+    expect(document.body.textContent).not.toMatch(/Anyone with this link|Invite someone else|Send another/);
   });
 });

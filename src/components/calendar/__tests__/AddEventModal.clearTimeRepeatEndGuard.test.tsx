@@ -4,6 +4,7 @@ import '@/i18n';
 import { Analytics } from '@/lib/analytics';
 import { resetLargeTextReports } from '@/lib/largeText';
 import { AddEventModal } from '../AddEventModal';
+import { changeEditTime, openEditMedicationRows } from '@/test/editMedicationRows';
 import type { CalendarEvent } from '@/api/calendarEvents';
 
 // GUARD (web twin of mobile bugs C1 and C2): in a far zone the form's internal (viewer-frame) date can move off the
@@ -251,14 +252,16 @@ describe.each(RE_MATRIX)('C2, circle %s, now %s', (circle, now) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
     const user = userEvent.setup({ advanceTimers: () => {} });
     render(<AddEventModal circleId={CIRCLE_ID} event={stored(type, time)} onClose={vi.fn()} />);
+    openEditMedicationRows(); // 1.4.6: a medication edit's When? / What time? are folded rows
     return user;
   };
 
   it.each([['08:00', /Bedtime/, '21:00'], ['21:00', /Morning/, '08:00']] as const)(
     'EDIT daily medication stored %s, change to %s: end and start unchanged',
     async (from, chip, to) => {
-      const user = renderEdit('medication', from);
-      await user.click(chipOf(chip));
+      renderEdit('medication', from);
+      void chip; // 1.4.6: no chips on an edit; Change time sets the same clock the chip did
+      changeEditTime(to);
       expect(repeatEndInput().value).toBe(endDay());
       const body = await saveEdit();
       expect(body.scheduled_time).toBe(to);

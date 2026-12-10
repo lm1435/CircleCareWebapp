@@ -76,10 +76,7 @@
     "errorTitle": "Mitglieder konnten nicht geladen werden",
     "errorBody": "Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     "empty": "In diesem Kreis gibt es noch keine Mitglieder.",
-    "soloTitle": "Gemeinsam ist Pflege leichter",
-    "soloBody": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, die Pflege von {{name}} mitzukoordinieren. Teilen Sie Aufgaben, Termine und Neuigkeiten und kümmern Sie sich gemeinsam.",
-    "soloBodySelfCare": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, Sie zu unterstützen. Teilen Sie Aufgaben, Termine und Neuigkeiten mit den Menschen, denen Sie am Herzen liegen.",
-    "soloCta": "Erste Pflegeperson einladen"
+    "soloBodySelfCare": "Laden Sie ein Familienmitglied oder eine Pflegeperson ein, Sie zu unterstützen. Teilen Sie Aufgaben, Termine und Neuigkeiten mit den Menschen, denen Sie am Herzen liegen."
   },
   "errors": {
     "permissionDenied": "Sie haben keine Berechtigung für diese Änderung.",
@@ -116,7 +113,6 @@
     "circleLabel": "Pflegekreis",
     "send": "Einladung senden",
     "sending": "Wird gesendet …",
-    "success": "Teilen Sie den Link, damit die Person sofort beitreten kann.",
     "capReached": "Kostenlose Kreise bieten Platz für bis zu zwei Pflegepersonen. Wechseln Sie zu Premium, um weitere hinzuzufügen.",
     "pendingSeat": "Sie haben Ihre Einladung bereits verwendet – der kostenlose Platz ist durch eine ausstehende Einladung an {{email}} belegt. Ziehen Sie sie unter „Ausstehende Einladungen“ zurück, um den Platz freizugeben, oder wechseln Sie zu Premium, um weitere Pflegepersonen hinzuzufügen.",
     "capCardTitle": "Upgrade, um mehr Pflegepersonen einzuladen",
@@ -141,7 +137,7 @@
     "shareTitle": "Treten Sie unserem Pflegekreis bei",
     "sentTitle": "Einladung gesendet",
     "emailNote": "Wir haben {{email}} außerdem per E-Mail eine Anleitung zum Beitritt als {{role}} geschickt.",
-    "sendAnother": "Weitere Person einladen",
+    "sendAnother": "Eine weitere Person einladen",
     "dailyUpdateLine": "Die Personen, die Sie einladen, erhalten eine tägliche Übersicht über {{name}}.",
     "dailyUpdateLineSelfCare": "Die Personen, die Sie einladen, erhalten eine tägliche Übersicht über Ihren Tag.",
     "capReachedAskOwner": "Kostenlose Kreise bieten Platz für bis zu zwei Pflegepersonen. Nur der Kreis-Inhaber kann upgraden, um weitere hinzuzufügen.",
@@ -149,12 +145,17 @@
     "pendingSeatAskOwner": "Der kostenlose Platz ist durch eine ausstehende Einladung an {{email}} belegt. Ziehen Sie sie unter „Ausstehende Einladungen“ zurück, um den Platz freizugeben, oder bitten Sie den Kreis-Inhaber, zu upgraden.",
     "pendingSeatAskOwnerUnknown": "Der kostenlose Platz ist durch eine andere ausstehende Einladung belegt. Ziehen Sie sie unter „Ausstehende Einladungen“ zurück, um den Platz freizugeben, oder bitten Sie den Kreis-Inhaber, zu upgraden.",
     "creatingLink": "Link wird erstellt…",
-    "linkSentTitle": "Einladungslink bereit",
-    "linkSentMessage": "Jede Person mit diesem Link kann einmal beitreten. Er läuft in 7 Tagen ab.",
+    "linkSentTitle": "Link für eine Person bereit",
+    "linkSentMessage": "Dieser Link gilt für eine Person. Schicken Sie jeder Person ihren eigenen Link. Er läuft in 7 Tagen ab.",
     "pendingSeatLink": "Sie haben Ihre Einladung bereits verwendet – der kostenlose Platz ist durch einen geteilten Einladungslink belegt. Ziehen Sie ihn unter „Ausstehende Einladungen“ zurück, um den Platz freizugeben, oder wechseln Sie zu Premium, um weitere Pflegepersonen hinzuzufügen.",
     "pendingSeatAskOwnerLink": "Der kostenlose Platz ist durch einen geteilten Einladungslink belegt. Ziehen Sie ihn unter „Ausstehende Einladungen“ zurück, um den Platz freizugeben, oder bitten Sie den Kreis-Inhaber, zu upgraden.",
     "pendingSeatCardMessageLink": "Ihr kostenloser Kreis enthält eine Einladung für eine Pflegeperson, und sie ist durch einen geteilten Einladungslink belegt. Ziehen Sie diese Einladung zurück, um den Platz freizugeben, oder führen Sie ein Upgrade durch, um weitere Pflegepersonen hinzuzufügen.",
-    "pendingSeatCardMessageAskOwnerLink": "Der Platz für eine Pflegeperson in diesem kostenlosen Kreis ist durch einen geteilten Einladungslink belegt. Ziehen Sie diese Einladung zurück, um den Platz freizugeben, oder bitten Sie den Kreis-Inhaber, zu upgraden."
+    "pendingSeatCardMessageAskOwnerLink": "Der Platz für eine Pflegeperson in diesem kostenlosen Kreis ist durch einen geteilten Einladungslink belegt. Ziehen Sie diese Einladung zurück, um den Platz freizugeben, oder bitten Sie den Kreis-Inhaber, zu upgraden.",
+    "onePerPersonBold": "Eine Einladung pro Person.",
+    "onePerPersonRest": "Zwei Personen einladen? Schicken Sie jeder ihre eigene.",
+    "newInviteBold": "Das ist eine neue Einladung.",
+    "newInviteRest": "Die letzte funktioniert weiterhin für die Person, der Sie sie geschickt haben.",
+    "emailSentMessage": "Diese Einladung gilt nur für {{email}}. Sie läuft in 7 Tagen ab."
   },
   "manage": {
     "subheading": "Alle in diesem Pflegekreis. Laden Sie unten Mitglieder ein, entfernen Sie sie oder verwalten Sie sie.",
@@ -215,7 +216,8 @@
     "sharedLink": "Geteilter Link",
     "sharedLinkInline": "einen geteilten Link",
     "inviteLinkRenewed": "Einladungslink verlängert",
-    "cancelLinkInviteConfirmBody": "Wer diesen Link hat, kann damit nicht mehr beitreten."
+    "cancelLinkInviteConfirmBody": "Wer diesen Link hat, kann damit nicht mehr beitreten.",
+    "forOnePerson": "Für eine Person"
   },
   "pending": {
     "heading": "Ihre Einladungen",
@@ -226,8 +228,6 @@
     "accept": "Annehmen",
     "accepting": "Beitritt läuft …",
     "ignoreHint": "Noch nicht bereit beizutreten? Lassen Sie die Einladung einfach hier – es passiert nichts, bis Sie sie annehmen.",
-    "emptyTitle": "Keine ausstehenden Einladungen",
-    "emptyBody": "Wenn Sie jemand in einen Pflegekreis einlädt, erscheint die Einladung hier.",
     "errorTitle": "Einladungen konnten nicht geladen werden",
     "errorBody": "Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     "banner": {

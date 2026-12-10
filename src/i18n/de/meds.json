@@ -74,9 +74,6 @@
       "daysLeft_other": "Noch {{count}} Tage"
     },
     "empty": {
-      "title": "Noch keine Medikamente",
-      "hint": "Fügen Sie ein Medikament hinzu, damit der ganze Kreis weiß, was wann gebraucht wird.",
-      "hintReadOnly": "Sobald das Pflegeteam Medikamente hinzufügt, erscheinen sie hier.",
       "cta": "Medikament hinzufügen"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Jede für {{name}} eingetragene Dosis, die neueste zuerst.",
       "loading": "Dosen werden geladen …",
       "error": "Der Dosisverlauf konnte nicht geladen werden",
-      "empty": "Noch keine Dosen eingetragen",
-      "emptyHint": "Dosen erscheinen hier, sobald sie eingetragen werden.",
       "givenBy": "Gegeben von {{name}}",
       "given": "Gegeben",
       "timeBy": "{{time}} · von {{name}}",
@@ -327,14 +322,13 @@
   },
   "doseAlerts": {
     "notice": {
-      "title": "Folgehinweise sind pausiert",
-      "body": "In letzter Zeit wurden keine Dosen eingetragen, daher haben wir die zusätzlichen Hinweise pausiert. Sobald eine Dosis eingetragen wird, sind sie wieder an.",
-      "bodyKept": "Sie haben entschieden, die Folgehinweise vorerst pausiert zu lassen. Sobald eine Dosis eingetragen wird, sind sie wieder an.",
       "since": "Pausiert seit {{date}}",
-      "resume": "Hinweise wieder einschalten",
-      "routineChanged": "Hat sich die Routine geändert?",
       "resumed": "Die Hinweise sind an",
-      "resumeFailed": "Die Hinweise konnten nicht wieder eingeschaltet werden. Bitte versuchen Sie es erneut."
+      "resumeFailed": "Die Hinweise konnten nicht wieder eingeschaltet werden. Bitte versuchen Sie es erneut.",
+      "lineText": "Folgehinweise sind pausiert. Erinnerungen zur Dosiszeit kommen weiterhin.",
+      "lineResume": "Einschalten",
+      "notNow": "Jetzt nicht",
+      "saveFailed": "Das konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
     },
     "checkin": {
       "eyebrow": "Folgehinweise",
@@ -345,9 +339,7 @@
       "stillTaking": "Ich nehme sie weiterhin",
       "stillHint": "Die Hinweise sind sofort wieder an.",
       "changed": "Die Routine hat sich geändert",
-      "changedHint": "Medikamente bearbeiten oder absetzen",
-      "keep": "Hinweise vorerst pausiert lassen",
-      "keepHint": "Sie können sie jederzeit unter Heute wieder einschalten.",
+      "keep": "Jetzt nicht",
       "alertsOnTitle": "Die Hinweise sind an",
       "alertsOnBody": "Sie erhalten wieder Folgehinweise, wenn eine Dosis nicht eingetragen wird.",
       "viewOnly": "Nur Pflegepersonen, die in diesem Kreis Änderungen vornehmen können, können hier antworten.",

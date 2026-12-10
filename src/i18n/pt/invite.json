@@ -25,30 +25,14 @@
   "codeCopied": "Código de convite copiado para a área de transferência",
   "copyFailed": "Não foi possível copiar: o código está exibido acima.",
   "loading": "Carregando seu convite",
-  "error": {
-    "title": "Este convite expirou ou é inválido",
-    "suggestion": "Peça a quem convidou você que envie um novo convite. Enquanto isso, você pode baixar o app e entrar assim que o novo convite chegar."
-  },
   "og": {
     "title": "{{inviterName}} convidou você para o CircleCare",
     "description": "Participe de {{circleName}} para ajudar a coordenar o cuidado de {{recipientName}}",
     "descriptionRecipient": "Participe do seu círculo de cuidado no CircleCare"
   },
-  "errorUsed": {
-    "title": "Este convite já foi usado",
-    "suggestion": "Se você já entrou, faça login e o círculo de cuidado estará na sua lista de círculos. Caso contrário, peça a quem convidou você que envie um novo convite."
-  },
   "expiresLabel": "Expira em",
   "acceptArchived": "Este círculo não está mais ativo, então o convite não pode ser usado. Peça a quem convidou você que fale com o proprietário do círculo.",
   "acceptRecipientExists": "Este círculo já tem uma pessoa cuidada, então este convite não pode ser usado. Peça a quem convidou você que envie um convite de cuidador.",
-  "errorArchived": {
-    "title": "Este círculo de cuidado não está mais ativo",
-    "suggestion": "O círculo foi excluído depois que seu convite foi enviado, então este convite não pode ser usado. Não há nada de errado com o seu código: peça a quem convidou você que fale com o proprietário do círculo."
-  },
-  "errorRecipientExists": {
-    "title": "Este círculo já tem uma pessoa cuidada",
-    "suggestion": "Apenas uma pessoa pode ser a pessoa cuidada em um círculo, então este convite não pode ser usado. Peça a quem convidou você que envie um convite de cuidador."
-  },
   "acceptExpired": "Este convite expirou. Peça a quem convidou você que envie um novo.",
   "acceptAlreadyUsed": "Este convite já foi usado.",
   "ownLink": {
@@ -68,7 +52,7 @@
     "titleSelfNoInviter": "Você está no seu círculo.",
     "lede": "Você já está no círculo de {{name}}. Veja o que você pode fazer:",
     "ledeSelf": "Você já está no seu círculo. Veja o que você pode fazer:",
-    "goToToday": "Ir para Hoje",
+    "goToToday": "Concluído",
     "getAppTitle": "Receba alertas no seu telefone",
     "getAppBody": "Este site não pode enviar notificações. Instale o app CircleCare e entre com a mesma conta para receber lembretes e alertas.",
     "caregiver": {
@@ -87,5 +71,57 @@
       "tasksSub": "Tudo o que vem por aí para {{name}}.",
       "tasksSubSelf": "Tudo o que vem por aí para você."
     }
+  },
+  "refused": {
+    "used": {
+      "title": "Este convite já foi usado",
+      "body": "Cada convite é para uma pessoa só. Se você já entrou, faça login e o círculo estará lá. Se não, peça seu próprio link a quem convidou você."
+    },
+    "usedOther": {
+      "title": "Outra conta usou este convite",
+      "body": "Cada convite é para uma pessoa só. Peça seu próprio link a quem convidou você."
+    },
+    "signedInAs": "Você entrou como {{email}}.",
+    "inactive": {
+      "title": "Este convite não está mais ativo",
+      "body": "Ele foi cancelado ou recusado. Peça a quem convidou você que envie um novo."
+    },
+    "unspecified": {
+      "title": "Este convite não pode mais ser usado",
+      "body": "Se você já entrou, faça login. Se não, peça um novo link a quem convidou você."
+    },
+    "expired": {
+      "title": "Este convite expirou",
+      "body": "Os convites duram 7 dias. Peça a quem convidou você que envie um novo."
+    },
+    "invalid": {
+      "title": "Não encontramos este convite",
+      "body": "O link pode estar cortado. Abra-o de novo a partir da mensagem ou digite o código.",
+      "bodyNoCode": "O link pode estar cortado. Abra-o de novo a partir da mensagem."
+    },
+    "network": {
+      "title": "Não conseguimos verificar seu convite",
+      "body": "Seu convite pode estar certo. Verifique sua conexão e tente de novo."
+    },
+    "rateLimited": {
+      "body": "Muitas tentativas. Espere alguns minutos e tente de novo."
+    },
+    "deleted": {
+      "title": "Este círculo não está mais ativo",
+      "body": "O convite não pode ser usado. Peça a quem convidou você que fale com quem é dono do círculo."
+    },
+    "taken": {
+      "title": "Este círculo já tem uma pessoa cuidada",
+      "body": "Peça a quem convidou você que envie, em vez disso, um convite de cuidador."
+    },
+    "signIn": "Entrar",
+    "askNew": "Pedir um novo link",
+    "enterCode": "Digitar o código",
+    "tryAgain": "Tentar de novo",
+    "notNow": "Agora não",
+    "askMessage": "Oi, meu convite do CircleCare não funcionou. Você pode me enviar um novo link?",
+    "messageCopied": "Mensagem copiada",
+    "pasteHint": "Cole em uma mensagem ou e-mail para quem convidou você.",
+    "alreadyMember": "Você já é membro deste círculo."
   }
 }

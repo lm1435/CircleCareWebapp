@@ -119,7 +119,11 @@ describe('DiscontinueMedDialog', () => {
     // The caller's window holds only the morning row; the COMPLETE roster holds both.
     rosterOverride = { data: [morning, evening], fetchStatus: 'idle' };
     render(<Dialog circleId="circle-1" event={morning} events={[morning]} surface="calendar" onClose={vi.fn()} />);
-    expect(screen.getByText('Metformin is also taken at 8:00 PM.')).toBeInTheDocument();
+    expect(screen.getByText('This can apply to 2 times of Metformin:')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('· this one'),
+      '8:00 PM',
+    ]);
   });
 
   it('NEGATIVE the `events` prop alone never supplies times: a failed roster says so and disables confirm', () => {

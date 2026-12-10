@@ -19,6 +19,10 @@ import type { DoseAlertsState } from '@/api/doseAlerts';
 //  - the SLOT landing (?slot_date=&slot_time=) from a grouped dose alert / "doses taken" summary;
 //  - the quiet-circle notice as the ONE coaching element.
 
+// 1.4.6: the how-to-emails slot is covered by tips/__tests__/howToEmailSlot.test.tsx; here it passes the Tips row through.
+vi.mock('@/tips/HowToEmailSlot', () => ({
+  HowToEmailSlot: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('@/hooks/useCircle', () => ({ useCircle: vi.fn() }));
 vi.mock('@/hooks/useEarnedUpsell', () => ({ useEarnedUpsell: vi.fn() }));
 vi.mock('@/hooks/useNextUp', () => ({ useNextUp: vi.fn() }));
@@ -216,7 +220,7 @@ describe('Today quiet-circle notice', () => {
     });
     renderAt('/circles/c1');
     const notice = screen.getByTestId('dose-alerts-notice-today');
-    expect(within(notice).getByRole('heading', { name: 'Follow-up alerts are paused' })).toBeInTheDocument();
+    expect(within(notice).getByText(/Reminders at dose time still come\./)).toBeInTheDocument();
     expect(screen.queryByTestId('next-step-card')).not.toBeInTheDocument();
     expect(Analytics.doseAlertsNoticeShown).toHaveBeenCalledWith({ surface: 'today', canAnswer: true });
     expect(vi.mocked(Analytics.todayViewed).mock.calls[0][0].coaching).toBe('dose_alerts');
@@ -260,7 +264,7 @@ describe('Today quiet-circle notice', () => {
       useDoseAlertsResumedStore.getState().markResumed('c1');
       return { ...NOT_PAUSED, resumed: true };
     });
-    await user.click(screen.getByRole('button', { name: 'Turn alerts back on' }));
+    await user.click(screen.getByRole('button', { name: 'Turn on' }));
     expect(mutateAsync).toHaveBeenCalledWith({ answer: 'still_giving', source: 'notice' });
     expect(screen.queryByTestId('dose-alerts-notice-today')).not.toBeInTheDocument();
     const line = screen.getByTestId('dose-alerts-resumed-today');
@@ -275,13 +279,44 @@ describe('Today quiet-circle notice', () => {
     });
   });
 
-  it('"Has the routine changed?" opens the check-in with source notice', async () => {
+  it('P "Not now" posts keep_paused with source notice (no check-in page opens)', async () => {
     const user = userEvent.setup();
     setDoseAlerts(PAUSED);
     renderAt('/circles/c1');
-    await user.click(screen.getByRole('button', { name: 'Has the routine changed?' }));
-    expect(screen.getByTestId('checkin-page')).toBeInTheDocument();
-    expect(where().path).toBe('/circles/c1/routine-check-in');
+    mutateAsync.mockImplementation(async () => {
+      setDoseAlerts({ ...PAUSED, answer: 'keep_paused' });
+      return { ...PAUSED, answer: 'keep_paused', resumed: false };
+    });
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(mutateAsync).toHaveBeenCalledWith({ answer: 'keep_paused', source: 'notice' });
+    expect(screen.queryByTestId('checkin-page')).not.toBeInTheDocument();
+    expect(Analytics.routineCheckinAnswered).toHaveBeenCalledWith({
+      answer: 'keep_paused',
+      source: 'notice',
+      isOwner: true,
+    });
+  });
+
+  it('N a failed Not now says "Couldn\'t save that", not the resume message, and keeps both buttons', async () => {
+    const user = userEvent.setup();
+    setDoseAlerts(PAUSED);
+    renderAt('/circles/c1');
+    mutateAsync.mockRejectedValueOnce(new Error('boom'));
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    const notice = screen.getByTestId('dose-alerts-notice-today');
+    expect(within(notice).getByRole('alert')).toHaveTextContent("Couldn't save that. Try again.");
+    expect(notice).not.toHaveTextContent("Couldn't turn alerts back on");
+    expect(Analytics.routineCheckinAnswered).not.toHaveBeenCalled();
+    expect(within(notice).getByRole('button', { name: 'Turn on' })).toBeInTheDocument();
+    expect(within(notice).getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+  });
+
+  it('P the banner is named by the line alone (spoken once) and Turn on is named by its visible label', () => {
+    setDoseAlerts(PAUSED);
+    renderAt('/circles/c1');
+    const notice = screen.getByTestId('dose-alerts-notice-today');
+    expect(notice).toHaveAccessibleName('Follow-up alerts are paused. Reminders at dose time still come.');
+    expect(within(notice).getByRole('button', { name: 'Turn on' })).toBeInTheDocument();
   });
 
   it('N view-only: the notice shows with NO buttons', () => {
@@ -293,21 +328,44 @@ describe('Today quiet-circle notice', () => {
     expect(Analytics.doseAlertsNoticeShown).toHaveBeenCalledWith({ surface: 'today', canAnswer: false });
   });
 
-  it('keep_paused reads as acknowledged and keeps "Turn alerts back on"', () => {
+  it.each(['keep_paused', 'routine_changed'] as const)(
+    'N an answered pause (%s): no banner, and the next-step card takes the coaching slot again',
+    (answer) => {
+      setDoseAlerts({ ...PAUSED, answer });
+      vi.mocked(useNextStep).mockReturnValue({
+        status: 'step',
+        step: 'first_med',
+        position: 1,
+        total: 3,
+        snooze: vi.fn(),
+      });
+      renderAt('/circles/c1');
+      expect(screen.queryByTestId('dose-alerts-notice-today')).not.toBeInTheDocument();
+      expect(screen.getByTestId('next-step-card')).toBeInTheDocument();
+      expect(Analytics.doseAlertsNoticeShown).not.toHaveBeenCalled();
+    }
+  );
+
+  it('P a NEW pause (answer reset, fresh paused_since) shows the banner again', () => {
     setDoseAlerts({ ...PAUSED, answer: 'keep_paused' });
+    const view = renderAt('/circles/c1');
+    expect(screen.queryByTestId('dose-alerts-notice-today')).not.toBeInTheDocument();
+    view.unmount();
+    setDoseAlerts({ ...PAUSED, paused_since: '2027-01-20T17:00:00.000Z', answer: null });
     renderAt('/circles/c1');
-    const notice = screen.getByTestId('dose-alerts-notice-today');
-    expect(notice).toHaveTextContent('You chose to keep follow-up alerts paused for now.');
-    expect(within(notice).getByRole('button', { name: 'Turn alerts back on' })).toBeInTheDocument();
+    expect(screen.getByTestId('dose-alerts-notice-today')).toBeInTheDocument();
   });
 
-  it('N no mark-all action anywhere on the notice (only resume and the check-in link)', () => {
+  it('N no mark-all action anywhere on the notice (only Turn on and Not now)', () => {
     setDoseAlerts(PAUSED);
     renderAt('/circles/c1');
     const names = within(screen.getByTestId('dose-alerts-notice-today'))
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(names).toEqual(['Turn alerts back on', 'Has the routine changed?']);
+    expect(names.map((n) => n?.trim())).toEqual(['Turn on', '']);
+    expect(
+      within(screen.getByTestId('dose-alerts-notice-today')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))
+    ).toEqual([null, 'Not now']);
     expect(document.body.textContent ?? '').not.toMatch(/mark all|all taken/i);
   });
 });

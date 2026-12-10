@@ -99,7 +99,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
       <FieldLabel htmlFor={id} required={required}>
         {label}
       </FieldLabel>
-      <div className={shell} onMouseDown={focusControlOnShellPress}>
+      <div className={shell} data-field-shell="" onMouseDown={focusControlOnShellPress}>
         <input
           ref={ref}
           id={id}

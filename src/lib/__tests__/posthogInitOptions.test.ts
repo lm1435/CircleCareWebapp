@@ -91,16 +91,13 @@ async function bootFresh() {
       VITE_POSTHOG_KEY: 'phc_test_key',
     },
   }));
-  const consent = await import('@/lib/analyticsConsent');
   const posthog = await import('@/lib/posthog');
   const loader = await import('@/lib/posthogLoader');
-  const decision = await import('@/lib/analyticsConsentDecision');
-  return { consent, posthog, loader, decision };
+  return { posthog, loader };
 }
 
-async function initOptionsFor(consented: boolean): Promise<Record<string, unknown>> {
-  const { consent, posthog, loader } = await bootFresh();
-  consent.setAnalyticsConsent(consented);
+async function initOptionsFor(): Promise<Record<string, unknown>> {
+  const { posthog, loader } = await bootFresh();
   posthog.initAnalytics();
   await loader.loadPosthogModule();
   await flush();
@@ -110,13 +107,11 @@ async function initOptionsFor(consented: boolean): Promise<Record<string, unknow
 }
 
 /**
- * Boot with an answer, then walk every consent/identity transition the app
- * performs: identify, logout, withdraw or grant (through the real recorder the
- * signup + Profile surfaces use), logout again, flip back, logout again.
+ * Boot, then walk every identity transition the app performs: identify (a no-op),
+ * logout, identify and logout again.
  */
-async function runLifecycle(startConsented: boolean): Promise<void> {
-  const { consent, posthog, loader, decision } = await bootFresh();
-  consent.setAnalyticsConsent(startConsented);
+async function runLifecycle(): Promise<void> {
+  const { posthog, loader } = await bootFresh();
   posthog.initAnalytics();
   await loader.loadPosthogModule();
   await flush();
@@ -125,17 +120,8 @@ async function runLifecycle(startConsented: boolean): Promise<void> {
   posthog.resetAnalytics(); // logout
   await flush();
 
-  decision.recordAnalyticsConsentDecision(!startConsented, { id: 'user-1' }); // opt out / opt in
-  await flush();
-  posthog.identifyUser('user-1');
-  posthog.resetAnalytics();
-  await flush();
-
-  decision.recordAnalyticsConsentDecision(startConsented, { id: 'user-2' }); // flip back
-  await flush();
   posthog.identifyUser('user-2');
   posthog.resetAnalytics();
-  posthog.disableAnalytics();
   await flush();
 }
 
@@ -150,40 +136,28 @@ function effectiveConfig(): Record<string, unknown> {
 describe.each(ENV_MODES)('posthog.init privacy options (%s build)', (_modeName, mode) => {
   beforeEach(() => stubMode(mode));
 
-  it.each([
-    ['consenting (full)', true],
-    ['declined (anonymous)', false],
-  ])('%s: persistence is memory-only — nothing written to the device', async (_label, consented) => {
-    const options = await initOptionsFor(consented);
+  it('persistence is memory-only — nothing written to the device', async () => {
+    const options = await initOptionsFor();
     expect(options.persistence).toBe('memory');
   });
 
-  it.each([
-    ['consenting (full)', true],
-    ['declined (anonymous)', false],
-  ])('%s: masks the URL/referrer person properties', async (_label, consented) => {
-    const options = await initOptionsFor(consented);
+  it('masks the URL/referrer person properties', async () => {
+    const options = await initOptionsFor();
     expect(options.mask_personal_data_properties).toBe(true);
   });
 
-  it.each([
-    ['consenting (full)', true],
-    ['declined (anonymous)', false],
-  ])('%s: disables the SDK bootstrap calls (flags + remote config) so nothing but events leaves the browser', async (_label, consented) => {
+  it('disables the SDK bootstrap calls (flags + remote config) so nothing but events leaves the browser', async () => {
     // Proven with a live Playwright probe 2026-09-23: without this, posthog-js
     // POSTs /flags/ (with the distinct id) and GETs /array/<key>/config before
     // the first event, in the anonymous mode too. Neither is used anywhere.
-    const options = await initOptionsFor(consented);
+    const options = await initOptionsFor();
     expect(options.advanced_disable_flags).toBe(true);
   });
 
-  it.each([
-    ['starts consenting', true],
-    ['starts declined', false],
-  ])(
-    '%s: across the whole lifecycle no init or set_config leaves persistence non-memory or unmasks',
-    async (_label, startConsented) => {
-      await runLifecycle(startConsented);
+  it(
+    'across the whole lifecycle no init or set_config leaves persistence non-memory or unmasks',
+    async () => {
+      await runLifecycle();
 
       expect(init).toHaveBeenCalled();
       for (const [, options] of init.mock.calls as [string, Record<string, unknown>][]) {

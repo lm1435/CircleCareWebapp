@@ -15,6 +15,7 @@ import CirclePickerPage from '@/pages/CirclePickerPage';
 import { ToastProvider } from '@/components/ui';
 import { getCircles, type Circle } from '@/api/circles';
 import { useAuthStore } from '@/store/authStore';
+import { dismissFirstRunWho, resetNewAccountAskForTests } from '@/lib/newAccountAsk';
 import { Analytics } from '@/lib/analytics';
 import { __resetEmailLinkLandingForTests } from '@/lib/emailLinkLanding';
 
@@ -108,12 +109,14 @@ function renderPickerAt(entry: { pathname: string; search?: string; state?: unkn
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
+      <ToastProvider>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/circles" element={<CirclePickerPage />} />
           <Route path="/circles/:circleId" element={<OverviewNavigationProbe />} />
         </Routes>
       </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }
@@ -164,6 +167,13 @@ describe('CirclePickerPage — email link landing', () => {
     spy.mockRestore();
   });
 });
+
+/** A signed-in person with no circle who pressed Back on the first-run question (1.4.6). */
+function signInDismissed(): void {
+  resetNewAccountAskForTests();
+  useAuthStore.setState({ user: { id: 'user-1', email: 'u@example.com' } as never, isAuthenticated: true });
+  dismissFirstRunWho('user-1');
+}
 
 describe('CirclePickerPage', () => {
   beforeEach(() => {
@@ -331,6 +341,7 @@ describe('CirclePickerPage', () => {
   });
 
   it('renders the empty state with download CTA when the user has no circles', async () => {
+    signInDismissed();
     mockGetCircles.mockResolvedValue([]);
     renderPicker();
 
@@ -373,6 +384,7 @@ describe('CirclePickerPage', () => {
     // 1.4.3 A2: the two doors sit side by side with no "or" between them, the
     // same pair (and words) as mobile's empty state and the Welcome screen.
     it('offers join beside create in the empty state', async () => {
+      signInDismissed();
       mockGetCircles.mockResolvedValue([]);
       renderPicker();
 

@@ -193,3 +193,16 @@ describe('NoteRow', () => {
     });
   });
 });
+
+describe('NoteRow author without a last name', () => {
+  beforeEach(() => mockUseHourCycle.mockReturnValue('12h'));
+
+  it.each([null, '', '  '])('last_name %j draws the first name alone', (last_name) => {
+    const { container } = renderRow(
+      makeNote({ author: { id: 'user-1', first_name: 'Maria', last_name } })
+    );
+    // No whitespace normalising: a trailing space fails here.
+    expect(screen.getByText('Maria', { normalizer: (s) => s })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/null|undefined/);
+  });
+});

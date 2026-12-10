@@ -41,8 +41,8 @@
       "tasksDesc": "Quando ti viene assegnato qualcosa e prima della scadenza",
       "notes": "Note",
       "notesDesc": "Quando qualcuno aggiunge una nota",
-      "tips": "Riepilogo del giorno e consigli",
-      "tipsDesc": "Il tuo riepilogo del giorno e piccoli suggerimenti utili",
+      "tips": "Riepilogo del giorno",
+      "tipsDesc": "Il tuo riepilogo del giorno e suggerimenti per usare CircleCare.",
       "shifts": "Turni",
       "shiftsDesc": "Nuovi turni scoperti, promemoria e modifiche ai tuoi turni",
       "dosesTaken": "Dosi prese",
@@ -131,11 +131,6 @@
     "success": "Il tuo account è stato eliminato.",
     "error": "Non siamo riusciti a eliminare il tuo account. Il tuo account non è cambiato: riprova, oppure scrivi a support@circlecare.app."
   },
-  "analytics": {
-    "description": "Controlla quali dati di utilizzo condividi con noi.",
-    "enable": "Condividi i dati di utilizzo",
-    "hint": "Collegati al tuo account. Ci aiutano a migliorare CircleCare e non includono mai le tue misurazioni, i nomi dei farmaci o il contenuto dei messaggi. Se disattivi questa opzione, raccogliamo comunque dati anonimi di utilizzo e di arresto anomalo, solo per la sessione, che non sono mai collegati a te."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Avvisi",
       "units": "Unità",
-      "privacySecurity": "Privacy e sicurezza",
       "help": "Aiuto e supporto",
       "myCircles": "Le mie cerchie"
     },
@@ -221,7 +215,13 @@
       "allOn": "Tutti attivi",
       "someOff": "Alcuni disattivati",
       "allOff": "Tutti disattivati",
-      "off": "Disattivato"
+      "off": "Disattivato",
+      "on": "Attivo"
     }
+  },
+  "howToEmails": {
+    "row": "Guide via email",
+    "rowDescription": "Brevi guide per usare CircleCare, via email. Le email di cura (codici, inviti, il tuo riepilogo settimanale) non cambiano.",
+    "saveFailed": "Impossibile salvare. Riprova."
   }
 }

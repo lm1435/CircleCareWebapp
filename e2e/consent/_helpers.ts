@@ -472,7 +472,7 @@ export async function signInViaForm(page: Page, account: { email: string; passwo
 /** Any storage key / cookie name posthog-js would use (`ph_<token>_posthog`, `__ph_opt_in_out_<token>`, …). */
 export const POSTHOG_STORAGE_RE = /(^|_)ph_|posthog|__ph/i;
 /** Keys this app itself writes to localStorage. */
-export const APP_LOCAL_KEY_RE = /^(cc_|cc:|analytics_consent_pending_sync$)/;
+export const APP_LOCAL_KEY_RE = /^(cc_|cc:|cc\.signedInBefore$|analytics_consent_pending_sync$)/;
 
 /** Record localStorage/sessionStorage keys and document.cookie at document start (before any app/SDK script). */
 export async function recordStorageAtDocumentStart(page: Page): Promise<void> {

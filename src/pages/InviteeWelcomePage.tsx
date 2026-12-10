@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Eyebrow } from '@/components/ui';
 import { StoreBadges } from '@/components/layout/StoreBadges';
+import { WarmArea } from '@/components/circles/firstRun/WarmArea';
 import { TEXT_CLASS } from '@/components/ui/Text';
 import { useAuth } from '@/hooks/useAuth';
 import { Analytics } from '@/lib/analytics';
@@ -97,7 +98,7 @@ export default function InviteeWelcomePage(): ReactElement {
     const seconds = Math.max(0, Math.round((Date.now() - shownAt.current) / 1000));
     Analytics.inviteeWelcomeContinued(seconds);
     if (inFirstRun) {
-      // "Go to Today" is the step's forward action (no server call); Today closes the run, exactly
+      // "Done" is the step's forward action (no server call); Today closes the run, exactly
       // as mobile's circle screen does for the invited path.
       firstRunFunnel.completed('invitee_welcome');
       firstRunFunnel.viewed('today');
@@ -106,7 +107,8 @@ export default function InviteeWelcomePage(): ReactElement {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[560px] flex-col px-4 py-8 sm:py-12">
+    <WarmArea className="min-h-[calc(100dvh-60px)]">
+    <div className="cc-warm-fade mx-auto flex w-full max-w-[560px] flex-col px-4 py-8 sm:py-12">
       <Card variant="elevated" padding="none" className="flex flex-col gap-3.5 p-6 sm:px-9 sm:pb-7 sm:pt-8">
         <Eyebrow dot>
           {t('welcome.eyebrow')}
@@ -115,7 +117,7 @@ export default function InviteeWelcomePage(): ReactElement {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className={`${TEXT_CLASS.pageTitle} m-0 outline-none`}
+          className={`${TEXT_CLASS.pageTitle} cc-warm-title m-0 outline-none`}
         >
           {title}
         </h1>
@@ -167,6 +169,7 @@ export default function InviteeWelcomePage(): ReactElement {
         {!phoneOrTablet && <DesktopQrCard />}
       </Card>
     </div>
+    </WarmArea>
   );
 }
 

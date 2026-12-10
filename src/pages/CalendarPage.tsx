@@ -11,6 +11,7 @@ import {
   Card,
   CircleButton,
   EmptyState,
+  StartHere,
   Icon,
   SegmentedControl,
   UnderlineTabs,
@@ -42,9 +43,9 @@ import {
 } from '@/components/calendar/dateMath';
 import { EVENT_TYPE_DOT_CLASS } from '@/components/calendar/eventStyles';
 import type { EventType } from '@/api/calendarEvents';
-import { useCalendarEvents, useCareRecipientTimezone } from '@/hooks/useCalendarEvents';
+import { useCalendarEvents, useCareRecipientTimezone, useEventsPresence } from '@/hooks/useCalendarEvents';
 import { Analytics } from '@/lib/analytics';
-import { useCircleAsNeededDoses } from '@/hooks/useAsNeeded';
+import { useAsNeededSummaries, useCircleAsNeededDoses } from '@/hooks/useAsNeeded';
 import { DoseHistoryModal } from '@/components/meds/DoseHistoryModal';
 import { groupDosesByDay, type AsNeededDayEntry } from '@/components/calendar/asNeededByDay';
 import { getDateInTimezone, getTimezoneLabel } from '@/utils/timezone';
@@ -59,7 +60,8 @@ import { useEmailLinkLanding } from '@/lib/emailLinkLanding';
 import { ShiftsWeekView } from '@/components/shifts/ShiftsWeekView';
 import { ShiftsLegend, ShiftsMonthView } from '@/components/shifts/ShiftsMonthView';
 import { ShiftsEmptyState } from '@/components/shifts/ShiftsEmptyState';
-import { ShiftsTeaserDialog } from '@/components/shifts/ShiftsTeaserDialog';
+import { recipientNameOf } from '@/lib/recipientName';
+import { openShiftsPaywall } from '@/lib/shiftsPaywall';
 import { canCoverShifts, shiftsPageSummary } from '@/components/shifts/shiftUtils';
 
 type CalendarView = 'day' | 'week' | 'month';
@@ -236,7 +238,6 @@ export default function CalendarPage(): ReactElement {
   const [mode, setMode] = useState<CalendarMode>(() =>
     searchParams.get('mode') === 'shifts' ? 'shifts' : 'schedule'
   );
-  const [teaserOpen, setTeaserOpen] = useState(false);
   const shiftsReadable = shiftsEntry === 'available' || shiftsEntry === 'readonly';
   const shiftsMode = mode === 'shifts' && shiftsReadable;
   const shiftDialogs = useShiftsDialogs(circleId);
@@ -296,9 +297,19 @@ export default function CalendarPage(): ReactElement {
     prefetchAdjacent: true,
     // The Shifts view has its own query; Schedule is not fetched behind it.
     enabled: !shiftsMode,
+    // 1.4.6 (H17f): a deleted medication's past days, read-only. The Calendar is the only surface that asks.
+    includeDeletedPast: true,
   });
   const { events } = eventsQuery;
 
+  // CIRCLE-WIDE PRESENCE (1.4.6): is anything scheduled in the circle at all (today -180 -> +180 days, the
+  // server ceiling is 366)? One cheap GET /events/presence, no rows. Only a settled answer of "nothing" shows
+  // the Start here block; pending, failed or unknown reads keep the per-window states. Shifts have their own view.
+  const presence = useEventsPresence(
+    circleId,
+    todayStr ? addDays(todayStr, -180) : '',
+    todayStr ? addDays(todayStr, 180) : ''
+  );
   // Shifts mode: its own bounded range query, only while selected.
   const shiftsQuery = useShiftsByRange(
     circleId,
@@ -339,6 +350,26 @@ export default function CalendarPage(): ReactElement {
     [asNeededDoses, timezone]
   );
   const [doseHistoryFor, setDoseHistoryFor] = useState<AsNeededDayEntry | null>(null);
+  // As-needed (PRN) medications are not in GET /events, so presence never counts them. The circle is empty only
+  // when there is no active as-needed medication either (whole-circle summary, the same read the Meds tab uses;
+  // it excludes deleted and discontinued rows) and no as-needed dose on screen. A pending or failed summary
+  // read never shows Start here, like a pending or failed presence read.
+  const asNeededSummariesQuery = useAsNeededSummaries(circleId, { enabled: !shiftsMode });
+  const circleHasNoAsNeeded =
+    asNeededSummariesQuery.isSuccess &&
+    Object.keys(asNeededSummariesQuery.summaries).length === 0 &&
+    asNeededByDay.size === 0;
+  // Presence does not count deleted rows, but the window shows a deleted medication's past days (H17f): rows on
+  // screen mean there is something to show.
+  const circleEmpty =
+    !shiftsMode &&
+    events.length === 0 &&
+    circleHasNoAsNeeded &&
+    presence.isSuccess &&
+    !!presence.data &&
+    !presence.data.appointment &&
+    !presence.data.medication &&
+    !presence.data.task;
 
   const eventsByDay = useMemo(() => {
     const byDay = new Map<string, CalendarEvent[]>();
@@ -481,6 +512,24 @@ export default function CalendarPage(): ReactElement {
   // grid is actually on screen AND its week contains today (there is no
   // now-line otherwise). Hidden at lg+ by CSS, where the grid opens on its own.
   const weekViewControl = useRef<WeekViewControl>(null);
+  // The pinned bar publishes its height so the Week head can pin right under it (WeekView reads
+  // --cal-bar-h in its sticky `top`). No ResizeObserver (old engines, jsdom): the bar keeps its
+  // first measure and the variable stays at 0, which is the old position.
+  const pageBodyRef = useRef<HTMLDivElement>(null);
+  const slimBarRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = slimBarRef.current;
+    const body = pageBodyRef.current;
+    if (!bar || !body) return;
+    const publish = (): void => {
+      body.style.setProperty('--cal-bar-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
+    };
+    publish();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(publish);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
   const showJumpToNow =
     view === 'week' &&
     !shiftsMode &&
@@ -595,7 +644,7 @@ export default function CalendarPage(): ReactElement {
         subtitle={shiftsMode ? shiftsHeaderSummary : scheduleHeaderSummary}
         tight
         rightAction={
-          (shiftsMode ? shiftsCanWrite : canEdit)
+          (shiftsMode ? shiftsCanWrite : canEdit && !circleEmpty)
             ? {
                 name: 'add-outline',
                 label: shiftsMode ? t('shifts:addShift') : t('calendar:addEvent.addEvent'),
@@ -625,8 +674,8 @@ export default function CalendarPage(): ReactElement {
 
       {/* px-5 at every width: the PageMasthead gutter. `md:px-8` put the
           toolbar and grid 12px inside the title and "Add event" button. */}
-      <div className="px-5 pb-8">
-        {/* "Replay tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
+      <div ref={pageBodyRef} className="px-5 pb-8">
+        {/* "Replay page tips" (mode `on`, inside the server window): the Care guide again, from tip 1. */}
         <TipsReplayButton surface="care" guide="care_nav" className="mb-3" />
         {shiftsEntry !== 'hidden' && (
           <div data-testid="calendar-mode-wrap" className="max-w-sm pb-2">
@@ -636,7 +685,8 @@ export default function CalendarPage(): ReactElement {
               value={shiftsMode ? 'shifts' : 'schedule'}
               onChange={(next) => {
                 if (next === 'shifts' && shiftsEntry === 'teaser') {
-                  setTeaserOpen(true);
+                  // Locked Shifts goes straight to the paywall (1.4.6); the mode never switches.
+                  openShiftsPaywall(navigate, 'toggle');
                   return;
                 }
                 // Navigation analytics: a real change made on the control (the teaser above is not one).
@@ -673,10 +723,18 @@ export default function CalendarPage(): ReactElement {
             below 480px removes the ambiguity: below that width the two
             children ALWAYS stack as separate blocks, full width, regardless
             of any min-width override. */}
+        {/* THE ONE PINNED BAR (1.4.6, mobile twin: CalendarSlimBar): the title, Replay page tips and
+            Schedule / Shifts above scroll away with the page; this toolbar sticks under the 60px app
+            header. Day, Week and Month all carry it (Day's own prev / next / Today moved here).
+            Its height is published as --cal-bar-h so the Week head pins BELOW it, not under it.
+            Web has no text-size setting of its own (browser zoom narrows the viewport instead), so the
+            large-text Agenda of mobile has no web twin: zoom lands in WeekView's pan layout. */}
+        <div
+          ref={slimBarRef}
+          data-testid="calendar-slim-bar"
+          className="sticky top-[60px] z-[8] -mx-5 border-b border-line bg-bg px-5 py-1"
+        >
         <div className="flex flex-wrap items-center gap-y-2 min-h-[44px] max-[480px]:flex-col max-[480px]:items-stretch">
-          {/* Day owns its own prev/next/Today inside DayView's hero, so the
-              page cluster is only drawn for Week and Month. */}
-          {view !== 'day' && (
           <div className="flex min-w-0 flex-1 items-center gap-2 max-[480px]:w-full">
             {/* Today: the mobile pill is visually 32px, but its tap target
                 must still clear the 44px minimum (WCAG 2.5.5) — the button
@@ -718,7 +776,13 @@ export default function CalendarPage(): ReactElement {
             <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-3">
               <CircleButton
                 name="chevron-back"
-                label={view === 'week' ? t('calendar:previousWeek') : t('calendar:previousMonth')}
+                label={
+                  view === 'day'
+                    ? t('calendar:previousDay')
+                    : view === 'week'
+                      ? t('calendar:previousWeek')
+                      : t('calendar:previousMonth')
+                }
                 onClick={handlePrev}
                 shadow={false}
               />
@@ -727,13 +791,18 @@ export default function CalendarPage(): ReactElement {
               </h2>
               <CircleButton
                 name="chevron-forward"
-                label={view === 'week' ? t('calendar:nextWeek') : t('calendar:nextMonth')}
+                label={
+                  view === 'day'
+                    ? t('calendar:nextDay')
+                    : view === 'week'
+                      ? t('calendar:nextWeek')
+                      : t('calendar:nextMonth')
+                }
                 onClick={handleNext}
                 shadow={false}
               />
             </div>
           </div>
-          )}
 
           <div
             data-testid="calendar-view-toggle-wrap"
@@ -755,6 +824,8 @@ export default function CalendarPage(): ReactElement {
               ]}
             />
           </div>
+        </div>
+
         </div>
 
         {/* Timezone caption + legend */}
@@ -799,6 +870,7 @@ export default function CalendarPage(): ReactElement {
             timezone &&
             todayStr &&
             !shiftsMode &&
+            !circleEmpty &&
             view !== 'day' &&
             events.length === 0 &&
             asNeededByDay.size === 0 && (
@@ -828,6 +900,7 @@ export default function CalendarPage(): ReactElement {
                 asNeeded={EMPTY_AS_NEEDED}
                 timezone={timezone}
                 onEventClick={handleEventClick}
+                hideNav
                 onPrev={handlePrev}
                 onNext={handleNext}
                 onToday={handleToday}
@@ -884,7 +957,28 @@ export default function CalendarPage(): ReactElement {
             )
           )}
 
+          {circleEmpty && !isLoading && !isError && (
+            <StartHere
+              testId="calendar-start-here"
+              surface="calendar"
+              title={t('common:startHere.calendar.title', { name: recipientNameOf(circle) })}
+              body={t('common:startHere.calendar.body')}
+              viewOnlyBody={t('common:startHere.calendar.viewBody')}
+              viewOnly={!canEdit}
+              examples={[
+                { title: t('common:startHere.calendar.exTitle'), meta: t('common:startHere.calendar.exMeta'), tone: 'dusk' },
+              ]}
+              helpSlug="appointments"
+              cta={{
+                label: t('calendar:addEvent.addEvent'),
+                testId: 'calendar-empty-add',
+                onClick: () => openAddEvent('empty_state'),
+              }}
+            />
+          )}
+
           {!shiftsMode &&
+            !circleEmpty &&
             !isLoading &&
             !isError &&
             range &&
@@ -899,6 +993,7 @@ export default function CalendarPage(): ReactElement {
                 timezone={timezone}
                 onEventClick={handleEventClick}
                 onAsNeededOpen={setDoseHistoryFor}
+                hideNav
                 onPrev={handlePrev}
                 onNext={handleNext}
                 onToday={handleToday}
@@ -951,7 +1046,6 @@ export default function CalendarPage(): ReactElement {
       </div>
 
       {shiftDialogs.element}
-      {teaserOpen && <ShiftsTeaserDialog source="toggle" onClose={() => setTeaserOpen(false)} />}
 
       {selectedEvent && timezone && (
         <EventDetailModal

@@ -12,7 +12,6 @@
   "downloadToEdit": "Download the CircleCare app to add or edit this information.",
   "downloadCta": "Download the app",
   "emptyTitle": "No emergency information yet",
-  "emptyHint": "Keep the details first responders need — allergies, doctors, insurance, and who to call — ready in one place for your loved one. Add them in the CircleCare app and they'll appear here.",
   "primary": "Primary",
   "callAria": "Call {{name}}",
   "atAGlance": {
@@ -57,11 +56,7 @@
     "rxGroup": "Rx group"
   },
   "empty": {
-    "medicalInfo": "Add blood type, allergies, and conditions so first responders know your loved one in seconds.",
-    "doctors": "Add the doctors who care for your loved one so the circle can reach them fast.",
-    "contacts": "Add the people to call first in an emergency so no one is left guessing.",
-    "insurance": "Add insurance details so coverage is ready when care can't wait.",
-    "noMedications": "No current medications"
+    "medicalInfo": "Add blood type, allergies, and conditions so first responders know your loved one in seconds."
   },
   "edit": {
     "add": "Add",
@@ -422,7 +417,6 @@
       "showEarlier": "Show earlier visits",
       "earlierLoaded": "Earlier visits loaded.",
       "earlierFailed": "Couldn't load earlier visits. Please try again.",
-      "emptyTitle": "No visits with {{name}} yet",
       "emptyBody": "Visits show up here once you choose {{name}} as the doctor on an appointment.",
       "addAppointment": "Add an appointment",
       "unnamedAuthor": "Someone"

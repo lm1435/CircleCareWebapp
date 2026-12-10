@@ -226,7 +226,7 @@ describe('useUpdateEvent', () => {
 describe('useDeleteEvent', () => {
   it('passes deleteScope + scheduledDate through for a scoped (recurring) delete', async () => {
     const { invalidateSpy, wrapper } = setup();
-    mockDelete.mockResolvedValue({ historyKept: false });
+    mockDelete.mockResolvedValue({ historyKept: false, keptPastDays: false });
 
     const { result } = renderHook(() => useDeleteEvent(CIRCLE_ID), { wrapper });
     result.current.mutate({
@@ -246,7 +246,7 @@ describe('useDeleteEvent', () => {
 
   it('passes no scope params for a non-recurring delete', async () => {
     const { wrapper } = setup();
-    mockDelete.mockResolvedValue({ historyKept: false });
+    mockDelete.mockResolvedValue({ historyKept: false, keptPastDays: false });
 
     const { result } = renderHook(() => useDeleteEvent(CIRCLE_ID), { wrapper });
     result.current.mutate({ eventId: EVENT_ID });

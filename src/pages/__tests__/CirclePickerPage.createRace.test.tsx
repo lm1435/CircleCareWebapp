@@ -1,11 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import '@/i18n';
 import CirclePickerPage from '@/pages/CirclePickerPage';
 import { ToastProvider } from '@/components/ui';
 import { createCircle, getCircles, type Circle } from '@/api/circles';
-import { clearFirstRun, setFirstRunDraft } from '@/lib/firstRunDraft';
+import { useAuthStore } from '@/store/authStore';
+import { clearFirstRun, setFirstRunDraft, setFirstRunItem } from '@/lib/firstRunDraft';
 import { resetFirstCircleCreateForTests } from '@/lib/firstRunCreate';
 
 /**
@@ -70,16 +71,25 @@ function renderPicker(): QueryClient {
 }
 
 describe('CirclePickerPage: auto-skip never races a create in flight', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // 1.4.6: the moment asks for the owner's first name when the account has none; this one has it.
+    useAuthStore.setState({ user: { id: 'user-1', first_name: 'Maria' } as never, isAuthenticated: true });
+  });
+  afterEach(() => {
+    clearFirstRun();
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+  });
 
   // First run v2 (1.4.3): the FIRST circle is no longer made by the create modal from the empty
   // state; the one question + the circle moment make it. The same race (the list refetching to ONE
   // circle while the create is still finishing) must not auto-skip into the circle WITHOUT its
   // first-run state: the moment is latched and owns that navigation.
-  it('NEGATIVE: the list landing at one circle mid-moment does not auto-skip; the moment navigates WITH first-run state', async () => {
+  it('NEGATIVE: the list landing at one circle mid-moment does not auto-skip; the moment owns the navigation (1.4.6: no wizard state)', async () => {
     resetFirstCircleCreateForTests();
     clearFirstRun();
     setFirstRunDraft({ recipientName: 'Rose', isSelfCare: false });
+    setFirstRunItem(null);
     // GET /circles: empty for the page, empty for the create's pre-check, then one circle.
     mockGetCircles.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([circle]);
     mockCreateCircle.mockResolvedValue(circle);
@@ -92,8 +102,11 @@ describe('CirclePickerPage: auto-skip never races a create in flight', () => {
     expect(screen.queryByTestId('overview-page')).not.toBeInTheDocument();
     expect(screen.getByTestId('first-run-circle-moment')).toBeInTheDocument();
 
+    // Build 6: the payoff comes first and holds the page too; Continue opens Today.
+    fireEvent.click(await screen.findByTestId('first-run-payoff-continue', {}, { timeout: 3000 }));
     await waitFor(() => expect(screen.getByTestId('overview-page')).toBeInTheDocument(), { timeout: 3000 });
-    expect(lastState).toMatchObject({ firstRun: true, firstRunRecipientName: 'Rose' });
+    // 1.4.6: the item was asked before the account; Today opens with no first-run wizard state.
+    expect((lastState as { firstRun?: unknown } | null)?.firstRun).toBeUndefined();
   });
 
   it('control: with no modal open, a single circle still auto-skips', async () => {

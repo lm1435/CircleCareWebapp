@@ -5,8 +5,9 @@ import AuthCallbackPage from '@/pages/AuthCallbackPage';
 import { apiClient } from '@/lib/api';
 import { setPendingInviteCode } from '@/lib/pendingInviteCode';
 import { setPendingAuthMethod } from '@/lib/pendingAuthMethod';
+import { newAccountAskFor, resetNewAccountAskForTests } from '@/lib/newAccountAsk';
 import { setPendingTermsConsent } from '@/lib/pendingTermsConsent';
-import { setPendingAnalyticsConsent } from '@/lib/pendingAnalyticsConsent';
+import { setPendingHealthConsent } from '@/lib/pendingHealthConsent';
 import { Analytics } from '@/lib/analytics';
 import { tokenAccessor } from '@/lib/tokenAccessor';
 import { useAuthStore } from '@/store/authStore';
@@ -66,6 +67,7 @@ function renderCallback() {
 
 describe('AuthCallbackPage', () => {
   beforeEach(() => {
+    resetNewAccountAskForTests();
     mockNavigate.mockReset();
     mockedPost.mockReset();
     mockedExchange.mockReset();
@@ -120,7 +122,9 @@ describe('AuthCallbackPage', () => {
     // Session established in memory only — tokens never persisted
     expect(tokenAccessor.getAuthToken()).toBe('exchanged-access');
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(localStorage.length).toBe(0);
+    // 1.4.6: only the no-personal-data landing flag `cc.signedInBefore` = '1' may persist; never a token.
+    expect(Object.keys(localStorage)).toEqual(['cc.signedInBefore']);
+    expect(localStorage.getItem('cc.signedInBefore')).toBe('1');
     expect(sessionStorage.length).toBe(0);
   });
 
@@ -171,7 +175,7 @@ describe('AuthCallbackPage', () => {
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/circles', { replace: true }));
     expect(signupCompleted).toHaveBeenCalledTimes(1);
-    expect(signupCompleted).toHaveBeenCalledWith('google');
+    expect(signupCompleted).toHaveBeenCalledWith('google', { healthConsent: false });
     expect(loginCompleted).not.toHaveBeenCalled();
   });
 
@@ -249,6 +253,70 @@ describe('AuthCallbackPage', () => {
       signup_source: 'web',
       signup_source_detail: {},
     });
+  });
+
+  it('1.4.6 POSITIVE: relays a parked European health consent as healthDataConsent: true and consumes it', async () => {
+    setPendingTermsConsent();
+    setPendingHealthConsent();
+    arriveWithCode();
+    mockedPost.mockResolvedValueOnce(sessionEnvelope as never);
+
+    renderCallback();
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/circles', { replace: true }));
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/auth/oauth-session',
+      expect.objectContaining({ termsAccepted: true, healthDataConsent: true })
+    );
+    expect(sessionStorage.getItem('cc_pending_health_consent')).toBeNull();
+  });
+
+  it('1.4.6 (Fable) NEGATIVE: the Login legal line never relays termsAccepted for a NEW account; it is asked on the first run instead', async () => {
+    setPendingTermsConsent('login');
+    setPendingAuthMethod('google');
+    arriveWithCode();
+    mockedPost.mockResolvedValueOnce({ ...sessionEnvelope, data: { ...sessionEnvelope.data, is_new_user: true } } as never);
+    renderCallback();
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    const body = mockedPost.mock.calls.find((c) => c[0] === '/auth/oauth-session')?.[1] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('termsAccepted');
+    expect(mockedPost).not.toHaveBeenCalledWith('/auth/accept-terms', expect.anything());
+    expect(newAccountAskFor('user-1')).toEqual({ userId: 'user-1', provider: 'google' });
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
+  });
+
+  it('1.4.6 (Fable) POSITIVE: a RETURNING account through the Login line is unchanged: terms recorded (fills a NULL), never asked', async () => {
+    setPendingTermsConsent('login');
+    setPendingAuthMethod('google');
+    arriveWithCode();
+    mockedPost.mockResolvedValueOnce(sessionEnvelope as never).mockResolvedValue({ success: true } as never);
+    renderCallback();
+    await waitFor(() => expect(mockedPost).toHaveBeenCalledWith('/auth/accept-terms', {}));
+    const body = mockedPost.mock.calls.find((c) => c[0] === '/auth/oauth-session')?.[1] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('termsAccepted');
+    expect(newAccountAskFor('user-1')).toBeNull();
+  });
+
+  it('1.4.6 POSITIVE: the sign-up box (a real tick) still relays termsAccepted: true in the exchange', async () => {
+    setPendingTermsConsent('signup');
+    arriveWithCode();
+    mockedPost.mockResolvedValueOnce(sessionEnvelope as never);
+    renderCallback();
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(mockedPost).toHaveBeenCalledWith('/auth/oauth-session', expect.objectContaining({ termsAccepted: true }));
+    expect(mockedPost).not.toHaveBeenCalledWith('/auth/accept-terms', expect.anything());
+  });
+
+  it('1.4.6 NEGATIVE: nothing parked (outside Europe, or a sign-in) sends no healthDataConsent field, never false', async () => {
+    setPendingTermsConsent();
+    arriveWithCode();
+    mockedPost.mockResolvedValueOnce(sessionEnvelope as never);
+
+    renderCallback();
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    const body = mockedPost.mock.calls.find((c) => c[0] === '/auth/oauth-session')?.[1] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('healthDataConsent');
   });
 
   it('resumes a pending invite handoff: PEEKS the parked code (does not consume) and lands on /invite/CODE', async () => {
@@ -384,6 +452,7 @@ describe('AuthCallbackPage', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(tokenAccessor.getAuthToken()).toBeNull();
+    // NEGATIVE (1.4.6): a failed sign-in does NOT set the signed-in-before flag.
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
@@ -472,6 +541,7 @@ describe('AuthCallbackPage', () => {
     expect(tokenAccessor.getAuthToken()).toBeNull();
     // Verifier, provider and parked terms all cleared — nothing survives.
     expect(sessionStorage.length).toBe(0);
+    // NEGATIVE (1.4.6): a failed sign-in does NOT set the signed-in-before flag.
     expect(localStorage.length).toBe(0);
   });
 
@@ -747,16 +817,13 @@ describe('AuthCallbackPage — stale visit (bare /auth/callback re-opened)', () 
     expect(window.location.search).toBe('');
   });
 
-  it('still read-and-clears the parked terms and analytics answers', async () => {
+  it('still read-and-clears the parked terms answer', async () => {
     setPendingTermsConsent();
-    setPendingAnalyticsConsent(false);
 
     renderCallback();
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/login', { replace: true }));
     expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
-    expect(sessionStorage.getItem('cc_pending_analytics_consent')).toBeNull();
-    expect(localStorage.getItem('cc_pending_analytics_consent')).toBeNull();
   });
 });
 
@@ -805,7 +872,7 @@ describe('AuthCallbackPage — first run funnel (account)', () => {
 
   it('POSITIVE: a SIGN-UP cancelled at the provider is a failed account with cancelled', async () => {
     setPendingAuthMethod('google');
-    setPendingAnalyticsConsent(true);
+    setPendingTermsConsent(); // the sign-up page parks its terms box: the handshake started there
     window.history.replaceState(null, '', '/auth/callback#error=access_denied');
     renderCallback();
     await screen.findByText("No problem — you can sign in whenever you're ready.");
@@ -823,7 +890,7 @@ describe('AuthCallbackPage — first run funnel (account)', () => {
 
   it('POSITIVE: a sign-up whose session exchange the server refuses is a failed account (server)', async () => {
     setPendingAuthMethod('apple');
-    setPendingAnalyticsConsent(false);
+    setPendingTermsConsent();
     arriveWithCode();
     mockedPost.mockRejectedValueOnce({ success: false, error: { code: 'SERVER_ERROR', message: 'x' } });
     renderCallback();

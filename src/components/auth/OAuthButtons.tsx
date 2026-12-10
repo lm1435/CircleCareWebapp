@@ -9,6 +9,11 @@ export interface OAuthButtonsProps {
   appleLabel: string;
   googleLabel: string;
   disabled?: boolean;
+  /** 1.4.6 account page: the required Terms box replaces the "by continuing" caption. */
+  hideLegal?: boolean;
+  /** data-testids for the two buttons (the 1.4.6 account page: fr-account-apple / fr-account-google). */
+  appleTestId?: string;
+  googleTestId?: string;
 }
 
 /** Google "G" glyph — the four brand colors are intentionally specified. This
@@ -53,6 +58,9 @@ export function OAuthButtons({
   appleLabel,
   googleLabel,
   disabled = false,
+  hideLegal = false,
+  appleTestId,
+  googleTestId,
 }: OAuthButtonsProps): ReactElement {
   const { i18n } = useTranslation('auth');
 
@@ -62,6 +70,7 @@ export function OAuthButtons({
         type="button"
         disabled={disabled}
         onClick={onApple}
+        data-testid={appleTestId}
         className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-lg bg-apple-fill text-md font-semibold text-on-apple [box-shadow:var(--apple-outline)] transition-transform duration-fast ease-spring active:scale-[0.97] disabled:opacity-50"
       >
         <Icon name="logo-apple" size="row" />
@@ -71,6 +80,8 @@ export function OAuthButtons({
         type="button"
         disabled={disabled}
         onClick={onGoogle}
+        data-testid={googleTestId}
+        data-brand="google"
         // card-shell-ok: brand button, not a card
         className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-lg border-[1.5px] border-line bg-cream text-md font-semibold text-ink transition-transform duration-fast ease-spring active:scale-[0.97] disabled:opacity-50"
       >
@@ -78,6 +89,7 @@ export function OAuthButtons({
         {googleLabel}
       </button>
 
+      {hideLegal ? null : (
       <Text variant="caption" className="mt-3 text-left text-ink-3!">
         {/* These links sit under 44px, but WCAG 2.5.8 exempts an inline link
             within a run of text (Target Size (Minimum), "Exception: ...The
@@ -106,6 +118,7 @@ export function OAuthButtons({
           }}
         />
       </Text>
+      )}
     </div>
   );
 }

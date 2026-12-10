@@ -12,7 +12,6 @@
   "downloadToEdit": "Laden Sie die CircleCare-App herunter, um diese Informationen hinzuzufügen oder zu bearbeiten.",
   "downloadCta": "App herunterladen",
   "emptyTitle": "Noch keine Notfallinformationen",
-  "emptyHint": "Halten Sie alles bereit, was Rettungskräfte brauchen – Allergien, Ärztinnen und Ärzte, Versicherung und wen man anrufen soll –, übersichtlich an einem Ort für Ihre Angehörige oder Ihren Angehörigen. Fügen Sie die Angaben in der CircleCare-App hinzu, dann erscheinen sie hier.",
   "primary": "Hauptkontakt",
   "callAria": "{{name}} anrufen",
   "atAGlance": {
@@ -57,11 +56,7 @@
     "rxGroup": "Rx Group"
   },
   "empty": {
-    "medicalInfo": "Fügen Sie Blutgruppe, Allergien und Erkrankungen hinzu, damit Rettungskräfte Ihre Angehörige oder Ihren Angehörigen in Sekunden einschätzen können.",
-    "doctors": "Fügen Sie die behandelnden Ärztinnen und Ärzte hinzu, damit der Kreis sie schnell erreichen kann.",
-    "contacts": "Fügen Sie die Personen hinzu, die im Notfall zuerst angerufen werden sollen, damit niemand raten muss.",
-    "insurance": "Fügen Sie Versicherungsdaten hinzu, damit der Versicherungsschutz bereitsteht, wenn es schnell gehen muss.",
-    "noMedications": "Keine aktuellen Medikamente"
+    "medicalInfo": "Fügen Sie Blutgruppe, Allergien und Erkrankungen hinzu, damit Rettungskräfte Ihre Angehörige oder Ihren Angehörigen in Sekunden einschätzen können."
   },
   "edit": {
     "add": "Hinzufügen",
@@ -422,7 +417,6 @@
       "showEarlier": "Frühere Besuche anzeigen",
       "earlierLoaded": "Frühere Besuche geladen.",
       "earlierFailed": "Frühere Besuche konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
-      "emptyTitle": "Noch keine Besuche bei {{name}}",
       "emptyBody": "Besuche erscheinen hier, sobald Sie {{name}} bei einem Termin als Ärztin oder Arzt wählen.",
       "addAppointment": "Termin hinzufügen",
       "unnamedAuthor": "Jemand"

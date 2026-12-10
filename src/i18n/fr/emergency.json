@@ -12,7 +12,6 @@
   "downloadToEdit": "Téléchargez l’application CircleCare pour ajouter ou modifier ces informations.",
   "downloadCta": "Télécharger l’application",
   "emptyTitle": "Aucune information d’urgence pour l’instant",
-  "emptyHint": "Gardez au même endroit ce dont les secours ont besoin pour votre proche : allergies, médecins, assurance et personnes à appeler. Ajoutez-les dans l’application CircleCare et elles apparaîtront ici.",
   "primary": "Principal",
   "callAria": "Appeler {{name}}",
   "atAGlance": {
@@ -57,11 +56,7 @@
     "rxGroup": "Rx Group"
   },
   "empty": {
-    "medicalInfo": "Ajoutez le groupe sanguin, les allergies et les problèmes de santé pour que les secours connaissent votre proche en quelques secondes.",
-    "doctors": "Ajoutez les médecins qui suivent votre proche pour que le cercle puisse les joindre rapidement.",
-    "contacts": "Ajoutez les personnes à appeler en premier en cas d’urgence, pour que personne n’ait à deviner.",
-    "insurance": "Ajoutez les informations d’assurance pour que la couverture soit prête quand les soins ne peuvent pas attendre.",
-    "noMedications": "Aucun médicament en cours"
+    "medicalInfo": "Ajoutez le groupe sanguin, les allergies et les problèmes de santé pour que les secours connaissent votre proche en quelques secondes."
   },
   "edit": {
     "add": "Ajouter",
@@ -422,7 +417,6 @@
       "showEarlier": "Afficher les visites précédentes",
       "earlierLoaded": "Visites précédentes chargées.",
       "earlierFailed": "Impossible de charger les visites précédentes. Veuillez réessayer.",
-      "emptyTitle": "Aucune visite avec {{name}} pour l’instant",
       "emptyBody": "Les visites apparaîtront ici lorsque vous choisirez {{name}} comme médecin d’un rendez-vous.",
       "addAppointment": "Ajouter un rendez-vous",
       "unnamedAuthor": "Quelqu’un"

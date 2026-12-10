@@ -53,6 +53,15 @@ export const PAYWALL_VARIANT_TABLE: Record<PaywallVariant, PaywallVariantOrder> 
   },
 };
 
+/**
+ * 1.4.6 build 6: THE WARM ONBOARDING PAYWALL has one headline and one order for everyone (mobile
+ * `ONBOARDING_REASON_ORDER`). The variant is still computed and sent with the paywall's events.
+ */
+export const ONBOARDING_REASON_ORDER: Pick<PaywallVariantOrder, 'top' | 'details'> = {
+  top: ['caregivers', 'shifts', 'team'],
+  details: ['circles', 'voice', 'exports', 'storage', 'ai'],
+};
+
 /** Anything outside the enum (garbage, null, 'emergency', 'skip') is the default variant. */
 export function toPaywallVariant(value: unknown): PaywallVariant {
   return typeof value === 'string' && (PAYWALL_VARIANTS as readonly string[]).includes(value)

@@ -16,6 +16,10 @@ import type { NextUpItem } from '@/components/overview/nextUpItems';
 // found -> NextUp is told which row to highlight and the params leave the URL; not found ->
 // replace to the calendar event sheet; nothing happens before Next up has answered.
 
+// 1.4.6: the how-to-emails slot is covered by tips/__tests__/howToEmailSlot.test.tsx; here it passes the Tips row through.
+vi.mock('@/tips/HowToEmailSlot', () => ({
+  HowToEmailSlot: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('@/hooks/useCircle', () => ({ useCircle: vi.fn() }));
 vi.mock('@/hooks/useEarnedUpsell', () => ({ useEarnedUpsell: vi.fn() }));
 vi.mock('@/hooks/useNextUp', () => ({ useNextUp: vi.fn() }));

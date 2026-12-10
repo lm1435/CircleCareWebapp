@@ -195,7 +195,11 @@ function expectShownMatchesBody(kind: Kind, body: Record<string, unknown>, want:
     expect(showsDay(screen.getByTestId('repeats-until-tile').textContent ?? '', want.endDay)).toBe(true);
   }
   // Time chip / From / To
-  if (kind === 'medication') {
+  if (kind === 'medication' && !document.getElementById('time-chips')) {
+    // 1.4.6 edit: no chips; "Editing" names the one time and its Change time picker holds it.
+    expect((document.getElementById('scheduled_time') as HTMLInputElement).value).toBe(want.time);
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent(want.time === '08:00' ? '8:00 AM' : '9:00 PM');
+  } else if (kind === 'medication') {
     const chip = chipOf(want.time === '08:00' ? /Morning/ : /Bedtime/);
     expect(chip.getAttribute('aria-checked')).toBe('true');
   } else {

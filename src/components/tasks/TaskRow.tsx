@@ -26,6 +26,7 @@ import {
 } from '@/utils/timezone';
 import { useIsOffline } from '@/hooks/useIsOffline';
 import { blockOfflineWrite, offlineDisabledProps } from '@/lib/offlineWrite';
+import { fullName } from '@/lib/personName';
 
 // The ONE task row (Wave 3, Task 16 — mobile parity pass). Rendered by the
 // full Tasks page and by the Overview "Open tasks" card, the same way mobile
@@ -57,8 +58,7 @@ import { blockOfflineWrite, offlineDisabledProps } from '@/lib/offlineWrite';
 // NAME (the pinned aria-label stays byte-identical).
 
 function memberDisplayName(member: CircleMember): string {
-  const name = [member.first_name, member.last_name].filter(Boolean).join(' ');
-  return name || member.email;
+  return fullName(member.first_name, member.last_name) || member.email;
 }
 
 export interface TaskRowProps {
@@ -128,7 +128,7 @@ export function TaskRow({
   const assigneeName = useMemo(() => {
     const embedded = task.assigned_to_user;
     if (embedded) {
-      const name = [embedded.first_name, embedded.last_name].filter(Boolean).join(' ');
+      const name = fullName(embedded.first_name, embedded.last_name);
       if (name) return name;
       if (embedded.email) return embedded.email;
     }

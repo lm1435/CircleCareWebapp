@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { openEditMedicationRows } from '../helpers';
 import { test, expect } from '../fixtures';
 import { apiSession, dbQuery, sqlStr, type ApiSession } from '../unhappy';
 import { sqlExec } from '../db';
@@ -117,6 +118,9 @@ async function openEditFromMedsPage(page: Page, circleId: string, name: string):
   // (the task / shift pattern, owner 2026-11-08).
   const dialog = page.getByRole('dialog', { name: 'Edit medication' });
   await expect(dialog).toBeVisible({ timeout: 15_000 });
+  // 1.4.6: When? and What time? are folded rows on an edit; these cases drive the controls inside.
+  await expect(dialog.getByTestId('edit-times-row')).toBeVisible({ timeout: 20_000 });
+  await openEditMedicationRows(dialog);
   return dialog;
 }
 
@@ -184,14 +188,12 @@ test('time + dosage edit of a started series older than 15 days from the Meds pa
   const dialog = await openEditFromMedsPage(page, circleId, name);
   // The editor shows the SERIES' values.
   await expect(dialog.locator('#medication_dosage')).toHaveValue('10mg', { timeout: 20_000 });
-  // 08:00 lights the Morning chip; 09:00 is no chip, so it goes through "Other time" (the time field).
-  await expect(
-    dialog.getByRole('radiogroup', { name: 'Common dose times' }).getByRole('radio', { name: /Morning/ })
-  ).toBeChecked();
+  // 1.4.6: the edit names its one time ("Editing 8:00 AM") under the folded What time? row.
+  await expect(dialog.getByTestId('edit-times-row')).toContainText(/Editing 8:00\s?AM/);
   await openMoreDetails(dialog);
   await expect(dialog.locator('#scheduled_date')).toHaveValue(start);
   await dialog.locator('#medication_dosage').fill('20mg');
-  // "Other…" (build 11) holds the stored time in its hidden #scheduled_time; a new one goes straight in.
+  // Change time holds the stored time in its hidden #scheduled_time; a new one goes straight in.
   await expect(dialog.locator('#scheduled_time')).toHaveValue('08:00');
   await dialog.locator('#scheduled_time').fill('09:00');
   await saveChanges(page, dialog, circleId, rootId);
@@ -261,9 +263,11 @@ test('frequency edit (daily -> weekly) keeps the taken history and prunes the of
   expect(root.scheduled_date).toBe(start);
   for (const b of takenRows) expect(rows.some((r) => r.id === b.id && !r.removed_at), `taken ${b.scheduled_date} kept`).toBe(true);
   expect(confirmations(takenRows.map((r) => r.id))).toHaveLength(3);
-  const offPattern = rows.filter((r) => r.parent_event_id && r.scheduled_date >= today && !r.removed_at && dowOf(r.scheduled_date) !== anchor);
+  // 1.4.6: a repeat change applies from the next dose still to come, so today's dose, if its time has passed, stays
+  // (old-version-checks #6). The prune is checked from tomorrow, which holds at any hour.
+  const offPattern = rows.filter((r) => r.parent_event_id && r.scheduled_date > today && !r.removed_at && dowOf(r.scheduled_date) !== anchor);
   expect(offPattern.map((r) => r.scheduled_date), 'no future child off the weekly pattern').toEqual([]);
-  const occ = await occurrences(api, circleId, rootId, today, addDays(today, 13));
+  const occ = await occurrences(api, circleId, rootId, addDays(today, 1), addDays(today, 14));
   expect(occ.length).toBeGreaterThan(0);
   expect([...new Set(occ.map((e) => dowOf(String(e.scheduled_date))))]).toEqual([anchor]);
 });

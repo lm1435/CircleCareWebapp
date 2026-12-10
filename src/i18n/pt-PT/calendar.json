@@ -8,7 +8,8 @@
   },
   "eventDetail": {
     "skippedAt": "Saltado às {{time}}",
-    "skipDose": "Saltar dose"
+    "skipDose": "Saltar dose",
+    "completedLocked": "Os elementos concluídos não podem ser editados. Ainda pode adicionar notas."
   },
   "errors": {
     "permissionDenied": "Não tem permissão para fazer alterações neste círculo.",
@@ -120,8 +121,8 @@
   "deleteMedication": {
     "title": "Eliminar medicamento",
     "deleted": "Medicamento eliminado",
-    "wholeMessage": "Eliminar \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
-    "singleTimeMessage": "Eliminar {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. As doses já registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita."
+    "wholeMessage": "Eliminar \"{{title}}\"? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita.",
+    "singleTimeMessage": "Eliminar {{name}} ({{time}})? Ele será removido da sua lista de medicamentos e os lembretes serão interrompidos. Os dias passados continuam no calendário e as doses registadas continuam nos relatórios de adesão. Esta ação não pode ser desfeita."
   },
   "deleteTask": {
     "title": "Eliminar tarefa",
@@ -129,12 +130,18 @@
   },
   "deleteAppointment": {
     "title": "Eliminar consulta",
-    "deleted": "Consulta eliminada"
+    "deleted": "Consulta eliminada",
+    "notesWarning_zero": "Tem {{count}} notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+    "notesWarning_one": "Tem {{count}} nota de consulta. Também será eliminada e não aparecerá no relatório para o médico.",
+    "notesWarning_other": "Tem {{count}} notas de consulta. Também serão eliminadas e não aparecerão no relatório para o médico.",
+    "notesRepeating": "As notas de consulta também são eliminadas e não aparecem no relatório para o médico.",
+    "notesUnknown": "Quaisquer notas de consulta também são eliminadas e não aparecem no relatório para o médico."
   },
   "discontinueMed": {
     "confirmMessage": "Suspender {{name}}? Isto aplica-se ao medicamento inteiro. Todas as próximas doses saem do calendário e o medicamento passa para inativos. O histórico anterior é mantido. Pode reativá-lo quando quiser.",
     "confirmSingleTimeMessage": "Suspender {{name}} ({{time}})? Todas as próximas doses saem do calendário e o medicamento passa para inativos. O histórico anterior é mantido. Pode reativá-lo quando quiser.",
     "working": "A guardar…",
+    "deletedBadge": "Eliminado",
     "inactiveCalendarNote": "Este medicamento está inativo. As doses de antes da suspensão continuam no calendário e ainda pode marcar uma como tomada ou saltada: uma dose que foi realmente dada deve ser registada. Reative o medicamento para alterar os detalhes ou retomar os lembretes."
   },
   "notes": {
@@ -143,7 +150,10 @@
     "deleteTitle": "Eliminar nota",
     "deleteConfirm": "Eliminar esta nota? Isto não pode ser desfeito.",
     "errorSaving": "Não foi possível guardar a sua nota. Tente novamente.",
-    "saveNote": "Guardar nota"
+    "saveNote": "Guardar nota",
+    "noteCount_zero": "{{count}} notas",
+    "noteCount_one": "{{count}} nota",
+    "noteCount_other": "{{count}} notas"
   },
   "permissionDenied": "Não tem permissão para fazer alterações neste círculo.",
   "eventTypes": {
@@ -152,5 +162,26 @@
   "weekSlot": {
     "shift_one": "Turnos: {{count}}",
     "shift_other": "{{count}} turnos"
+  },
+  "editMedication": {
+    "subtitle": "As alterações aqui são para o horário das {{time}}. Se alterar o nome, a dose, os lembretes ou os detalhes, ao guardar escolhe se os outros horários também mudam.",
+    "forTimeOnly": "Apenas para as {{time}}",
+    "discontinuesOnSave": "Suspenso ao guardar",
+    "discontinuesOnSaveTime": "{{time}} é suspenso ao guardar",
+    "addPickHint": "Escolha um. Nada é adicionado até tocar.",
+    "nothingUntilSave": "Nada muda até tocar em Guardar alterações."
+  },
+  "linkedEdit": {
+    "titleBothField": "Aplicar a alteração {{field}} aos dois horários?",
+    "titleAllField": "Aplicar a alteração {{field}} a todos os {{total}} horários?",
+    "titleBothMany": "Aplicar estas alterações aos dois horários?",
+    "titleAllMany": "Aplicar estas alterações a todos os {{total}} horários?",
+    "whatChanges": "O que alterou",
+    "timeOnlyEdited": "A alteração da hora aplica-se apenas ao horário que editou.",
+    "titleWord": {
+      "ends": "da data de fim",
+      "prescriber": "do médico que receitou",
+      "rxNumber": "do número da receita"
+    }
   }
 }

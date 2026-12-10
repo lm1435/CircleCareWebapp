@@ -58,7 +58,7 @@
         },
         {
           "question": "Quelles notifications vais-je recevoir ?",
-          "answer": "Vous recevrez des alertes réparties en six groupes que vous pouvez activer ou désactiver dans Paramètres, section Alertes : Doses prises (quand quelqu’un indique une dose comme prise ou sautée), Doses non renseignées (quand une dose n’est toujours pas renseignée après son heure), Tâches et rendez-vous (lorsqu’un élément vous est attribué et avant son échéance), Notes (lorsque quelqu’un ajoute une note), Point du jour et conseils et Gardes (nouvelles gardes à pourvoir, rappels et changements de vos gardes). Si vous êtes la personne aidée, vous recevez aussi vos propres rappels de dose, toujours activés."
+          "answer": "Vous recevrez des alertes réparties en six groupes que vous pouvez activer ou désactiver dans Paramètres, section Alertes : Doses prises (quand quelqu’un indique une dose comme prise ou sautée), Doses non renseignées (quand une dose n’est toujours pas renseignée après son heure), Tâches et rendez-vous (lorsqu’un élément vous est attribué et avant son échéance), Notes (lorsque quelqu’un ajoute une note), Point du jour et Gardes (nouvelles gardes à pourvoir, rappels et changements de vos gardes). Si vous êtes la personne aidée, vous recevez aussi vos propres rappels de dose, toujours activés."
         },
         {
           "question": "Que sont les heures de silence ?",

@@ -81,3 +81,37 @@ describe('DisclosureRow', () => {
     expect((panel().firstElementChild as HTMLElement).className).toContain('overflow-hidden');
   });
 });
+
+describe('MoreDetailsCard (the only caller of the card form)', () => {
+  it('N: DisclosureRow without `card` is not a card (no testid, no field shell); the screens use only the card', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    render(<Harness />);
+    expect(screen.queryByTestId('more-details-card')).toBeNull();
+    for (const f of ['calendar/AddEventModal.tsx', 'shifts/ShiftFormModal.tsx']) {
+      const src = fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
+      expect(src).not.toContain('<DisclosureRow');
+      expect(src).toContain('<MoreDetailsCard');
+    }
+  });
+});
+
+describe('DisclosureRow card hint line (1.4.6)', () => {
+  const longHint = 'Refills, pharmacy, prescriber, instructions';
+  it('P: the card hint is ONE line with an ellipsis, so the card keeps its height beside "Change"', () => {
+    render(
+      <DisclosureRow id="more" title="More details" summary={longHint} open={false} onToggle={() => {}} card>
+        <input type="text" />
+      </DisclosureRow>
+    );
+    expect(screen.getByText(longHint).className).toContain('truncate');
+  });
+  it('N: the hint is not allowed to wrap anywhere', () => {
+    render(
+      <DisclosureRow id="more" title="More details" summary={longHint} open={false} onToggle={() => {}} card>
+        <input type="text" />
+      </DisclosureRow>
+    );
+    expect(screen.getByText(longHint).className).not.toContain('overflow-wrap');
+  });
+});

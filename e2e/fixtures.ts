@@ -131,6 +131,8 @@ export interface TestOptions {
 const TIPS_OFF_SCRIPT = (): void => {
   try {
     window.localStorage.setItem('cc:tips:force', 'off');
+    // The 1.4.6 What's New note (components/WhatsNewNotice) stays away from specs about something else.
+    window.localStorage.setItem('cc:whats-new:force', 'off');
   } catch {
     // storage unavailable: nothing to override
   }

@@ -777,6 +777,52 @@ describe('ShiftFormModal (edit)', () => {
     expect(Analytics.shiftEdited).toHaveBeenCalledWith({ timeChanged: true, scope: 'occurrence', layout: 'simple' });
   });
 
+  describe('1.4.6: "This shift" on the bare root id', () => {
+    const bareRoot = created({
+      id: 'root',
+      parent_event_id: null,
+      recurrence_rule: 'daily',
+      scheduled_date: '2026-10-21',
+      title: 'Night',
+      scheduled_time: '20:00:00',
+      duration_minutes: 720,
+    });
+    it('POSITIVE: PATCHes the occurrence id form, not the bare root id', async () => {
+      const user = userEvent.setup();
+      shell(<ShiftFormModal circleId="c" shift={bareRoot} onClose={vi.fn()} />);
+      fireEvent.change(nameField(), { target: { value: 'Evening' } });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate.mock.calls[0][1]).toBe('root_2026-10-21');
+      expect(mockUpdate.mock.calls[0][2]).not.toHaveProperty('from_date');
+    });
+    it('NEGATIVE: "All upcoming shifts" on the bare root still sends the root id with from_date', async () => {
+      const user = userEvent.setup();
+      shell(<ShiftFormModal circleId="c" shift={bareRoot} onClose={vi.fn()} />);
+      await user.click(screen.getByRole('radio', { name: 'All upcoming shifts' }));
+      fireEvent.change(nameField(), { target: { value: 'Evening' } });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate.mock.calls[0][1]).toBe('root');
+      expect(mockUpdate.mock.calls[0][2]).toMatchObject({ from_date: '2026-10-21' });
+    });
+    it('NEGATIVE: a non-repeating shift keeps its own id', async () => {
+      const user = userEvent.setup();
+      shell(
+        <ShiftFormModal
+          circleId="c"
+          shift={created({ id: 'one', recurrence_rule: null, parent_event_id: null })}
+          onClose={vi.fn()}
+        />
+      );
+      fireEvent.change(nameField(), { target: { value: 'Evening' } });
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+      expect(mockUpdate.mock.calls[0][1]).toBe('one');
+    });
+    // The existing occurrence test above ('root_2026-10-21' child) covers "already an occurrence unchanged".
+  });
+
   it('this and future PATCHes the series root', async () => {
     const user = userEvent.setup();
     shell(<ShiftFormModal circleId="c" shift={occurrence} onClose={vi.fn()} />);

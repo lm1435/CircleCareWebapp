@@ -144,7 +144,7 @@ beforeEach(() => {
   circle();
   vi.mocked(dropShift).mockResolvedValue({ event: shift(), rootId: 'root' });
   vi.mocked(assignShift).mockResolvedValue({ event: shift(), rootId: 'root' });
-  vi.mocked(deleteEvent).mockResolvedValue({ historyKept: false });
+  vi.mocked(deleteEvent).mockResolvedValue({ historyKept: false, keptPastDays: false });
 });
 
 describe('Shift detail', () => {

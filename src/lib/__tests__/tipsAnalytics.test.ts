@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // Tips events (docs/plans/tips-whole-picture.md "Analytics") and the `tips_enabled` boolean the coordinator asked for on the
 // funnel events that measure the effect of tips. Same names and props as mobile. Enums, counts and booleans ONLY.
@@ -40,8 +39,6 @@ async function load() {
 beforeEach(() => {
   capture.mockClear();
   window.localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => {
   vi.doUnmock('@/lib/env');
@@ -135,6 +132,24 @@ describe('tips_enabled on the funnel events', () => {
     expect(lastProps('today_all_items_opened')).toEqual({});
     A.entryFormOpened({ type: 'task', entry: 'add_menu' as never });
     expect(lastProps('entry_form_opened')).toEqual({ type: 'task', entry: 'add_menu', tips_enabled: true });
+  });
+});
+
+describe('nav_selected week_layout (mobile twin; web Week is always the grid)', () => {
+  it('POSITIVE: a calendar_range tap to week carries week_layout grid', async () => {
+    const { A } = await load();
+    capture.mockClear();
+    A.navSelected({ level: 'calendar_range', to: 'week', from: 'day' });
+    expect(capture.mock.calls).toEqual([
+      ['nav_selected', { level: 'calendar_range', to: 'week', from: 'day', method: 'tap', week_layout: 'grid' }],
+    ]);
+  });
+  it('NEGATIVE: Month, and other levels, carry no week_layout', async () => {
+    const { A } = await load();
+    capture.mockClear();
+    A.navSelected({ level: 'calendar_range', to: 'month', from: 'week' });
+    A.navSelected({ level: 'care_tab', to: 'tasks', from: 'meds' });
+    for (const [, props] of capture.mock.calls) expect('week_layout' in (props as object)).toBe(false);
   });
 });
 

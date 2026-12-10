@@ -323,7 +323,7 @@ describe('DeleteEventDialog', () => {
   // full-width terracotta confirm over a full-width secondary cancel) instead
   // of the recurring path hand-rolling its own Modal + footer.
   describe('unified ConfirmDialog footer shape', () => {
-    it('non-recurring: one heading, and a terracotta Delete over a secondary Cancel', async () => {
+    it('non-recurring: one heading, and an outlined warm-red Delete over a filled moss Cancel', async () => {
       render(
         <DeleteEventDialog
           circleId={CIRCLE_ID}
@@ -336,12 +336,13 @@ describe('DeleteEventDialog', () => {
       expect(screen.getAllByRole('heading')).toHaveLength(1);
       const deleteButton = screen.getByRole('button', { name: 'Delete' });
       const cancelButton = screen.getByRole('button', { name: 'Cancel' });
-      expect(deleteButton.className).toContain('bg-terracotta-soft');
-      expect(cancelButton.className).toContain('bg-bg-2');
-      expect(cancelButton.className).not.toMatch(/\bbg-(moss|terracotta-soft)\b/);
+      expect(deleteButton.className).toContain('border-terracotta-deep');
+      expect(deleteButton.className.split(' ')).not.toContain('bg-terracotta-soft');
+      expect(cancelButton.className).toContain('bg-primary-fill');
+      expect(cancelButton.className).not.toContain('bg-bg-2');
     });
 
-    it('recurring: also one heading, and the identical terracotta/secondary footer shape', () => {
+    it('recurring: also one heading, and the identical outlined-red/filled footer shape', () => {
       render(
         <DeleteEventDialog
           circleId={CIRCLE_ID}
@@ -361,8 +362,8 @@ describe('DeleteEventDialog', () => {
       expect(screen.getAllByRole('heading')).toHaveLength(1);
       const deleteButton = screen.getByRole('button', { name: 'Delete' });
       const cancelButton = screen.getByRole('button', { name: 'Cancel' });
-      expect(deleteButton.className).toContain('bg-terracotta-soft');
-      expect(cancelButton.className).toContain('bg-bg-2');
+      expect(deleteButton.className).toContain('border-terracotta-deep');
+      expect(cancelButton.className).toContain('bg-primary-fill');
 
       // The scope picker gets its OWN label — "What should be deleted?" —
       // rather than reusing the dialog title as its accessible name.
@@ -622,7 +623,7 @@ describe('DeleteEventDialog', () => {
       expect(screen.getByRole('heading', { name: 'Eliminar medicamento' })).toBeInTheDocument();
       // The time is written by the page's own formatter in the viewer's language ("8:00 a. m.").
       expect(screen.getByTestId('delete-whole-message')).toHaveTextContent(
-        '¿Eliminar Metformin (8:00 a. m.)? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Las dosis ya registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.'
+        '¿Eliminar Metformin (8:00 a. m.)? Se quitará de tu lista de medicamentos y se detendrán sus recordatorios. Los días pasados se quedan en el calendario y las dosis registradas se conservan en los reportes de adherencia. Esta acción no se puede deshacer.'
       );
       expect(
         screen.getByText(

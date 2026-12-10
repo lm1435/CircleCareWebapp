@@ -284,11 +284,10 @@ if (CAPTURE) {
           onClose={vi.fn()}
         />
       );
-      // The picker opens on the STORED recipient time, and the edit's one custom chip names it (no preset lit).
+      // The Change time picker opens on the STORED recipient time, and "Editing" names it (1.4.6: no chips on an edit).
       expect(screen.getByLabelText('Other time', { selector: 'input' })).toHaveValue('07:40');
-      expect(screen.getByTestId('time-chip-custom')).toHaveAccessibleName(/^7:40 AM\s*Other$/);
-      expect(screen.getByLabelText('Change 7:40 AM dose time', { selector: 'input' })).toHaveValue('07:40');
-      expect(screen.getAllByRole('radio', { checked: true }).filter((r) => r.closest('#time-chips'))).toHaveLength(0);
+      expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('7:40 AM');
+      expect(document.getElementById('time-chips')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
       await waitFor(() => expect(mutateUpdate).toHaveBeenCalledTimes(1));
       const data = (mutateUpdate.mock.calls[0][0] as { data: Record<string, unknown> }).data;

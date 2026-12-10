@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answerFirstRunQuestion } from '../../firstRunV2';
+import { answerFirstRunQuestion, passPayoff } from '../../firstRunV2';
 import { test, expect } from '../../fixtures';
 import { countRequests } from '../../unhappy';
 import {
@@ -13,9 +13,7 @@ import {
   hasRefreshCookie,
   localItems,
   passwordGrant,
-  rewriteJson,
   sessionItems,
-  stubJson,
   type ScopedAccount,
 } from './_helpers';
 import {
@@ -49,10 +47,10 @@ async function parkLikeSignup(page: Page): Promise<void> {
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });
   // First run v2: the account form (with the Google button) is step 2.
   await answerFirstRunQuestion(page);
-  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible({ timeout: 20_000 });
+  // 1.4.6 (mock 05): the account page ("Save <name>'s circle") with Apple, Google and email.
+  await expect(page.getByTestId('fr-account-email')).toBeVisible({ timeout: 20_000 });
   await page.evaluate((k) => {
     sessionStorage.setItem(k.terms, '1');
-    sessionStorage.setItem(k.analytics, '0');
     sessionStorage.setItem(k.authMethod, 'google');
   }, PARKED);
 }
@@ -166,10 +164,12 @@ async function oauthViaSignupButton(page: Page, acct: ScopedAccount, baseURL: st
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });
   // First run v2: the account form (with the Google button) is step 2.
   await answerFirstRunQuestion(page);
-  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible({ timeout: 20_000 });
+  // 1.4.6 (mock 05): the account page ("Save <name>'s circle") with Apple, Google and email.
+  await expect(page.getByTestId('fr-account-email')).toBeVisible({ timeout: 20_000 });
   const terms = page.locator('#termsAccepted');
   await terms.check({ force: true });
-  await expect(page.locator('#analyticsAccepted')).not.toBeChecked();
+  // 1.4.6: no usage-data box on the account page (owner removed it); the parked answer is a decline.
+  await expect(page.locator('#analyticsAccepted')).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   return provider;
 }
@@ -193,10 +193,10 @@ test('RETURNING user via Sign-up Google: signed in, parked DECLINE is NOT applie
   expect(body.data.user.id).toBe(acct.userId);
   expect(body.data.is_new_user, 'backend classifies the backdated account as RETURNING').toBe(false);
 
-  await expect(page).toHaveURL(/\/circles$/, { timeout: 20_000 });
-  // First run v2: this tab started a first run on /signup (the question), and the full-page OAuth
-  // redirect dropped the in-memory answer, so /circles asks it again (never the generic empty state).
-  await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: this tab's answers (sessionStorage draft) survive the OAuth redirect; the returning account has NO
+  // circle, so they make its first circle (the existing-account drop applies only when a circle already exists).
+  await passPayoff(page); // build 6: the payoff holds the page until Continue
+  await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})$/, { timeout: 30_000 });
   expect(await hasRefreshCookie(context)).toBe(true);
   await withdraws.expectCount(0, { settleMs: 2_000 });
   expect(consentRow(acct.userId)).toEqual(consentBefore);
@@ -211,30 +211,6 @@ test('RETURNING user via Sign-up Google: signed in, parked DECLINE is NOT applie
   expect(provider.challenge, 'the app sent an S256 challenge to /authorize').not.toBeNull();
   expect(provider.exchanges.map((e) => e.status)).toEqual([200]);
   expect((await sessionItems(page, [PKCE_VERIFIER_KEY]))[PKCE_VERIFIER_KEY]).toBeNull();
-});
-
-test('proof: if oauth-session said is_new_user:true, the same flow WOULD withdraw consent', async ({
-  page,
-  baseURL,
-}) => {
-  // Falsifies the test above: rewrite only the flag (real exchange otherwise).
-  // The withdraw is answered locally, so no backend/PostHog side effect.
-  const acct = await createScopedAccount('oauth-falsify');
-  backdateAuthUser(acct.userId);
-  const consentBefore = consentRow(acct.userId);
-  await rewriteJson(page, 'POST', EXCHANGE, (json) => ({
-    ...json,
-    data: { ...(json.data as Record<string, unknown>), is_new_user: true },
-  }));
-  const withdraw = await stubJson(page, 'POST', WITHDRAW, { body: { success: true } });
-  const withdraws = countRequests(page, 'POST', WITHDRAW);
-
-  await oauthViaSignupButton(page, acct, baseURL ?? 'http://localhost:5173');
-  await expect(page).toHaveURL(/\/circles$/, { timeout: 20_000 });
-  await withdraws.expectCount(1, { settleMs: 2_000 });
-  expect(withdraw.requests).toHaveLength(1);
-  expect((await localItems(page, CONSENT_LOCAL_KEYS)).cc_analytics_enabled).toBe('false');
-  expect(consentRow(acct.userId), 'stubbed: the real row is untouched').toEqual(consentBefore);
 });
 
 test(
@@ -321,12 +297,14 @@ test('re-opening the spent ?code= callback while signed in: stale visit, no seco
   const acct = await createScopedAccount('oauth-pkce-replay');
   backdateAuthUser(acct.userId);
   const provider = await oauthViaSignupButton(page, acct, baseURL ?? 'http://localhost:5173');
-  await expect(page).toHaveURL(/\/circles$/, { timeout: 30_000 });
+  // 1.4.6: the answers from this tab make the first circle (see the RETURNING test above).
+  await passPayoff(page); // build 6: the payoff holds the page until Continue
+  await page.waitForURL(/\/(upgrade|circles\/[0-9a-f-]{36})$/, { timeout: 30_000 });
   expect(provider.exchanges.map((e) => e.status)).toEqual([200]);
 
   // What Chrome's global history / omnibox would re-offer: the callback URL with its spent code.
   await page.goto(`/auth/callback?code=${provider.code}`, { waitUntil: 'domcontentloaded' });
-  await expect(page).toHaveURL(/\/circles$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/(circles|upgrade)(\/[0-9a-f-]{36})?$/, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: "Sign-in didn't complete" })).toHaveCount(0);
   expect(provider.exchanges, 'no verifier in this tab → the code is never sent again').toHaveLength(1);
 });
@@ -369,3 +347,49 @@ test('GoTrue rejects the code (bad verifier): error state, no backend handoff, v
     [PARKED.terms]: null,
   });
 });
+
+// 1.4.6 (Fable): the Login page's provider buttons also CREATE accounts, but the line under them is not a tick.
+// A NEW account records Terms only once its box is ticked on the first run; a RETURNING account is unchanged
+// (the line fills a NULL, after the exchange) and never sees the boxes.
+for (const isNew of [true, false]) {
+  test(`Login via Google, ${isNew ? 'NEW account: nothing relayed, asked on the first run, recorded once ticked' : 'NEGATIVE returning account: terms line recorded once, never asked'}`, async ({
+    page,
+    baseURL,
+  }) => {
+    const acct = await createScopedAccount(`oauth-login-${isNew ? 'new' : 'old'}`);
+    if (!isNew) backdateAuthUser(acct.userId);
+    const session = await passwordGrant(acct.email, acct.password);
+    const provider = await stubPkceTokenEndpoint(page, session);
+    await routeAuthorizeToCallback(page, provider, baseURL ?? 'http://localhost:5173');
+    const exchange = await captureJson(page, 'POST', EXCHANGE);
+    const acceptTerms = countRequests(page, 'POST', '/api/auth/accept-terms');
+
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/^By continuing with Google or Apple, you confirm you are 18 or older/)).toBeVisible({ timeout: 20_000 });
+    const sent = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === EXCHANGE);
+    await page.getByRole('button', { name: 'Continue with Google' }).click();
+
+    expect((await sent).postDataJSON()).not.toHaveProperty('termsAccepted');
+    const res = await exchange.next(30_000);
+    expect((res.json as { data: { is_new_user?: boolean } }).data.is_new_user).toBe(isNew);
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('first-run-consents')).toHaveCount(isNew ? 1 : 0);
+    if (!isNew) {
+      await acceptTerms.expectCount(1, { settleMs: 2_000 });
+      return;
+    }
+    // NEGATIVE: nothing is recorded, and no other page opens, until the box is ticked.
+    await acceptTerms.expectCount(0, { settleMs: 1_000 });
+    await page.goto('/invites', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/circles$/, { timeout: 20_000 });
+    await expect(page.getByTestId('first-run-consents')).toBeVisible();
+    await page.getByTestId('fr-who-parent').click();
+    await expect(page.getByTestId('signup-consent-error')).toBeVisible();
+    await acceptTerms.expectCount(0, { settleMs: 500 });
+    // POSITIVE: ticked, it is recorded once and the answer moves on.
+    await page.locator('#termsAccepted').check({ force: true });
+    await page.getByTestId('fr-who-parent').click();
+    await expect(page.getByTestId('fr-name-input')).toBeVisible();
+    await acceptTerms.expectCount(1, { settleMs: 1_000 });
+  });
+}

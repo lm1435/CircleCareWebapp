@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   EmptyState,
+  StartHere,
   Icon,
   IconTile,
   SectionHeader,
@@ -123,6 +124,9 @@ export default function MembersPage(): ReactElement {
     );
   }
 
+  const soloStartHere =
+    isOwner && circle?.can_edit !== false && members.length === 1 && liveInvites.length === 0;
+
   return (
     <section className="mx-auto w-full max-w-5xl pb-8">
       <PageMasthead
@@ -138,7 +142,7 @@ export default function MembersPage(): ReactElement {
         }
         backTo={base}
         rightAction={
-          canManageMembers
+          canManageMembers && !soloStartHere
             ? {
                 name: 'share-outline',
                 label: t('invite.cta'),
@@ -180,18 +184,20 @@ export default function MembersPage(): ReactElement {
           only when the owner is the lone member and there is no LIVE pending
           invite — an expired one has stopped being an invitation, so it no
           longer counts. Non-destructive, reuses the Invite trigger. */}
-      {isOwner && circle?.can_edit !== false && members.length === 1 && liveInvites.length === 0 ? (
-        <Card padding="lg" className="mx-5 mt-6 text-center">
-          <h2 className="m-0 text-lg font-semibold text-ink">{t('list.soloTitle')}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-ink-2" data-testid="care-team-solo-body">
-            {team.isCurrentUserRecipient
-              ? t('list.soloBodySelfCare')
-              : t('list.soloBody', { name: circle?.recipient_name ?? '' })}
-          </p>
-          <Button className="mt-6" onClick={team.openInvite} offlineKind="change">
-            {t('list.soloCta')}
-          </Button>
-        </Card>
+      {soloStartHere ? (
+        <div className="mx-5 mt-6" data-testid="care-team-solo-body">
+          <StartHere
+            testId="care-team-start-here"
+            surface="care_team"
+            title={t('common:startHere.team.title')}
+            body={
+              team.isCurrentUserRecipient
+                ? t('list.soloBodySelfCare')
+                : t('common:startHere.team.body', { name: circle?.recipient_name ?? '' })
+            }
+            cta={{ label: t('invite.cta'), testId: 'care-team-empty-invite', onClick: team.openInvite }}
+          />
+        </div>
       ) : null}
 
       {/* Pending invites (owner AND managers — `pending_invites` is served to

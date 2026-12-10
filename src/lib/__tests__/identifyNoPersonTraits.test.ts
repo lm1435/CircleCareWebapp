@@ -60,10 +60,8 @@ async function loadFresh() {
   const loader = await import('@/lib/posthogLoader');
   loader.__primePosthogForTests(posthogModule.default);
 
-  const consent = await import('@/lib/analyticsConsent');
   const posthog = await import('@/lib/posthog');
-  const decision = await import('@/lib/analyticsConsentDecision');
-  return { ...consent, ...posthog, ...decision };
+  return { ...posthog };
 }
 
 /**
@@ -83,58 +81,30 @@ afterEach(() => {
   vi.doUnmock('@/lib/env');
 });
 
-describe('identifyUser sends the id and nothing else', () => {
-  it('calls posthog.identify with the user id as the ONLY argument', async () => {
-    const { setAnalyticsConsent, initAnalytics, identifyUser } = await loadFresh();
-    setAnalyticsConsent(true);
+describe('identifyUser never identifies (no usage-data consent since 1.4.6)', () => {
+  it('N: posthog.identify is never called, even with a legacy "agreed" value stored', async () => {
+    localStorage.setItem('cc_analytics_enabled', 'true');
+    const { initAnalytics, identifyUser } = await loadFresh();
     initAnalytics();
 
     identifyUser('user-42');
 
-    // `toEqual` on the argument LIST, not `toHaveBeenCalledWith('user-42')` —
-    // the latter passes for `identify('user-42', undefined)` in some matchers
-    // and says nothing about a second argument that is an object.
-    expect(identify.mock.calls).toEqual([['user-42']]);
+    expect(identify).not.toHaveBeenCalled();
   });
 
-  it('ignores an email even when a caller hands it one', async () => {
-    const { setAnalyticsConsent, initAnalytics, identifyUser } = await loadFresh();
-    setAnalyticsConsent(true);
+  it('N: an email handed in by a caller goes nowhere', async () => {
+    const { initAnalytics, identifyUser } = await loadFresh();
     initAnalytics();
 
-    // The old signature, called on purpose. The point is not that TypeScript
-    // now rejects it (it does) — it is that the RUNTIME drops it, so a call
-    // site that reappears through an `any`, a JS import, or a future edit
-    // cannot transmit an address.
     const loose = identifyUser as unknown as (id: string, email?: string) => void;
     loose('user-42', EMAIL);
 
-    expect(identify.mock.calls).toEqual([['user-42']]);
+    expect(identify).not.toHaveBeenCalled();
     expect(everythingSentToIdentify()).not.toContain(EMAIL);
-    expect(everythingSentToIdentify()).not.toContain('@');
   });
 
   it('takes exactly one parameter — the door is removed, not merely unused', async () => {
     const { identifyUser } = await loadFresh();
-    // Mobile's rationale, applied here: a `Record<string, any>` traits bag that
-    // is never passed anything is still one keystroke from sending an email.
     expect(identifyUser.length).toBe(1);
-  });
-
-  it('sends no email through the consent-acceptance re-identify either', async () => {
-    const { setAnalyticsConsent, initAnalytics, recordAnalyticsConsentDecision } =
-      await loadFresh();
-    // Start declined so accepting takes the full init + re-identify path.
-    setAnalyticsConsent(false);
-    initAnalytics();
-
-    const record = recordAnalyticsConsentDecision as unknown as (
-      accepted: boolean,
-      user?: { id: string; email?: string }
-    ) => void;
-    record(true, { id: 'user-42', email: EMAIL });
-
-    expect(identify.mock.calls).toEqual([['user-42']]);
-    expect(everythingSentToIdentify()).not.toContain(EMAIL);
   });
 });

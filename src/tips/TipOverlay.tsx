@@ -91,7 +91,7 @@ export function TipOverlay(): ReactElement | null {
         back.focus({ preventScroll: true });
         return;
       }
-      // A guide started by "Replay tips": that button was removed while the guide ran and is rendered anew once it ends.
+      // A guide started by "Replay page tips": that button was removed while the guide ran and is rendered anew once it ends.
       const replayed = replayOfRef.current;
       if (replayed) {
         window.setTimeout(() => {

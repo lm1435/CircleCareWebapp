@@ -35,7 +35,7 @@ async function login(request: Parameters<typeof ownerApi>[0], context: Parameter
 }
 
 async function logReading(page: Page, type: 'temperature' | 'oxygen_saturation', value: string, note: string) {
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#vital_type').selectOption(type);
@@ -51,14 +51,19 @@ test('temperature and blood oxygen: logged through the form, listed, filtered, a
   const oxygenNote = uniqueLabel('VO');
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
 
-  // The two newer types close the chip row, in this order.
-  const chips = page.getByRole('radiogroup', { name: 'Type' }).getByRole('radio');
-  await expect(chips).toHaveCount(7, { timeout: 20_000 });
-  await expect(chips.nth(5)).toHaveAccessibleName('Temperature');
-  await expect(chips.nth(6)).toHaveAccessibleName('Blood oxygen');
+  // 1.4.6 (9ec5ffbd): ONE type pill opening a menu (no chip row). The two newer types close the list, in this order.
+  await page.getByTestId('vitals-type-pill').click();
+  const typeMenu = page.getByRole('menu');
+  await expect(typeMenu).toBeVisible({ timeout: 20_000 });
+  const items = typeMenu.getByRole('menuitem');
+  await expect(items).toHaveCount(7, { timeout: 20_000 });
+  await expect(items.nth(5)).toHaveAccessibleName('Temperature');
+  await expect(items.nth(6)).toHaveAccessibleName('Blood oxygen');
+  await page.keyboard.press('Escape');
+  await expect(typeMenu).toHaveCount(0);
 
   // Temperature, typed in °F (the unit shown under the field), stored in °C.
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#vital_type').selectOption('temperature');
@@ -87,14 +92,16 @@ test('temperature and blood oxygen: logged through the form, listed, filtered, a
   await expect(tempGroup.getByText('99.1 °F', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(oxygenGroup.getByText('96%', { exact: true })).toBeVisible({ timeout: 20_000 });
 
-  // Filter: each chip narrows the list to its own type.
+  // Filter: each menu choice narrows the list to its own type.
   // Scoped to the reading rows: with one type selected the latest-reading hero
   // above the list shows the same value ("96" + "%"), which is a second match.
   const rows = page.getByRole('listitem');
-  await page.getByRole('radio', { name: 'Temperature', exact: true }).click();
+  await page.getByTestId('vitals-type-pill').click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Temperature', exact: true }).click();
   await expect(rows.getByText('99.1 °F', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(rows.getByText('96%', { exact: true })).toHaveCount(0);
-  await page.getByRole('radio', { name: 'Blood oxygen', exact: true }).click();
+  await page.getByTestId('vitals-type-pill').click();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Blood oxygen', exact: true }).click();
   await expect(rows.getByText('96%', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(rows.getByText('99.1 °F', { exact: true })).toHaveCount(0);
 
@@ -142,7 +149,7 @@ test('out-of-range readings are refused in the form and nothing is stored', asyn
   const { circleId } = await login(request, context, baseURL);
   const note = uniqueLabel('VR');
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Add reading' }).first().click();
+  await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   await dialog.locator('#notes').fill(note);

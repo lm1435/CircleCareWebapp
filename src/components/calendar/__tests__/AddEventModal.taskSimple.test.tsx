@@ -938,10 +938,11 @@ describe('accessibility', () => {
     }
   });
 
-  it('the More details hint wraps rather than truncating', () => {
+  it('the More details hint is one line with an ellipsis (owner 2026-12-09, like Reminders); the full text stays in the accessible name', () => {
     renderNew();
     const hint = within(moreToggle()).getByText('Details');
-    expect(hint).not.toHaveClass('truncate');
+    expect(hint).toHaveClass('truncate');
+    expect(moreToggle()).toHaveAccessibleName(/Details/);
   });
 });
 

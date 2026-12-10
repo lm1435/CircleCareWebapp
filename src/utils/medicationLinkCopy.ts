@@ -7,3 +7,6 @@ export function formatDoseClock(time: string, cycle: HourCycle): string {
   if (Number.isNaN(h) || Number.isNaN(m)) return time;
   return formatTimeOfDay(h, m, cycle);
 }
+
+/** A time that never splits across lines ("12:00 PM"): its spaces become no-break spaces. */
+export const noBreakTime = (clock: string): string => clock.replace(/[ \u202f]/g, '\u00a0');

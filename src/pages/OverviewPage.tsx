@@ -36,6 +36,7 @@ import {
 import { DoseHint } from '@/components/overview/DoseHint';
 import { DoseAlertsNotice } from '@/components/doseAlerts/DoseAlertsNotice';
 import { useDoseAlerts } from '@/hooks/useDoseAlerts';
+import { doseAlertsNoticeVisible } from '@/lib/doseAlertsVisibility';
 import { useDoseAlertsResumedStore } from '@/store/doseAlertsResumedStore';
 import {
   findSlotItems,
@@ -46,7 +47,7 @@ import {
 } from '@/lib/slotLanding';
 import { ShiftsNudgeCard, pickShiftsNudgeMember } from '@/components/overview/ShiftsNudgeCard';
 import { resolveShiftsEntry } from '@/lib/shiftsAccess';
-import { ShiftsTeaserDialog } from '@/components/shifts/ShiftsTeaserDialog';
+import { openShiftsPaywall } from '@/lib/shiftsPaywall';
 import {
   dismissShiftsNudge,
   getShiftsNudgeShowCount,
@@ -64,6 +65,7 @@ import {
 import { Analytics } from '@/lib/analytics';
 import { isDoseConfirmable } from '@/utils/timezone';
 import { TipsRow } from '@/tips/TipsRow';
+import { HowToEmailSlot } from '@/tips/HowToEmailSlot';
 import { AppFirstPanel } from '@/components/appFirst/AppFirstPanel';
 import { tipContext, useTipGuide } from '@/tips/TipsProvider';
 
@@ -308,7 +310,8 @@ export default function OverviewPage(): ReactElement {
   // when it shows. Coaching waits for this read too (a card is never swapped under the pointer);
   // a failed read is "not paused".
   const doseAlerts = useDoseAlerts(circleId);
-  const doseAlertsPaused = doseAlerts.state?.paused === true;
+  // The banner (and its coaching slot) exists only while the pause is unanswered (1.4.6).
+  const doseAlertsPaused = doseAlerts.state ? doseAlertsNoticeVisible(doseAlerts.state) : false;
   // "Alerts are on" after a resume lasts for this Today visit only.
   // The clear is DEFERRED and cancelled by a re-run for the same circle: StrictMode's
   // mount -> cleanup -> mount (the dev server) otherwise ran it on mount and wiped the flag the
@@ -332,7 +335,7 @@ export default function OverviewPage(): ReactElement {
   }, [circleId, clearResumed]);
 
   // Shifts nudge (mobile's rule): PREMIUM circles (a setup prompt) and the OWNER of a FREE circle
-  // (they just hit the caregiver cap: "Set up shifts" opens the existing shifts teaser -> paywall,
+  // (they just hit the caregiver cap: "Set up shifts" goes straight to the shifts paywall,
   // like the New menu's Shift option). A free circle's members are never sold a paywall; a lapsed
   // (read-only) circle gets nothing to set up. The viewer can edit, and the circle got a 2nd
   // caregiver in the last 14 days and has no shifts yet. Once per user per circle.
@@ -348,10 +351,7 @@ export default function OverviewPage(): ReactElement {
       isPremiumCircle={isPremiumCircle}
       onShiftsTeaser={
         shiftsEntry === 'teaser'
-          ? () => {
-              setShiftsTeaserSource('today_link');
-              setShiftsTeaserOpen(true);
-            }
+          ? () => openShiftsPaywall(navigate, 'today_link')
           : undefined
       }
     />
@@ -361,9 +361,6 @@ export default function OverviewPage(): ReactElement {
       ? pickShiftsNudgeMember(members, currentUserId)
       : null;
   const shiftsUpsell = shiftsEntry === 'teaser';
-  const [shiftsTeaserOpen, setShiftsTeaserOpen] = useState(false);
-  // Which Today entry opened the teaser (shifts_teaser_shown `source`): the nudge card or the Shifts link.
-  const [shiftsTeaserSource, setShiftsTeaserSource] = useState<'shifts_nudge' | 'today_link'>('shifts_nudge');
   const [shiftsDismissedFor, setShiftsDismissedFor] = useState<string | null>(null);
   // At most 3 showings per user per circle (1.4.2). The count is read ONCE per circle visit, so the
   // card stays for the visit that counted its 3rd showing and is gone from the next one.
@@ -388,13 +385,13 @@ export default function OverviewPage(): ReactElement {
   const doseHintAvailable = firstDose !== null && !doseHintGone && !hasSeenDoseHint();
 
   // TIPS (docs/plans/tips-whole-picture.md). Today's ONE guide (it includes the menu-bar tips) auto-plays on the first eligible visit only
-  // (afterwards only "Replay tips"). A guide outranks the coaching elements below on its first visit only; while one is up
+  // (afterwards only "Replay page tips"). A guide outranks the coaching elements below on its first visit only; while one is up
   // they wait (`holding`). Targets: Taken / All of today (NextUp), the bell (Header), the navigation (AppLayout).
   const ready = nextUp.settled && nextStep.status !== 'unknown' && doseAlerts.settled && !!circle;
   const canWrite = canEdit && viewOnly !== true;
   const tipsHold = useTipGuide({
     guide: 'today',
-    ready: ready && firstRun === null && !showAddMed && !shiftsTeaserOpen,
+    ready: ready && firstRun === null && !showAddMed,
     ctx: tipContext({
       canEdit: canWrite,
       canConfirmDose: canWrite,
@@ -494,7 +491,9 @@ export default function OverviewPage(): ReactElement {
           Gated on the recipient's zone (its date IS the query key). `max-sm:pt-6` keeps the card's
           "Hide until tomorrow" X below the phone page toast (Toast.tsx, bottom edge at 186px);
           e2e/unhappy/writes/toast-page-gate-overlap.spec.ts, Overview (evening). */}
-      <TipsRow />
+      <HowToEmailSlot viewOnly={circle ? viewOnly : undefined}>
+        <TipsRow />
+      </HowToEmailSlot>
 
       {/* APP FIRST: phone and tablet browsers are steered to the app (once a week at most, never when the account
           already has it); a desktop gets the QR card only in a young account. Waits while a tips guide is up. */}
@@ -519,7 +518,7 @@ export default function OverviewPage(): ReactElement {
           nothing otherwise; `empty:hidden` then drops the wrapper's spacing. */}
       <div className="px-5 pb-6 empty:hidden">
         {coaching === 'dose_alerts' || !doseAlertsPaused ? (
-          <DoseAlertsNotice circleId={circleId} surface="today" primaryAllowed={!nextUpFilled} />
+          <DoseAlertsNotice circleId={circleId} surface="today" />
         ) : null}
       </div>
 
@@ -586,10 +585,7 @@ export default function OverviewPage(): ReactElement {
             onSetUp={() => {
               dismissShiftsNudge(circleId);
               setShiftsDismissedFor(circleId);
-              if (shiftsUpsell) {
-                setShiftsTeaserSource('shifts_nudge');
-                setShiftsTeaserOpen(true);
-              }
+              if (shiftsUpsell) openShiftsPaywall(navigate, 'shifts_nudge');
               else navigate(`${base}/calendar?mode=shifts`);
             }}
           />
@@ -667,10 +663,6 @@ export default function OverviewPage(): ReactElement {
             handOffFocusSoon();
           }}
         />
-      )}
-
-      {shiftsTeaserOpen && (
-        <ShiftsTeaserDialog source={shiftsTeaserSource} onClose={() => setShiftsTeaserOpen(false)} />
       )}
 
       {showAddMed && (

@@ -21,7 +21,7 @@ vi.mock('posthog-js', () => ({
 
 type BeforeSend = (event: any) => any;
 
-async function boot(consent: boolean): Promise<BeforeSend> {
+async function boot(): Promise<BeforeSend> {
   vi.resetModules();
   vi.doMock('@/lib/env', () => ({
     env: {
@@ -32,9 +32,7 @@ async function boot(consent: boolean): Promise<BeforeSend> {
     },
   }));
   const posthog = await import('@/lib/posthog');
-  const consentMod = await import('@/lib/analyticsConsent');
   const loader = await import('@/lib/posthogLoader');
-  consentMod.setAnalyticsConsent(consent);
   posthog.initAnalytics();
   await loader.loadPosthogModule();
   await new Promise((r) => setTimeout(r, 0));
@@ -78,12 +76,9 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe.each([
-  ['consented', true],
-  ['anonymous', false],
-])('before_send (%s) scrubs $exception', (_name, consent) => {
+describe('before_send (anonymous for everyone) scrubs $exception', () => {
   it('scrubs message fields, keeps type and frame code, drops context lines', async () => {
-    const beforeSend = await boot(consent);
+    const beforeSend = await boot();
     const out = beforeSend(exceptionEvent());
     const json = JSON.stringify(out);
     for (const leak of ['Metformin', 'jane.doe', 'abc123def456', '123456789', 'private note']) {
@@ -105,13 +100,13 @@ describe.each([
   });
 
   it('leaves other events untouched', async () => {
-    const beforeSend = await boot(consent);
+    const beforeSend = await boot();
     const ev = { event: 'med_logged', properties: { note: "it's 123456 'x'", n: 5 } };
     expect(beforeSend(ev).properties).toEqual(ev.properties);
   });
 
   it('does not throw on malformed payloads', async () => {
-    const beforeSend = await boot(consent);
+    const beforeSend = await boot();
     const bad = [
       { event: '$exception' },
       { event: '$exception', properties: null },
@@ -124,7 +119,7 @@ describe.each([
   });
 });
 
-describe('crash events are unlinked from the person in the CONSENTED mode', () => {
+describe('crash events are unlinked from the person (anonymous for everyone)', () => {
   const crashProps = () => ({
     distinct_id: 'user-uuid-1',
     $device_id: 'dev-1',
@@ -143,7 +138,7 @@ describe('crash events are unlinked from the person in the CONSENTED mode', () =
     ['$exception', {}],
     ['error_occurred', { fatal: true, error: "bad 'Metformin' x@y.co" }],
   ])('%s', async (name, extra) => {
-    const beforeSend = await boot(true);
+    const beforeSend = await boot();
     const out = beforeSend({ event: name, $set: { email: 'a@b.co' }, properties: { ...crashProps(), ...extra } });
     const p = out.properties;
     expect(p.distinct_id).not.toBe('user-uuid-1');
@@ -159,11 +154,11 @@ describe('crash events are unlinked from the person in the CONSENTED mode', () =
     expect(JSON.stringify(out)).not.toMatch(/Metformin|x@y\.co|a@b\.co/);
   });
 
-  it('a non-fatal error_occurred and normal events keep identity', async () => {
-    const beforeSend = await boot(true);
+  it('a non-fatal error_occurred is not a crash, but its circle_id is still stripped (anonymous for everyone)', async () => {
+    const beforeSend = await boot();
     const out = beforeSend({ event: 'error_occurred', properties: { ...crashProps(), fatal: false } });
     expect(out.properties.distinct_id).toBe('user-uuid-1');
-    expect(out.properties.circle_id).toBe('11111111-2222-3333-4444-555555555555');
+    expect(out.properties.circle_id).toBeUndefined();
     expect(out.properties.$process_person_profile).toBeUndefined();
   });
 });

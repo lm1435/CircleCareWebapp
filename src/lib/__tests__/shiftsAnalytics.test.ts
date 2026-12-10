@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '../analyticsConsent';
 
 // The shifts analytics vocabulary (docs/plans/care-shifts.md, Analytics): enums,
 // booleans and count buckets only, whitelisted. NEVER a circle id, a name or a time.
@@ -38,8 +37,6 @@ async function load() {
 beforeEach(() => {
   capture.mockReset();
   localStorage.clear();
-  __resetAnalyticsConsentCache();
-  setAnalyticsConsent(true);
 });
 afterEach(() => vi.resetModules());
 
@@ -168,10 +165,13 @@ describe('shifts analytics', () => {
     expect(last()).toEqual(['shift_edited', { time_changed: true, scope: 'future' }]);
     A.shiftDeleted({ scope: 'occurrence' });
     expect(last()).toEqual(['shift_deleted', { scope: 'occurrence' }]);
-    A.shiftsTeaserShown({ source: 'add_menu' });
-    expect(last()).toEqual(['shifts_teaser_shown', { source: 'add_menu' }]);
-    A.shiftsTeaserCtaTapped();
-    expect(last()).toEqual(['shifts_teaser_cta_tapped', {}]);
+    A.shiftsPaywallOpened({ source: 'add_menu' });
+    expect(last()).toEqual(['shifts_paywall_opened', { source: 'add_menu' }]);
+    // NEGATIVE: a stray source is coerced to the closed set; the retired teaser events no longer exist.
+    A.shiftsPaywallOpened({ source: 'Ana' });
+    expect(last()).toEqual(['shifts_paywall_opened', { source: 'toggle' }]);
+    expect((A as unknown as Record<string, unknown>).shiftsTeaserShown).toBeUndefined();
+    expect((A as unknown as Record<string, unknown>).shiftsTeaserCtaTapped).toBeUndefined();
     for (const [, props] of capture.mock.calls as Array<[string, Record<string, unknown>]>) {
       expect(Object.keys(props)).not.toContain('circle_id');
     }

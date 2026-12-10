@@ -50,8 +50,7 @@ describe('1.4.2 notification wave copy', () => {
   const en = waveStrings('en');
 
   it('en carries the full set', () => {
-    expect(Object.keys(en).length).toBeGreaterThanOrEqual(40);
-    expect(en['meds:doseAlerts.notice.title']).toBe('Follow-up alerts are paused');
+    expect(Object.keys(en).length).toBeGreaterThanOrEqual(39);
     expect(en['profile:notifications.groups.dosesNotMarked']).toBe('Doses not marked');
   });
 
@@ -70,7 +69,7 @@ describe('1.4.2 notification wave copy', () => {
     for (const value of Object.values(waveStrings(code))) {
       expect(value).not.toMatch(/\p{Extended_Pictographic}/u);
     }
-    const notice = waveStrings(code)['meds:doseAlerts.notice.body'] ?? en['meds:doseAlerts.notice.body'];
+    const notice = waveStrings(code)['meds:doseAlerts.notice.lineText'] ?? en['meds:doseAlerts.notice.lineText'];
     expect(notice).not.toMatch(/\d/);
   });
 

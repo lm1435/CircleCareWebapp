@@ -4,6 +4,7 @@ import { checkA11y } from '../helpers';
 import { cookieLogin, createCircle, createScopedAccount, makeLegacyCircle, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 
 // Quiet-circle back-off 1.4.2 (docs/plans/quiet-circle-backoff-1-4-2-backend-contract.md):
+// 1.4.6: the paused notice is the slim banner (Turn on / Not now; an answered pause hides it).
 // the routine_checkin inbox row -> the check-in page and each answer; the paused notice on
 // Today and Meds and its "Turn alerts back on"; the view-only seat sees the notice with no
 // buttons. The backend switch `quiet_circle_backoff_mode` ships 'off' (GET always answers
@@ -85,7 +86,7 @@ async function arrange(request: import('@playwright/test').APIRequestContext, ta
 for (const [answer, label, landsOn] of [
   ['still_giving', "We're still giving these", 'today'],
   ['routine_changed', 'The routine changed', 'meds'],
-  ['keep_paused', 'Keep alerts paused for now', 'today'],
+  ['keep_paused', 'Not now', 'today'],
 ] as const) {
   test(`inbox row -> check-in -> "${label}" posts {answer:${answer}, source:inbox} and lands on ${landsOn}`, async ({
     page,
@@ -117,7 +118,9 @@ for (const [answer, label, landsOn] of [
       await expect(page.getByTestId('dose-alerts-notice-today')).toHaveCount(0);
     }
     if (answer === 'keep_paused') {
-      await expect(page.getByTestId('dose-alerts-notice-today')).toContainText('You chose to keep follow-up alerts paused');
+      // 1.4.6: an answered pause hides the banner for the rest of that pause.
+      await expect(page.getByTestId('today-grid')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('dose-alerts-notice-today')).toHaveCount(0);
     }
   });
 }
@@ -133,11 +136,11 @@ test('the Today notice: "Turn alerts back on" posts {still_giving, notice}, hide
   await cookieLogin(context, owner, baseURL);
   await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
   const notice = page.getByTestId('dose-alerts-notice-today');
-  await expect(notice).toContainText('Follow-up alerts are paused', { timeout: 30_000 });
+  await expect(notice).toContainText('Reminders at dose time still come.', { timeout: 30_000 });
   // The ONE coaching element: no next-step card beside it.
   await expect(page.getByTestId('next-step-card')).toHaveCount(0);
   await checkA11y(page, `/circles/${circleId}`, testInfo);
-  await notice.getByRole('button', { name: 'Turn alerts back on' }).click();
+  await notice.getByRole('button', { name: 'Turn on' }).click();
   await expect.poll(() => posts).toEqual([{ answer: 'still_giving', source: 'notice' }]);
   const line = page.getByTestId('dose-alerts-resumed-today');
   await expect(line).toHaveText('Alerts are on');
@@ -145,7 +148,46 @@ test('the Today notice: "Turn alerts back on" posts {still_giving, notice}, hide
   await expect(notice).toHaveCount(0);
 });
 
-test('the Meds line shows the notice; "Has the routine changed?" opens the check-in with source notice', async ({
+test('the Today banner: "Not now" posts {keep_paused, notice}, hides it on Today AND Meds, alerts stay paused', async ({
+  page,
+  context,
+  request,
+  baseURL,
+}) => {
+  const { owner, circleId } = await arrange(request, 'qcnotnow');
+  const { posts } = await stubDoseAlerts(page, PAUSED);
+  await cookieLogin(context, owner, baseURL);
+  await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
+  const notice = page.getByTestId('dose-alerts-notice-today');
+  await expect(notice).toContainText('Reminders at dose time still come.', { timeout: 30_000 });
+  await notice.getByRole('button', { name: 'Not now' }).click();
+  await expect.poll(() => posts).toEqual([{ answer: 'keep_paused', source: 'notice' }]);
+  await expect(notice).toHaveCount(0);
+  // The other surface, same pause: nothing. Still no "Alerts are on" (they were not turned on).
+  await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('dose-alerts-notice-meds')).toHaveCount(0);
+  await expect(page.getByTestId('dose-alerts-resumed-meds')).toHaveCount(0);
+  // Reload: still hidden (the answer lives on the server for this pause).
+  await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('today-grid')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('dose-alerts-notice-today')).toHaveCount(0);
+});
+
+test('a NEW pause (answer reset by the server) shows the banner again', async ({ page, context, request, baseURL }) => {
+  const { owner, circleId } = await arrange(request, 'qcnewpause');
+  await stubDoseAlerts(page, { ...PAUSED, answer: 'keep_paused' });
+  await cookieLogin(context, owner, baseURL);
+  await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('today-grid')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('dose-alerts-notice-today')).toHaveCount(0);
+  await page.unroute(/\/api\/circles\/[^/]+\/dose-alerts(\/answer)?$/);
+  await stubDoseAlerts(page, { ...PAUSED, paused_since: '2027-01-20T17:00:00.000Z', answer: null });
+  await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('dose-alerts-notice-today')).toBeVisible({ timeout: 30_000 });
+});
+
+test('the Meds banner shows the dose-time line and "Turn on"; Turn on posts {still_giving, notice}', async ({
   page,
   context,
   request,
@@ -156,11 +198,10 @@ test('the Meds line shows the notice; "Has the routine changed?" opens the check
   await cookieLogin(context, owner, baseURL);
   await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
   const line = page.getByTestId('dose-alerts-notice-meds');
-  await expect(line).toContainText('Follow-up alerts are paused', { timeout: 30_000 });
-  await line.getByRole('button', { name: 'Has the routine changed?' }).click();
-  await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/routine-check-in$`));
-  await page.getByRole('button', { name: /^Keep alerts paused for now/ }).click();
-  await expect.poll(() => posts).toEqual([{ answer: 'keep_paused', source: 'notice' }]);
+  await expect(line).toContainText('Reminders at dose time still come.', { timeout: 30_000 });
+  await expect(line.getByRole('button', { name: 'Has the routine changed?' })).toHaveCount(0);
+  await line.getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(() => posts).toEqual([{ answer: 'still_giving', source: 'notice' }]);
 });
 
 test('view-only: the notice shows with NO buttons, the check-in offers NO answers (can_answer:false)', async ({
@@ -174,7 +215,7 @@ test('view-only: the notice shows with NO buttons, the check-in offers NO answer
   await cookieLogin(context, owner, baseURL);
   await page.goto(`/circles/${circleId}`, { waitUntil: 'domcontentloaded' });
   const notice = page.getByTestId('dose-alerts-notice-today');
-  await expect(notice).toContainText('Follow-up alerts are paused', { timeout: 30_000 });
+  await expect(notice).toContainText('Reminders at dose time still come.', { timeout: 30_000 });
   await expect(notice.getByRole('button')).toHaveCount(0);
   await page.goto(`/circles/${circleId}/routine-check-in`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('routine-checkin-view-only')).toBeVisible({ timeout: 30_000 });

@@ -324,7 +324,7 @@ describe('ActivityFeedPage', () => {
     expect(mockedGetActivityFeed).toHaveBeenCalledTimes(2);
     expect(mockedGetActivityFeed).toHaveBeenLastCalledWith('circle-1', { limit: 30, offset: 2 });
     expect(screen.queryByText('ZZ gone 1')).not.toBeInTheDocument();
-    expect(screen.queryByText('No activity yet')).not.toBeInTheDocument();
+    expect(screen.queryByText("What's been happening")).not.toBeInTheDocument();
   });
 
   // A FAILED next-page fetch flips isFetchingNextPage true→false, which used to
@@ -439,14 +439,14 @@ describe('ActivityFeedPage', () => {
     const link = await screen.findByRole('link', { name: 'Daily updates' });
     expect(link).toHaveAttribute('href', '/circles/circle-1/daily-update/2026-06-14');
     // Above the feed content (here: the empty state).
-    const empty = await screen.findByText('No activity yet');
+    const empty = await screen.findByText("What's been happening");
     expect(link.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('has no daily-updates link while the entry is hidden', async () => {
     mockedGetActivityFeed.mockResolvedValueOnce({ activities: [], hasMore: false });
     renderPage();
-    await screen.findByText('No activity yet');
+    await screen.findByText("What's been happening");
     expect(screen.queryByRole('link', { name: 'Daily updates' })).toBeNull();
   });
 
@@ -455,7 +455,7 @@ describe('ActivityFeedPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('No activity yet')).toBeInTheDocument();
+    expect(await screen.findByText("What's been happening")).toBeInTheDocument();
     expect(
       screen.getByText(
         'Activity will appear here.'

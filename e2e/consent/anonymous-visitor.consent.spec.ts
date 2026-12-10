@@ -8,7 +8,6 @@ import {
   identifierKeys,
   readStorage,
   recordStorageAtDocumentStart,
-  setServerConsent,
 } from './_helpers';
 
 // ===========================================================================
@@ -18,8 +17,7 @@ import {
 // Signed in as this worker's account (two circles), server consent pinned to
 // 'unasked' so the local record decides. Every "absence" below sits next to a
 // positive control in the same test: $pageview and circle_viewed (an event
-// whose call site passes circle_id — granted-identify.consent.spec.ts proves it
-// arrives WITH circle_id in full mode) must be captured first.
+// whose call site passes circle_id — (the legacy granted value changes nothing since 1.4.6)) must be captured first.
 // ===========================================================================
 
 test.describe.configure({ timeout: 90_000 });
@@ -29,7 +27,7 @@ test.afterEach(() => {
   while (restores.length > 0) restores.pop()!();
 });
 
-for (const state of ['declined', 'unasked'] as const) {
+for (const state of ['declined', 'unasked', 'granted'] as const) {
   test(`${state} visitor: captured anonymously — no $identify, no ids, no email, nothing stored by PostHog`, async ({
     page,
     posthog,
@@ -37,8 +35,7 @@ for (const state of ['declined', 'unasked'] as const) {
     circleId,
     secondCircleId,
   }) => {
-    restores.push(setServerConsent(account.userId, 'unasked'));
-    await presetAnalyticsConsent(page, state, state === 'declined' ? account.userId : undefined);
+    await presetAnalyticsConsent(page, state, state === 'unasked' ? undefined : account.userId);
     await recordStorageAtDocumentStart(page);
 
     await page.goto('/circles');
@@ -80,6 +77,8 @@ for (const state of ['declined', 'unasked'] as const) {
     ).toEqual([]);
     const newLocal = Object.keys(storage.local).filter((k) => !start.local.includes(k));
     expect(newLocal.filter((k) => !APP_LOCAL_KEY_RE.test(k)), 'localStorage keys added during the visit that are not the app’s').toEqual([]);
+    // 1.4.6: the app's "signed in here before" flag is a bare '1', never an id or an email.
+    expect(storage.local['cc.signedInBefore']).toBe('1');
     const newSession = Object.keys(storage.session).filter((k) => !start.session.includes(k));
     expect(newSession, 'sessionStorage keys added during the visit').toEqual([]);
     expect(cookieNames(storage.cookie), 'document.cookie names unchanged').toEqual(cookieNames(start.cookie));
@@ -92,7 +91,8 @@ for (const state of ['declined', 'unasked'] as const) {
       expect(storage.local.cc_analytics_enabled, 'unasked stays unrecorded').toBeUndefined();
       expect(storage.local.cc_analytics_consent_user, 'no owner stamped for an unasked visitor').toBeUndefined();
     } else {
-      expect(storage.local.cc_analytics_enabled).toBe('false');
+      // 1.4.6 never reads or writes the legacy value (src/lib/analyticsMode.ts): it stays exactly as it was.
+      expect(storage.local.cc_analytics_enabled).toBe(state === 'granted' ? 'true' : 'false');
     }
   });
 }

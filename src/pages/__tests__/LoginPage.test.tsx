@@ -127,7 +127,9 @@ describe('LoginPage', () => {
     // signIn ran: access token in memory only, never in storage
     expect(tokenAccessor.getAuthToken()).toBe('access-token');
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(localStorage.length).toBe(0);
+    // 1.4.6: only the no-personal-data landing flag `cc.signedInBefore` = '1' may persist; never a token.
+    expect(Object.keys(localStorage)).toEqual(['cc.signedInBefore']);
+    expect(localStorage.getItem('cc.signedInBefore')).toBe('1');
     expect(sessionStorage.length).toBe(0);
   });
 
@@ -423,6 +425,39 @@ describe('LoginPage', () => {
     // Provider is parked so /auth/callback can attribute login_completed to it
     // after the full-page redirect drops this closure's `provider`.
     expect(sessionStorage.getItem('cc_pending_auth_method')).toBe('google');
+  });
+
+  // 1.4.6 (Fable): the line under the buttons is parked as 'login', never as a tick ('1'): the callback relays it
+  // for a returning account only; a new account is asked on its first run.
+  it('parks the Login line (source login, NOT a tick) with the OAuth handshake, and replaces a stale sign-up tick', async () => {
+    vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValueOnce({
+      data: { provider: 'apple', url: 'x' },
+      error: null,
+    } as never);
+    sessionStorage.setItem('cc_pending_terms_consent', '1'); // left by an abandoned sign-up attempt
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole('button', { name: 'Continue with Apple' }));
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBe('login');
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).not.toBe('1');
+  });
+
+  it('NEGATIVE: records no acceptance when the handshake never starts, or for an email sign-in', async () => {
+    vi.mocked(supabase.auth.signInWithOAuth).mockResolvedValueOnce({
+      data: { provider: 'google', url: null },
+      error: { message: 'nope' },
+    } as never);
+    mockedPost.mockResolvedValueOnce(successEnvelope as never);
+    const user = userEvent.setup();
+    renderLogin();
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
+    await user.type(screen.getByLabelText(/^Email/), 'pat@example.com');
+    await user.type(screen.getByLabelText(/^Password/), 'Secret#123');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(mockedPost).toHaveBeenCalled());
+    expect(sessionStorage.getItem('cc_pending_terms_consent')).toBeNull();
+    expect(mockedPost.mock.calls[0][1]).not.toHaveProperty('termsAccepted');
   });
 
   it('shows an inline error when the OAuth broker fails', async () => {

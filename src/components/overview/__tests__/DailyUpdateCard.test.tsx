@@ -347,7 +347,7 @@ describe('DailyUpdateCard', () => {
     expect(screen.queryByTestId('daily-update-card')).not.toBeInTheDocument();
   });
 
-  it('never asks when the "Daily update & tips" preference is off', async () => {
+  it('never asks when the "Daily update" preference is off', async () => {
     tipsPref = false;
     renderCard();
     await waitFor(() => expect(get).toHaveBeenCalledWith('/users/me'));

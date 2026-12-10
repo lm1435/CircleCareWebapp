@@ -58,6 +58,7 @@ export function RemindersSummaryRow(props: RemindersSummaryRowProps): ReactEleme
         aria-disabled="true"
         aria-label={t('addEvent.reminders.summary.pickTimeLabel')}
         data-testid="reminders-summary-row"
+        data-reminders-row
         data-variant="off"
         // The tips guide points at this row too (owner 2026-11-28): the "off, pick a time" state still gets its tip.
         {...tipTargetProps('reminders_row')}
@@ -87,6 +88,7 @@ export function RemindersSummaryRow(props: RemindersSummaryRowProps): ReactEleme
     <button
       type="button"
       data-testid="reminders-summary-row"
+      data-reminders-row
       data-variant="summary"
       {...tipTargetProps('reminders_row')}
       aria-label={label}

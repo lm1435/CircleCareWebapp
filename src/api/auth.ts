@@ -101,7 +101,8 @@ export interface SignUpData {
   email: string;
   password: string;
   first_name: string;
-  last_name: string;
+  /** Optional since 1.4.6 (not asked at sign-up; backend `last_name` optional). Omitted when blank. */
+  last_name?: string;
   /** IANA timezone (e.g. America/New_York). Defaults backend-side when omitted. */
   timezone?: string;
   /** UI language for the verification email — a registry locale code. */
@@ -113,6 +114,11 @@ export interface SignUpData {
    * present-but-false).
    */
   termsAccepted: true;
+  /**
+   * 1.4.6: the European health-data consent box was shown AND ticked. Sent ONLY then; outside Europe the key is
+   * absent. Never false (contract decision 3).
+   */
+  healthDataConsent?: true;
 }
 
 /** /auth/signup creates the user + sends an OTP email — returns NO session. */
@@ -135,6 +141,8 @@ export interface OAuthSessionData {
    * for OAuth logins from LoginPage (returning users aren't signing up).
    */
   termsAccepted?: true;
+  /** 1.4.6: European health-data consent, relayed from the sign-up page like `termsAccepted`. Never false. */
+  healthDataConsent?: true;
 }
 
 export interface VerifyOtpData {
@@ -198,6 +206,18 @@ export const authApi = {
     return (await apiClient.post('/auth/session-established', {
       language,
     })) as unknown as SessionEstablishedEnvelope;
+  },
+
+  /**
+   * 1.4.6: an account created from the LOGIN page (Apple / Google) ticks the 18+/Terms box, and in Europe the
+   * health-data box, on the signed-in first run. Fill-only on the backend (an existing timestamp is never moved).
+   * The health consent rides along only when it was given (never false). Mobile twin: authApi.acceptTerms.
+   */
+  acceptTerms: async (opts?: { healthDataConsent?: boolean }): Promise<{ success: boolean }> => {
+    return (await apiClient.post(
+      '/auth/accept-terms',
+      opts?.healthDataConsent === true ? { healthDataConsent: true } : {}
+    )) as unknown as { success: boolean };
   },
 
   /** Clears the httpOnly cookie. Idempotent — always 200, safe unauthenticated. */

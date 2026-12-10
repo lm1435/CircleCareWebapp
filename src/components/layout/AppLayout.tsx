@@ -9,6 +9,7 @@ import { TipsProvider } from '@/tips/TipsProvider';
 import { AddMenuContext, type AddMenuEntry, type OpenAddMenuOptions } from './AddMenuContext';
 import { TranslateLanguageBanner } from '@/components/TranslateLanguageBanner';
 import { StoreReviewBanner } from '@/components/StoreReviewBanner';
+import { WhatsNewNotice } from '@/components/WhatsNewNotice';
 import { NeedsCircleSelectionBanner } from '@/components/NeedsCircleSelectionBanner';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { AIChatModal } from '@/components/ai/AIChatModal';
@@ -23,7 +24,7 @@ import { useAuthStore } from '@/store/authStore';
 import { resolveAiEntry, resolveAiNav } from '@/lib/aiAccess';
 import { resolveShiftsEntry } from '@/lib/shiftsAccess';
 import { ShiftComposer } from '@/components/shifts/ShiftComposer';
-import { ShiftsTeaserDialog } from '@/components/shifts/ShiftsTeaserDialog';
+import { openShiftsPaywall } from '@/lib/shiftsPaywall';
 import { trackCirclesLoaded } from '@/lib/onboardingAnalytics';
 import { observeCircleMembers } from '@/lib/reviewMoments';
 import {
@@ -92,7 +93,6 @@ export function AppLayout(): ReactElement {
     isLoading,
     isError,
   } = useCircle(circleId ?? '');
-  const [shiftTeaserFor, setShiftTeaserFor] = useState<string | null>(null);
 
   // A LINK TO A CIRCLE THIS ACCOUNT IS NOT IN. The circle read was refused, the circle LIST was read
   // successfully and does not hold it, and this account never saw the circle in this page load (so it
@@ -212,7 +212,6 @@ export function AppLayout(): ReactElement {
   useEffect(() => {
     setCreateFor(null);
     setAddOpen(false);
-    setShiftTeaserFor(null);
     menuEntryRef.current = undefined;
   }, [circleId]);
 
@@ -240,7 +239,7 @@ export function AppLayout(): ReactElement {
       return;
     }
     if (kind === 'shift' && shiftEntry === 'teaser') {
-      if (circleId) setShiftTeaserFor(circleId);
+      openShiftsPaywall(navigate, 'add_menu');
       return;
     }
     // Shift is in the menu for everyone. Where the viewer cannot start one: a
@@ -353,6 +352,7 @@ export function AppLayout(): ReactElement {
           <NeedsCircleSelectionBanner />
           <TranslateLanguageBanner />
           <StoreReviewBanner />
+          <WhatsNewNotice />
           {/* Page-level boundary: a single page's render error shows the fallback
               inside <main> while the header + sidebar stay usable. Keyed by path
               so navigating to another route auto-clears a caught error. */}
@@ -465,10 +465,6 @@ export function AppLayout(): ReactElement {
           source={createEntry === 'header' || createEntry === 'empty_state' ? createEntry : 'add_menu'}
           onClose={() => setCreateFor(null)}
         />
-      )}
-
-      {circleId && shiftTeaserFor === circleId && (
-        <ShiftsTeaserDialog source="add_menu" onClose={() => setShiftTeaserFor(null)} />
       )}
 
       {circleId && createKind && createKind !== 'note' && createKind !== 'shift' && (

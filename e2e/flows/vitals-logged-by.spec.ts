@@ -62,7 +62,9 @@ test('a reading row and the latest hero name who logged it', async ({
     await expect(row).not.toContainText('System');
 
     // One type selected: the latest hero carries the same attribution.
-    await page.getByRole('radio', { name: 'Heart rate' }).click();
+    // 1.4.6 (9ec5ffbd): one type pill opening a menu replaced the chip row.
+    await page.getByTestId('vitals-type-pill').click();
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Heart rate', exact: true }).click();
     const hero = page.getByText('Latest', { exact: true }).locator('xpath=ancestor::*[self::section or self::div][1]');
     await expect(hero).toContainText(` · ${who}`);
     await page.screenshot({ path: process.env.PW_SHOT_PATH ?? 'test-results/vitals-logged-by.png' });

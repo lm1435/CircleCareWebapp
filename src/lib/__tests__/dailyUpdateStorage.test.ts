@@ -8,9 +8,6 @@ import {
 } from '../dailyUpdateStorage';
 
 vi.mock('@/lib/posthog', () => ({ identifyUser: vi.fn(), resetAnalytics: vi.fn() }));
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  flushAnalyticsConsentSync: vi.fn(() => Promise.resolve()),
-}));
 
 describe('daily update dismiss storage (plan §5.3 / §6)', () => {
   beforeEach(() => localStorage.clear());

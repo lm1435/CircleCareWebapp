@@ -5,6 +5,7 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import { Analytics } from '@/lib/analytics';
 import { resetLargeTextReports } from '@/lib/largeText';
 import { AddEventModal } from '../AddEventModal';
+import { changeEditTime, openEditMedicationRows } from '@/test/editMedicationRows';
 
 // EDITING A MEDICATION / APPOINTMENT USES THE SIMPLE LAYOUT (owner decision, 1.4.0): editing looks
 // exactly like adding, prefilled from the saved event. Only the title ("Edit medication") and the
@@ -128,7 +129,10 @@ const EVENTS: Record<string, CalendarEvent> = {
 };
 
 function renderEdit(event: CalendarEvent) {
-  return render(<AddEventModal circleId={CIRCLE_ID} event={event} onClose={vi.fn()} />);
+  const view = render(<AddEventModal circleId={CIRCLE_ID} event={event} onClose={vi.fn()} />);
+  // 1.4.6: an edit's When? and What time? are folded summary rows; these cases read the controls inside.
+  openEditMedicationRows();
+  return view;
 }
 async function patchBody(
   event: CalendarEvent,
@@ -144,8 +148,6 @@ async function patchBody(
   view.unmount();
   return body;
 }
-const timeChips = () => screen.getByRole('radiogroup', { name: 'Common dose times' });
-const chip = (name: RegExp) => within(timeChips()).getByRole('radio', { name });
 const howOften = () => screen.getByRole('radiogroup', { name: 'How often?' });
 const moreToggle = () => document.getElementById('more-details') as HTMLElement;
 const row = (id: string) => document.getElementById(id) as HTMLElement;
@@ -263,7 +265,8 @@ describe('the PATCH body', () => {
 
   it('the Evening chip saves 18:00 (6:00 PM New York on a Denver viewer)', async () => {
     const body = await patchBody(EVENTS.medDaily, async (user) => {
-      await user.click(chip(/Evening/));
+      changeEditTime('18:00');
+      await user.click(screen.getByTestId('edit-times-row'));
     });
     expect(body).toEqual({
       eventId: 'med-1',
@@ -277,16 +280,19 @@ describe('it looks like the add form', () => {
     renderEdit(EVENTS.medDays);
     expect(screen.getByRole('dialog', { name: 'Edit medication' })).toBeInTheDocument();
     expect(screen.getByTestId('simple-medication-form')).toBeInTheDocument();
-    // The add form's order (build 11): What is it? / When? (Starts | Repeats until, How often?) / What time?.
+    // 1.4.6 (owner 12-05, V2): What is it? stays open; When? and What time? are summary rows in that order.
     expect(
       within(screen.getByTestId('simple-medication-form')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    ).toEqual(['What is it?', 'When? *', 'What time?']);
-    expect(screen.getByRole('heading', { name: 'When?' }).closest('section')).toContainElement(howOften());
+    ).toEqual(['What is it?']);
+    const rows = within(screen.getByTestId('simple-medication-form')).getAllByTestId(/^edit-(when|times)-row$/);
+    expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual(['edit-when-row', 'edit-times-row']);
+    expect(screen.getByTestId('edit-when-panel')).toContainElement(howOften());
     expect(screen.getByTestId('starts-tile')).toBeInTheDocument();
     expect(screen.getByTestId('repeats-until-tile')).toBeInTheDocument();
     expect(screen.getByTestId('add-event-save')).toHaveTextContent('Save changes');
-    // An edit holds ONE dose: the chips are a radiogroup (one answer), never the add form's checkboxes.
-    expect(within(timeChips()).queryAllByRole('checkbox')).toHaveLength(0);
+    // An edit holds ONE time ("Editing 8:00 AM" + Change time), never the add form's chips.
+    expect(screen.queryByRole('radiogroup', { name: 'Common dose times' })).toBeNull();
+    expect(screen.getByTestId('edit-times-panel')).toContainElement(screen.getByTestId('med-times-own'));
     // No "+ Another dose" on an edit (each extra dose is a NEW medication), even with a time set.
     expect(screen.queryByTestId('add-another-dose')).toBeNull();
     expect(screen.queryByLabelText('Type')).toBeNull();
@@ -317,50 +323,33 @@ describe('it looks like the add form', () => {
   });
 });
 
-describe('the time chips light from the stored time', () => {
+describe('the opened time shows the stored time ("Editing", 1.4.6)', () => {
   it.each([
-    ['08:00:00', /Morning/],
-    ['12:00:00', /Midday/],
-    ['18:00:00', /Evening/],
-    ['21:00:00', /Bedtime/],
-  ])('%s lights its chip', (time, name) => {
+    ['08:00:00', '8:00 AM'],
+    ['12:00:00', '12:00 PM'],
+    ['18:00:00', '6:00 PM'],
+    ['21:00:00', '9:00 PM'],
+  ])('%s shows as Editing %s, the picker on it', (time, label) => {
     renderEdit(med({ scheduled_time: time }));
-    expect(chip(name)).toBeChecked();
-    expect(within(timeChips()).getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
-    expect(screen.queryByTestId('time-chip-other-time')).toBeNull();
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent(label);
+    expect(document.getElementById('scheduled_time')).toHaveValue(time.slice(0, 5));
+    expect(screen.queryByRole('radiogroup', { name: 'Common dose times' })).toBeNull();
   });
 
   it('an edit holds one time: no "Tap every time it\'s taken." hint and no dose summary (owner 1.4.1 (15))', () => {
     renderEdit(med());
     expect(screen.queryByTestId('dose-times-hint')).toBeNull();
-    expect(timeChips()).not.toHaveAccessibleDescription(/Tap every time/);
     expect(screen.queryByTestId('dose-summary')).toBeNull();
-    // Design B: no add / added marks on an edit's one-answer chips.
     expect(screen.queryAllByTestId('time-chip-mark')).toHaveLength(0);
   });
 
-  it('a time that is no chip is its own lit chip ("7:30 AM / Other"); the Other… picker holds it', async () => {
+  it('a time that is no preset shows as itself (7:30 AM), the zone caption under it; Change time moves it', () => {
     renderEdit(EVENTS.medDays); // 7:30 New York = 5:30 Denver
-    for (const name of [/Morning/, /Midday/, /Evening/, /Bedtime/]) expect(chip(name)).not.toBeChecked();
-    // ONE clock on the control: the chip names the RECIPIENT's 7:30, time first, like the presets; the viewer's
-    // 5:30 is in the zone caption only.
-    // Fix13: a lit box outside the presets' radiogroup, its own picker on the stored 7:30, and a "×".
-    const custom = screen.getByTestId('time-chip-custom');
-    expect(timeChips()).not.toContainElement(custom);
-    expect(screen.getByTestId('time-chip-custom-box')).toHaveClass('bg-ink', 'text-cream');
-    expect(custom).toHaveTextContent(/^7:30 AM\s*Other$/);
-    expect(screen.getByLabelText('Change 7:30 AM dose time', { selector: 'input' })).toHaveValue('07:30');
-    expect(screen.getByRole('button', { name: 'Remove 7:30 AM dose' })).toBeInTheDocument();
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('7:30 AM');
+    expect(document.getElementById('scheduled_time')).toHaveValue('07:30');
     expect(screen.getByTestId('time-zone-caption')).toHaveTextContent('New York time · 5:30 AM your time (Denver)');
-    // "Other…" opens on the stored time (its hidden input carries it, on the recipient's clock).
-    const other = screen.getByLabelText('Other time', { selector: 'input' });
-    expect(other).toHaveValue('07:30');
-    // Choosing a chip's time there lights that chip; the custom chip goes.
-    const user = userEvent.setup();
-    await user.click(screen.getByTestId('time-chip-other'));
-    fireEvent.change(other, { target: { value: '08:00' } });
-    expect(chip(/Morning/)).toBeChecked();
-    expect(screen.queryByTestId('time-chip-custom')).toBeNull();
+    changeEditTime('08:00');
+    expect(screen.getByTestId('med-times-own-clock')).toHaveTextContent('8:00 AM');
   });
 });
 
@@ -501,7 +490,7 @@ describe('analytics', () => {
   it('an edit never feeds the add-form funnel', async () => {
     const user = userEvent.setup();
     renderEdit(EVENTS.medDays);
-    await user.click(chip(/Evening/));
+    changeEditTime('18:00');
     await user.click(within(howOften()).getByRole('radio', { name: 'Every day' }));
     expect(chipSpy).not.toHaveBeenCalled();
     expect(stepDone).not.toHaveBeenCalled();

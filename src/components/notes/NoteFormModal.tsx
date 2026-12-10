@@ -39,6 +39,7 @@ import {
   noteDraftChanged,
   type NoteDraft,
 } from './noteDraft';
+import { useDiscardChangesGuard } from '@/hooks/useDiscardChangesGuard';
 
 // The "New note" / "Edit note" form (owner 2026-11-30, mobile parity). Presented the way the web app
 // presents the medication add / edit form (AddEventModal): the shared Modal shell (a dialog on a
@@ -154,6 +155,10 @@ export function NoteFormModal({
     if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [error]);
 
+  // Browser Back, a route change or a reload with something typed asks first (mobile parity). Not while the post
+  // is in flight: leaving then is allowed, and a failure parks the words for next time (NotesPage).
+  const { prompt: leavePrompt } = useDiscardChangesGuard(dirty && !submitting, onClose);
+
   function requestClose(): void {
     if (submitting) return;
     if (dirty) {
@@ -203,7 +208,7 @@ export function NoteFormModal({
         closeOnBackdropClick={false}
         dismissible={!submitting}
         initialFocusRef={bodyRef}
-        footer={
+        secondaryAction={
           <>
             {!canSubmit && !isEdit ? (
               <p className="m-0 mr-auto self-center text-xs text-ink-3" role="status">
@@ -213,6 +218,10 @@ export function NoteFormModal({
             <Button variant="secondary" onClick={requestClose} disabled={submitting}>
               {t('common:cancel')}
             </Button>
+          </>
+        }
+        footer={
+          <>
             <Button
               type="submit"
               form={`${ID}-form`}
@@ -412,6 +421,7 @@ export function NoteFormModal({
           onCancel={() => setConfirmDiscard(false)}
         />
       )}
+      {leavePrompt}
     </>
   );
 }

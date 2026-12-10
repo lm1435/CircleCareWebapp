@@ -68,7 +68,7 @@ const COPY: Record<'en' | 'es', Copy> = {
     membersHeading: 'Care team',
     managerHint: 'After they join, you can make them a manager to help invite and manage members.',
     careRecipient: 'Care recipient',
-    sendAnother: 'Invite someone else',
+    sendAnother: 'Invite another person',
   },
   es: {
     locale: 'es',
@@ -87,7 +87,7 @@ const COPY: Record<'en' | 'es', Copy> = {
     membersHeading: 'Equipo de cuidado',
     managerHint: 'Cuando se una, puedes darle el rol de gestor para que te ayude a invitar y administrar miembros.',
     careRecipient: 'Persona cuidada',
-    sendAnother: 'Invitar a alguien más',
+    sendAnother: 'Invitar a otra persona',
   },
 };
 

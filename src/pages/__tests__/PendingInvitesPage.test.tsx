@@ -118,7 +118,7 @@ describe('PendingInvitesPage', () => {
   it('renders an empty state when there are no invites', () => {
     usePendingInvitesResult.data = [];
     renderPage();
-    expect(screen.getByText('No pending invitations')).toBeInTheDocument();
+    expect(screen.getByText("Join someone's care circle")).toBeInTheDocument();
     expect(screen.getByTestId('how-does-this-work-join-a-circle')).toBeInTheDocument();
   });
 
@@ -383,5 +383,55 @@ describe('PendingInvitesPage', () => {
       expect(screen.queryByText('Expires')).not.toBeInTheDocument();
       expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument();
     });
+  });
+});
+
+// ── 1.4.6: a refused accept is one full state, not a banner ─────────────────
+describe('PendingInvitesPage — refused accept (1.4.6)', () => {
+  beforeEach(() => {
+    usePendingInvitesResult.data = [makeInvite()];
+  });
+
+  it('P4 a used invite (detail used) shows "used by another account", no Sign in, and Not now returns to the list', async () => {
+    const user = userEvent.setup();
+    acceptMutate.mockImplementation((_v, opts) =>
+      opts?.onError?.({ error: { code: 'INVITE_ALREADY_USED', detail: 'used' } })
+    );
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByRole('heading', { name: 'This invite was used by another account' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
+  });
+
+  it('N2 old server (no detail): neutral screen', async () => {
+    const user = userEvent.setup();
+    acceptMutate.mockImplementation((_v, opts) => opts?.onError?.({ error: { code: 'INVITE_ALREADY_USED' } }));
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByRole('heading', { name: 'This invite can’t be used anymore' })).toBeInTheDocument();
+  });
+
+  it('N a transient failure shows no refusal screen (the hook toasts it)', async () => {
+    const user = userEvent.setup();
+    acceptMutate.mockImplementation((_v, opts) => opts?.onError?.({ error: { code: 'SERVER_ERROR' } }));
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
+  });
+
+  it('P5 a member (member_of) goes into the circle with the already-a-member message', async () => {
+    const user = userEvent.setup();
+    acceptMutate.mockImplementation((_v, opts) =>
+      opts?.onError?.({
+        error: { code: 'INVITE_ALREADY_USED', detail: 'used', member_of: { circle_id: 'c-9', circle_name: 'Rosa' } },
+      })
+    );
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(navigate).toHaveBeenCalledWith('/circles/c-9');
+    expect(showToast).toHaveBeenCalledWith('You’re already a member of this circle.', 'success');
+    expect(screen.queryByTestId('invite-refused')).not.toBeInTheDocument();
   });
 });

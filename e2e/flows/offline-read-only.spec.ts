@@ -148,6 +148,7 @@ test('offline: banner, writes explained not sent, input kept; reconnect hides it
 
     // Cancel is not a write: it still closes the form offline.
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard' }).click(); // something was entered: Cancel asks
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Today's Taken: visible, aria-disabled, explains; nothing optimistic.
@@ -309,7 +310,8 @@ test('offline: join by code - an invite looked up online is not accepted offline
   }
 });
 
-test('offline: first run v2 - the first-item form\'s Add is aria-disabled and explains; Skip for now still closes; nothing sent', async ({
+// 1.4.6: no first-item form on Today any more (the item is drafted before the account, sent by the moment).
+test.skip('offline: first run v2 - the first-item form\'s Add is aria-disabled and explains; Skip for now still closes; nothing sent', async ({
   page,
   context,
   baseURL,

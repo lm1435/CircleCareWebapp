@@ -95,6 +95,8 @@ async function uiLink(page: Page, circleId: string, shotPrefix: string): Promise
   await page.getByRole('button', { name: 'Invite member' }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: said before anything is sent.
+  await expect(dialog.getByTestId('invite-one-per-person')).toContainText('One invite per person.');
   await shot(page, `${shotPrefix}-owner-invite-modal`);
   const createRes = page.waitForResponse(
     (r) => r.request().method() === 'POST' && /\/api\/circles\/[^/]+\/invites$/.test(r.url())
@@ -103,7 +105,7 @@ async function uiLink(page: Page, circleId: string, shotPrefix: string): Promise
   const res = await createRes;
   expect(res.status()).toBe(201);
   const created = ((await res.json()) as { data: { invite: { id: string; invite_code: string } } }).data.invite;
-  await expect(dialog.getByRole('heading', { name: 'Invite link ready' })).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole('heading', { name: 'Link ready for one person' })).toBeVisible({ timeout: 20_000 });
   const shown = (await dialog.getByText(LINK_RE).textContent())?.trim() ?? '';
   expect(shown).toContain(created.invite_code);
   await shot(page, `${shotPrefix}-owner-link-ready`);
@@ -185,12 +187,13 @@ test('P1 accepted: brand-new person from a LINK signs up, verifies, lands IN the
 
     const email = runScopedEmail(uniq('lnk-p1-new'));
     newEmail = email;
+    // 1.4.6: the account page (18+/Terms box), then "Use email instead"; no last name.
+    await guest.locator('#termsAccepted').check({ force: true, timeout: 20_000 });
+    await guest.getByTestId('fr-account-email').click();
     await expect(guest.getByRole('heading', { name: 'Create account' })).toBeVisible({ timeout: 20_000 });
     await guest.locator('#first_name').fill('Ada');
-    await guest.locator('#last_name').fill('Invitee');
     await guest.locator('#email').fill(email);
     await guest.locator('#password').fill(ACCOUNT_PASSWORD);
-    await guest.locator('#termsAccepted').check({ force: true });
     await shot(guest, 'P1-03-signup-form');
     await guest.getByRole('button', { name: 'Create account' }).click();
     await expect(guest.getByRole('heading', { name: 'Verify your email' })).toBeVisible({ timeout: 20_000 });
@@ -209,7 +212,7 @@ test('P1 accepted: brand-new person from a LINK signs up, verifies, lands IN the
     await expect(getApp.getByRole('link', { name: 'Download on the App Store' })).toHaveAttribute('href', /apps\.apple\.com/);
     await expect(getApp.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', /play\.google\.com/);
     await shot(guest, 'P1-05-post-verify-invitee-welcome-in-circle');
-    await guest.getByRole('button', { name: 'Go to Today', exact: true }).click();
+    await guest.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(guest).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
     await expect(guest.getByRole('heading', { name: /Who are you caring for/i })).toHaveCount(0);
     await shot(guest, 'P1-06-circle-today');
@@ -303,7 +306,7 @@ test('P3 declined: signed-in non-member declines the LINK; reopened = already us
 
     // Reopen the same link.
     await sp.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(sp.getByRole('heading', { level: 1, name: 'This invite has already been used' })).toBeVisible({
+    await expect(sp.getByRole('heading', { level: 1, name: 'This invite is no longer active' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(sp.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -391,7 +394,7 @@ test('N1 a second person on an already-accepted link: "already used", no members
   const { ctx, page: sp } = await signedInPage(browser, baseURL, second);
   try {
     await sp.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(sp.getByRole('heading', { level: 1, name: 'This invite has already been used' })).toBeVisible({
+    await expect(sp.getByRole('heading', { level: 1, name: 'This invite was used by another account' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(sp.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -462,7 +465,7 @@ test('N3 an existing member opens the link: already in this circle, nothing burn
   expect(declineFeedRows(circleId)).toBe(0);
 });
 
-test('N4 expired link: expired/invalid card, no Accept, nothing joined', async ({ request, browser, baseURL }) => {
+test('N4 expired link: expired card, no Accept, nothing joined', async ({ request, browser, baseURL }) => {
   const { api, circleId } = await ownerSetup(request, 'lnk-n4');
   const link = await apiLink(api, circleId);
   expireInvite(link.id);
@@ -470,7 +473,7 @@ test('N4 expired link: expired/invalid card, no Accept, nothing joined', async (
   const { ctx, page } = await signedInPage(browser, baseURL, invitee);
   try {
     await page.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: 'This invite has expired or is invalid' })).toBeVisible({
+    await expect(page.getByRole('heading', { level: 1, name: 'This invite has expired' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -490,7 +493,7 @@ test('N5 link to an archived circle: "no longer active", nothing joined', async 
   const { ctx, page } = await signedInPage(browser, baseURL, invitee);
   try {
     await page.goto(`/invite/${link.code}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: 'This care circle is no longer active' })).toBeVisible({
+    await expect(page.getByRole('heading', { level: 1, name: 'This circle is no longer active' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByRole('button', { name: 'Accept invitation', exact: true })).toHaveCount(0);
@@ -554,7 +557,7 @@ test('N7 wrong account declines an EMAIL invite addressed to someone else: refus
   const { ctx, page } = await signedInPage(browser, baseURL, wrong);
   try {
     await page.goto('/invites', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('No pending invitations')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('pending-invites-start-here')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: `Decline invite to ${circleName}` })).toHaveCount(0);
     await shot(page, 'N7-wrong-account-sees-no-invite');
   } finally {

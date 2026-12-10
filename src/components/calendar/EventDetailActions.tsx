@@ -246,8 +246,8 @@ export function EventDetailActions({
   // task's completion has persisted, its Edit affordance is hidden — same shape
   // as canComplete disappearing above, and mirrors mobile's calendar detail
   // modal. Keyed on completed_at so a task that were re-opened becomes
-  // editable again. Delete is deliberately unchanged. Scoped to
-  // event_type === 'task' — completed appointments remain editable.
+  // editable again. Delete is deliberately unchanged. Appointments follow the same
+  // rule just below (owner decision 2026-12-06).
   //
   // A RECURRING task keeps Edit on EVERY occurrence, completed and past ones
   // included (owner decision 2026-10-10, mobile parity): Edit always edits the
@@ -256,6 +256,13 @@ export function EventDetailActions({
   // day one — whose row IS the root — locked the whole series out of editing.
   const isRecurringTask = !!(event.recurrence_rule || event.parent_event_id);
   const isLockedCompletedTask = event.event_type === 'task' && !!completedAt && !isRecurringTask;
+  // A completed ONE-OFF APPOINTMENT is a record too (owner decision 2026-12-06; the server answers 409
+  // COMPLETED_ITEM_READ_ONLY to a title / date / time / assignee change). Same predicate, same lock, same
+  // `completedAt` (so completing one from this modal hides Edit at once). A REPEATING appointment keeps Edit
+  // (it edits the series forward). Notes and Delete are untouched.
+  const isLockedCompletedAppointment =
+    event.event_type === 'appointment' && !!completedAt && !isRecurringTask;
+  const isLockedRecord = isLockedCompletedTask || isLockedCompletedAppointment;
 
   const isMedication = event.event_type === 'medication';
   const isDiscontinued = !locallyReactivated && !!event.discontinued_at;
@@ -452,7 +459,7 @@ export function EventDetailActions({
       >
         {t('deleteEvent.delete')}
       </Button>
-      {!isLockedCompletedTask && (
+      {!isLockedRecord && (
         <Button variant="outlineNeutral" onClick={handleEditClick} offlineKind="change">
           {t('eventDetail.edit')}
         </Button>
@@ -491,6 +498,18 @@ export function EventDetailActions({
         >
           {t('eventDetail.taken')}
         </Button>
+      )}
+
+      {/* Says out loud why there is no Edit. Only where Edit is hidden: never a repeating item, an open item,
+          a medication or a shift. LAST in the DOM so Delete stays the row's first child; `order-first`
+          puts it above the buttons on a wide row, and on a narrow screen (column-reverse) last-in-DOM is already on top. Wording is mobile's `tasks.completedLockedMessage`. */}
+      {isLockedRecord && (
+        <p
+          className="m-0 w-full basis-full text-sm text-ink-3 min-[480px]:order-first"
+          data-testid="event-detail-locked-hint"
+        >
+          {t('eventDetail.completedLocked')}
+        </p>
       )}
 
       {showInactiveEditPrompt && (

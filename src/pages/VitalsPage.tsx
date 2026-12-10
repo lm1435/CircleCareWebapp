@@ -1,3 +1,4 @@
+import { Analytics, type VitalsPickerType } from '@/lib/analytics';
 import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useMemo, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
@@ -7,9 +8,9 @@ import {
   Accordion,
   Button,
   Card,
-  ChipSelect,
   ConfirmDialog,
   EmptyState,
+  StartHere,
   Eyebrow,
   Icon,
   IconTile,
@@ -27,6 +28,7 @@ import {
   type IconName,
   type IconTileTone,
 } from '@/components/ui';
+import { recipientNameOf } from '@/lib/recipientName';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { AddVitalModal } from '@/components/vitals/AddVitalModal';
 import { EditVitalModal } from '@/components/vitals/EditVitalModal';
@@ -477,7 +479,7 @@ export default function VitalsPage(): ReactElement {
   const { t } = useTranslation(['vitals', 'common']);
   const { showToast } = useToast();
 
-  const { canEdit, timezone } = useCircle(circleId);
+  const { canEdit, timezone, circle } = useCircle(circleId);
   const hourCycle = useHourCycle();
   const { data: unitPrefs } = useUnitPreferences();
   // No profile units yet (loading / failed read): the browser region's, never a hardcoded lbs.
@@ -566,21 +568,18 @@ export default function VitalsPage(): ReactElement {
    * (VitalsDetailScreen ~361-402), collapsed to the three outcomes this
    * page's empty-list slot actually renders:
    *
-   *  - `neverLogged` — a SINGLE type is selected and its latest-vitals entry
-   *    resolved to `null` — this type has no reading at all, in any range.
+   *  - `neverLogged` — the latest-vitals read succeeded and the selected type
+   *    (or, with "All types", every type) has no reading at all, in any range.
    *  - `range`       — a reading exists (for the selected type, or — with
    *    "All types" selected — the most recent across every type) but is
-   *    OLDER than the window this page queried with. Also covers the "All
-   *    types" case per the product-owner spec: if EVERY type's latest is
-   *    null, "All types" instead falls through to `generic` unchanged.
+   *    OLDER than the window this page queried with.
    *  - `generic`     — the latest-vitals query hasn't resolved (still
-   *    loading, or failed) or genuinely found nothing anywhere: keep
-   *    today's plain empty state rather than claim "never logged" without an
-   *    answer, and rather than invent a loading empty state nobody asked for.
+   *    loading, or failed): keep the plain empty state rather than claim
+   *    "never logged" without an answer.
    */
   const emptyState = useMemo(():
     | { kind: 'generic' }
-    | { kind: 'neverLogged'; type: VitalType }
+    | { kind: 'neverLogged'; type: VitalType | 'all' }
     | { kind: 'range'; latest: HealthVital; jumpTo: RangeChoice | null } => {
     const latest = latestQuery.data;
     if (!latest) return { kind: 'generic' };
@@ -607,7 +606,7 @@ export default function VitalsPage(): ReactElement {
     const everyLatest = VITAL_TYPES.map((ty) => latest[ty]).filter(
       (v): v is HealthVital => v != null
     );
-    if (everyLatest.length === 0) return { kind: 'generic' };
+    if (everyLatest.length === 0) return { kind: 'neverLogged', type: 'all' };
     const mostRecent = everyLatest.reduce((a, b) =>
       Date.parse(a.recorded_at) > Date.parse(b.recorded_at) ? a : b
     );
@@ -658,17 +657,6 @@ export default function VitalsPage(): ReactElement {
   // objects, for the same reason `trendVsTexts` above is: `t(dynamicKey)`
   // would register as a new call site in `translationKeys.test.ts`'s pinned
   // dynamic-site count. Mirrors mobile's `emptyNeverTitles`/`emptyRangeTitles`.
-  const emptyNeverTitles: Record<VitalType, string> = useMemo(
-    () => ({
-      blood_pressure: t('emptyState.neverLogged.title.blood_pressure'),
-      heart_rate: t('emptyState.neverLogged.title.heart_rate'),
-      glucose: t('emptyState.neverLogged.title.glucose'),
-      weight: t('emptyState.neverLogged.title.weight'),
-      temperature: t('emptyState.neverLogged.title.temperature'),
-      oxygen_saturation: t('emptyState.neverLogged.title.oxygen_saturation'),
-    }),
-    [t]
-  );
   const emptyNeverCtas: Record<VitalType, string> = useMemo(
     () => ({
       blood_pressure: t('emptyState.neverLogged.cta.blood_pressure'),
@@ -736,6 +724,10 @@ export default function VitalsPage(): ReactElement {
     [t]
   );
   const rangeLabel = rangeOptions.find((option) => option.value === range)?.label ?? '';
+  const typeLabel = typeOptions.find((option) => option.value === typeFilter)?.label ?? '';
+  const typesLoggedCount = VITAL_TYPES.filter(
+    (type) => (latestQuery.data as Record<string, unknown> | undefined)?.[type] != null,
+  ).length;
 
   // ── Chart series (the selected type's readings, oldest → newest) ──────────
   const chart = useMemo(() => {
@@ -884,27 +876,31 @@ export default function VitalsPage(): ReactElement {
       </Card>
     );
   } else if (groups.length === 0 && emptyState.kind === 'neverLogged') {
-    // A single type is selected and has NO reading at all, in any range.
+    // The selected type (or every type) has NO reading at all, in any range.
     // Description + CTA only when the viewer can write — an instruction they
     // cannot act on is just noise (mobile parity).
     const neverType = emptyState.type;
     body = (
-      <Card padding="none">
-        <EmptyState
-          tone={TYPE_CONFIG[neverType].tone}
-          icon={TYPE_CONFIG[neverType].icon}
-          title={emptyNeverTitles[neverType]}
-          description={canEdit ? t('emptyState.neverLogged.description') : undefined}
-          actions={
-            <>
-              {canEdit ? (
-                <Button onClick={() => setShowAdd(true)} offlineKind="change">{emptyNeverCtas[neverType]}</Button>
-              ) : null}
-              <HowDoesThisWork slug="vitals" />
-            </>
-          }
-        />
-      </Card>
+      <StartHere
+        testId="vitals-start-here"
+        surface="vitals"
+        helpSlug="vitals"
+        title={t('common:startHere.vitals.title', { name: recipientNameOf(circle) })}
+        body={t('common:startHere.vitals.body')}
+        viewOnlyBody={t('common:startHere.vitals.viewBody')}
+        viewOnly={!canEdit}
+        examples={
+          // "All types" shows the blood pressure example, as the phone's first view does.
+          neverType === 'blood_pressure' || neverType === 'all'
+            ? [{ title: t('common:startHere.vitals.exTitle'), meta: t('common:startHere.vitals.exMeta'), tone: 'moss' }]
+            : undefined
+        }
+        cta={{
+          label: neverType === 'all' ? t('empty.cta') : emptyNeverCtas[neverType],
+          testId: 'vitals-empty-add',
+          onClick: () => setShowAdd(true),
+        }}
+      />
     );
   } else if (groups.length === 0 && emptyState.kind === 'range') {
     // A reading exists (for the selected type, or the most recent across all
@@ -938,9 +934,8 @@ export default function VitalsPage(): ReactElement {
     );
   } else if (groups.length === 0) {
     // `emptyState.kind === 'generic'` — the latest-vitals query hasn't
-    // resolved or found nothing anywhere. Unchanged from before this task:
-    // the plain "No readings yet" empty state, never claiming more than is
-    // known.
+    // resolved (or disagrees with the list): the plain "No readings yet"
+    // empty state, never claiming more than is known.
     body = (
       <Card padding="none">
         <EmptyState
@@ -1024,7 +1019,7 @@ export default function VitalsPage(): ReactElement {
               })
         }
         backTo={`/circles/${circleId}`}
-        {...(canEdit
+        {...(canEdit && !(groups.length === 0 && emptyState.kind === 'neverLogged' && !vitalsQuery.isLoading && !vitalsQuery.isError)
           ? {
               rightAction: {
                 name: 'add-outline' as const,
@@ -1037,14 +1032,40 @@ export default function VitalsPage(): ReactElement {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-5">
-        <ChipSelect
-          id="vitals-type-filter"
-          label={t('filter.typeLabel')}
-          options={typeOptions}
-          value={typeFilter}
-          onChange={(next) => setTypeFilter((next as VitalType | 'all') ?? 'all')}
-          allowDeselect={false}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <MoreMenu
+            items={typeOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+              onSelect: () => {
+                Analytics.vitalsTypeSelected?.(option.value as VitalsPickerType);
+                setTypeFilter(option.value as VitalType | 'all');
+              },
+            }))}
+            renderTrigger={(props) => (
+              // card-shell-ok: the type pill is a control, not a card surface (1.4.6 picker, mobile option A).
+              <button
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-cream px-4 text-sm text-ink"
+                type="button"
+                data-testid="vitals-type-pill"
+                aria-label={`${t('filter.typeLabel')}: ${typeLabel}`}
+                {...props}
+                onClick={() => {
+                  Analytics.vitalsTypePickerOpened?.();
+                  props.onClick?.();
+                }}
+              >
+                {typeLabel}
+                <Icon name="chevron-down" size="inline" />
+              </button>
+            )}
+          />
+          <span className="text-sm text-ink-2" data-testid="vitals-type-caption">
+            {typesLoggedCount > 0
+              ? t('picker.typesLogged', { count: typesLoggedCount, total: VITAL_TYPES.length })
+              : t('picker.typesToChoose', { total: VITAL_TYPES.length })}
+          </span>
+        </div>
         <MoreMenu
           items={rangeOptions.map((option) => ({
             id: option.value,

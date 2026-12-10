@@ -112,5 +112,6 @@
     "weekMore_one": "{{count}}+ update this week",
     "weekMore_other": "{{count}}+ updates this week",
     "none": "No updates this week"
-  }
+  },
+  "goToCalendar": "Go to calendar"
 }

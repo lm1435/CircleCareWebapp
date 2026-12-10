@@ -1,4 +1,3 @@
-import { HowDoesThisWork } from '@/components/help/HowDoesThisWork';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { prefersReducedMotion } from '@/components/ui/motion';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -12,9 +11,11 @@ import {
   careCardListGap,
   careCardShell,
   useToast,
+  StartHere,
 } from '@/components/ui';
 import { RemovedState } from '@/components/RemovedState';
 import { useEmailLinkLanding } from '@/lib/emailLinkLanding';
+import { recipientNameOf } from '@/lib/recipientName';
 import { PageMasthead } from '@/components/layout/PageMasthead';
 import { CareTabs } from '@/components/layout/CareTabs';
 import { ViewOnlyBanner } from '@/components/ViewOnlyBanner';
@@ -229,7 +230,7 @@ export default function NotesPage(): ReactElement {
     // Keyed on the arrival itself (each New > Note press is a new location key).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [composeArrival, location.key, circle, canEdit]);
-  function openNewForm(from: 'entry_line' | 'plus'): void {
+  function openNewForm(from: 'entry_line' | 'plus' | 'empty_state'): void {
     setPostError(null);
     setForm({ mode: 'new' });
     Analytics.noteScreenOpened({ mode: 'new', from });
@@ -845,10 +846,24 @@ export default function NotesPage(): ReactElement {
       <div className="flex flex-col gap-6 px-5">
         {/* Mirrors mobile: a writer sees the title + help link only (the entry line is the invitation); a
             member who cannot write keeps the passive hint. No icon tile on either. */}
-        <div className="flex flex-col items-center gap-2 py-6 text-center" data-testid="notes-empty">
-          <h2 className="m-0 text-lg font-semibold text-ink">{t('notes:empty.title')}</h2>
-          {!canEdit && <p className="m-0 text-sm text-ink-3">{t('notes:empty.hint')}</p>}
-          <HowDoesThisWork slug="daily-care-notes" />
+        <div data-testid="notes-empty">
+          <StartHere
+            testId="notes-start-here"
+            surface="notes"
+            helpSlug="daily-care-notes"
+            title={t('common:startHere.notes.title')}
+            body={t('common:startHere.notes.body', { name: recipientNameOf(circle) })}
+            viewOnlyBody={t('common:startHere.notes.viewBody')}
+            viewOnly={!canEdit}
+            examples={[
+              { title: t('common:startHere.notes.exTitle'), meta: t('common:startHere.notes.exMeta'), tone: 'dusk' },
+            ]}
+            cta={{
+              label: t('common:startHere.notes.cta'),
+              testId: 'notes-empty-write',
+              onClick: () => openNewForm('empty_state'),
+            }}
+          />
         </div>
         {olderControl}
       </div>
@@ -923,7 +938,7 @@ export default function NotesPage(): ReactElement {
         title={t('notes:title')}
         // The header adds its item (owner 2026-11-08): opens the New note form.
         rightAction={
-          canEdit && today
+          canEdit && today && !(notes.length === 0 && !notesQuery.isLoading && !notesQuery.isError)
             ? { name: 'add-outline', label: t('notes:newNote'), onClick: () => openNewForm('plus') }
             : undefined
         }

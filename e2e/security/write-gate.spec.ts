@@ -700,7 +700,7 @@ const SURFACES: Surface[] = [
     path: '/api/circles/:id/vitals',
     async prepare({ page, o, label }) {
       await page.goto(`/circles/${o.circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Add reading' }).first().click({ timeout: 20_000 });
+      await page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first().click({ timeout: 20_000 });
       const dialog = page.getByRole('dialog', { name: 'Add reading' });
       await expect(dialog).toBeVisible({ timeout: 20_000 });
       await dialog.locator('#vital_type').selectOption('heart_rate');

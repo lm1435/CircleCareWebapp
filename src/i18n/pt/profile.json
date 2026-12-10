@@ -41,8 +41,8 @@
       "tasksDesc": "Quando algo for atribuído a você e antes do prazo",
       "notes": "Notas",
       "notesDesc": "Quando alguém adiciona uma nota",
-      "tips": "Resumo do dia e dicas",
-      "tipsDesc": "Seu resumo do dia e lembretes úteis",
+      "tips": "Resumo do dia",
+      "tipsDesc": "Seu resumo do dia e sugestões para usar o CircleCare.",
       "shifts": "Plantões",
       "shiftsDesc": "Novos plantões em aberto, lembretes e mudanças nos seus plantões",
       "dosesTaken": "Doses tomadas",
@@ -131,11 +131,6 @@
     "success": "A sua conta foi excluída.",
     "error": "Não foi possível excluir a sua conta. A sua conta não foi alterada — tente novamente ou envie um e-mail para support@circlecare.app."
   },
-  "analytics": {
-    "description": "Controle quais dados de uso compartilha conosco.",
-    "enable": "Compartilhar dados de uso",
-    "hint": "Vinculado à sua conta. Ajuda a melhorar o CircleCare — nunca inclui as suas leituras, os nomes dos medicamentos nem o conteúdo das mensagens. Com esta opção desativada, ainda coletamos dados anônimos de uso e de falhas, apenas da sessão, que nunca são vinculados a você."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alertas",
       "units": "Unidades",
-      "privacySecurity": "Privacidade e segurança",
       "help": "Ajuda e suporte",
       "myCircles": "Meus círculos"
     },
@@ -221,7 +215,13 @@
       "allOn": "Todos ativados",
       "someOff": "Alguns desativados",
       "allOff": "Todos desativados",
-      "off": "Desativado"
+      "off": "Desativado",
+      "on": "Ativado"
     }
+  },
+  "howToEmails": {
+    "row": "Guias por e-mail",
+    "rowDescription": "Guias curtos para usar o CircleCare, por e-mail. E-mails de cuidado (códigos, convites, seu resumo semanal) não são afetados.",
+    "saveFailed": "Não foi possível salvar. Tente novamente."
   }
 }

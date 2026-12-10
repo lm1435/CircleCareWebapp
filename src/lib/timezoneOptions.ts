@@ -3,6 +3,7 @@ import {
   getTimezoneOffsetMinutes,
   type TimeLanguage,
 } from '@/utils/timezone';
+import { searchZones } from './timezoneSearch';
 
 // The circle time-zone picker's option model (circle-timezone spec, web T11).
 //
@@ -147,9 +148,20 @@ export function buildTimezoneOptions(
   );
 }
 
-/** Options whose city, id or region contains every word of `query`. */
+/**
+ * Options matching `query` (every word, accent- and case-insensitive) against the city, the id, the region AND the
+ * zone's search aliases (zone names, abbreviations, states, countries, big cities: `timezoneSearch.ts`), ranked:
+ * exact, prefix, word prefix, contains. An empty query returns every option in the given order.
+ */
 export function filterTimezoneOptions(options: TimezoneOption[], query: string): TimezoneOption[] {
-  const words = foldSearch(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return options;
-  return options.filter((option) => words.every((word) => option.search.includes(word)));
+  if (!foldSearch(query)) return options;
+  const items = options.map((option) => ({
+    option,
+    zone: option.zone,
+    city: option.city,
+    haystack: option.search,
+    region: option.region,
+    regionIndex: TIMEZONE_REGIONS.indexOf(option.region),
+  }));
+  return searchZones(items, query).map((item) => item.option);
 }

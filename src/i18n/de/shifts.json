@@ -35,16 +35,13 @@
     "cta": "Schicht hinzufügen"
   },
   "teaser": {
-    "chip": "Premium",
     "title": "Die Pflege teilen, Schicht für Schicht",
     "description": "Sehen Sie, wer welchen Zeitblock abdeckt und welche noch niemand übernommen hat, mit einer Erinnerung für die jeweilige Person.",
-    "cta": "Premium ansehen",
-    "notNow": "Nicht jetzt",
     "morning": "Früh",
     "afternoon": "Nachmittag",
     "night": "Nacht",
     "personA": "Ana",
-    "personB": "Luis",
+    "personB": "Marco",
     "morningTime": "{{start}} – {{end}}",
     "afternoonTime": "{{start}} – {{end}}",
     "nightTime": "{{start}} – {{end}}",

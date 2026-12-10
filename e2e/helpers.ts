@@ -456,7 +456,21 @@ export async function openCalendarNew(
 export async function fillSimpleTime(dialog: Locator, time: string): Promise<void> {
   const field = dialog.locator('#scheduled_time');
   if ((await field.count()) === 0) await dialog.getByRole('radio', { name: 'Pick a time' }).click();
+  await openEditMedicationRows(dialog);
   await field.fill(time);
+}
+
+/**
+ * EDIT MEDICATION (1.4.6, V2): on an edit, "When?" and "What time?" are folded summary rows whose panels stay
+ * mounted but `hidden`. Open both (a no-op on a new medication or an as-needed edit, which have no rows).
+ */
+export async function openEditMedicationRows(dialog: Locator): Promise<void> {
+  for (const id of ['edit-when-row', 'edit-times-row']) {
+    const row = dialog.getByTestId(id);
+    if ((await row.count()) === 0) continue;
+    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+  }
 }
 
 /** A simple form's day tile ("Starts" / "Repeats until"): fill the hidden native input behind the tile. */

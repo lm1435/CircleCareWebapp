@@ -129,7 +129,7 @@ export function EmergencyMedications({
   } else if (current.length === 0 && recent.length === 0) {
     body = (
       <EmptySection
-        message={t('empty.noMedications')}
+        message={t('common:startHere.emergency.sectionMeds')}
         action={canEdit ? addButton : undefined}
       />
     );

@@ -9,7 +9,7 @@ import {
   apiSession,
   deleteSeries,
   deleteViaMoreMenu,
-  gotoCalendarSettled,
+  gotoWeekContaining,
   uniqueSuffix,
   type ApiSession,
 } from '../notesFirstClassShared';
@@ -99,6 +99,16 @@ function todayIn(tz: string): string {
   }).format(new Date());
 }
 
+/**
+ * Seed date for tests that need the dose on the CALENDAR. Never today: the server moves a medication whose time
+ * has already passed today to a later day (utils/medicationStartRoll), which on a Saturday is next week.
+ * Tomorrow is never moved; open it with `gotoWeekContaining`, since it can be in the next week too.
+ */
+function dayAfter(date: string, days = 1): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 /** Pin the circle's zone to the browser's, and return the API session + the recipient's today. */
 async function arrange(
   page: Page,
@@ -173,7 +183,8 @@ for (const scenario of [
       await chooseOnRow(page, name, clicked, 'Delete');
       // THE QUESTION (owner decision 2026-12-03): the other times are named, the customer decides.
       const dialog = page.getByRole('dialog', { name: 'Delete all 3 times?' });
-      await expect(dialog).toContainText(`${name} is also taken at`);
+      await expect(dialog).toContainText(`This can apply to 3 times of ${name}:`);
+      await expect(dialog.getByRole('listitem')).toHaveCount(3);
       if (clicked === '8:00 AM' && scenario.times[0] === '08:00') {
         // The MAIN time: "Only 8:00 AM" would discontinue it, and the dialog says so.
         await expect(dialog).toContainText(/If you choose Only 8:00\s?AM, it moves to Inactive instead of being deleted/);
@@ -255,9 +266,18 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   await nameField.fill(renamed);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   // THE QUESTION (owner decision 2026-12-03): the app asks, the customer decides.
-  const ask = page.getByRole('dialog', { name: 'Change all 3 times?' });
+  const ask = page.getByRole('dialog', { name: 'Apply the name change to all 3 times?' });
   await expect(ask).toBeVisible({ timeout: 15_000 });
-  await expect(ask).toContainText(`${name} is also taken at 8:00`);
+  // v5: the times are a timeline (the time only; the opened one carries the "this one" pill), no lead sentence
+  await expect(ask).not.toContainText('is taken at');
+  await expect(ask.getByTestId('linked-timeline').getByRole('listitem')).toHaveText([/^8:00\s?AM$/, /^2:00\s?PMthis one$/i, /^8:00\s?PM$/]);
+  await expect(ask.getByTestId('linked-change-name')).toContainText(`${name} changes to ${renamed}`);
+  // NEGATIVE: the time did not change, so no "Time changes only..." line, and no "Only ..." sentence any more
+  await expect(ask.getByTestId('linked-edit-only')).toHaveCount(0);
+  // A choice of how to apply is a stacked card (Cancel, Only, All last); one Cancel, and Save behind stays at rest until an answer.
+  await expect(ask.locator('[data-layout="card"]')).toHaveCount(1);
+  await expect(ask.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(1);
+  await expect(page.getByTestId('add-event-save')).not.toHaveAttribute('aria-busy', 'true');
   await expect(ask.getByRole('button', { name: 'Only 2:00 PM' })).toBeVisible();
   const shots = join(process.cwd(), 'test-results', 'linked-question');
   mkdirSync(shots, { recursive: true });
@@ -300,7 +320,9 @@ test('(b) the cancelled customer: rename from ONE row asks, "All 3 times" rename
   await enable.click();
   await expect(enable).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await page.getByRole('dialog', { name: 'Change all 3 times?' }).getByRole('button', { name: 'All 3 times' }).click();
+  const askReminders = page.getByRole('dialog', { name: 'Apply the reminders change to all 3 times?' });
+  await expect(askReminders.getByTestId('linked-change-reminders')).toContainText(/Reminders.*changes to off/i);
+  await askReminders.getByRole('button', { name: 'All 3 times' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   await expect.poll(() => liveRoots(ids).map((r) => r.notifications_enabled), { timeout: 15_000 }).toEqual([false, false, false]);
   expect(
@@ -330,7 +352,7 @@ test('(b2) "Only" renames that one time: the others keep their name and the link
   await expect(nameField).toHaveValue(name, { timeout: 15_000 });
   await nameField.fill(`${name}_N`);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  const ask = page.getByRole('dialog', { name: 'Change both times?' });
+  const ask = page.getByRole('dialog', { name: 'Apply the name change to both times?' });
   await expect(ask.getByRole('button', { name: 'Both times' })).toBeVisible({ timeout: 15_000 });
   await ask.getByRole('button', { name: 'Only 8:00 PM' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
@@ -531,16 +553,16 @@ test('(e) Discontinue from the calendar names ALL linked times, also one with no
   test.setTimeout(240_000);
   const { api, today } = await arrange(page, request, account, circleId);
   const name = `${PREFIX}CAL_${uniqueSuffix()}`;
-  const [y, m, d] = today.split('-').map(Number);
-  const later = new Date(Date.UTC(y, m - 1, d + 10)).toISOString().slice(0, 10);
-  // 8:00 AM from today; its linked 8:00 PM time starts in 10 days, so this week's calendar holds no row of it.
-  const primary = await createRoot(api, circleId, name, today, '08:00');
+  const start = dayAfter(today);
+  const later = dayAfter(start, 10);
+  // 8:00 AM from tomorrow; its linked 8:00 PM time starts 10 days after, so that week's calendar holds no row of it.
+  const primary = await createRoot(api, circleId, name, start, '08:00');
   const linkedLater = await createRoot(api, circleId, name, later, '20:00', primary);
   // A separately added one of the same name + dose: never part of the sentence.
   const twin = await createRoot(api, circleId, name, later, '17:00');
   created.push(primary, linkedLater, twin);
 
-  await gotoCalendarSettled(page, circleId);
+  await gotoWeekContaining(page, circleId, today, start);
   await expect
     .poll(() => weekChipCount(page, page.getByRole('grid'), new RegExp(`${name}.*\\b8:00\\s*PM\\b`)), {
       message: 'the linked 8:00 PM time has no dose in the loaded week',
@@ -551,7 +573,9 @@ test('(e) Discontinue from the calendar names ALL linked times, also one with no
   await expect(detail).toBeVisible({ timeout: 20_000 });
   await detail.getByRole('button', { name: 'Discontinue', exact: true }).click();
   const stop = page.getByRole('dialog', { name: 'Discontinue both times?' });
-  await expect(stop).toContainText(`${name} is also taken at 8:00 PM.`, { timeout: 20_000 });
+  await expect(stop).toContainText(`This can apply to 2 times of ${name}:`, { timeout: 20_000 });
+  await expect(stop.getByRole('listitem')).toHaveText([/this one$/, /^8:00\s?PM$/]);
+  await expect(stop.locator('[data-layout="card"]')).toHaveCount(1);
   await expect(stop, 'the separately added twin lends no time').not.toContainText('5:00 PM');
   // Closing the question sends nothing: the question is the claim under test.
   const writes: string[] = [];
@@ -609,12 +633,13 @@ test('(f1) one-day medication, two linked times: Delete of the LATER (non-main) 
   test.setTimeout(240_000);
   const { api, today } = await arrange(page, request, account, circleId);
   const name = `${PREFIX}ONEDAY_CAL_${uniqueSuffix()}`;
-  const primary = await createOneDay(api, circleId, name, today, '08:00');
-  const second = await createOneDay(api, circleId, name, today, '20:00', primary);
+  const day = dayAfter(today);
+  const primary = await createOneDay(api, circleId, name, day, '08:00');
+  const second = await createOneDay(api, circleId, name, day, '20:00', primary);
   created.push(primary, second);
   expect(liveRows([primary, second])).toEqual(['08:00', '20:00']);
 
-  await gotoCalendarSettled(page, circleId);
+  await gotoWeekContaining(page, circleId, today, day);
   const grid = page.getByRole('grid');
   await expect
     .poll(() => weekChipCount(page, grid, new RegExp(`${name}.*\\b8:00\\s*AM\\b`)), { timeout: 20_000 })
@@ -641,8 +666,8 @@ test('(f1) one-day medication, two linked times: Delete of the LATER (non-main) 
   // Database: the 8:00 PM time is gone, the main 8:00 AM one stays.
   expect(liveRows([primary, second])).toEqual(['08:00']);
   // Screen (after a real reload): the 8:00 PM chip is gone, the 8:00 AM chip stays.
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(grid).toBeVisible({ timeout: 25_000 });
+  // A fresh load opens on the current week: step to the seeded day again.
+  await gotoWeekContaining(page, circleId, today, day);
   await expect
     .poll(() => weekChipCount(page, grid, new RegExp(`${name}.*\\b8:00\\s*AM\\b`)), { timeout: 20_000 })
     .toBeGreaterThan(0);
@@ -658,11 +683,12 @@ test('(f1b) one-day medication, two linked times: Delete of the MAIN time from t
   test.setTimeout(240_000);
   const { api, today } = await arrange(page, request, account, circleId);
   const name = `${PREFIX}ONEDAY_MAIN_${uniqueSuffix()}`;
-  const primary = await createOneDay(api, circleId, name, today, '08:00');
-  const second = await createOneDay(api, circleId, name, today, '20:00', primary);
+  const day = dayAfter(today);
+  const primary = await createOneDay(api, circleId, name, day, '08:00');
+  const second = await createOneDay(api, circleId, name, day, '20:00', primary);
   created.push(primary, second);
 
-  await gotoCalendarSettled(page, circleId);
+  await gotoWeekContaining(page, circleId, today, day);
   const grid = page.getByRole('grid');
   await expect
     .poll(() => weekChipCount(page, grid, new RegExp(`${name}.*\\b8:00\\s*AM\\b`)), { timeout: 20_000 })
@@ -710,7 +736,8 @@ test('(f2) one-day medication, two linked times: Delete from the MEDS page names
   await expect(rowsOf(page, name), 'three rows (two linked + one twin)').toHaveCount(3, { timeout: 25_000 });
   await chooseOnRow(page, name, '8:00 PM', 'Delete');
   const dialog = page.getByRole('dialog', { name: 'Delete both times?' });
-  await expect(dialog).toContainText(`${name} is also taken at 8:00 AM.`);
+  await expect(dialog).toContainText(`This can apply to 2 times of ${name}:`);
+  await expect(dialog.getByRole('listitem')).toHaveText([/^8:00\s?AM$/, /^8:00\s?PM· this one$/]);
   await expect(dialog, 'the separately added twin lends no time').not.toContainText('5:00 PM');
 
   const deletes: Request[] = [];

@@ -8,8 +8,9 @@ import {
   openCalendarNew,
   pinRecipientZoneToBrowser,
   refuseZoneSync,
+  openEditMedicationRows,
 } from '../helpers';
-import { apiSession, countRequests, errorCodeOf } from '../unhappy';
+import { apiSession, countRequests } from '../unhappy';
 import { sqlExec, sqlStr } from '../db';
 import { cookieLogin, createCircle, createScopedAccount, ownerApi, uniq } from '../unhappy/auth-invites/_helpers';
 
@@ -462,7 +463,7 @@ test.describe('Spanish', () => {
 // 3. Started series — locked anchor chip, axe, backend guard, back to Weekly
 // ---------------------------------------------------------------------------
 
-test('started series: anchor chip locked (+axe); switching back to Weekly stores null days', async ({
+test('started series: no anchor lock, a days list without the start weekday is accepted (+axe); switching back to Weekly keeps the start weekday', async ({
   page,
   circleId,
   request,
@@ -490,11 +491,13 @@ test('started series: anchor chip locked (+axe); switching back to Weekly stores
   const rootId = ((await created.json())?.data?.event?.id ?? '') as string;
   expect(rootId).not.toBe('');
 
-  // The running backend is the current working tree: a days set that drops the
-  // started anchor's weekday is refused, and nothing is written.
-  const refused = await api.patch(`/api/circles/${circleId}/events/${rootId}`, { recurrence_days: [other] });
-  expect(refused.status()).toBe(400);
-  expect(await errorCodeOf(refused)).toBe('RECURRENCE_DAYS_EXCLUDE_START');
+  // 1.4.6 (docs/prep-146/old-version-checks.md #7): the start-weekday lock is gone. A days set that drops the started
+  // anchor's weekday is ACCEPTED (it used to answer 400 RECURRENCE_DAYS_EXCLUDE_START); the series is put back
+  // below so the rest of the case starts from [anchor, other].
+  const accepted = await api.patch(`/api/circles/${circleId}/events/${rootId}`, { recurrence_days: [other] });
+  expect(accepted.status(), await accepted.text()).toBe(200);
+  const restored = await api.patch(`/api/circles/${circleId}/events/${rootId}`, { recurrence_days: days });
+  expect(restored.status(), await restored.text()).toBe(200);
 
   // --- Open the editor from the Medications roster ---
   await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
@@ -505,6 +508,8 @@ test('started series: anchor chip locked (+axe); switching back to Weekly stores
   await page.getByRole('menu').getByRole('menuitem', { name: 'Edit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit medication' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('edit-when-row')).toBeVisible({ timeout: 20_000 });
+  await openEditMedicationRows(dialog); // 1.4.6: When? is a folded row on an edit
   // The edit is the add form's simple layout: "How often?" opens Custom… on Some days (the task / shift
   // pattern, owner 2026-11-08), the day chips under it; there is no Repeat select any more.
   await expect(
@@ -516,21 +521,20 @@ test('started series: anchor chip locked (+axe); switching back to Weekly stores
   const anchorName = longWeekday(a);
   const locked = group.getByRole('checkbox', { name: anchorName });
   await expect(locked).toHaveAttribute('aria-checked', 'true');
-  await expect(locked).toHaveAttribute('aria-disabled', 'true');
-  const lockNote = `Started on ${anchorName}. To remove ${anchorName}, end this series and add a new one.`;
-  await expect(dialog.getByText(lockNote, { exact: true })).toBeVisible();
-  await expect(locked).toHaveAccessibleDescription(lockNote);
+  // NEGATIVE: no lock, no "Started on ..." note on the anchor chip.
+  await expect(locked).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(dialog.getByText(/^Started on /)).toHaveCount(0);
   await expect(group.getByRole('checkbox', { name: longWeekday(other) })).toHaveAttribute('aria-checked', 'true');
-  // Pressing the locked chip changes nothing. `force`: Playwright's
-  // actionability treats aria-disabled as "not enabled" and would wait forever;
-  // the chip is deliberately still clickable/focusable so its note is reachable.
-  await locked.click({ force: true });
+  // Pressing the anchor chip now toggles it off, and again puts it back.
+  await locked.click();
+  await expect(locked).toHaveAttribute('aria-checked', 'false');
+  await locked.click();
   await expect(locked).toHaveAttribute('aria-checked', 'true');
   // No "First time" move for a started series.
   await expect(dialog.getByText(/^First time:/)).toHaveCount(0);
 
   // axe on the open picker, locked chip included.
-  await checkA11y(page, '/circles/:id/meds (edit: days picker, locked chip)', testInfo);
+  await checkA11y(page, '/circles/:id/meds (edit: days picker, anchor chip unlocked)', testInfo);
 
   // --- Back to plain Weekly (the "Every week" tile; the edit has no Repeat select) ---
   await dialog.getByRole('radiogroup', { name: 'How often?' }).getByRole('radio', { name: 'Every week' }).click();
@@ -546,12 +550,13 @@ test('started series: anchor chip locked (+axe); switching back to Weekly stores
       },
       { timeout: 20_000 }
     )
-    .toEqual({ rule: 'weekly', days: null, date: anchor });
+    // 1.4.6 (docs/prep-146/old-version-checks.md #5, owner to accept): with the start-weekday lock gone, "Every week" on a
+    // started series stores the start weekday as its one day, so the card reads "Weekly on <day>".
+    .toEqual({ rule: 'weekly', days: [a], date: anchor });
 
   await page.goto(`/circles/${circleId}/meds`, { waitUntil: 'domcontentloaded' });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText('Weekly');
-  await expect(card).not.toContainText('Weekly on');
 });
 
 // ---------------------------------------------------------------------------

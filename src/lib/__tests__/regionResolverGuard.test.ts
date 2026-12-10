@@ -26,6 +26,8 @@ const RESOLVER = 'lib/regionResolver.ts';
 export const DEVICE_ZONE_ALLOWLIST: Readonly<Record<string, string>> = {
   [RESOLVER]: 'the resolver itself (zone as region evidence)',
   'utils/timezone.ts': 'scheduling: the viewer zone fallback; zone-alias equality',
+  'lib/firstRunTimezone.ts':
+    'scheduling: the onboarding time zone step prefills the browser zone as the circle time zone; never used for region or conventions',
   'pages/SignUpPage.tsx': 'account: the new account is created in the browser zone',
   'lib/marketingRegion.ts':
     'consent: the sign-up marketing-email box is shown when EITHER the zone or the language region says Europe (mobile twin utils/marketingRegion.ts); a legal consent gate, not display conventions',

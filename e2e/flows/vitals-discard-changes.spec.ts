@@ -37,7 +37,7 @@ async function listHeartRate(api: ApiSession, circleId: string): Promise<VitalRo
 
 async function openAdd(page: Page, circleId: string): Promise<Locator> {
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  const addBtn = page.getByRole('button', { name: 'Add reading' }).first();
+  const addBtn = page.getByRole('button', { name: /^(Add reading|Log a reading)$/ }).first();
   await expect(addBtn).toBeVisible({ timeout: 15_000 });
   await addBtn.click();
   const dialog = page.getByRole('dialog', { name: 'Add reading' });

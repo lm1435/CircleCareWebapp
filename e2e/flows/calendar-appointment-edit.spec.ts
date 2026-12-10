@@ -179,7 +179,8 @@ async function expectGoneOnDay(page: Page, k: Seed, date: string, titleRe: RegEx
     await page.getByRole('button', { name: weeks < 0 ? 'Previous week' : 'Next week' }).click();
     await expect(range).not.toHaveText(before, { timeout: 25_000 });
   }
-  const empty = page.getByText('No events this week');
+  // 1.4.6 (9ec5ffbd): a circle emptied by the test's own delete shows Start here instead of the week card.
+  const empty = page.getByText('No events this week').or(page.getByTestId('calendar-start-here'));
   const cell = page.locator(`[role="gridcell"][data-date="${date}"]`).first();
   await expect(empty.or(cell)).toBeVisible({ timeout: 25_000 });
   await expect(page.locator(`[role="gridcell"][data-date="${date}"]`).getByRole('button', { name: titleRe })).toHaveCount(0);
@@ -238,20 +239,23 @@ test.describe('recurring appointment: edit + delete scope', () => {
     // detached, and the series itself (the root) carries the edit.
     const children = dbQuery<{ scheduled_date: string; title: string; scheduled_time: string; removed_at: string | null }>(
       `select scheduled_date::text as scheduled_date, title, scheduled_time::text as scheduled_time, removed_at::text as removed_at
-         from calendar_events where parent_event_id = ${sqlStr(k.rootId)}::uuid`
+         from calendar_events where parent_event_id = ${sqlStr(k.rootId)}::uuid order by scheduled_date`
     );
-    expect(children, 'exactly one frozen child, on the settled start day, with the old values').toEqual([
+    // 1.4.6 H17a (backend 1264e6d, owner rule 12-05: never rewrite past days): the start day AND every other
+    // on-pattern past day up to yesterday (-7; today is never frozen) get a child with the PRE-EDIT values.
+    expect(children, 'frozen children on the start day and last week, with the old values; none from today on').toEqual([
       { scheduled_date: k.at(-14), title: k.A, scheduled_time: '10:00:00', removed_at: null },
+      { scheduled_date: k.at(-7), title: k.A, scheduled_time: '10:00:00', removed_at: null },
     ]);
     // The calendar draws the frozen start day from that child: old title only.
     await gotoWeekContaining(page, k.circleId, k.today, k.at(-14));
     await assertChipPresent(page, k.at(-14), k.reA);
     await assertChipAbsent(page, k.at(-14), k.reB);
-    // Series semantics everywhere else: last week's (unmaterialised) occurrence
-    // and today's read the new title.
+    // 1.4.6 H17a: last week's occurrence is frozen too, so it keeps the old title (no longer drawn from the root).
     await gotoWeekContaining(page, k.circleId, k.today, k.at(-7));
-    await assertChipPresent(page, k.at(-7), k.reB);
-    await assertChipAbsent(page, k.at(-7), k.reA);
+    await assertChipPresent(page, k.at(-7), k.reA);
+    await assertChipAbsent(page, k.at(-7), k.reB);
+    // Series semantics from today on: today's and next week's read the new title.
     await gotoWeekContaining(page, k.circleId, k.today, k.at(0));
     await assertChipPresent(page, k.at(0), k.reB);
     await assertChipAbsent(page, k.at(0), k.reA);

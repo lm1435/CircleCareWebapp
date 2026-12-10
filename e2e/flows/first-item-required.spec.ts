@@ -11,6 +11,9 @@ import {
 } from '../unhappy/auth-invites/_helpers';
 import { openEmptyHome } from '../gettingStartedIntroShared';
 
+// RETIRED (1.4.6, commit 5): 1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).
+test.skip(true, '1.4.6 retired the post-create first-run wizard (first-item form on Today, All set): the item is asked before the account (flows/first-run-v2.spec.ts covers the new path).');
+
 // THE REQUIRED FIRST ITEM (owner 2026-11-28, "force first item"), web. A new owner's first run cannot end without a
 // first item (medication, appointment or task). Positive and negative cases, named:
 //

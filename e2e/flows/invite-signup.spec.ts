@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answerFirstRunQuestion } from '../firstRunV2';
+import { acceptAndUseEmail, answerFirstRunQuestion } from '../firstRunV2';
 import { test, expect } from '../fixtures';
 import { runScopedEmail } from '../isolation';
 import { dbCount, dbQuery, generateSignupOtp, sqlStr } from '../unhappy';
@@ -70,12 +70,13 @@ async function assertBlockedDomainBackend(page: Page): Promise<void> {
 }
 
 async function fillSignup(page: Page, email: string): Promise<void> {
-  await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible({ timeout: 20_000 });
+  // 1.4.6: the account page (18+/Terms box) first, then "Use email instead"; no last name.
+  await expect(page.locator('#termsAccepted')).toBeVisible({ timeout: 20_000 });
+  await acceptAndUseEmail(page);
+  await expect(page.getByTestId('signup-email-form')).toBeVisible({ timeout: 20_000 });
   await page.locator('#first_name').fill('Ada');
-  await page.locator('#last_name').fill('Invitee');
   await page.locator('#email').fill(email);
   await page.locator('#password').fill('Str0ng!Passw0rd');
-  await page.locator('#termsAccepted').check({ force: true });
 }
 
 async function verifyWithCode(page: Page, email: string): Promise<void> {
@@ -126,7 +127,7 @@ test('invite link -> create account -> verify -> lands in the invited circle, na
     timeout: 25_000,
   });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/welcome$`), { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: /Who are you caring for/i })).toHaveCount(0);
 
@@ -173,7 +174,7 @@ test('plain signup with a pending email invite -> verify -> the pending invitati
     timeout: 20_000,
   });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/welcome$`), { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
 
   const userId = userIdOf(email);

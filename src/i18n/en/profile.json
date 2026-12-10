@@ -41,8 +41,8 @@
       "tasksDesc": "When something's assigned to you and before it's due",
       "notes": "Notes",
       "notesDesc": "When someone adds a note",
-      "tips": "Daily update & tips",
-      "tipsDesc": "Your daily update and helpful nudges",
+      "tips": "Daily update",
+      "tipsDesc": "Your daily summary and suggestions for using CircleCare.",
       "shifts": "Shifts",
       "shiftsDesc": "New open shifts, shift reminders and changes to your shifts",
       "dosesTaken": "Doses taken",
@@ -131,11 +131,6 @@
     "success": "Your account has been deleted.",
     "error": "We couldn't delete your account. Your account is unchanged — please try again, or email support@circlecare.app."
   },
-  "analytics": {
-    "description": "Control what usage data you share with us.",
-    "enable": "Share usage data",
-    "hint": "Linked to your account. Helps us improve CircleCare — never includes your readings, medication names, or message content. With this off, we still collect anonymous, session-only usage and crash data that is never linked to you."
-  },
   "footer": {
     "version": "WEB · v{{version}}"
   },
@@ -212,7 +207,6 @@
     "rows": {
       "alerts": "Alerts",
       "units": "Units",
-      "privacySecurity": "Privacy & security",
       "help": "Help & support",
       "myCircles": "My circles"
     },
@@ -221,7 +215,13 @@
       "allOn": "All on",
       "someOff": "Some off",
       "allOff": "All off",
-      "off": "Off"
+      "off": "Off",
+      "on": "On"
     }
+  },
+  "howToEmails": {
+    "row": "How-to emails",
+    "rowDescription": "Short guides on using CircleCare, by email. Care emails (codes, invites, your weekly summary) are not affected.",
+    "saveFailed": "Could not save. Please try again."
   }
 }

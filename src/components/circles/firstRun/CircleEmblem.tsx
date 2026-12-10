@@ -18,6 +18,8 @@ export interface CircleEmblemProps {
   state: EmblemState;
   size?: number;
   seatFilled?: boolean;
+  /** The open seat dot. Default true; the account page (mock 05) draws the plain emblem, as mobile (no `seat`). */
+  seat?: boolean;
 }
 
 const R = 46;
@@ -29,6 +31,7 @@ export function CircleEmblem({
   state,
   size = 168,
   seatFilled = false,
+  seat = true,
 }: CircleEmblemProps): ReactElement {
   const still = prefersReducedMotion();
   const ringStyle = {
@@ -78,7 +81,7 @@ export function CircleEmblem({
           </text>
         </g>
       ) : null}
-      {ready ? (
+      {ready && seat ? (
         <g data-testid="circle-emblem-seat" data-filled={seatFilled ? 'true' : 'false'}>
           <circle
             cx="27"

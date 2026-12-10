@@ -137,6 +137,14 @@
       "editCircle": "Kreis bearbeiten",
       "deleteCircle": "Kreis löschen"
     },
-    "circleSettings": "Kreiseinstellungen"
+    "circleSettings": "Kreiseinstellungen",
+    "howToEmails": {
+      "question": "Anleitungen per E-Mail erhalten?",
+      "line": "Kurze Anleitungen zur Nutzung von CircleCare. Sie können das jederzeit in den Einstellungen ändern.",
+      "yes": "Ja, per E-Mail",
+      "no": "Nein, danke",
+      "doneYes": "Erledigt. Sie erhalten Anleitungen per E-Mail. Änderbar in den Einstellungen.",
+      "doneNo": "In Ordnung, keine E-Mails. Sie können das in den Einstellungen ändern."
+    }
   }
 }

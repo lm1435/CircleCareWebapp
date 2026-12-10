@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ToastProvider } from '@/components/ui';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import '@/i18n';
@@ -53,12 +54,14 @@ function renderPicker(): void {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
+      <ToastProvider>
       <MemoryRouter initialEntries={['/circles']}>
         <Routes>
           <Route path="/circles" element={<CirclePickerPage />} />
           <Route path="/circles/:circleId" element={<CircleProbe />} />
         </Routes>
       </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

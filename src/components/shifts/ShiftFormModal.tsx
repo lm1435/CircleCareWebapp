@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useDiscardChangesGuard } from '@/hooks/useDiscardChangesGuard';
 import { useTranslation } from 'react-i18next';
 import type { CalendarEvent, CreateEventRequest } from '@/api/calendarEvents';
 import {
@@ -26,7 +27,7 @@ import {
 } from '@/components/ui';
 import { INPUT_ERROR } from '@/components/ui/inputStyles';
 import { DaysOfWeekPicker } from '@/components/calendar/DaysOfWeekPicker';
-import { DisclosureRow } from '@/components/calendar/DisclosureRow';
+import { MoreDetailsCard } from '@/components/calendar/MoreDetailsCard';
 import { RemindersSummaryRow } from '@/components/calendar/RemindersSummaryRow';
 import { formatWeekdayList } from '@/components/calendar/recurrenceLabel';
 import {
@@ -79,6 +80,7 @@ import {
   shiftReminderLeads,
   shiftReminderStateFrom,
   shiftRemindersForSave,
+  shiftOwnId,
   shiftRootId,
   type ShiftReminders,
   type ShiftReminderState,
@@ -250,9 +252,9 @@ function ShiftFormBody({
   initialDate,
   prefill,
   source = 'shifts_view',
-  onClose,
-  onCreated,
-  onUpdated,
+  onClose: closeProp,
+  onCreated: createdProp,
+  onUpdated: updatedProp,
 }: ShiftFormModalProps): ReactElement | null {
   const { t, i18n } = useTranslation(['shifts', 'calendar', 'common']);
   const { circle, timezone, members, canEdit, canManageMembers } = useCircle(circleId);
@@ -345,6 +347,27 @@ function ShiftFormBody({
   const [moreOpen, setMoreOpen] = useState(false);
   // The Reminders card under "Who's with" (owner 2026-11-16): an accordion like the other forms', folded.
   const [reminderOpen, setReminderOpen] = useState(false);
+  // "Discard changes?" before Back, a route change, a reload, the x or Cancel drops what was entered (mobile parity).
+  // The repeat counts only once touched: an edit's stored repeat can arrive after the form opened.
+  const entered = JSON.stringify([name.trim(), date, startTime, endTime, assignedTo, repeatEndDate, reminders]);
+  const enteredAtOpenRef = useRef(entered);
+  const guard = useDiscardChangesGuard(
+    entered !== enteredAtOpenRef.current || (!isEditing && repeatTouched.current),
+    closeProp
+  );
+  // The form's own exits after a write never ask.
+  const onClose = (): void => {
+    guard.disarm();
+    closeProp();
+  };
+  const onCreated: ShiftFormModalProps['onCreated'] = (...args) => {
+    guard.disarm();
+    createdProp?.(...args);
+  };
+  const onUpdated = (): void => {
+    guard.disarm();
+    updatedProp?.();
+  };
   // An element to focus once the render that mounted / revealed it has happened.
   const [focusAfter, setFocusAfter] = useState<string | null>(null);
   useEffect(() => {
@@ -520,7 +543,7 @@ function ShiftFormBody({
       // reminders are sent. Never the date, the time, the duration, the repeat or the assignee, not even
       // unchanged: the server refuses those from this viewer (403 SHIFT_EDIT_FORBIDDEN).
       if (heldLocked) {
-        const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shift.id;
+        const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shiftOwnId(shift);
         try {
           await updateShift.mutateAsync({
             eventId,
@@ -611,7 +634,7 @@ function ShiftFormBody({
       if (futureEdit) data.from_date = shift.scheduled_date;
       // A virtual / physical id edits ONLY that occurrence; the root id edits the
       // series (today and future).
-      const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shift.id;
+      const eventId = repeatingEdit && scope === 'future' ? shiftRootId(shift) : shiftOwnId(shift);
       try {
         await updateShift.mutateAsync({ eventId, data });
         Analytics.shiftEdited({
@@ -809,17 +832,20 @@ function ShiftFormBody({
     : t('shifts:form.summaryRepeatEndsNever');
 
   return (
+    <>
     <Modal
       size="md"
       title={isEditing ? t('shifts:form.editTitle') : t('shifts:form.newTitle')}
       closeLabel={t('shifts:close')}
-      onClose={onClose}
+      onClose={guard.requestClose}
       dismissible={!busy}
+      secondaryAction={
+        <Button variant="secondary" onClick={guard.requestClose} disabled={busy}>
+          {t('common:cancel')}
+        </Button>
+      }
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            {t('common:cancel')}
-          </Button>
           <Button type="submit" form="shift-form" loading={busy} offlineKind="save">
             {isEditing ? t('shifts:form.saveChanges') : t('shifts:form.save')}
           </Button>
@@ -1120,6 +1146,7 @@ function ShiftFormBody({
           )}
         </section>
 
+        <div className="flex flex-col gap-3" data-testid="reminders-details-group">
         <RemindersSummaryRow
           variant="summary"
           valueText={reminderValue}
@@ -1149,12 +1176,10 @@ function ShiftFormBody({
         </RemindersSummaryRow>
 
         {showRepeatEnd && (
-        <DisclosureRow
+        <MoreDetailsCard
           id="shift-more-details"
-          title={t('shifts:form.moreDetails')}
-          summary={moreSummary}
-          summaryTestId="shift-form-more-summary"
-          wrapSummary
+          hint={moreSummary}
+          hintTestId="shift-form-more-summary"
           open={moreOpen}
           onToggle={setMoreOpen}
         >
@@ -1185,8 +1210,9 @@ function ShiftFormBody({
                 </button>
               )}
             </div>
-        </DisclosureRow>
+        </MoreDetailsCard>
         )}
+        </div>
         {warnShown && (
           <p
             role="status"
@@ -1199,5 +1225,7 @@ function ShiftFormBody({
         <ShiftInlineError message={saveError} testId="shift-form-error" />
       </form>
     </Modal>
+    {guard.prompt}
+    </>
   );
 }

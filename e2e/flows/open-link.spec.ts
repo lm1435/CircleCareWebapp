@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import { cookieLogin, createScopedAccount } from '../unhappy/auth-invites/_helpers';
 
 // Email deep links on the web: https://my.circlecare.app/open/<target>?c=<circleId>&src=<tag>
 // (for people without the app; with the app installed the OS claims these URLs). The destination never carries
@@ -59,6 +60,18 @@ test.describe('open link: signed in', () => {
     await page.goto('/open/new-circle?src=welcome', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/circles$/, { timeout: 30_000 });
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+  });
+
+  // 1.4.6: Create circle is for a SECOND circle. With none, the same link is the first run.
+  test('N: /open/new-circle with no circle asks the first-run question, no Create circle form', async ({ browser, baseURL }) => {
+    const person = await createScopedAccount('openlink-none');
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    await cookieLogin(context, person, baseURL);
+    const page = await context.newPage();
+    await page.goto(`${baseURL}/open/new-circle?src=welcome`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await context.close();
   });
 });
 

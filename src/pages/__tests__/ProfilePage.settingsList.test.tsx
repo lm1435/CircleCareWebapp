@@ -74,7 +74,6 @@ vi.mock('@/components/ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/components/ui')>();
   return { ...actual, useToast: () => ({ showToast: vi.fn() }) };
 });
-vi.mock('@/lib/analyticsConsentSync', () => ({ syncAnalyticsConsent: vi.fn() }));
 const settingsSectionViewed = vi.fn();
 vi.mock('@/lib/analytics', () => ({
   Analytics: {
@@ -155,7 +154,6 @@ describe('ProfilePage settings list', () => {
     expect(rowsOf('notifications')).toEqual(['Alerts', 'Quiet hours', 'Weekly care summary']);
     expect(rowsOf('preferences')).toEqual(['Appearance', 'Language', 'Units', 'Time zone']);
     expect(rowsOf('privacyAccount')).toEqual([
-      'Privacy & security',
       'Download my data',
       'Help & support',
       'Account',
@@ -189,7 +187,6 @@ describe('ProfilePage settings list', () => {
     expect(rowParts('language').value).toBe('English');
     expect(rowParts('units').value).toBe('lbs · °F');
     expect(rowParts('timezone').value).toBe('Denver');
-    expect(rowParts('privacy').value).toBe('');
     expect(rowParts('account').value).toBe('');
     // Value text is the muted grey, never an accent.
     const value = within(screen.getByTestId('settings-row-alerts')).getByTestId('settings-row-value');
@@ -305,7 +302,6 @@ describe('ProfilePage settings list', () => {
     ['language', 'Language'],
     ['units', 'Units'],
     ['timezone', 'Time zone'],
-    ['privacy', 'Privacy & security'],
     ['data', 'Download my data'],
     ['account', 'Account'],
   ])('/profile/%s has its page with heading "%s"', async (section, title) => {

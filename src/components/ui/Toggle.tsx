@@ -89,6 +89,7 @@ export function Toggle({
             slim h-6 switch (not a fat lozenge). */}
         <span
           aria-hidden="true"
+          data-switch-track=""
           className={`relative block h-6 w-11 rounded-full transition-colors duration-fast ${
             // Off track: `line-strong` (3.58:1 on cream), not `line` (1.33:1) —
             // the track is the switch's only visible boundary (WCAG 1.4.11).
@@ -96,6 +97,7 @@ export function Toggle({
           }`}
         >
           <span
+            data-switch-knob=""
             className={`absolute left-0.5 top-0.5 block h-5 w-5 rounded-full bg-cream shadow-btn transition-transform duration-fast ease-spring ${
               checked ? 'translate-x-5' : 'translate-x-0'
             }`}

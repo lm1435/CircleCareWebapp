@@ -29,6 +29,11 @@ test.describe('Circles empty state (A2)', () => {
     const person = await createScopedAccount('a2-empty');
     await cookieLogin(context, person, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+    // 1.4.6: no circle and no invite = the question, with its own invite-code door; Back is the empty list.
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('first-run-invite-code')).toBeVisible();
+    await expect(page.getByTestId('first-run-consents')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
 
     await expect(page.getByRole('heading', { level: 1, name: 'One place for care' })).toBeVisible({
       timeout: 30_000,
@@ -99,6 +104,8 @@ test.describe('Circles empty state (A2)', () => {
     await cookieLogin(context, person, baseURL);
     await page.goto('/circles', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('html')).toHaveAttribute('lang', /^es/, { timeout: 20_000 });
+    await expect(page.getByTestId('first-run-who')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Atrás', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Un solo lugar para el cuidado' })).toBeVisible({
       timeout: 30_000,
     });

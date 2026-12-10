@@ -125,12 +125,12 @@ describe('Button', () => {
     });
 
     // Design pass 1.4.4: the detail screens' Delete is a quiet red text button (first in the actions row, pushed left).
-    it('dangerGhost: transparent, no border, terracotta-deep text (the accessible danger token), 44px tall', () => {
+    it('dangerGhost: transparent, no border, terracotta-deep text (the accessible danger token), 48px tall (md)', () => {
       const cls = btn(render(<Button variant="dangerGhost">Delete task</Button>).container).className;
       expect(cls).toContain('bg-transparent');
       expect(cls).toContain('text-terracotta-deep');
       expect(cls).toContain('hover:bg-terracotta-soft');
-      expect(cls).toContain('min-h-[44px]');
+      expect(cls).toContain('min-h-[48px]');
       expect(cls).not.toContain('border-[1.5px]');
       expect(cls.split(/\s+/)).not.toContain('text-terracotta');
       expect(cls.split(/\s+/)).not.toContain('bg-primary-fill');
@@ -179,25 +179,36 @@ describe('Button', () => {
       expect(cls).toContain('text-sm');
     });
 
-    it('md (default) is 16/24 padding, r16, 16px text, 44px min height', () => {
+    it('md (default) is 12/24 padding, r16, 16px text, 48px min height', () => {
       const { container } = render(<Button>M</Button>);
       const cls = btn(container).className;
-      expect(cls).toContain('min-h-[44px]');
+      expect(cls).toContain('min-h-[48px]');
       expect(cls).toContain('px-6');
-      expect(cls).toContain('py-4');
+      expect(cls).toContain('py-3');
       expect(cls).toContain('rounded-lg');
       expect(cls).toContain('text-md');
       expect(cls).not.toContain('text-[16px]');
     });
 
-    it('lg is 20/32 padding, r20, 16px text, 52px min height', () => {
+    it('lg is 16/32 padding, r20, 16px text, 56px min height', () => {
       const { container } = render(<Button size="lg">L</Button>);
       const cls = btn(container).className;
-      expect(cls).toContain('min-h-[52px]');
+      expect(cls).toContain('min-h-[56px]');
       expect(cls).toContain('px-8');
-      expect(cls).toContain('py-5');
+      expect(cls).toContain('py-4');
       expect(cls).toContain('rounded-xl');
       expect(cls).toContain('text-md');
+    });
+
+    it('N: no size keeps the old padding, goes under 44, or has a fixed height that would clip zoomed text', () => {
+      for (const size of ['sm', 'md', 'lg'] as const) {
+        const classes = btn(render(<Button size={size}>X</Button>).container).className.split(/\s+/);
+        expect(classes).not.toContain('py-5');
+        if (size !== 'sm') expect(classes).not.toContain('min-h-[44px]');
+        expect(classes.filter((c) => /^(h|max-h)-/.test(c))).toEqual([]);
+        const min = Number(classes.find((c) => c.startsWith('min-h-['))?.match(/\d+/)?.[0]);
+        expect(min).toBeGreaterThanOrEqual(size === 'sm' ? 44 : 48);
+      }
     });
   });
 

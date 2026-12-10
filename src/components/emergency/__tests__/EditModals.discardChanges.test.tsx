@@ -187,7 +187,7 @@ describe.each(cases)('$name — discard changes prompt', ({ render: ui, edit, ed
     fireEvent.keyDown(formDialog(), { key: 'Escape' });
     const prompt = queryPrompt();
     expect(prompt).not.toBeNull();
-    // The prompt owns focus (its × button), so the keyboard is on it.
+    // The prompt owns focus ("Keep editing"), so the keyboard is on it.
     expect(prompt!.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(prompt!, { key: 'Escape' });
 
@@ -204,8 +204,9 @@ describe.each(cases)('$name — discard changes prompt', ({ render: ui, edit, ed
     await userEvent.click(within(formDialog()).getByRole('button', { name: 'Close' }));
     const prompt = queryPrompt();
     expect(prompt).not.toBeNull();
-    // Two distinct names on the prompt's dismiss controls (WCAG 2.4.6).
-    expect(within(prompt!).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    // One way out on the prompt: "Keep editing", no corner × beside it.
+    expect(within(prompt!).queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(within(prompt!).getAllByRole('button', { name: 'Keep editing' })).toHaveLength(1);
     await userEvent.click(within(prompt!).getByRole('button', { name: 'Discard' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);

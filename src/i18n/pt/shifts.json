@@ -35,16 +35,13 @@
     "cta": "Adicionar um plantão"
   },
   "teaser": {
-    "chip": "Premium",
     "title": "Dividam o cuidado, plantão por plantão",
     "description": "Veja quem cobre cada período e quais ninguém assumiu ainda, com um lembrete para quem está no plantão.",
-    "cta": "Conhecer o Premium",
-    "notNow": "Agora não",
     "morning": "Manhã",
     "afternoon": "Tarde",
     "night": "Noite",
     "personA": "Ana",
-    "personB": "Luis",
+    "personB": "Marco",
     "morningTime": "{{start}} – {{end}}",
     "afternoonTime": "{{start}} – {{end}}",
     "nightTime": "{{start}} – {{end}}",

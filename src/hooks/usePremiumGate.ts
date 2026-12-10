@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/components/ui';
 import { isWebBillingConfigured } from '@/lib/webBillingConfig';
@@ -20,6 +20,8 @@ export interface PremiumGateOptions {
    */
   circleId?: string | null;
 }
+
+const NO_NAVIGATE = (): void => {};
 
 /**
  * Shared affordance for a premium gate (a 402 SUBSCRIPTION_REQUIRED write).
@@ -65,7 +67,15 @@ export function usePremiumGate(
   promptUpgrade: (message?: string, forCircleId?: string) => void;
   promptLapsed: (forCircleId?: string) => void;
 } {
-  const navigate = useNavigate();
+  // A form rendered outside a router (unit tests of the calendar form) has nowhere to navigate: the Upgrade action
+  // is then a no-op. useNavigate throws before it reads any hook there, and it throws on EVERY render of such a
+  // mount, so the hook order stays stable.
+  let navigate: NavigateFunction | (() => void) = NO_NAVIGATE;
+  try {
+    navigate = useNavigate();
+  } catch {
+    navigate = NO_NAVIGATE;
+  }
   const { t } = useTranslation('common');
   const { showToast } = useToast();
   const circleId = options?.circleId ?? null;

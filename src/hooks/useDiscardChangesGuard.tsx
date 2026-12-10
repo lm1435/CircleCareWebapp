@@ -15,6 +15,11 @@ export interface DiscardChangesGuard {
    * must not go through `requestClose`: it disarms the guard, then closes.
    */
   closeAfterSave: () => void;
+  /**
+   * For a form that closes itself from several places: call it right before the form's own exit (save, delete,
+   * Cancel), so a host that closes by changing the URL is not asked about.
+   */
+  disarm: () => void;
   /** Render beside the Modal (a sibling, not a child — see below). */
   prompt: ReactElement;
 }
@@ -67,11 +72,15 @@ export function useDiscardChangesGuard(dirty: boolean, onClose: () => void): Dis
     else onClose();
   }, [onClose]);
 
-  const closeAfterSave = useCallback((): void => {
+  const disarm = useCallback((): void => {
     armedRef.current = false;
     setSaved(true);
+  }, []);
+
+  const closeAfterSave = useCallback((): void => {
+    disarm();
     onClose();
-  }, [onClose]);
+  }, [disarm, onClose]);
 
   // useBlocker throws outside a DATA router, and these modals are also rendered
   // under a plain MemoryRouter (and no router at all) in component tests. The
@@ -91,11 +100,12 @@ export function useDiscardChangesGuard(dirty: boolean, onClose: () => void): Dis
           onKeep={() => setConfirming(false)}
         />
       )}
-      {dataRouter && <NavigationGuard shouldBlock={shouldBlock} />}
+      {/* Mounted only while there is something to lose: the router honours ONE blocker at a time. */}
+      {dataRouter && armed && <NavigationGuard shouldBlock={shouldBlock} />}
     </>
   );
 
-  return { requestClose, closeAfterSave, prompt };
+  return { requestClose, closeAfterSave, disarm, prompt };
 }
 
 /** The blocker lives in its own component so it is only mounted under a data router. */

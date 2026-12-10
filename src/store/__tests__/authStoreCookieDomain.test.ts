@@ -22,9 +22,6 @@ vi.mock('@/lib/posthog', () => ({
   resetAnalytics: vi.fn(),
 }));
 
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  flushAnalyticsConsentSync: vi.fn(() => Promise.resolve()),
-}));
 
 vi.mock('@/i18n', () => ({ default: { language: 'en' } }));
 

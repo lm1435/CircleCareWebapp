@@ -4,6 +4,7 @@ import { Avatar, Badge, Icon, SheetRow, type BadgeVariant } from '@/components/u
 import type { CircleMember } from '@/api/circleMembers';
 import { useAuthStore } from '@/store/authStore';
 import { NotificationsOffBadge } from './NotificationsOffBadge';
+import { fullName } from '@/lib/personName';
 
 export interface MemberRowProps {
   member: CircleMember;
@@ -33,8 +34,7 @@ function getRoleKey(member: CircleMember): RoleKey {
 }
 
 function getDisplayName(member: CircleMember): string {
-  const name = [member.first_name, member.last_name].filter(Boolean).join(' ');
-  return name || member.email;
+  return fullName(member.first_name, member.last_name) || member.email;
 }
 
 /** Spec §6.3.7 / §6.7: 16×16 ring-2 badge, care recipient coral + heart, medication-reminders recipient moss + bell. */
@@ -55,7 +55,7 @@ export function MemberRow({ member, actions }: MemberRowProps): ReactElement {
   const roleKey = getRoleKey(member);
 
   const displayName = getDisplayName(member);
-  const hasName = Boolean(member.first_name || member.last_name);
+  const hasName = Boolean(fullName(member.first_name, member.last_name));
   const isCurrentUser = currentUserId != null && member.id === currentUserId;
 
   // Subtitle: prefer the email for named members (mobile convention); fall

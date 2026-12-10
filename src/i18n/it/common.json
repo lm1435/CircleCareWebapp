@@ -315,15 +315,15 @@
     "back": "Indietro",
     "loading": "Caricamento del suggerimento",
     "switch": {
-      "label": "Suggerimenti",
+      "label": "Suggerimenti di pagina",
       "hint": "Brevi indicazioni su ogni pagina per 14 giorni."
     },
     "note": {
-      "title": "I suggerimenti sono disattivati. Riattivali nelle Impostazioni.",
+      "title": "I suggerimenti di pagina sono disattivati. Riattivali nelle Impostazioni.",
       "open": "Apri Impostazioni",
       "gotIt": "Ho capito"
     },
-    "replay": "Rivedi i suggerimenti",
+    "replay": "Rivedi i suggerimenti di pagina",
     "offer": {
       "title": "Vuoi dei suggerimenti mentre procedi?",
       "show": "Mostrami",
@@ -410,5 +410,111 @@
   },
   "boot": {
     "tagline": "Prendersi cura insieme"
+  },
+  "startHere": {
+    "eyebrow": "Inizia da qui",
+    "nothingYet": "Ancora niente qui",
+    "example": "Esempio",
+    "forExample": "Per esempio",
+    "calendar": {
+      "title": "Cosa c'è in programma per {{name}}",
+      "body": "Appuntamenti, dosi e attività in un unico calendario che vede chiunque aiuti.",
+      "viewBody": "Farmaci, appuntamenti e attività aggiunti dal team di cura appariranno qui.",
+      "exTitle": "Dr. Patel, cardiologia",
+      "exMeta": "Appuntamento · 10:30"
+    },
+    "tasks": {
+      "title": "Chi fa cosa",
+      "body": "Commissioni, ricette da rinnovare e controlli. Assegna ogni attività a qualcuno o lasciala libera.",
+      "viewBody": "Le attività aggiunte dal team di cura appariranno qui.",
+      "exTitle": "Ritirare la ricetta",
+      "exMeta": "Ana · Oggi, 17:00"
+    },
+    "meds": {
+      "title": "Cosa prende {{name}}, e quando",
+      "body": "Chiunque nel cerchio può segnare una dose come presa, così niente si duplica o si dimentica.",
+      "viewBody": "I farmaci aggiunti dal team di cura appariranno qui.",
+      "exTitle": "Metformina",
+      "exMeta": "08:00 · 500 mg · Ogni giorno"
+    },
+    "notes": {
+      "title": "Qualche riga sulla giornata",
+      "body": "Come {{name}} ha mangiato, dormito e si è sentito/a. Tutto il cerchio può leggerlo.",
+      "viewBody": "Le note scritte dal team di cura appariranno qui.",
+      "exTitle": "Ha dormito tutta la notte. Porridge e mezza banana.",
+      "exMeta": "Ana · 08:15",
+      "cta": "Scrivi la prima nota"
+    },
+    "vitals": {
+      "title": "Tieni traccia delle misurazioni di {{name}}",
+      "body": "Registra le misurazioni per individuare le tendenze prima del prossimo appuntamento.",
+      "viewBody": "Le misurazioni registrate dal team di cura appariranno qui.",
+      "exTitle": "128/82 mmHg",
+      "exMeta": "Pressione sanguigna · Oggi, 08:05"
+    },
+    "shifts": {
+      "viewBody": "I turni aggiunti dal team di cura appariranno qui.",
+      "exTitle": "Mattine nei giorni feriali",
+      "exMeta": "08:00 – 12:00 · Ana"
+    },
+    "team": {
+      "title": "Prendersi cura è più facile insieme",
+      "body": "Un familiare, un amico o un assistente retribuito. Vedono i farmaci di {{name}} e ricevono un promemoria se una dose non è segnata come presa."
+    },
+    "activity": {
+      "title": "Cosa è successo",
+      "body": "Dosi segnate, note scritte e attività completate per {{name}} compaiono qui man mano.",
+      "viewBody": "Quello che fa il team di cura per {{name}} compare qui.",
+      "exTitle": "Metformina segnata come presa",
+      "exMeta": "Ana · 08:30"
+    },
+    "visits": {
+      "title": "Ogni visita e cosa è stato detto",
+      "viewBody": "Le visite con {{name}} aggiunte dal team di cura appariranno qui.",
+      "goneBody": "Questo medico è stato rimosso, quindi non si possono aggiungere nuove visite.",
+      "exTitle": "Visita di controllo",
+      "exMeta": "14 ott · Note della visita"
+    },
+    "invites": {
+      "title": "Unisciti al cerchio di cura di qualcuno",
+      "body": "Gli inviti inviati alla tua email compaiono qui. Hai un codice? Inseriscilo.",
+      "exTitle": "Maria ti ha invitato ad aiutare a prenderti cura di Rosa",
+      "exMeta": "Invito via email"
+    },
+    "notifications": {
+      "eyebrow": "Tutto a posto",
+      "title": "Cosa arriva qui"
+    },
+    "asNeeded": {
+      "title": "Quando è stata data e da chi",
+      "body": "Ogni dose mostra l’ora e chi l’ha data, così chiunque può controllare prima di darne un’altra.",
+      "viewBody": "Le dosi registrate dal team di cura appariranno qui.",
+      "exTitle": "14:15 · 1 compressa",
+      "exMeta": "Data da Ana"
+    },
+    "emergency": {
+      "title": "Cosa serve ai soccorritori",
+      "body": "Allergie, medici, assicurazione e chi chiamare, in un unico posto.",
+      "viewBody": "I dati di emergenza aggiunti dal team di cura appariranno qui.",
+      "exTitle": "Maria Lopez",
+      "exMeta": "Figlia · (555) 010-0123",
+      "cta": "Aggiungi contatto di emergenza",
+      "sectionMeds": "I farmaci assunti ora, così i soccorritori sanno cosa c’è nel suo organismo.",
+      "sectionDoctors": "I medici che conoscono la sua storia, con un numero da chiamare.",
+      "sectionContacts": "Le persone da chiamare per prime e il loro legame.",
+      "sectionInsurance": "Piani assicurativi e numeri di polizza, pronti per l’accettazione dell’ospedale."
+    }
+  },
+  "whatsNew": {
+    "badge": "Novità della {{version}}",
+    "gotIt": "Ho capito",
+    "title": "Farmaci e parametri vitali",
+    "editTimesTitle": "Modifica tutti gli orari in un unico posto",
+    "editTimesBody": "Aggiungi, interrompi o cambia la frequenza, per tutti gli orari insieme.",
+    "doseReportTitle": "Le modifiche di dose nel rapporto per il medico",
+    "doseReportBody": "Mostra quando una dose è cambiata, ad esempio 10 mg → 20 mg.",
+    "vitalsTitle": "Passa più in fretta tra i parametri vitali",
+    "vitalsBody": "Scegli qualsiasi misurazione da un unico menu.",
+    "privacyNotice": "Abbiamo aggiornato la nostra Informativa sulla privacy, inclusi la cronologia delle modifiche e i dati di utilizzo."
   }
 }

@@ -22,6 +22,7 @@ import {
 } from '@/api/invites';
 import { queryKeys } from '@/lib/queryKeys';
 import { readDeclineError } from '@/lib/inviteDecline';
+import { getApiError } from '@/api/auth';
 import { invalidateCircleAccessFlags } from '@/lib/circleAccessFlags';
 import {
   getPendingInviteSeat,
@@ -255,8 +256,24 @@ export function useAcceptInvite(): UseMutationResult<
         queryClient.invalidateQueries({ queryKey: queryKeys.circles }),
       ]);
     },
-    onError,
+    // 1.4.6: a refused accept (used, cancelled, expired, circle deleted...) is a full state owned by the page
+    // (InviteRefusedView); only unrelated failures keep the shared toast.
+    onError: (error) => {
+      if (isInviteRefusalCode(getApiError(error)?.code)) return;
+      onError(error);
+    },
   });
+}
+
+const INVITE_REFUSAL_CODES = new Set([
+  'INVITE_ALREADY_USED',
+  'INVITE_EXPIRED',
+  'INVITE_NOT_FOUND',
+  'CIRCLE_ARCHIVED',
+  'CARE_RECIPIENT_EXISTS',
+]);
+function isInviteRefusalCode(code: string | undefined): boolean {
+  return code !== undefined && INVITE_REFUSAL_CODES.has(code);
 }
 
 export interface DeclineInviteVariables {

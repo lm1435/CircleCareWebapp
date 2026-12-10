@@ -25,30 +25,14 @@
   "codeCopied": "Codice di invito copiato negli appunti",
   "copyFailed": "Non è stato possibile copiare: il codice è mostrato qui sopra.",
   "loading": "Caricamento del tuo invito",
-  "error": {
-    "title": "Questo invito è scaduto o non è valido",
-    "suggestion": "Chiedi a chi ti ha invitato di mandarti un nuovo invito. Nel frattempo puoi scaricare l'app ed entrare appena arriva il nuovo invito."
-  },
   "og": {
     "title": "Invito di {{inviterName}} su CircleCare",
     "description": "Unisciti a {{circleName}} per aiutare a coordinare la cura di {{recipientName}}",
     "descriptionRecipient": "Unisciti alla tua cerchia di cura su CircleCare"
   },
-  "errorUsed": {
-    "title": "Questo invito è già stato usato",
-    "suggestion": "Se hai già fatto ingresso nella cerchia, accedi e troverai la cerchia di cura nell'elenco delle tue cerchie. Altrimenti chiedi a chi ti ha invitato di mandarti un nuovo invito."
-  },
   "expiresLabel": "Scade",
   "acceptArchived": "Questa cerchia non è più attiva, quindi l'invito non può essere usato. Chiedi a chi ti ha invitato di sentire il titolare della cerchia.",
   "acceptRecipientExists": "Questa cerchia ha già una persona assistita, quindi questo invito non può essere usato. Chiedi a chi ti ha invitato di mandarti invece un invito come caregiver.",
-  "errorArchived": {
-    "title": "Questa cerchia di cura non è più attiva",
-    "suggestion": "La cerchia è stata eliminata dopo l'invio del tuo invito, quindi non può essere usato. Il tuo codice è corretto: chiedi a chi ti ha invitato di sentire il titolare della cerchia."
-  },
-  "errorRecipientExists": {
-    "title": "Questa cerchia ha già una persona assistita",
-    "suggestion": "In una cerchia può esserci una sola persona assistita, quindi questo invito non può essere usato. Chiedi a chi ti ha invitato di mandarti invece un invito come caregiver."
-  },
   "acceptExpired": "Questo invito è scaduto. Chiedi a chi ti ha invitato di mandartene uno nuovo.",
   "acceptAlreadyUsed": "Questo invito è già stato usato.",
   "ownLink": {
@@ -68,7 +52,7 @@
     "titleSelfNoInviter": "Sei nel tuo cerchio.",
     "lede": "Ora sei nel cerchio di {{name}}. Ecco cosa puoi fare:",
     "ledeSelf": "Ora sei nel tuo cerchio. Ecco cosa puoi fare:",
-    "goToToday": "Vai a Oggi",
+    "goToToday": "Fine",
     "getAppTitle": "Ricevi gli avvisi sul telefono",
     "getAppBody": "Questo sito web non può inviare notifiche. Installa l’app CircleCare e accedi con lo stesso account per ricevere promemoria e avvisi.",
     "caregiver": {
@@ -87,5 +71,57 @@
       "tasksSub": "Tutto ciò che è in programma per {{name}}.",
       "tasksSubSelf": "Tutto ciò che è in programma per te."
     }
+  },
+  "refused": {
+    "used": {
+      "title": "Questo invito è già stato usato",
+      "body": "Ogni invito vale per una sola persona. Se ti sei già unito, accedi e il cerchio sarà lì. Altrimenti chiedi il tuo link a chi ti ha invitato."
+    },
+    "usedOther": {
+      "title": "Un altro account ha usato questo invito",
+      "body": "Ogni invito vale per una sola persona. Chiedi il tuo link a chi ti ha invitato."
+    },
+    "signedInAs": "Hai effettuato l’accesso come {{email}}.",
+    "inactive": {
+      "title": "Questo invito non è più attivo",
+      "body": "È stato annullato o rifiutato. Chiedi a chi ti ha invitato di mandartene uno nuovo."
+    },
+    "unspecified": {
+      "title": "Questo invito non può più essere usato",
+      "body": "Se ti sei già unito, accedi. Altrimenti chiedi un nuovo link a chi ti ha invitato."
+    },
+    "expired": {
+      "title": "Questo invito è scaduto",
+      "body": "Gli inviti durano 7 giorni. Chiedi a chi ti ha invitato di mandartene uno nuovo."
+    },
+    "invalid": {
+      "title": "Non abbiamo trovato questo invito",
+      "body": "Il link potrebbe essere tagliato. Aprilo di nuovo dal messaggio oppure scrivi il codice.",
+      "bodyNoCode": "Il link potrebbe essere tagliato. Aprilo di nuovo dal messaggio."
+    },
+    "network": {
+      "title": "Non siamo riusciti a controllare il tuo invito",
+      "body": "Il tuo invito potrebbe essere valido. Controlla la connessione e riprova."
+    },
+    "rateLimited": {
+      "body": "Troppi tentativi. Aspetta qualche minuto e riprova."
+    },
+    "deleted": {
+      "title": "Questo cerchio non è più attivo",
+      "body": "L’invito non può essere usato. Chiedi a chi ti ha invitato di sentire il proprietario del cerchio."
+    },
+    "taken": {
+      "title": "Questo cerchio ha già una persona assistita",
+      "body": "Chiedi a chi ti ha invitato di mandarti invece un invito come assistente."
+    },
+    "signIn": "Accedi",
+    "askNew": "Chiedi un nuovo link",
+    "enterCode": "Scrivi il codice",
+    "tryAgain": "Riprova",
+    "notNow": "Non ora",
+    "askMessage": "Ciao, il mio invito a CircleCare non ha funzionato. Puoi mandarmi un nuovo link?",
+    "messageCopied": "Messaggio copiato",
+    "pasteHint": "Incollalo in un messaggio o in una e-mail a chi ti ha invitato.",
+    "alreadyMember": "Fai già parte di questa cerchia."
   }
 }

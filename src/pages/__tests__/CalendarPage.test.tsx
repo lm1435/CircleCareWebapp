@@ -298,6 +298,7 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-06-07',
       end_date: '2026-06-13',
+    include_deleted_past: 1,
     });
     expect(screen.getByRole('heading', { name: 'Jun 7 – Jun 13, 2026' })).toBeInTheDocument();
   });
@@ -322,10 +323,12 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-05-31',
       end_date: '2026-06-06',
+    include_deleted_past: 1,
     });
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-06-14',
       end_date: '2026-06-20',
+    include_deleted_past: 1,
     });
   });
 
@@ -344,6 +347,7 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-05-31',
       end_date: '2026-07-11',
+    include_deleted_past: 1,
     });
   });
 
@@ -418,7 +422,8 @@ describe('CalendarPage', () => {
     renderPage();
     await screen.findByRole('grid', { name: 'Week view calendar' });
 
-    const body = screen.getByTestId('calendar-view-toggle-wrap').parentElement
+    // toggle wrap -> toolbar row -> pinned bar -> page body
+    const body = screen.getByTestId('calendar-view-toggle-wrap').parentElement?.parentElement
       ?.parentElement as HTMLElement;
     expect(body.className).toContain('px-5');
     expect(body.className).not.toMatch(/\b(?:sm|md|lg|xl):px-/);
@@ -450,6 +455,7 @@ describe('CalendarPage', () => {
     expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
       start_date: '2026-06-14',
       end_date: '2026-06-20',
+    include_deleted_past: 1,
     });
 
     await user.click(screen.getByRole('button', { name: 'Previous week' }));
@@ -577,6 +583,7 @@ describe('CalendarPage', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
         start_date: '2026-06-12',
         end_date: '2026-06-12',
+      include_deleted_past: 1,
       });
       expect(screen.getByTestId('day-view-title')).toHaveTextContent('Today, Friday');
 
@@ -596,6 +603,7 @@ describe('CalendarPage', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
         start_date: '2026-06-13',
         end_date: '2026-06-13',
+      include_deleted_past: 1,
       });
       await waitFor(() =>
         expect(screen.getByTestId('day-view-title')).toHaveTextContent('Tomorrow, Saturday')
@@ -626,6 +634,7 @@ describe('CalendarPage', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('circle-1', {
         start_date: '2026-06-10',
         end_date: '2026-06-10',
+      include_deleted_past: 1,
       });
     });
 
@@ -1283,5 +1292,76 @@ describe('CalendarPage — week "Now" control (below lg)', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Day' }));
     expect(screen.queryByRole('button', { name: 'Now' })).not.toBeInTheDocument();
+  });
+});
+
+// 1.4.6 scroll rule: the page header scrolls away, ONE slim bar stays pinned under the app header.
+// Web has no text-size setting (browser zoom narrows the viewport), so the large-text Agenda of mobile
+// has no web twin and is not tested here. jsdom has no layout: these pin structure and wiring.
+describe('CalendarPage — pinned slim bar (1.4.6)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('POSITIVE: the bar is sticky under the 60px app header and holds the view tabs, arrows and Today', async () => {
+    renderPage();
+    await screen.findByRole('grid', { name: 'Week view calendar' });
+    const bar = screen.getByTestId('calendar-slim-bar');
+    expect(bar.className.split(/\s+/)).toEqual(expect.arrayContaining(['sticky', 'top-[60px]']));
+    expect(within(bar).getByRole('tab', { name: 'Day' })).toBeInTheDocument();
+    expect(within(bar).getByRole('tab', { name: 'Month' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Today' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Previous week' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Next week' })).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: the subtitle and the Replay page tips scroll away: neither is inside the pinned bar', async () => {
+    renderPage();
+    await screen.findByRole('grid', { name: 'Week view calendar' });
+    const bar = screen.getByTestId('calendar-slim-bar');
+    expect(within(bar).queryByTestId('page-subtitle')).toBeNull();
+    expect(within(bar).queryByRole('button', { name: /replay/i })).toBeNull();
+    expect(bar.contains(screen.getByTestId('page-subtitle'))).toBe(false);
+  });
+
+  it('POSITIVE: Month carries the same bar with its own arrows', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'Month' }));
+    const bar = screen.getByTestId('calendar-slim-bar');
+    expect(within(bar).getByRole('button', { name: 'Previous month' })).toBeInTheDocument();
+  });
+
+  it('POSITIVE: Day carries the bar with prev / next day and Today; the hero draws no second set', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'Day' }));
+    const day = await screen.findByTestId('day-view');
+    const bar = screen.getByTestId('calendar-slim-bar');
+    expect(within(bar).getByRole('button', { name: 'Previous day' })).toBeInTheDocument();
+    expect(within(bar).getByRole('button', { name: 'Next day' })).toBeInTheDocument();
+    // NEGATIVE half: exactly one Today and one Next day on the whole page.
+    expect(screen.getAllByRole('button', { name: 'Today' })).toHaveLength(1);
+    expect(within(day).queryByRole('button', { name: 'Next day' })).toBeNull();
+    expect(within(day).queryByRole('button', { name: 'Today' })).toBeNull();
+  });
+
+  it('POSITIVE: Next day in the bar moves Day to tomorrow', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('tab', { name: 'Day' }));
+    await screen.findByTestId('day-view');
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('day-view-title')).toHaveTextContent('Tomorrow, Saturday')
+    );
+  });
+
+  it('POSITIVE: the bar publishes its height as --cal-bar-h so the Week head pins below it', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 57, width: 300, height: 57, toJSON: () => ({}),
+    } as DOMRect);
+    renderPage();
+    await screen.findByRole('grid', { name: 'Week view calendar' });
+    const body = screen.getByTestId('calendar-slim-bar').parentElement as HTMLElement;
+    expect(body.style.getPropertyValue('--cal-bar-h')).toBe('57px');
   });
 });

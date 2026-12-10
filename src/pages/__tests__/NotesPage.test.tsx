@@ -866,9 +866,9 @@ describe('NotesPage — empty state', () => {
     circleState = { circle: { owner_id: 'owner-1' }, canEdit: false };
     mockUseCareNotes.mockReturnValue(notesResult([]));
     renderPage();
-    expect(
-      screen.getByText('Jot down how the day went — everyone in the circle can see it.')
-    ).toBeInTheDocument();
+    // 1.4.6: view-only = the "will show up here" sentence, grey eyebrow, and NO button.
+    expect(screen.getByText('Notes the care team writes will show up here.')).toBeInTheDocument();
+    expect(screen.queryByTestId('notes-empty-write')).toBeNull();
     expect(screen.queryByTestId('note-entry-line')).toBeNull();
   });
 
@@ -876,12 +876,10 @@ describe('NotesPage — empty state', () => {
     mockUseCareNotes.mockReturnValue(notesResult([]));
     renderPage();
 
-    expect(screen.getByText('No notes yet')).toBeInTheDocument();
-    // Mirrors mobile: a writer gets the title only (no hint, no icon tile).
-    expect(
-      screen.queryByText('Jot down how the day went — everyone in the circle can see it.')
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('notes-empty').querySelector('.rounded-full')).toBeNull();
+    // 1.4.6: the shared Start here block with its one button (mobile parity).
+    expect(screen.getByText('A few lines about the day')).toBeInTheDocument();
+    expect(screen.getByTestId('notes-empty-write')).toBeInTheDocument();
+    expect(screen.queryByText('Notes the care team writes will show up here.')).not.toBeInTheDocument();
 
     // The entry line remains the call to action.
     expect(screen.getByTestId('note-entry-line')).toBeInTheDocument();

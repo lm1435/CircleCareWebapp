@@ -216,7 +216,7 @@ describe('UpgradePage — paywall_context', () => {
   it('reports the view with the context it was opened from', () => {
     renderAt({ paywallContext: 'onboarding' });
 
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false, warm: true });
   });
 
   it.each(['capacity', 'invite_cap', 'feature', 'general'] as const)(
@@ -246,9 +246,9 @@ describe('UpgradePage — paywall_context', () => {
     expect(heading.textContent).toBe(capacityHeading);
     expect(heading.textContent?.trim()).not.toBe('');
     expect(screen.getByRole('button', { name: 'Subscribe: $59.99/yr' }).textContent).toBe(capacitySubscribe);
-    expect(screen.queryByRole('button', { name: /Continue with Free plan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Continue free$/ })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: 'Share the care with everyone who helps.' })
+      screen.queryByRole('heading', { name: 'Bring everyone who helps into one circle.' })
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
@@ -279,12 +279,12 @@ describe('UpgradePage — paywall_context', () => {
 describe('UpgradePage — declining the onboarding paywall', () => {
   it('shows the explicit free-plan affordance ONLY on the onboarding context', () => {
     const { unmount } = renderAt({ paywallContext: 'onboarding' });
-    expect(screen.getByRole('button', { name: /Continue with Free plan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Continue free$/ })).toBeInTheDocument();
     unmount();
 
     renderAt({ paywallContext: 'capacity' });
     expect(
-      screen.queryByRole('button', { name: /Continue with Free plan/i })
+      screen.queryByRole('button', { name: /^Continue free$/ })
     ).not.toBeInTheDocument();
   });
 
@@ -293,7 +293,7 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     deferFirstRun({ circleId: 'circle-9' });
     renderAt({ paywallContext: 'onboarding' });
 
-    await user.click(screen.getByRole('button', { name: /Continue with Free plan/i }));
+    await user.click(screen.getByRole('button', { name: /^Continue free$/ }));
 
     expect(Analytics.planSelectionFreeSelected).toHaveBeenCalledWith('onboarding', 'default');
     // Mobile fires free_selected and THEN dismisses (PlanSelectionScreen:737).
@@ -308,7 +308,7 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     expect(peekDeferredFirstRun()).toBeNull();
   });
 
-  it('the close X also reaches Today; the compact paywall has no separate back link', async () => {
+  it('the top-corner "Continue free" (it replaces the X) reaches Today; no separate back link', async () => {
     const user = userEvent.setup();
     deferFirstRun({ circleId: 'circle-9' });
     renderAt({ paywallContext: 'onboarding' });
@@ -316,12 +316,14 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     // One free button plus the close control (spec §8): no "Not now" / "Back to Settings".
     expect(screen.queryByRole('button', { name: 'Back to Settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    // NEGATIVE: the X is gone on the onboarding paywall.
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('upgrade-continue-free'));
 
     expectToday(await screen.findByTestId('today'));
     expect(Analytics.paywallDismissed).toHaveBeenCalledWith(
       'onboarding',
-      expect.objectContaining({ method: 'close' }),
+      expect.objectContaining({ method: 'continue_free' }),
       'default'
     );
   });
@@ -332,7 +334,7 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     renderAt({ paywallContext: 'onboarding' });
     await flushArming();
 
-    await user.click(screen.getByRole('button', { name: /Continue with Free plan/i }));
+    await user.click(screen.getByRole('button', { name: /^Continue free$/ }));
     await screen.findByTestId('today');
 
     expect(Analytics.paywallDismissed).toHaveBeenCalledTimes(1);
@@ -357,7 +359,7 @@ describe('UpgradePage — declining the onboarding paywall', () => {
     const user = userEvent.setup();
     renderAt({ paywallContext: 'onboarding' });
 
-    await user.click(screen.getByRole('button', { name: /Continue with Free plan/i }));
+    await user.click(screen.getByRole('button', { name: /^Continue free$/ }));
 
     // Never a dead end, even with sessionStorage blocked or a second tab.
     expect(await screen.findByTestId('picker')).toBeInTheDocument();
@@ -472,13 +474,13 @@ describe('UpgradePage — onboarding copy', () => {
   it('uses mobile onboarding headline on the onboarding context only', () => {
     const { unmount } = renderAt({ paywallContext: 'onboarding' });
     expect(
-      screen.getByRole('heading', { name: 'Share the care with everyone who helps.' })
+      screen.getByRole('heading', { name: 'Bring everyone who helps into one circle.' })
     ).toBeInTheDocument();
     unmount();
 
     renderAt({ paywallContext: 'general' });
     expect(
-      screen.queryByRole('heading', { name: 'Share the care with everyone who helps.' })
+      screen.queryByRole('heading', { name: 'Bring everyone who helps into one circle.' })
     ).not.toBeInTheDocument();
   });
 });

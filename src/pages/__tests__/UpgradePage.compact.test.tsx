@@ -59,6 +59,9 @@ import { Analytics } from '@/lib/analytics';
 import { legalUrl } from '@/lib/legalLinks';
 import UpgradePage from '@/pages/UpgradePage';
 
+// The shifts paywall's example times read the viewer's clock (needs a QueryClient the page tests do not mount).
+vi.mock('@/hooks/useHourCycle', () => ({ useHourCycle: () => '12h' }));
+
 const mockedPlans = useWebPlans as unknown as ReturnType<typeof vi.fn>;
 const mockedPurchase = usePurchasePlan as unknown as ReturnType<typeof vi.fn>;
 const mockedManage = useManageSubscription as unknown as ReturnType<typeof vi.fn>;
@@ -143,7 +146,15 @@ const LANG = {
     monthlyCta: 'Subscribe: $6.99/mo',
     monthlyTerms: '$6.99 per month. Renews every month until you cancel in your account settings.',
     annualNoTrialCta: 'Subscribe: $59.99/yr',
-    free: /Continue with free plan/,
+    free: /Continue with free plan|^Continue free$/,
+    onbReasons: ['Unlimited caregivers', 'Care shifts', 'Managers and weekly care summary'],
+    onbDetails: [
+      'Up to 5 care circles',
+      'Add by voice',
+      'Adherence reports and calendar import',
+      '1 GB of documents per circle',
+      'Care assistant',
+    ],
     close: 'Close',
     terms: 'Terms',
     privacy: 'Privacy',
@@ -167,7 +178,15 @@ const LANG = {
     monthlyCta: 'Suscribirse: $6.99/mes',
     monthlyTerms: '$6.99 al mes. Se renueva cada mes hasta que canceles en la configuración de tu cuenta.',
     annualNoTrialCta: 'Suscribirse: $59.99/año',
-    free: /Continuar con plan gratuito/,
+    free: /Continuar con plan gratuito|^Continuar gratis$/,
+    onbReasons: ['Cuidadores ilimitados', 'Turnos de cuidado', 'Personas gestoras y resumen semanal'],
+    onbDetails: [
+      'Hasta 5 círculos de cuidado',
+      'Agregar por voz',
+      'Reportes de adherencia e importación de calendario',
+      '1 GB de documentos por círculo',
+      'Asistente de cuidado',
+    ],
     close: 'Cerrar',
     terms: 'Términos',
     privacy: 'Privacidad',
@@ -198,8 +217,31 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
     await i18n.changeLanguage(lng);
   });
 
-  it('P1_compact_default_shows_three_reasons_as_cards_with_one_moss_icon_each', () => {
+  it('W1_onboarding_is_warm_with_its_three_benefits_the_subline_and_always_free_line', () => {
     const { container } = renderAt({ paywallContext: 'onboarding' });
+    expect(screen.getByTestId('warm-area').className).toContain('cc-warm-paywall');
+    expect(rowTitles(container.querySelector('[data-reasons]') as HTMLElement)).toEqual(L.onbReasons);
+    expect(screen.getByTestId('upgrade-onboarding-subline')).toBeInTheDocument();
+    expect(screen.getByTestId('upgrade-always-free')).toBeInTheDocument();
+    // No hero, no icons, no free-plan card; 5 circles only under "See everything included".
+    expect(screen.queryByTestId('paywall-hero')).toBeNull();
+    expect(screen.queryByTestId('upgrade-free-card')).toBeNull();
+    expect(container.querySelector('[data-reasons] svg')).toBeNull();
+    expect(screen.queryByText(L.onbDetails[0])).toBeNull();
+  });
+
+  it('W2_NEGATIVE_no_in_app_context_wears_the_warm_look', () => {
+    for (const ctx of ['general', 'capacity', 'invite_cap', 'feature', 'earned_meds', 'earned_invite', 'shifts']) {
+      const { unmount } = renderAt({ paywallContext: ctx });
+      expect(screen.queryByTestId('warm-area')).toBeNull();
+      expect(screen.queryByTestId('upgrade-always-free')).toBeNull();
+      expect(screen.queryByTestId('upgrade-onboarding-subline')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('P1_compact_default_shows_three_reasons_as_cards_with_one_moss_icon_each', () => {
+    const { container } = renderAt({ paywallContext: 'general' });
     const reasons = container.querySelector('[data-reasons]') as HTMLElement;
     expect(rowTitles(reasons)).toEqual(L.reasons);
     // Collapsed: the five detail rows are not in the document.
@@ -235,7 +277,7 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(toggle).toHaveTextContent(L.showLess);
     const details = container.querySelector('#upgrade-details [data-details]') as HTMLElement;
-    expect(rowTitles(details)).toEqual(L.details);
+    expect(rowTitles(details)).toEqual(L.onbDetails);
     // In place: the details sit after the three reasons, before the footer.
     const reasons = container.querySelector('[data-reasons]') as HTMLElement;
     const footer = screen.getByTestId('upgrade-footer');
@@ -280,7 +322,7 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
   });
 
   it('P5_billed_amount_is_largest_price_text', () => {
-    const { container } = renderAt({ paywallContext: 'onboarding' });
+    const { container } = renderAt({ paywallContext: 'general' });
     const PX: Record<string, number> = { 'text-xs': 12, 'text-sm': 14, 'text-md': 16, 'text-base': 18, 'text-lg': 24, 'text-xl': 32 };
     const size = (el: Element): number => {
       const tok = el.className.split(/\s+/).find((c) => c in PX);
@@ -294,6 +336,15 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
     expect(perMonth.textContent).toContain('$5.00');
     expect(size(price)).toBe(32);
     expect(size(price)).toBeGreaterThan(size(perMonth));
+  });
+
+  it('W3_the_warm_plan_tiles_keep_the_billed_amount_largest', () => {
+    renderAt({ paywallContext: 'onboarding' });
+    const card = screen.getByTestId('plan-price-card');
+    const price = card.querySelector('[data-price]') as HTMLElement;
+    expect(price.textContent).toBe('$59.99');
+    expect(price.className).toContain('text-lg');
+    expect((card.querySelector('[data-per-month]') as HTMLElement).className).toContain('text-sm');
   });
 
   it('P7_continue_free_dismisses_once_and_fires_free_selected_and_dismissed_with_method', async () => {
@@ -369,7 +420,7 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
       for (const el of [card, cta, terms]) expect(el.textContent).not.toMatch(L.freeWord);
       unmount();
     }
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: false, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false, warm: true });
   });
 
   it('N6_no_free_button_outside_onboarding_context', () => {
@@ -389,15 +440,22 @@ describe.each(['en', 'es'] as const)('compact paywall (%s)', (lng) => {
     expect(terms.closest('[data-testid="upgrade-footer"]')).not.toBeNull();
   });
 
-  it('N9_buy_button_disabled_until_price_loaded', async () => {
+  it('N9_a_plan_without_a_store_price_is_no_plan: no dead "Subscribe: /yr" button, no purchase', async () => {
     setPlans(plan({ formattedPrice: '' }), null);
     renderAt({ paywallContext: 'onboarding' });
-    const footer = screen.getByTestId('upgrade-footer');
-    const buy = within(footer).getAllByRole('button')[0];
-    expect(buy).toBeDisabled();
-    buy.click();
+    // 1.4.6: the page degrades to the in-app path instead of a disabled button reading "Subscribe: /yr".
+    expect(screen.queryByTestId('upgrade-footer')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
+    expect(screen.queryByText(/\/yr/)).toBeNull();
     expect(mutate).not.toHaveBeenCalled();
     expect(Analytics.planSelectionCtaTapped).not.toHaveBeenCalled();
+  });
+
+  it('P9_when_only_one_plan_has_a_price_that_plan_is_offered_and_buyable', async () => {
+    setPlans(plan({ formattedPrice: '' }), plan({ formattedPrice: '$4.99' }));
+    renderAt({ paywallContext: 'feature' });
+    const buy = within(screen.getByTestId('upgrade-footer')).getAllByRole('button')[0];
+    expect(buy).toBeEnabled();
   });
 });
 
@@ -406,7 +464,9 @@ describe('compact paywall footer', () => {
     renderAt({ paywallContext: 'onboarding' });
     const footer = screen.getByTestId('upgrade-footer');
     expect(within(footer).getByRole('button', { name: 'Start 7-day free trial' })).toBeInTheDocument();
-    expect(within(footer).getByRole('button', { name: /Continue with free plan/ })).toBeInTheDocument();
+    // "Continue free" is in the top corner, not in the footer.
+    expect(within(footer).queryByRole('button', { name: /^Continue free$/ })).toBeNull();
+    expect(screen.getByTestId('upgrade-continue-free')).toBeInTheDocument();
     expect(footer.className.split(/\s+/)).toContain('pin-footer:sticky');
     expect(footer.className.split(/\s+/)).toContain('pin-footer:bottom-0');
   });
@@ -450,7 +510,7 @@ describe('compact paywall footer', () => {
   it('plan_selection_viewed reports trial_shown when the default plan shows a trial', () => {
     renderAt({ paywallContext: 'onboarding' });
     expect(Analytics.planSelectionViewed).toHaveBeenCalledTimes(1);
-    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: true, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false });
+    expect(Analytics.planSelectionViewed).toHaveBeenCalledWith('onboarding', { trialShown: true, defaultPlan: 'annual', variant: 'default', hasMemberAvatars: false, warm: true });
   });
 });
 
@@ -509,6 +569,9 @@ const SHARED: Array<[string, string]> = [
   ['onboarding.continueFreeSub', 'freePlanSub'],
   // 1.4.4 build 18 design A ("Your circle").
   ['headlineNamed', 'headlineNamed'],
+  ['headlineOnboardingNoName', 'headlineOnboardingNoName'],
+  ['onboarding.subline', 'onboardingSubline'],
+  ['onboarding.remindersAlwaysFree', 'remindersAlwaysFree'],
   ['plans.saveTag', 'saveTag'],
   ['plans.perMonthEquivalent', 'perMonthEquivalent'],
 ];
@@ -586,3 +649,84 @@ describe('compact paywall copy, every locale', () => {
 //   (no paywall route, no list) — src/hooks/__tests__/usePremiumGate.test.tsx owns it.
 // N5_onboarding_paywall_not_shown_twice: src/lib/__tests__/onboardingPaywall.test.ts owns it,
 //   unchanged by this redesign.
+
+describe('1.4.6 shifts paywall (option B) and the measured footer', () => {
+  it('P_shifts_carries_the_title_sentence_and_three_rows_without_the_logo_or_the_Care_shifts_card', () => {
+    renderAt({ paywallContext: 'shifts' });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Share the care, shift by shift');
+    expect(screen.getByTestId('shifts-paywall-body')).toBeInTheDocument();
+    expect(screen.getByTestId('shifts-paywall-preview').children).toHaveLength(3);
+    expect(screen.queryByTestId('paywall-hero')).toBeNull();
+    expect(document.querySelector('[data-benefit="shifts"]')).toBeNull();
+    // The X stays the exit outside onboarding.
+    expect(screen.getByTestId('upgrade-close')).toBeInTheDocument();
+  });
+
+  it.each(['feature', 'general', 'capacity'])('N_%s_has_no_shifts_preview_and_keeps_the_Care_shifts_card_and_hero', (ctx) => {
+    renderAt({ paywallContext: ctx });
+    expect(screen.queryByTestId('shifts-paywall-preview')).toBeNull();
+    expect(document.querySelector('[data-benefit="shifts"]')).not.toBeNull();
+    expect(screen.getByTestId('paywall-hero')).toBeInTheDocument();
+  });
+
+  it('P_onboarding_has_Continue_free_in_the_top_corner_instead_of_the_X', () => {
+    renderAt({ paywallContext: 'onboarding' });
+    expect(screen.getByTestId('upgrade-continue-free')).toHaveTextContent('Continue free');
+    expect(screen.queryByTestId('upgrade-close')).toBeNull();
+  });
+
+  it.each(['general', 'capacity', 'invite_cap', 'feature', 'shifts', 'earned_meds', 'earned_invite'])(
+    'N_%s_keeps_the_X_and_it_is_not_replaced_by_Continue_free',
+    (ctx) => {
+      renderAt({ paywallContext: ctx });
+      expect(screen.getByTestId('upgrade-close')).toBeInTheDocument();
+      expect(screen.queryByTestId('upgrade-continue-free')).toBeNull();
+    }
+  );
+
+  it.each(['shifts', 'feature'])('N_%s_has_the_X_and_no_Continue_free_link_or_free_card', (ctx) => {
+    renderAt({ paywallContext: ctx });
+    expect(screen.queryByTestId('upgrade-continue-free')).toBeNull();
+    expect(screen.queryByTestId('upgrade-free-card')).toBeNull();
+    expect(screen.getByTestId('upgrade-close')).toBeInTheDocument();
+  });
+
+  describe('footer pinned only while its measured height is at most 35% of the window', () => {
+    const setHeights = (footerH: number, windowH: number): void => {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: windowH });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const h = this.getAttribute('data-testid') === 'upgrade-footer' ? footerH : 0;
+        return { height: h, width: 360, top: 0, left: 0, right: 360, bottom: h, x: 0, y: 0, toJSON: () => ({}) };
+      });
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('P_pinned_at_35_percent_exactly', () => {
+      setHeights(350, 1000);
+      renderAt({ paywallContext: 'general' });
+      expect(screen.getByTestId('upgrade-footer').className.split(/\s+/)).toContain('pin-footer:sticky');
+    });
+
+    it('N_flows_inline_when_over_35_percent_whatever_the_viewport_variant', () => {
+      setHeights(351, 1000);
+      renderAt({ paywallContext: 'general' });
+      const cls = screen.getByTestId('upgrade-footer').className.split(/\s+/);
+      expect(cls).not.toContain('pin-footer:sticky');
+      expect(cls).not.toContain('pin-footer:bottom-0');
+      // Everything the stores require stays in the footer when inline.
+      expect(within(screen.getByTestId('upgrade-footer')).getByTestId('upgrade-terms')).toBeInTheDocument();
+    });
+
+    it('W_the_onboarding_footer_with_its_plan_tiles_stays_pinned_up_to_half_the_window', () => {
+      setHeights(500, 1000);
+      renderAt({ paywallContext: 'onboarding' });
+      expect(screen.getByTestId('upgrade-footer').className.split(/\s+/)).toContain('pin-footer:sticky');
+    });
+
+    it('W_NEGATIVE_over_half_the_window_the_onboarding_footer_flows_inline', () => {
+      setHeights(501, 1000);
+      renderAt({ paywallContext: 'onboarding' });
+      expect(screen.getByTestId('upgrade-footer').className.split(/\s+/)).not.toContain('pin-footer:sticky');
+    });
+  });
+});

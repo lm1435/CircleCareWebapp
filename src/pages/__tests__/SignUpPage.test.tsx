@@ -7,14 +7,15 @@ import { apiClient } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { clickTwice, neverSettles, submitFormTwice } from '@/test/doubleSubmit';
 import { peekPendingSignupEmail, setPendingSignupEmail } from '@/lib/pendingSignupEmail';
-import { clearFirstRun, setFirstRunDraft } from '@/lib/firstRunDraft';
+import { clearFirstRun, setFirstRunDraft, setFirstRunItem } from '@/lib/firstRunDraft';
 
-// First run v2: the account form is step 2, after "Who are you caring for?". These suites test the
-// account form, so each starts with an answer in memory (the who step has its own suite:
-// SignUpPage.firstRun.test.tsx).
+// 1.4.6: the questions come first (SignUpPage.firstRun.test.tsx), then the account page (Apple / Google / "Use email
+// instead" and the required 18+/Terms box), then the email form. These suites start with the questions answered, so
+// the page opens on the account page; `toEmailForm` ticks the box and opens the email form.
 beforeEach(() => {
   clearFirstRun();
   setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  setFirstRunItem(null);
 });
 
 // Mirrors LoginPage.test.tsx mocking style: `@/lib/api` + `@/lib/supabase` are
@@ -43,7 +44,6 @@ function mockHistoryLength(length: number): () => void {
 
 const VALID = {
   firstName: 'Pat',
-  lastName: 'Rivera',
   email: 'pat@example.com',
   password: 'Secret#123',
 };
@@ -67,6 +67,14 @@ function submitButton() {
   return screen.getByRole('button', { name: 'Create account' });
 }
 
+/** The account page -> the email form (the 18+/Terms box ticked). */
+async function toEmailForm(user: ReturnType<typeof userEvent.setup>) {
+  if (!screen.queryByTestId('signup-email-form')) {
+    if (!(termsCheckbox() as HTMLInputElement).checked) await user.click(termsCheckbox());
+    await user.click(screen.getByTestId('fr-account-email'));
+  }
+}
+
 async function fillValidForm(
   user: ReturnType<typeof userEvent.setup>,
   overrides: Partial<typeof VALID> & { acceptTerms?: boolean } = {}
@@ -76,15 +84,13 @@ async function fillValidForm(
     acceptTerms: true,
     ...overrides,
   };
+  if (values.acceptTerms) await toEmailForm(user);
   // Labels carry a RequiredMarker (" * (required)") now that the fields pass
   // `required`, so match the leading label text rather than the exact string.
+  // 1.4.6: no last name.
   await user.type(screen.getByLabelText(/^First Name/), values.firstName);
-  await user.type(screen.getByLabelText(/^Last Name/), values.lastName);
   await user.type(screen.getByLabelText(/^Email/), values.email);
   await user.type(screen.getByLabelText(/^Password/), values.password);
-  if (values.acceptTerms) {
-    await user.click(termsCheckbox());
-  }
 }
 
 describe('SignUpPage', () => {
@@ -93,31 +99,41 @@ describe('SignUpPage', () => {
     mockedPost.mockReset();
     // A successful signup parks the address; never let it leak into the next test.
     sessionStorage.clear();
+    // The answered questions live in sessionStorage (1.4.6): put them back.
+    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+    setFirstRunItem(null);
   });
 
-  it('renders the consent checkbox UNCHECKED by default with submit and OAuth disabled', () => {
-    renderSignUp();
-
-    expect(termsCheckbox()).not.toBeChecked();
-    expect(submitButton()).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Continue with Apple/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeDisabled();
-  });
-
-  it('enables submit and OAuth once the checkbox is ticked, and disables again when unticked', async () => {
+  it('renders the consent checkbox UNCHECKED by default; Apple, Google and email only say what is missing', async () => {
     const user = userEvent.setup();
     renderSignUp();
 
+    expect(termsCheckbox()).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: /Continue with Apple/ }));
+    expect(screen.getByTestId('signup-consent-error')).toHaveTextContent(
+      'Please confirm you are 18 or older and agree to the Terms of Service and Privacy Policy.'
+    );
+    await user.click(screen.getByRole('button', { name: /Continue with Google/ }));
+    await user.click(screen.getByTestId('fr-account-email'));
+    expect(vi.mocked(supabase.auth.signInWithOAuth)).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('signup-email-form')).not.toBeInTheDocument();
+  });
+
+  it('once ticked the error clears and the email form opens; unticked again blocks again', async () => {
+    const user = userEvent.setup();
+    renderSignUp();
+
+    await user.click(screen.getByTestId('fr-account-email'));
+    expect(screen.getByTestId('signup-consent-error')).toBeInTheDocument();
     await user.click(termsCheckbox());
     expect(termsCheckbox()).toBeChecked();
-    expect(submitButton()).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Continue with Apple/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeEnabled();
-
+    expect(screen.queryByTestId('signup-consent-error')).not.toBeInTheDocument();
     await user.click(termsCheckbox());
-    expect(termsCheckbox()).not.toBeChecked();
-    expect(submitButton()).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeDisabled();
+    await user.click(screen.getByTestId('fr-account-email'));
+    expect(screen.queryByTestId('signup-email-form')).not.toBeInTheDocument();
+    await user.click(termsCheckbox());
+    await user.click(screen.getByTestId('fr-account-email'));
+    expect(screen.getByTestId('signup-email-form')).toBeInTheDocument();
   });
 
   it('is keyboard operable: Space toggles the checkbox', async () => {
@@ -157,7 +173,6 @@ describe('SignUpPage', () => {
     await user.click(screen.getByText(/I am 18 or older and I agree to the/));
 
     expect(termsCheckbox()).toBeChecked();
-    expect(submitButton()).toBeEnabled();
   });
 
   it('keeps the Terms of Service link functional (href intact) inside the label', () => {
@@ -174,8 +189,9 @@ describe('SignUpPage', () => {
     expect(termsLink.getAttribute('href')).not.toBe('');
   });
 
-  it('marks the new account email as USERNAME (type stays email) and the password as new-password', () => {
+  it('marks the new account email as USERNAME (type stays email) and the password as new-password', async () => {
     renderSignUp();
+    await toEmailForm(userEvent.setup());
     const email = document.getElementById('email');
     expect(email).toHaveAttribute('autocomplete', 'username');
     expect(email).toHaveAttribute('type', 'email');
@@ -189,9 +205,7 @@ describe('SignUpPage', () => {
     const user = userEvent.setup();
     renderSignUp();
 
-    // Tick the consent checkbox so the (otherwise disabled) submit is clickable
-    // while the text fields stay empty.
-    await user.click(termsCheckbox());
+    await toEmailForm(user);
     await user.click(submitButton());
 
     expect(await screen.findByText('First name is required.')).toBeInTheDocument();
@@ -282,16 +296,15 @@ describe('SignUpPage', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/verify-email', { state: { email: VALID.email } });
   });
 
-  it('never calls the API while the checkbox is unchecked (form-level guard behind the disabled button)', async () => {
+  it('NEGATIVE: the email form has no last-name field and the body never carries last_name', async () => {
+    mockedPost.mockResolvedValueOnce({ success: true, data: { user: { id: 'u1' } } } as never);
     const user = userEvent.setup();
     renderSignUp();
-
-    await fillValidForm(user, { acceptTerms: false });
-    expect(submitButton()).toBeDisabled();
+    await fillValidForm(user);
+    expect(screen.queryByLabelText(/^Last Name/)).not.toBeInTheDocument();
     await user.click(submitButton());
-
-    expect(mockedPost).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockedPost).toHaveBeenCalledTimes(1));
+    expect(mockedPost.mock.calls[0][1]).not.toHaveProperty('last_name');
   });
 
   it("registers an es-MX browser as language 'es', never 'en' (resolvedLanguage, not the raw tag)", async () => {
@@ -405,7 +418,6 @@ describe('SignUpPage', () => {
         email: VALID.email,
         password: VALID.password,
         first_name: 'Pat',
-        last_name: 'Rivera',
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         language: 'en',
         termsAccepted: true,
@@ -530,10 +542,10 @@ describe('SignUpPage', () => {
     expect(mockedPost).not.toHaveBeenCalled();
   });
 
-  it('shows the normal form and does not redirect when nothing is parked', () => {
+  it('shows the normal page and does not redirect when nothing is parked', () => {
     renderSignUp();
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(screen.getByLabelText(/^First Name/)).toBeInTheDocument();
+    expect(screen.getByTestId('fr-account-email')).toBeInTheDocument();
   });
 
   it('does not redirect a deliberate in-app visit (PUSH), so a mistyped address can sign up again', async () => {
@@ -549,7 +561,7 @@ describe('SignUpPage', () => {
     );
     await user.click(screen.getByRole('link', { name: 'go' }));
 
-    expect(await screen.findByLabelText(/^First Name/)).toBeInTheDocument();
+    expect(await screen.findByTestId('fr-account-email')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -622,7 +634,7 @@ describe('SignUpPage', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  describe('back navigation (falls back to /login)', () => {
+  describe('back navigation (falls back to /welcome, 1.4.6)', () => {
     // The page's FIRST step ("Who are you caring for?") owns the leave-the-page Back; the account
     // step's Back returns to the question (SignUpPage.firstRun.test.tsx).
     beforeEach(() => clearFirstRun());
@@ -632,7 +644,7 @@ describe('SignUpPage', () => {
         const user = userEvent.setup();
         renderSignUp();
         await user.click(screen.getByRole('button', { name: 'Back' }));
-        expect(mockNavigate).toHaveBeenCalledWith('/login');
+        expect(mockNavigate).toHaveBeenCalledWith('/welcome');
       } finally {
         restore();
       }
@@ -676,6 +688,7 @@ describe('SignUpPage — double-submit guard', () => {
   it('is still submittable after a validation failure (the guard releases, it does not latch)', async () => {
     const user = userEvent.setup();
     const { container } = renderSignUp();
+    await toEmailForm(user);
 
     // Empty form: Zod fails and the handler returns before isSubmitting is set.
     await submitFormTwice(container.querySelector('form') as HTMLFormElement);
@@ -694,7 +707,7 @@ describe('SignUpPage — double-submit guard', () => {
     const user = userEvent.setup();
     renderSignUp();
 
-    // The consent checkbox gates OAuth on this page — tick it first.
+    // The consent checkbox gates OAuth on this page: tick it first.
     await user.click(termsCheckbox());
     await clickTwice(screen.getByRole('button', { name: /Continue with Google/ }));
 

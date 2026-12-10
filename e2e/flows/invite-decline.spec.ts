@@ -108,7 +108,7 @@ test.describe('invitee declines', () => {
     await expect(page.getByRole('button', { name: `Decline invite to E2E ${label}` })).toHaveCount(0, {
       timeout: 20_000,
     });
-    await expect(page.getByText('No pending invitations')).toBeVisible();
+    await expect(page.getByTestId('pending-invites-start-here')).toBeVisible();
     expect(declineCalls).toBe(1);
     expect(nativeDialog).toBe(false);
     expect(inviteStatus(inviteId)).toBe('declined');

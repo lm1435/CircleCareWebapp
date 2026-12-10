@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@/i18n';
 import { DocumentStarterKit } from '../DocumentStarterKit';
@@ -35,5 +35,19 @@ describe('DocumentStarterKit', () => {
 
     await user.click(screen.getByRole('button', { name: 'Upload something else' }));
     expect(onOther).toHaveBeenCalledTimes(1);
+  });
+
+  // 1.4.6 (mock 05): "Upload something else" is the fifth row of the card, not a loose button under it.
+  it('POSITIVE: the upload-something-else row is the fifth list item inside the card', () => {
+    render(<DocumentStarterKit onPick={vi.fn()} onOther={vi.fn()} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(5);
+    expect(within(items[4]).getByRole('button', { name: 'Upload something else' })).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: no control sits outside the card list', () => {
+    render(<DocumentStarterKit onPick={vi.fn()} onOther={vi.fn()} />);
+    const list = screen.getByRole('list');
+    for (const b of screen.getAllByRole('button')) expect(list.contains(b)).toBe(true);
   });
 });

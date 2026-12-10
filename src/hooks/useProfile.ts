@@ -20,6 +20,7 @@ import {
   type User,
 } from '@/api/users';
 import { queryKeys } from '@/lib/queryKeys';
+import { clearSignedInBefore } from '@/lib/signedInBefore';
 import { failureContext, isSubscriptionRequiredError, type FailureAction, isUnreportedFailure } from '@/lib/apiErrors';
 import { Analytics } from '@/lib/analytics';
 import { parseHue } from '@/lib/avatarHue';
@@ -246,7 +247,11 @@ export function useDeleteAccount(): UseMutationResult<void, unknown, void> {
   const { t } = useTranslation('profile');
 
   return useMutation({
-    mutationFn: () => deleteAccount(),
+    mutationFn: async () => {
+      await deleteAccount();
+      // The account is gone: this browser lands on the new first run again (1.4.6), not on Sign in.
+      clearSignedInBefore();
+    },
     onError: (error) => {
       reportProfileError(error, 'delete');
       // Deletion failing is scarier than a settings save — say explicitly that

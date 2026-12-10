@@ -19,6 +19,7 @@ import {
 import { Button, ChipSelect, DateField, Eyebrow, Modal, TextField, useToast, useZodForm } from '@/components/ui';
 import { getDeviceTimezone, isSameTimezone } from '@/utils/timezone';
 import { TimezoneCombobox } from './TimezoneCombobox';
+import { fullName } from '@/lib/personName';
 
 // Plan Stage 8, Task 8.6c — circle create modal.
 //
@@ -125,8 +126,7 @@ export function CreateCircleModal({
   /** Resolve the care recipient's name — own name for self-care, else input. */
   const resolveName = (): string => {
     if (!isSelfCare) return recipientName.trim();
-    const parts = [user?.first_name, user?.last_name].filter(Boolean) as string[];
-    return parts.length > 0 ? parts.join(' ') : t('create.selfCareDefaultName');
+    return fullName(user?.first_name, user?.last_name) || t('create.selfCareDefaultName');
   };
 
   // Literal keys (no template strings) so the translation-key audit sees each one.

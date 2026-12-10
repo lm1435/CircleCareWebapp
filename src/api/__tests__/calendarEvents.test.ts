@@ -7,6 +7,8 @@ import {
   completeEvent,
   eventFormSchema,
   getSeriesRoot,
+  getEvents,
+  getDeleteImpact,
   type CreateEventRequest,
 } from '@/api/calendarEvents';
 
@@ -112,6 +114,26 @@ describe('getSeriesRoot', () => {
   });
 });
 
+describe('getSeriesRoot schedule_anchor_date', () => {
+  const reply = (extra: Record<string, unknown>) =>
+    mockGet.mockResolvedValue({
+      success: true,
+      data: { event: { id: 'root-1', scheduled_date: '2026-06-15', ...extra } },
+    } as never);
+
+  it('P: copies the key when the server sent it', async () => {
+    reply({ schedule_anchor_date: '2026-06-10' });
+    expect(await getSeriesRoot(CIRCLE_ID, 'root-1')).toMatchObject({ schedule_anchor_date: '2026-06-10' });
+  });
+
+  it('N: an untouched medication (no key, or null) carries no key at all', async () => {
+    reply({});
+    expect(await getSeriesRoot(CIRCLE_ID, 'root-1')).not.toHaveProperty('schedule_anchor_date');
+    reply({ schedule_anchor_date: null });
+    expect(await getSeriesRoot(CIRCLE_ID, 'root-1')).not.toHaveProperty('schedule_anchor_date');
+  });
+});
+
 describe('deleteEvent', () => {
   it('DELETEs with no query params when no scope is given', async () => {
     mockDelete.mockResolvedValue({ success: true } as never);
@@ -133,9 +155,9 @@ describe('deleteEvent', () => {
   // PK3: whole-medication delete that kept recorded doses answers data.history_kept.
   it('reports historyKept from data.history_kept (false when absent: old server, hard delete)', async () => {
     mockDelete.mockResolvedValueOnce({ success: true, data: { history_kept: true } } as never);
-    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toEqual({ historyKept: true });
+    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toEqual({ historyKept: true, keptPastDays: false });
     mockDelete.mockResolvedValueOnce({ success: true, data: { message: 'ok' } } as never);
-    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toEqual({ historyKept: false });
+    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toEqual({ historyKept: false, keptPastDays: false });
     mockDelete.mockResolvedValueOnce(undefined as never);
     await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toEqual({ historyKept: false });
   });
@@ -216,5 +238,46 @@ describe('eventFormSchema (mirrors backend eventSchema)', () => {
   it('rejects assigned_to that is not a uuid (but allows null)', () => {
     expect(eventFormSchema.safeParse({ ...base, assigned_to: 'not-a-uuid' }).success).toBe(false);
     expect(eventFormSchema.safeParse({ ...base, assigned_to: null }).success).toBe(true);
+  });
+});
+
+describe('1.4.6 delete-keep client contract', () => {
+  it('P getEvents sends include_deleted_past=1 only when asked', async () => {
+    mockGet.mockResolvedValue({ success: true, data: { events: [] } } as never);
+    await getEvents(CIRCLE_ID, { start_date: '2026-07-01', end_date: '2026-07-07', include_deleted_past: 1 });
+    expect(mockGet).toHaveBeenLastCalledWith(`/circles/${CIRCLE_ID}/events`, {
+      params: { start_date: '2026-07-01', end_date: '2026-07-07', include_deleted_past: '1' },
+    });
+  });
+
+  it('N getEvents without the flag sends no include_deleted_past (Today, Meds, widgets unchanged)', async () => {
+    mockGet.mockResolvedValue({ success: true, data: { events: [] } } as never);
+    await getEvents(CIRCLE_ID, { start_date: '2026-07-01', end_date: '2026-07-07' });
+    const params = (mockGet.mock.lastCall?.[1] as { params: Record<string, string> }).params;
+    expect(params).not.toHaveProperty('include_deleted_past');
+  });
+
+  it('P deleteEvent reports keptPastDays from data.kept_past_days; false when answered without it; N omitted when no answer', async () => {
+    mockDelete.mockResolvedValueOnce({ success: true, data: { kept_past_days: true } } as never);
+    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toMatchObject({ keptPastDays: true });
+    mockDelete.mockResolvedValueOnce({ success: true, data: { message: 'ok' } } as never);
+    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.toMatchObject({ keptPastDays: false });
+    mockDelete.mockResolvedValueOnce(undefined as never);
+    await expect(deleteEvent(CIRCLE_ID, EVENT_ID)).resolves.not.toHaveProperty('keptPastDays');
+  });
+
+  it('P getDeleteImpact returns note_count; N a malformed answer throws (the dialog then goes on without)', async () => {
+    mockGet.mockResolvedValueOnce({ success: true, data: { note_count: 3 } } as never);
+    await expect(
+      getDeleteImpact(CIRCLE_ID, 'p-1', { deleteScope: 'future', scheduledDate: '2026-07-05' })
+    ).resolves.toBe(3);
+    expect(mockGet).toHaveBeenLastCalledWith(`/circles/${CIRCLE_ID}/events/p-1/delete-impact`, {
+      params: { deleteScope: 'future', scheduledDate: '2026-07-05' },
+      signal: undefined,
+    });
+    mockGet.mockResolvedValueOnce({ success: true, data: {} } as never);
+    await expect(
+      getDeleteImpact(CIRCLE_ID, 'p-1', { deleteScope: 'single', scheduledDate: '2026-07-05' })
+    ).rejects.toThrow();
   });
 });

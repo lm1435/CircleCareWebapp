@@ -93,15 +93,6 @@
   },
   "emptyState": {
     "neverLogged": {
-      "title": {
-        "blood_pressure": "No blood pressure readings yet",
-        "heart_rate": "No heart rate readings yet",
-        "glucose": "No glucose readings yet",
-        "weight": "No weight readings yet",
-        "temperature": "No temperature readings yet",
-        "oxygen_saturation": "No blood oxygen readings yet"
-      },
-      "description": "Log readings to spot trends before the next appointment.",
       "cta": {
         "blood_pressure": "Log blood pressure",
         "heart_rate": "Log heart rate",
@@ -153,5 +144,9 @@
     "lastYesterday": "Last reading: {{type}}, yesterday {{time}}",
     "lastOn": "Last reading: {{type}}, {{date}} {{time}}",
     "none": "Nothing logged yet"
+  },
+  "picker": {
+    "typesLogged": "{{count}} of {{total}} types logged",
+    "typesToChoose": "{{total}} types to choose from"
   }
 }

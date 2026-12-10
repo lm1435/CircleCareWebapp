@@ -70,7 +70,15 @@ export const EVENT_TYPE_DEEP_TEXT: Record<EventType, string> = {
  * WCAG 2.1 AA 1.4.1) and add it to the row's aria-label.
  */
 export function isInactiveMedication(event: CalendarEvent): boolean {
-  return event.event_type === 'medication' && !!event.discontinued_at;
+  return event.event_type === 'medication' && (!!event.discontinued_at || event.deleted === true);
+}
+
+/**
+ * 1.4.6 (H17f): a DELETED medication's kept past day. Read-only: its pill says "Deleted" (replacing
+ * "Inactive"), nothing on it can be answered, edited, deleted or noted.
+ */
+export function isDeletedMedication(event: CalendarEvent): boolean {
+  return event.event_type === 'medication' && event.deleted === true;
 }
 
 /**

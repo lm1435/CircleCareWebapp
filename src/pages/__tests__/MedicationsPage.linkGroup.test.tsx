@@ -237,6 +237,9 @@ beforeEach(async () => {
   mockUseAdherenceReport.mockReturnValue({ data: undefined, isPending: false, isError: false });
 });
 
+const chips = (el: HTMLElement = screen.getByRole('dialog')): (string | null)[] =>
+  within(el).getAllByRole('listitem').map((li) => li.textContent);
+
 describe('Meds page: the "also" line of a linked medication', () => {
   it('POSITIVE a linked 3-time med shows "also ..." on each row: the OTHER times, in clock order', () => {
     // Server order deliberately not chronological.
@@ -407,7 +410,9 @@ describe('Meds page: Delete follows the link', () => {
       const view = renderPage();
       await chooseOn(user, time, 'Delete');
       expect(dialogText()).toContain('Delete all 3 times?');
-      expect(dialogText()).toContain('Ibuprofen is also taken at');
+      expect(dialogText()).toContain('This can apply to 3 times of Ibuprofen:');
+      expect(chips()).toHaveLength(3);
+      expect(chips().filter((c) => c?.endsWith('this one'))).toEqual([expect.stringContaining(time)]);
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'All 3 times' }));
       await waitFor(() => expect(mockDeleteMutateAsync).toHaveBeenCalledTimes(1));
       expect(mockDeleteMutateAsync.mock.calls[0]).toEqual(['circle-1', OWNER]);
@@ -471,7 +476,7 @@ describe('Meds page: Discontinue follows the link', () => {
     renderPage();
     await chooseOn(user, '2:00 PM', 'Discontinue');
     expect(dialogText()).toContain('Discontinue all 3 times?');
-    expect(dialogText()).toContain('Ibuprofen is also taken at 8:00 AM, 8:00 PM.');
+    expect(chips()).toEqual(['8:00 AM', '2:00 PM· this one', '8:00 PM']);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'All 3 times' }));
     await waitFor(() => expect(mockStatusMutateAsync).toHaveBeenCalledTimes(3));
     expect(mockStatusMutateAsync.mock.calls.map((c) => [c[1], c[2], c[3]]).sort()).toEqual(

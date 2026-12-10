@@ -141,7 +141,7 @@ test('vitals: reading refused 403 SUBSCRIPTION_REQUIRED (lapsed circle) → deta
   const data = loadSurfaceData(h);
   await gotoCirclePage(page, h.circleId, 'vitals');
   await expect(page.getByText(data.vitalText!).first()).toBeVisible({ timeout: 20_000 });
-  const add = page.getByRole('button', { name: 'Add reading', exact: true });
+  const add = page.getByRole('button', { name: /^(Add reading|Log a reading)$/ });
   await expect(add).toBeVisible();
 
   await add.click();

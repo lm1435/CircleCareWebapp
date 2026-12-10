@@ -173,11 +173,10 @@ describe('InviteLandingPage — sign-in handoff auto-accept (real mutation, Stri
     routeApi(() => Promise.reject({ error: { code: 'INVITE_EXPIRED' } }));
     renderHandoff();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This invitation has expired. Ask whoever invited you to send a new one.'
-    );
-    // Not stuck on "Accepting…": pending state settles with the request.
-    expect(await screen.findByRole('button', { name: 'Accept invitation' })).toBeEnabled();
+    expect(await screen.findByRole('alert')).toHaveTextContent('This invite has expired');
+    // Not stuck on "Accepting…": the refused state replaces the card and offers a way forward.
+    expect(await screen.findByRole('button', { name: 'Ask for a new link' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Accepting…' })).not.toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
     expect(acceptCalls()).toBe(1);
   });
@@ -186,9 +185,7 @@ describe('InviteLandingPage — sign-in handoff auto-accept (real mutation, Stri
     routeApi(() => Promise.reject({ error: { code: 'CIRCLE_ARCHIVED' } }));
     renderHandoff();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "This circle is no longer active, so the invitation can't be used."
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('This circle is no longer active');
     expect(navigate).not.toHaveBeenCalled();
   });
 });

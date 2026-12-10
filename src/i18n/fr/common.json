@@ -315,15 +315,15 @@
     "back": "Retour",
     "loading": "Chargement du conseil",
     "switch": {
-      "label": "Astuces",
+      "label": "Astuces de page",
       "hint": "Courts conseils sur chaque page pendant 14 jours."
     },
     "note": {
-      "title": "Les conseils sont désactivés. Réactivez-les dans les Réglages.",
+      "title": "Les astuces de page sont désactivées. Réactivez-les dans les Réglages.",
       "open": "Ouvrir les Réglages",
       "gotIt": "Compris"
     },
-    "replay": "Revoir les astuces",
+    "replay": "Revoir les astuces de page",
     "offer": {
       "title": "Voulez-vous des conseils en chemin ?",
       "show": "Montrez-moi",
@@ -410,5 +410,111 @@
   },
   "boot": {
     "tagline": "Prendre soin ensemble"
+  },
+  "startHere": {
+    "eyebrow": "Pour commencer",
+    "nothingYet": "Rien pour le moment",
+    "example": "Exemple",
+    "forExample": "Par exemple",
+    "calendar": {
+      "title": "Ce qui attend {{name}}",
+      "body": "Rendez-vous, doses et tâches, dans un seul calendrier visible par tous ceux qui aident.",
+      "viewBody": "Les médicaments, rendez-vous et tâches ajoutés par l’équipe de soins apparaîtront ici.",
+      "exTitle": "Dr Patel, cardiologie",
+      "exMeta": "Rendez-vous · 10 h 30"
+    },
+    "tasks": {
+      "title": "Qui fait quoi",
+      "body": "Courses, renouvellements et suivis. Confiez chacun à quelqu’un, ou laissez-le sans responsable.",
+      "viewBody": "Les tâches ajoutées par l’équipe de soins apparaîtront ici.",
+      "exTitle": "Récupérer le renouvellement",
+      "exMeta": "Ana · Aujourd’hui, 17 h"
+    },
+    "meds": {
+      "title": "Ce que prend {{name}}, et quand",
+      "body": "Chaque membre du cercle peut marquer une dose comme prise : rien n’est doublé ni oublié.",
+      "viewBody": "Les médicaments ajoutés par l’équipe de soins apparaîtront ici.",
+      "exTitle": "Metformine",
+      "exMeta": "8 h · 500 mg · Quotidien"
+    },
+    "notes": {
+      "title": "Quelques lignes sur la journée",
+      "body": "Comment {{name}} a mangé, dormi et s’est senti(e). Tout le cercle peut le lire.",
+      "viewBody": "Les notes écrites par l’équipe de soins apparaîtront ici.",
+      "exTitle": "A dormi toute la nuit. Flocons d’avoine et une demi-banane.",
+      "exMeta": "Ana · 8 h 15",
+      "cta": "Écrire la première note"
+    },
+    "vitals": {
+      "title": "Suivez les mesures de {{name}}",
+      "body": "Notez les mesures pour repérer les tendances avant le prochain rendez-vous.",
+      "viewBody": "Les mesures saisies par l’équipe de soins apparaîtront ici.",
+      "exTitle": "128/82 mmHg",
+      "exMeta": "Tension artérielle · Aujourd’hui, 8 h 05"
+    },
+    "shifts": {
+      "viewBody": "Les créneaux ajoutés par l’équipe de soins apparaîtront ici.",
+      "exTitle": "Matins en semaine",
+      "exMeta": "8 h – 12 h · Ana"
+    },
+    "team": {
+      "title": "Prendre soin est plus facile à plusieurs",
+      "body": "Un proche, un ami ou un aidant rémunéré. Ils voient les médicaments de {{name}} et sont prévenus si une dose n’est pas marquée comme prise."
+    },
+    "activity": {
+      "title": "Ce qui s’est passé",
+      "body": "Les doses marquées, notes écrites et tâches terminées pour {{name}} apparaissent ici au fur et à mesure.",
+      "viewBody": "Ce que fait l’équipe de soins pour {{name}} apparaît ici.",
+      "exTitle": "Metformine marquée comme prise",
+      "exMeta": "Ana · 8 h 30"
+    },
+    "visits": {
+      "title": "Chaque visite, et ce qui s’est dit",
+      "viewBody": "Les visites chez {{name}} ajoutées par l’équipe de soins apparaîtront ici.",
+      "goneBody": "Ce médecin a été retiré : aucune nouvelle visite ne peut être ajoutée.",
+      "exTitle": "Visite de suivi",
+      "exMeta": "14 oct. · Notes de la visite"
+    },
+    "invites": {
+      "title": "Rejoindre le cercle de soins de quelqu’un",
+      "body": "Les invitations envoyées à votre e-mail apparaissent ici. Vous avez un code ? Saisissez-le.",
+      "exTitle": "Maria vous invite à aider à prendre soin de Rosa",
+      "exMeta": "Invitation par e-mail"
+    },
+    "notifications": {
+      "eyebrow": "Tout est à jour",
+      "title": "Ce qui arrive ici"
+    },
+    "asNeeded": {
+      "title": "Quand elle a été donnée, et par qui",
+      "body": "Chaque dose indique l’heure et qui l’a donnée, pour que chacun puisse vérifier avant d’en donner une autre.",
+      "viewBody": "Les doses saisies par l’équipe de soins apparaîtront ici.",
+      "exTitle": "14 h 15 · 1 comprimé",
+      "exMeta": "Donnée par Ana"
+    },
+    "emergency": {
+      "title": "Ce dont les secours ont besoin",
+      "body": "Allergies, médecins, assurance et qui appeler, au même endroit.",
+      "viewBody": "Les informations d’urgence ajoutées par l’équipe de soins apparaîtront ici.",
+      "exTitle": "Maria Lopez",
+      "exMeta": "Fille · (555) 010-0123",
+      "cta": "Ajouter un contact d’urgence",
+      "sectionMeds": "Les médicaments pris actuellement, pour que les secours sachent ce qu’il y a dans l’organisme.",
+      "sectionDoctors": "Les médecins qui connaissent son historique, avec un numéro à appeler.",
+      "sectionContacts": "Les personnes à appeler en premier, et leur lien de parenté.",
+      "sectionInsurance": "Les assurances et numéros de contrat, prêts pour l’accueil de l’hôpital."
+    }
+  },
+  "whatsNew": {
+    "badge": "Nouveau dans la {{version}}",
+    "gotIt": "Compris",
+    "title": "Médicaments et signes vitaux",
+    "editTimesTitle": "Modifiez toutes les heures au même endroit",
+    "editTimesBody": "Ajoutez, arrêtez ou changez la fréquence, pour toutes les heures à la fois.",
+    "doseReportTitle": "Les changements de dose dans le rapport médical",
+    "doseReportBody": "Il indique quand une dose a changé, par exemple 10 mg → 20 mg.",
+    "vitalsTitle": "Passez d’un signe vital à l’autre plus vite",
+    "vitalsBody": "Choisissez n’importe quelle mesure dans un seul menu.",
+    "privacyNotice": "Nous avons mis à jour notre Politique de confidentialité, y compris l’historique des modifications et les données d’utilisation."
   }
 }

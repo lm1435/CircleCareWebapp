@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import '@/i18n';
 import ProfilePage from '@/pages/ProfilePage';
 import type { User, UnitPreferences } from '@/api/users';
-import { setAnalyticsConsent, __resetAnalyticsConsentCache } from '@/lib/analyticsConsent';
 import { clickTwice } from '@/test/doubleSubmit';
 
 // Stage 7 Task 7.6 — ProfilePage tests. The Stage 7 hooks are unit-tested in
@@ -123,10 +122,6 @@ vi.mock('@/store/authStore', () => ({
 
 // Analytics-consent server sync: assert the page calls it with the right
 // (enabled, userId) pair without exercising the real network call.
-const syncAnalyticsConsent = vi.fn((_enabled: boolean, _userId: string) => Promise.resolve());
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  syncAnalyticsConsent: (enabled: boolean, userId: string) => syncAnalyticsConsent(enabled, userId),
-}));
 
 const mockGroupToggled = vi.fn();
 const mockLanguageChanged = vi.fn();
@@ -172,7 +167,6 @@ beforeEach(() => {
   promptUpgrade.mockClear();
   currentUser = USER;
   localStorage.clear();
-  __resetAnalyticsConsentCache();
 });
 
 describe('ProfilePage', () => {
@@ -202,7 +196,7 @@ describe('ProfilePage', () => {
       /^Doses not marked/i,
       /^Tasks & appointments/i,
       /^Notes/i,
-      /^Daily update & tips/i,
+      /^Daily update/i,
     ];
     const TAKEN = GROUP_NAMES[0];
     const NOT_MARKED = GROUP_NAMES[1];
@@ -237,7 +231,7 @@ describe('ProfilePage', () => {
         'Doses not marked',
         'Tasks & appointments',
         'Notes',
-        'Daily update & tips',
+        'Daily update',
       ]);
       for (const retired of RETIRED) {
         expect(screen.queryByRole('switch', { name: retired })).toBeNull();
@@ -427,7 +421,7 @@ describe('ProfilePage', () => {
       expect(updateNotif.mock.calls[0][0]).toEqual({ tips_and_suggestions: false });
     });
 
-    it('Daily update & tips off reports notification_group_toggled with group=tips, enabled=false (no confirm)', async () => {
+    it('Daily update off reports notification_group_toggled with group=tips, enabled=false (no confirm)', async () => {
       const user = userEvent.setup();
       renderPage('/profile/alerts');
       await user.click(await screen.findByRole('switch', { name: GROUP_NAMES[4] }));
@@ -436,7 +430,7 @@ describe('ProfilePage', () => {
       expect(mockGroupToggled).toHaveBeenCalledWith({ group: 'tips', enabled: false, was_mixed: false });
     });
 
-    it('Daily update & tips back on reports enabled=true', async () => {
+    it('Daily update back on reports enabled=true', async () => {
       seed({ tips_and_suggestions: false });
       const user = userEvent.setup();
       renderPage('/profile/alerts');
@@ -586,64 +580,19 @@ describe('ProfilePage', () => {
     expect(await screen.findByRole('switch', { name: /weekly digest/i })).toBeInTheDocument();
   });
 
-  it('toggling analytics OFF calls syncAnalyticsConsent(false, <userId>)', async () => {
-    setAnalyticsConsent(true); // start ON so the click turns it off
-    const user = userEvent.setup();
+  // 1.4.6: no usage-data consent. No switch anywhere, no Privacy page, nothing syncs.
+  it('N: /profile/privacy no longer exists: it falls back to the settings list, no usage-data switch', async () => {
     renderPage('/profile/privacy');
-
-    const toggle = await screen.findByRole('switch', { name: /Share usage data/i });
-    await user.click(toggle);
-
-    expect(syncAnalyticsConsent).toHaveBeenCalledWith(false, 'u1');
+    expect(await screen.findByTestId('settings-group-privacyAccount')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Share usage data/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/usage data/i)).not.toBeInTheDocument();
   });
 
-  it('toggling analytics ON calls syncAnalyticsConsent(true, <userId>)', async () => {
-    // Defaults OFF — click turns it on.
-    const user = userEvent.setup();
-    renderPage('/profile/privacy');
-
-    const toggle = await screen.findByRole('switch', { name: /Share usage data/i });
-    await user.click(toggle);
-
-    expect(syncAnalyticsConsent).toHaveBeenCalledWith(true, 'u1');
-  });
-
-  /**
-   * THE RESTORE DIRECTION. Someone who declined at SIGNUP now has
-   * `analytics_consent_withdrawn_at` stamped (the signup surfaces queue that
-   * decision — see signupAnalyticsConsentServerHalf.test.tsx), and stamping it
-   * suppresses every server-side capture. If accepting later did not clear it,
-   * they would stay server-suppressed for the life of the account while this
-   * toggle reads ON — the same silent contradiction in the other direction.
-   * `syncAnalyticsConsent(true, …)` routes to `restoreAnalyticsConsent`
-   * (pinned in lib/__tests__/analyticsConsentSync.test.ts), which is what
-   * clears the column.
-   */
-  it('a signup DECLINE followed by a Profile ACCEPT syncs the restore', async () => {
-    setAnalyticsConsent(false); // the state a signup decline leaves behind
-    const user = userEvent.setup();
-    renderPage('/profile/privacy');
-
-    const toggle = await screen.findByRole('switch', { name: /Share usage data/i });
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await user.click(toggle);
-
-    expect(syncAnalyticsConsent).toHaveBeenCalledWith(true, 'u1');
-  });
-
-  /**
-   * ONE decision, ONE request. Both consent endpoints sit behind a per-user
-   * rate limiter, and a toggle that fired twice per click would burn it — and
-   * on a fast double-flip could deliver the two decisions out of order.
-   */
-  it('fires the server sync exactly once per toggle', async () => {
-    const user = userEvent.setup();
-    renderPage('/profile/privacy');
-
-    const toggle = await screen.findByRole('switch', { name: /Share usage data/i });
-    await user.click(toggle);
-
-    expect(syncAnalyticsConsent).toHaveBeenCalledTimes(1);
+  it('N: the Settings list has no Privacy & security row', async () => {
+    renderPage('/profile');
+    await screen.findByTestId('settings-group-privacyAccount');
+    expect(screen.queryByTestId('settings-row-privacy')).not.toBeInTheDocument();
+    expect(screen.queryByText('Privacy & security')).not.toBeInTheDocument();
   });
 
   it('points to the sign-in reset flow for password changes', async () => {

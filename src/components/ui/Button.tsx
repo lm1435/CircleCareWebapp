@@ -54,8 +54,8 @@ const VARIANT = {
 const SIZE = {
   // sm r16, not r12 (owner TestFlight 1.4.1 (5)): at 44px tall r12 read square next to the r20 lg and cards.
   sm: 'min-h-[44px] px-4 py-2 rounded-lg text-sm',
-  md: 'min-h-[44px] px-6 py-4 rounded-lg text-md',
-  lg: 'min-h-[52px] px-8 py-5 rounded-xl text-md',
+  md: 'min-h-[48px] px-6 py-3 rounded-lg text-md',
+  lg: 'min-h-[56px] px-8 py-4 rounded-xl text-md',
 } as const;
 
 /** Every accepted variant name → its class set. */
@@ -134,7 +134,7 @@ const SPINNER_PX: Record<ButtonSize, number> = { sm: 16, md: 18, lg: 20 };
 
 /**
  * The one button primitive (spec §4.5). Mobile-parity shapes (r16/16/20), a
- * 44px minimum touch target at every size, and `type="button"` by default so
+ * minimum heights 44 (sm) / 48 (md) / 56 (lg) so zoomed text grows the button, and `type="button"` by default so
  * a button inside a form never submits by accident.
  *
  * Icon-only usage MUST pass an `aria-label`.

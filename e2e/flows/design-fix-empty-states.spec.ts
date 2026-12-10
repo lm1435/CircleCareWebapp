@@ -27,7 +27,7 @@ test.describe('pending invitations: empty state', () => {
     await cookieLogin(context, account, baseURL);
     await page.goto('/invites', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByText('No pending invitations')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('pending-invites-start-here')).toBeVisible({ timeout: 20_000 });
     const enter = page.getByRole('button', { name: 'Enter an invite code' });
     await expect(enter).toBeVisible();
     // The help link stays next to it.

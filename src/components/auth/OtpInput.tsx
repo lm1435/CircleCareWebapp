@@ -244,6 +244,7 @@ export const OtpInput = forwardRef<OtpInputHandle, OtpInputProps>(function OtpIn
               onPaste={(event) => handlePaste(index, event)}
               onFocus={(event) => event.target.select()}
               // card-shell-ok: a single OTP digit input cell, not a card.
+              data-field-shell=""
               className={`h-14 w-full min-w-0 flex-1 rounded-md border bg-cream text-center text-2xl font-semibold text-ink transition-colors focus:border-moss focus:shadow-[0_0_0_1px_var(--color-moss)] focus:outline-none disabled:opacity-50 ${stateClass}`}
             />
           );

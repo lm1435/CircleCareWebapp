@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { answerFirstRunQuestion, completeFirstItem } from '../firstRunV2';
+import { answerFirstRunQuestion, completeFirstItem, passPayoff } from '../firstRunV2';
 import { test, expect } from '../fixtures';
 import { dbQuery, sqlStr } from '../unhappy';
 import { createAccount, runScopedEmail, ACCOUNT_PASSWORD } from '../isolation';
@@ -51,11 +51,11 @@ function trackPaths(page: Page): string[] {
   return seen;
 }
 
-/** First run v2: Start -> the one question -> the circle forms by itself (no create form). */
+/** First run v2: the one question -> the circle forms by itself (no create form). */
 async function createFirstCircle(page: Page, recipient: string): Promise<void> {
   await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('empty-circles').getByRole('button').first().click();
   await answerFirstRunQuestion(page, recipient);
+  await passPayoff(page);
 }
 
 function ownedCircles(userId: string): string[] {
@@ -70,11 +70,14 @@ function planTier(userId: string): string | undefined {
 
 /** First run v2: the wizard's first screen is the first-item form (the one with the type switch). */
 const wizard = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('tablist') });
-const offerHeading = (page: Page) => page.getByText('Share the care with everyone who helps.');
+const offerHeading = (page: Page) => page.getByRole('heading', { level: 1, name: /^Bring everyone/ });
 // The first item is REQUIRED (no Skip): "getting past the setup" now means saving a task (e2e/firstRunV2.ts).
 const skipSetup = (page: Page) => completeFirstItem(page);
 
-test.describe('onboarding paywall (web)', () => {
+// RETIRED (1.4.6, commit 5): these drove the post-create wizard (first-item form, All set) before the offer. The new path
+// (questions before the account, the offer straight after the circle, "<name>'s circle is ready") is covered by
+// flows/first-run-v2.spec.ts 'free owner: the onboarding paywall shows once'. Rewrite pending.
+test.describe.skip('onboarding paywall (web)', () => {
   test.setTimeout(90_000);
 
   test('free user, first circle: creation goes to the WIZARD (not /upgrade); finishing the first item then shows the offer once, flag written at the ask, Continue free lands on Today', async ({
@@ -105,7 +108,7 @@ test.describe('onboarding paywall (web)', () => {
     await expect(page.getByText('One for each person you care for')).toBeVisible();
     await expect(page.getByText(/your family needs|Mom, Dad/)).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Continue with free plan/ }).click();
+    await page.getByTestId('upgrade-continue-free').click();
     await page.waitForURL(/\/circles\/[0-9a-f-]{36}$/, { timeout: 30_000 });
     // Every exit lands on Today, with no wizard to replay.
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
@@ -185,7 +188,6 @@ test.describe('onboarding paywall (web)', () => {
       await cookieLogin(context, a, baseURL);
       const cdp = await context.newCDPSession(page);
       await page.goto('/circles', { waitUntil: 'domcontentloaded' });
-      await page.getByTestId('empty-circles').getByRole('button').first().click();
       await page.locator('#first-run-recipient-name').fill(uniq('ObSlow'));
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 12 });
       await page.getByTestId('first-run-who-continue').click();

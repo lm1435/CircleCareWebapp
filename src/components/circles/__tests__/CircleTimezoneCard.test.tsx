@@ -182,6 +182,17 @@ describe('CircleTimezoneCard', () => {
     expect(within(filtered).queryByRole('option', { name: /Automatic/ })).toBeNull();
   });
 
+  it('the circle settings picker uses the alias search too: "houston" and "central" list Chicago, never Tokyo', async () => {
+    const user = userEvent.setup();
+    renderCard(makeCircle());
+    await user.type(combobox(), 'houston');
+    expect(screen.getByRole('option', { name: /^Chicago/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Tokyo/ })).toBeNull();
+    await user.clear(combobox());
+    await user.type(combobox(), 'central');
+    expect(screen.getByRole('option', { name: /^Chicago/ })).toBeInTheDocument();
+  });
+
   it('says so when nothing matches', async () => {
     const user = userEvent.setup();
     renderCard(makeCircle());

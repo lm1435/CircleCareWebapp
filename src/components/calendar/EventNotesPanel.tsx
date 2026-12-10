@@ -49,6 +49,11 @@ export interface EventNotesPanelProps {
   eventId: string;
   /** Instance date for a virtual recurring instance (YYYY-MM-DD), if any. */
   scheduledDate?: string;
+  /**
+   * 1.4.6 (H17f): notes on a DELETED medication's kept day are shown, never written: no composer, no edit,
+   * no delete.
+   */
+  readOnly?: boolean;
 }
 
 interface NoteRowProps {
@@ -158,12 +163,14 @@ export function EventNotesPanel({
   circleId,
   eventId,
   scheduledDate,
+  readOnly = false,
 }: EventNotesPanelProps): ReactElement {
   const { t } = useTranslation(['calendar', 'activity', 'common']);
   const { showToast } = useToast();
 
   const currentUserId = useAuthStore((s) => s.user?.id);
-  const { circle, canEdit } = useCircle(circleId);
+  const { circle, canEdit: canEditCircle } = useCircle(circleId);
+  const canEdit = canEditCircle && !readOnly;
   const isCircleOwner = !!circle && !!currentUserId && circle.owner_id === currentUserId;
 
   const notesQuery = useEventNotes(circleId, eventId, scheduledDate);

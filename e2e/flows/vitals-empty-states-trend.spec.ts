@@ -38,7 +38,7 @@ const DAY = 86_400_000;
 
 interface Copy {
   heartRate: string;
-  neverTitle: string;
+  neverTitle: RegExp; // 1.4.6 (9ec5ffbd): a never-logged type shows the Start here card, titled with the recipient's name
   neverCta: string;
   rangeLabel: string;
   last7: string;
@@ -52,7 +52,7 @@ interface Copy {
 const COPY: Record<'en' | 'es', Copy> = {
   en: {
     heartRate: 'Heart rate',
-    neverTitle: 'No heart rate readings yet',
+    neverTitle: /^Keep track of .+ readings$/,
     neverCta: 'Log heart rate',
     rangeLabel: 'Time range',
     last7: 'Last 7 days',
@@ -64,7 +64,7 @@ const COPY: Record<'en' | 'es', Copy> = {
   },
   es: {
     heartRate: 'Frecuencia cardíaca',
-    neverTitle: 'Aún no hay lecturas de frecuencia cardíaca',
+    neverTitle: /^Lleva el registro de las lecturas de /,
     neverCta: 'Registrar frecuencia cardíaca',
     rangeLabel: 'Período',
     last7: 'Últimos 7 días',
@@ -109,10 +109,14 @@ async function pickRange(page: Page, c: Copy, label: string) {
 
 async function openHeartRate(page: Page, circleId: string, c: Copy) {
   await page.goto(`/circles/${circleId}/vitals`, { waitUntil: 'domcontentloaded' });
-  const chip = page.locator('#vitals-type-filter').getByRole('radio', { name: c.heartRate, exact: true });
-  await expect(chip).toBeVisible({ timeout: 20_000 });
-  await chip.click();
-  await expect(chip).toBeChecked();
+  // 1.4.6 (9ec5ffbd): the chip row is ONE type pill opening a menu; its name is "Type: <current selection>".
+  const pill = page.getByTestId('vitals-type-pill');
+  await expect(pill).toBeVisible({ timeout: 20_000 });
+  await pill.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible({ timeout: 10_000 });
+  await menu.getByRole('menuitem', { name: c.heartRate, exact: true }).click();
+  await expect(pill).toContainText(c.heartRate);
 }
 
 for (const lang of ['en', 'es'] as const) {
@@ -128,7 +132,7 @@ for (const lang of ['en', 'es'] as const) {
 
     // --- 1. never logged ---
     await openHeartRate(page, circleId, c);
-    await expect(page.getByText(c.neverTitle, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('vitals-start-here').getByRole('heading', { name: c.neverTitle })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: c.neverCta, exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();

@@ -7,7 +7,7 @@ import { cookieLogin, createCircle, createScopedAccount, makeLegacyCircle, owner
 // Shown when the circle's NEWEST caregiver joined < 14 days ago and no shifts exist yet,
 // and never to the newest joiner themselves:
 //   premium circle  -> owner and editor members see it; "Set up shifts" opens the shifts schedule
-//   FREE circle     -> only the OWNER sees it; "Set up shifts" opens the shifts teaser
+//   FREE circle     -> only the OWNER sees it; "Set up shifts" goes straight to the shifts paywall
 //   free non-owner member -> no card.
 // Each test builds owner + two caregivers (one old, one joined yesterday).
 
@@ -89,7 +89,7 @@ test('no lower-priority card is drawn while the next step is still loading: the 
   await held.dispose();
 });
 
-test('free circle: the OWNER sees it and "Set up shifts" opens the shifts teaser (not the schedule)', async ({
+test('free circle: the OWNER sees it and "Set up shifts" goes straight to the shifts paywall (not the schedule)', async ({
   page,
   context,
   request,
@@ -106,13 +106,17 @@ test('free circle: the OWNER sees it and "Set up shifts" opens the shifts teaser
   }
   await expect(card(page)).toBeVisible();
   await card(page).getByRole('button', { name: 'Set up shifts' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // 1.4.6 option B: no teaser dialog; the paywall carries the shifts example.
+  await expect(page).toHaveURL(/\/upgrade/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Share the care, shift by shift');
+  await expect(page.getByTestId('shifts-paywall-preview')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).not.toHaveURL(/mode=shifts/);
 });
 
 // OWNER BUG 1.4.4 (19), mobile + web: "clicking shift button from today still no shift". The free OWNER's Today "Shifts"
-// link went to a Calendar that can only show Schedule; it now opens the shifts teaser on Today (mobile parity).
-test('free circle: the OWNER\'s Today "Shifts" link opens the shifts teaser, never a Schedule-only calendar', async ({
+// link went to a Calendar that can only show Schedule; it now goes straight to the shifts paywall (1.4.6, mobile parity).
+test('free circle: the OWNER\'s Today "Shifts" link goes straight to the shifts paywall, never a Schedule-only calendar', async ({
   page,
   context,
   request,
@@ -123,8 +127,9 @@ test('free circle: the OWNER\'s Today "Shifts" link opens the shifts teaser, nev
   await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('quick-access-grid')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('quick-link-shifts').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('button', { name: /See Premium/i })).toBeVisible();
+  await expect(page).toHaveURL(/\/upgrade/);
+  await expect(page.getByTestId('shifts-paywall-preview')).toBeVisible();
+  await expect(page.getByRole('button', { name: /See Premium/i })).toHaveCount(0);
   await expect(page).not.toHaveURL(/calendar/);
 });
 

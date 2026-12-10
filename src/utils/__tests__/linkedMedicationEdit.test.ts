@@ -3,12 +3,18 @@ import type { CalendarEvent } from '@/api/calendarEvents';
 import {
   applyToLinkedTimes,
   linkedActionFacts,
-  linkedEditBody,
   linkedEditCouldShare,
   linkedEditQuestion,
+  linkedNewOwnTime,
+  linkedOnlyLine,
+  linkedSheetTitle,
+  linkedTimeline,
   planLinkedRequests,
   runLinkedRequests,
+  openedScheduleChanges,
+  sharedDetailChanges,
 } from '@/utils/linkedMedicationEdit';
+import { firstDayRow, linkedChangeRows, openedOnlyRows, type ChangeRowContext } from '@/utils/linkedChangeRows';
 
 /** The edit question (docs/medication-rules.md). Same cases on mobile. */
 const TODAY = '2026-12-03';
@@ -203,51 +209,65 @@ describe('owner 2026-12-04: ask for every linked time, show the edits', () => {
     expect(q.patch).toEqual({ medication_dosage: '20 mg' });
     expect(q.patch).not.toHaveProperty('medication_name');
   });
-  it('P: the body shows old to new, what each other time has now, a blank dose as "no dose", and the also-taken line', () => {
-    const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '20 mg', reminder_at_due: false }, TODAY)!;
-    expect(linkedEditBody(q, t, clock).split('\n')).toEqual([
-      'linkedEdit.changeName{"from":"Ibuprofen","to":"Sertraline"}',
-      'linkedEdit.changeDose{"from":"10 mg","to":"20 mg"} (linkedEdit.hasNow{"time":"12:00","value":"5 mg"}; linkedEdit.hasNow{"time":"18:00","value":"linkedEdit.noDose"})',
-      'linkedEdit.changeReminders',
-      '',
-      'linkedEdit.message{"name":"Ibuprofen","times":"12:00, 18:00"}',
+  const ctx = (details: ChangeRowContext['details'] = {}): ChangeRowContext => ({
+    t,
+    clock: (x) => clock(x),
+    locale: 'en',
+    details,
+  });
+  const lines = (q: Parameters<typeof linkedChangeRows>[0], c = ctx()) =>
+    linkedChangeRows(q, c).map((r) => [r.field, r.lines.map((l) => `${l.time ? `${l.time}: ` : ''}${l.from} > ${l.to}`)]);
+
+  it('P: one row per change; split by time only where the old values differ', () => {
+    const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '20 mg' }, TODAY)!;
+    expect(lines(q)).toEqual([
+      ['name', ['Ibuprofen > Sertraline']],
+      ['dose', ['08:00: 10 mg > 20 mg', '12:00: 5 mg > 20 mg', '18:00: linkedEdit.noDose > 20 mg']],
     ]);
   });
   it('P: a blank new dose reads "no dose"', () => {
-    const q = linkedEditQuestion(rosterD, open, { ...same, medication_dosage: null }, TODAY)!;
-    expect(linkedEditBody(q, t, clock)).toContain('linkedEdit.changeDose{"from":"10 mg","to":"linkedEdit.noDose"}');
+    const q = linkedEditQuestion(roster, main, { ...same, medication_dosage: null }, TODAY)!;
+    expect(lines(q)).toEqual([['dose', ['300mg > linkedEdit.noDose']]]);
   });
-  it('P (owner 2026-12-04): differing doses + name-only change -> "Dose stays" lists the opened time first, then the others in clock order', () => {
-    const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '10 mg' }, TODAY)!;
-    const lines = linkedEditBody(q, t, clock).split('\n');
-    expect(lines).toEqual([
-      'linkedEdit.changeName{"from":"Ibuprofen","to":"Sertraline"}',
-      'linkedEdit.doseStays{"list":"08:00 10 mg, 12:00 5 mg, 18:00 linkedEdit.noDose"}',
-      '',
-      'linkedEdit.message{"name":"Ibuprofen","times":"12:00, 18:00"}',
+  it('P: a reminder change is old > new, split by time when the old reminders differ', () => {
+    const off = { reminder_15m: false };
+    const r = [{ ...main, ...off }, { ...noon, ...off, reminder_1h: true }, { ...evening, ...off }];
+    const q = linkedEditQuestion(r, r[0], { ...same, reminder_15m: true }, TODAY)!;
+    const [row] = linkedChangeRows(q, ctx());
+    expect(row.lines).toHaveLength(3);
+    expect(row.lines[1].from.toLowerCase()).toContain('addevent.reminders.summary.h1');
+    expect(row.lines[0].to).toContain('.m15');
+  });
+  it('N: one dose written two ways is one line, and a time already at the new value gets no line', () => {
+    const spaced = [{ ...main, medication_dosage: '10 mg' }, { ...noon, medication_dosage: '10MG' }];
+    const q = linkedEditQuestion(spaced, spaced[0], { ...same, medication_dosage: '20 mg' }, TODAY)!;
+    expect(lines(q)).toEqual([['dose', ['10 mg > 20 mg']]]);
+    const already = [{ ...main, medication_dosage: '10 mg' }, { ...noon, medication_dosage: '20 mg' }, { ...evening, medication_dosage: '5 mg' }];
+    const q2 = linkedEditQuestion(already, already[0], { ...same, medication_dosage: '20 mg' }, TODAY)!;
+    expect(lines(q2)).toEqual([['dose', ['08:00: 10 mg > 20 mg', '18:00: 5 mg > 20 mg']]]);
+  });
+  it('P: pharmacy old values come from each time\'s details; differing ones are split', () => {
+    const details = sharedDetailChanges({ pharmacy_name: 'CVS' }, main, { pharmacy_name: 'Walgreens' } as never);
+    const q = linkedEditQuestion(roster, main, same, TODAY, { details })!;
+    const known = { main: { pharmacy_name: 'Walgreens' }, noon: { pharmacy_name: null }, evening: { pharmacy_name: 'Walgreens' } };
+    expect(lines(q, ctx(known))).toEqual([
+      ['pharmacy', ['08:00: Walgreens > CVS', '12:00: linkedEdit.none > CVS', '18:00: Walgreens > CVS']],
     ]);
   });
-  it('P: opened time is listed first even when it is not the earliest', () => {
-    const evOpen = { ...evening, medication_dosage: '800 mg' };
-    const r = [{ ...main, medication_dosage: '10 mg' }, evOpen];
-    const q = linkedEditQuestion(r, evOpen, { medication_name: 'Advil' }, TODAY)!;
-    expect(linkedEditBody(q, t, clock)).toContain('linkedEdit.doseStays{"list":"18:00 800 mg, 08:00 10 mg"}');
+  it('N: a time whose details could not be read is never given a value; nothing readable shows the new value alone', () => {
+    const details = sharedDetailChanges({ pharmacy_name: 'CVS' }, main, { pharmacy_name: 'Walgreens' } as never);
+    const q = linkedEditQuestion(roster, main, same, TODAY, { details })!;
+    expect(lines(q, ctx({ main: { pharmacy_name: 'Walgreens' } }))).toEqual([['pharmacy', ['Walgreens > CVS']]]);
+    expect(lines(q, ctx())).toEqual([['pharmacy', [' > CVS']]]);
   });
-  it('N: all doses the same (spacing and case ignored) -> no "Dose stays" line', () => {
-    const r = [{ ...main, medication_dosage: '10 mg' }, { ...noon, medication_dosage: '10MG' }, { ...evening, medication_dosage: '10 mg' }];
-    const q = linkedEditQuestion(r, r[0], { medication_name: 'Advil' }, TODAY)!;
-    expect(linkedEditBody(q, t, clock)).not.toContain('doseStays');
+  it('N: a dose this save did not change gets no row at all, however the doses differ', () => {
+    const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '10 mg' }, TODAY)!;
+    expect(linkedChangeRows(q, ctx()).map((r) => r.field)).toEqual(['name']);
+    expect(q.doseDiffers).toBe(true);
   });
-  it('N: the dose was changed in this save -> the Dose line shows, no "Dose stays" line', () => {
-    const q = linkedEditQuestion(rosterD, open, { medication_name: 'Sertraline', medication_dosage: '20 mg' }, TODAY)!;
-    const body = linkedEditBody(q, t, clock);
-    expect(body).toContain('linkedEdit.changeDose');
-    expect(body).not.toContain('doseStays');
-  });
-  it('N: no "has now" note when every other time already matches the opened time', () => {
-    const q = linkedEditQuestion(roster, main, { ...same, medication_name: 'Advil' }, TODAY)!;
-    expect(linkedEditBody(q, t, clock)).not.toContain('hasNow');
-    expect(q.doseDiffers).toBe(false);
+  it('N: all doses the same (spacing and case ignored) is not "differs"', () => {
+    const r = [{ ...main, medication_dosage: '10 mg' }, { ...noon, medication_dosage: '10MG' }];
+    expect(linkedEditQuestion(r, r[0], { medication_name: 'Advil' }, TODAY)!.doseDiffers).toBe(false);
   });
   it('N: stopped vs live, as-needed, a time-only change and a separate twin ask nothing', () => {
     const stopped = { ...noon, discontinued_at: '2026-12-02T00:00:00Z', medication_dosage: '5 mg' };
@@ -261,5 +281,159 @@ describe('owner 2026-12-04: ask for every linked time, show the edits', () => {
   it('N: an earlier difference is never copied: only what this save changed travels', () => {
     const q = linkedEditQuestion(rosterD, open, { medication_name: 'Ibuprofen', medication_dosage: '10 mg', reminder_at_due: true }, TODAY);
     expect(q).toBeNull();
+  });
+});
+
+describe('Edit V2 (1.4.6): "All N times" also copies the details, never the repeat or end date; pending discontinues are not asked', () => {
+  const stored = { recurrence_rule: 'daily', recurrence_days: null, recurrence_end_date: null, description: 'With food' };
+  const details = { prescriber_name: 'Dr. Lee', pharmacy_name: 'Main St', pharmacy_phone: null, rx_number: '123' };
+  it('P: a changed pharmacy is offered, only the changed fields travel', () => {
+    const d = sharedDetailChanges({ pharmacy_name: 'Elm St', rx_number: '123', description: 'With food' }, stored, details)!;
+    expect(d.patch).toEqual({ pharmacy_name: 'Elm St' });
+    expect(d.fields).toEqual(['pharmacy']);
+    const q = linkedEditQuestion(roster, main, { ...same }, TODAY, { details: d })!;
+    expect(q.patch).toEqual(d.patch);
+    expect(q.changes.map((c) => c.field)).toEqual(['pharmacy']);
+  });
+  it('N: a repeat or end-date change is never in what "All" PATCHes; it is a row of the question (schedule request)', () => {
+    const schedule = { recurrence_rule: 'weekly', recurrence_days: [1, 3], recurrence_end_date: '2027-01-31' };
+    expect(sharedDetailChanges(schedule, stored, details)).toBeNull();
+    const q = linkedEditQuestion(roster, main, { ...same, ...schedule }, TODAY)!;
+    expect(q.changes.map((c) => c.field)).toEqual(['repeat', 'ends']);
+    expect(q.patch).toEqual({});
+    expect(q.schedule).toMatchObject({ rule: 'weekly', days: [1, 3], endDate: '2027-01-31', hasEnd: true });
+    const withName = linkedEditQuestion(roster, main, { ...schedule, medication_name: 'Advil' }, TODAY)!;
+    expect(withName.patch).toEqual({ title: 'Advil', medication_name: 'Advil' });
+    expect(linkedEditCouldShare(main, schedule)).toBe(true);
+  });
+  it('P: a repeat and end-date change are rows of the list, not opened-time rows', () => {
+    const q = linkedEditQuestion(roster, main, { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' }, TODAY)!;
+    const ctx = { t: (k: string) => k, clock: (x: { time: string | null }) => x.time ?? '', locale: 'en', details: {} };
+    expect(linkedChangeRows(q, ctx).map((r) => r.field)).toEqual(['repeat', 'ends']);
+    const rows = openedOnlyRows(
+      q,
+      { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' } as never,
+      { recurrence_rule: 'daily', recurrence_days: null, recurrence_end_date: null },
+      ctx
+    );
+    expect(rows).toEqual([]);
+    expect(openedScheduleChanges({ recurrence_rule: 'daily' }, stored)).toEqual({ repeat: false, ends: false });
+  });
+  it('P: with NO schedule request the opened-only rows name the repeat and the end date', () => {
+    const q = linkedEditQuestion(roster, main, { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' }, TODAY)!;
+    const ctx = { t: (k: string) => k, clock: (x: { time: string | null }) => x.time ?? '', locale: 'en', details: {} };
+    const rows = openedOnlyRows(
+      q,
+      { recurrence_rule: 'weekly', recurrence_end_date: '2027-01-31' } as never,
+      { recurrence_rule: 'daily', recurrence_days: null, recurrence_end_date: null },
+      ctx,
+      true
+    );
+    expect(rows.map((r) => r.field)).toEqual(['repeat', 'ends']);
+  });
+  it('P: the first-day row says the server\'s days: today, tomorrow, a date, none', () => {
+    const ctx = { t: (k: string, o?: Record<string, unknown>) => `${k}${o?.date ? `:${o.date}` : ''}`, clock: (x: { time: string | null }) => x.time ?? '', locale: 'en', details: {} };
+    const row = firstDayRow(
+      [
+        { when: 'tomorrow', date: '2026-12-07', clocks: ['06:00'] },
+        { when: 'today', date: '2026-12-06', clocks: ['18:00', '21:00'] },
+        { when: 'none', date: null, clocks: ['23:00'] },
+      ],
+      ctx
+    )!;
+    expect(row.lines.map((l) => `${l.time}|${l.to}`)).toEqual([
+      '06:00|linkedEdit.fromTomorrow',
+      '18:00 linkedEdit.and 21:00|linkedEdit.fromToday',
+      '23:00|linkedEdit.noDoseAhead',
+    ]);
+    expect(firstDayRow(null, ctx)).toBeNull();
+    expect(firstDayRow([], ctx)).toBeNull();
+  });
+  it('P: a new photo is its own change (each time gets its own copy)', () => {
+    expect(sharedDetailChanges({}, stored, details, 'upload')).toMatchObject({ fields: ['photo'], photo: 'upload', patch: {} });
+  });
+  it('N: the start date never travels, and unchanged values offer nothing', () => {
+    expect(sharedDetailChanges({ scheduled_date: '2027-01-01', recurrence_rule: 'daily', description: ' With food ' }, stored, details)).toBeNull();
+  });
+  it('N: details are not judged when the stored details are unknown (no guessing)', () => {
+    expect(sharedDetailChanges({ pharmacy_name: 'Elm St' }, stored, null)).toBeNull();
+  });
+  it('N: a time pending Discontinue is left out of the question; the last other one leaves no question', () => {
+    const rename = { ...same, medication_name: 'Advil' };
+    expect(linkedEditQuestion(roster, main, rename, TODAY, { exclude: ['noon'] })?.others.map((x) => x.rootId)).toEqual(['evening']);
+    expect(linkedEditQuestion(roster, main, rename, TODAY, { exclude: ['noon', 'evening'] })).toBeNull();
+  });
+});
+
+
+// ── THE SHEET (owner 2026-12-06, docs/mocks-146/edit-times-v5/). Same cases on mobile. ──────────────────────────
+describe('the v5 sheet: title, timeline, the one line', () => {
+  const t = (k: string, o?: Record<string, unknown>) => `${k}${o ? JSON.stringify(o) : ''}`;
+  const clock = (x: { time: string | null; name: string }) => (x.time ? x.time.slice(0, 5) : x.name);
+  const two = [main, noon];
+  const four = [main, noon, evening, row('late', { scheduled_time: '22:00:00', refill_group_id: 'main' })];
+  const ask = (data: object, med = main, r = roster) => linkedEditQuestion(r, med, { ...same, ...data }, TODAY)!;
+
+  describe('the title names what is asked', () => {
+    it.each([
+      ['name only, 2 times', { medication_name: 'Advil' }, two, 'linkedEdit.titleBothField{"field":"linkedEdit.titleWord.name"}'],
+      ['dose only, 2 times', { medication_dosage: '400mg' }, two, 'linkedEdit.titleBothField{"field":"linkedEdit.titleWord.dose"}'],
+      ['dose only, 3 times', { medication_dosage: '400mg' }, roster, 'linkedEdit.titleAllField{"field":"linkedEdit.titleWord.dose","total":3}'],
+      ['repeat only, 2 times', { recurrence_rule: 'weekly' }, two, 'linkedEdit.titleBothField{"field":"linkedEdit.titleWord.repeat"}'],
+      ['dose + reminders + instructions, 3 times', { medication_dosage: '400mg', reminder_at_due: false, description: 'With food' }, roster, 'linkedEdit.titleAllMany{"total":3}'],
+      ['several fields, 4 times', { medication_name: 'Advil', medication_dosage: '400mg' }, four, 'linkedEdit.titleAllMany{"total":4}'],
+      ['several fields, 2 times', { medication_name: 'Advil', medication_dosage: '400mg' }, two, 'linkedEdit.titleBothMany'],
+    ])('P: %s', (_n, data, r, title) => {
+      expect(linkedSheetTitle(t, ask(data, main, r))).toBe(title);
+    });
+    it('N: a time that changes does not turn a one-field question into "these changes"', () => {
+      const q = ask({ medication_dosage: '400mg', scheduled_time: '09:00' }, main, two);
+      expect(linkedSheetTitle(t, q)).toContain('titleBothField');
+    });
+  });
+
+  describe('the Times timeline', () => {
+    it('P: 2, 3 and 4 times: one row per time in clock order, the opened one marked, nothing struck through', () => {
+      for (const [r, n] of [[two, 2], [roster, 3], [four, 4]] as const) {
+        const items = linkedTimeline(ask({ medication_name: 'Advil' }, noon, r), clock, null);
+        expect(items.map((i) => i.label)).toEqual(r.map((x) => x.scheduled_time!.slice(0, 5)));
+        expect(items).toHaveLength(n);
+        expect(items.filter((i) => i.mine).map((i) => i.label)).toEqual(['12:00']);
+        expect(items.some((i) => i.from)).toBe(false);
+      }
+    });
+    it('P: when the time changed the edited row reads old -> new; the others stay plain', () => {
+      const q = ask({ medication_dosage: '400mg', scheduled_time: '21:00' }, noon, roster);
+      const items = linkedTimeline(q, clock, linkedNewOwnTime(q.own.time, { scheduled_time: '21:00' }));
+      expect(items.map((i) => [i.label, i.from, i.mine])).toEqual([
+        ['08:00', undefined, false],
+        ['21:00', '12:00', true],
+        ['18:00', undefined, false],
+      ]);
+    });
+    it('N: the same time typed again (with seconds) is not a time change', () => {
+      expect(linkedNewOwnTime('12:00:00', { scheduled_time: '12:00' })).toBeNull();
+      expect(linkedNewOwnTime('12:00:00', { scheduled_time: '12:00:00' })).toBeNull();
+      expect(linkedNewOwnTime('12:00:00', {})).toBeNull();
+      expect(linkedNewOwnTime('12:00:00', { scheduled_time: '13:05' })).toBe('13:05');
+    });
+  });
+
+  describe('"Time changes only the time you edited." only when the time changed', () => {
+    it('P: the time changed -> the line', () => {
+      expect(linkedOnlyLine(t, true, '8 AM', false)).toBe('linkedEdit.timeOnlyEdited');
+    });
+    it('N: the time did not change -> no line', () => {
+      expect(linkedOnlyLine(t, false, '8 AM', false)).toBe('');
+    });
+    it('P: a repeat saved on the opened time alone keeps its own line, first', () => {
+      expect(linkedOnlyLine(t, true, '8 AM', true)).toBe('linkedEdit.repeatOpenedOnly{"time":"8 AM"} linkedEdit.timeOnlyEdited');
+    });
+  });
+
+  it('N: a time-only change still shows NO sheet (every roster size)', () => {
+    for (const r of [two, roster, four]) {
+      expect(linkedEditQuestion(r, main, { ...same, scheduled_time: '09:30' }, TODAY)).toBeNull();
+    }
   });
 });

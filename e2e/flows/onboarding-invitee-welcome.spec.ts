@@ -64,12 +64,12 @@ test('landing accept: welcome with the three editor items, Go to Today, and a re
   // Reload before continuing: the welcome was consumed on first view, so it is not shown again.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Go to Today' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
 
   // Walking back to the welcome URL by hand does not show it either.
   await page.goto(`/circles/${circleId}/welcome`, { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Go to Today' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
 
   expect(membershipCount(circleId, invitee.userId)).toBe(1);
   expect(inviteStatus(invite.id)).toBe('accepted');
@@ -84,9 +84,9 @@ test('Go to Today opens the circle', async ({ page, request, context, baseURL })
   await page.goto(`/invite/${invite.code}`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(heading(page, circleName)).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Go to Today' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
 });
 
 test('pending invitations path: Accept lands on the welcome', async ({ page, request, context, baseURL }) => {
@@ -106,7 +106,7 @@ test('pending invitations path: Accept lands on the welcome', async ({ page, req
   await page.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(heading(page, circleName)).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}/welcome$`));
-  await page.getByRole('button', { name: 'Go to Today', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
 });
 
@@ -141,7 +141,7 @@ test('the circle owner never sees the welcome', async ({ page, request, context,
   await cookieLogin(context, owner, baseURL);
   await page.goto(`/circles/${circleId}/welcome`, { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(new RegExp(`/circles/${circleId}$`), { timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Go to Today' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
 });
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -161,11 +161,11 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto(`/invite/${invite.code}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Accept invitation' }).click();
     await expect(heading(page, circleName)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Go to Today' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, 'no horizontal scroll at 375px').toBeLessThanOrEqual(0);
-    const box = await page.getByRole('button', { name: 'Go to Today' }).boundingBox();
+    const box = await page.getByRole('button', { name: 'Done', exact: true }).boundingBox();
     expect(box?.height ?? 0, 'touch target >= 44px').toBeGreaterThanOrEqual(44);
     await checkA11y(page, `/circles/${circleId}/welcome`, testInfo);
   });

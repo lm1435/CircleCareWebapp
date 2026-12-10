@@ -31,7 +31,7 @@ export interface DailyUpdateCardProps {
  *   - 19:00 ≤ recipient wall time < 24:00 (re-evaluated at the boundaries and
  *     whenever the tab comes back, see `useDailyUpdateWindow`);
  *   - the server says enabled + eligible + has_activity for TODAY's date;
- *   - the viewer's "Daily update & tips" preference is on (Profile's switch is
+ *   - the viewer's "Daily update" preference is on (Profile's switch is
  *     the only way to turn it off; the card has no "Turn off" link);
  *   - it was not dismissed on this browser for this recipient-day.
  *

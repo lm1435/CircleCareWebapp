@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card, Icon, IconTile, Text } from '@/components/ui';
 import { usePendingInvites } from '@/hooks/useInvites';
@@ -25,7 +25,13 @@ import { usePendingInvites } from '@/hooks/useInvites';
  * would silently lose the cascade and the banner would render cream, not
  * coral. The `!` forces the override deterministically.
  */
-export function PendingInvitesBanner(): ReactElement | null {
+export function PendingInvitesBanner({
+  beforeOpen,
+}: {
+  /** 1.4.6: a gate run first (the required boxes for a Login-created account); false keeps the page. */
+  beforeOpen?: () => Promise<boolean>;
+} = {}): ReactElement | null {
+  const navigate = useNavigate();
   const { t } = useTranslation('members');
   const { data: invites } = usePendingInvites();
 
@@ -35,6 +41,17 @@ export function PendingInvitesBanner(): ReactElement | null {
   return (
     <Link
       to="/invites"
+      data-testid="pending-invites-banner"
+      onClick={
+        beforeOpen
+          ? (event) => {
+              event.preventDefault();
+              void beforeOpen().then((ok) => {
+                if (ok) navigate('/invites');
+              });
+            }
+          : undefined
+      }
       className="mt-6 block rounded-xl transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-deep"
     >
       <Card variant="elevated" padding="sm" className="flex items-center gap-4 bg-coral-soft!">

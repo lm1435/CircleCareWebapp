@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Analytics } from '@/lib/analytics';
 import '@/i18n';
 import VitalsPage from '../VitalsPage';
 import type { HealthVital } from '@/api/vitals';
@@ -170,6 +171,12 @@ beforeEach(() => {
   serveVitals([makeVital({ id: 'v-1', vital_type: 'heart_rate', value1: 72 })]);
 });
 
+// 1.4.6: the type chip row is ONE pill (opens a menu): pick a type by name.
+async function pickType(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
+  await user.click(screen.getByRole('button', { name: /^Type:/ }));
+  await user.click(await screen.findByRole('menuitem', { name }));
+}
+
 describe('VitalsPage', () => {
   it('renders a reading in the user display units', () => {
     renderPage();
@@ -274,7 +281,8 @@ describe('VitalsPage', () => {
     expect(mockDeleteMutate).toHaveBeenCalledWith('v-1');
   });
 
-  it('shows the empty state when there are no readings', () => {
+  it('shows the plain empty state when there are no readings and the latest read has not answered', () => {
+    mockUseLatestVitals.mockReturnValue({ data: undefined, isLoading: true });
     serveVitals([]);
     renderPage();
     expect(screen.getByText('No readings yet')).toBeInTheDocument();
@@ -307,9 +315,10 @@ describe('VitalsPage', () => {
     it('names the never-logged type and offers a CTA when the viewer can edit', async () => {
       const user = userEvent.setup();
       renderPage(); // only heart_rate is served; default latest is EMPTY_LATEST
-      await user.click(screen.getByRole('radio', { name: 'Weight' }));
+      await pickType(user, 'Weight');
 
-      expect(screen.getByText('No weight readings yet')).toBeInTheDocument();
+      expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Keep track of/ })).toBeInTheDocument();
       const cta = screen.getByRole('button', { name: 'Log weight' });
       await user.click(cta);
       expect(screen.getByRole('dialog', { name: 'add-vital-modal' })).toBeInTheDocument();
@@ -319,9 +328,10 @@ describe('VitalsPage', () => {
       mockUseCircle.mockReturnValue({ canEdit: false, timezone: 'America/New_York' });
       const user = userEvent.setup();
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Weight' }));
+      await pickType(user, 'Weight');
 
-      expect(screen.getByText('No weight readings yet')).toBeInTheDocument();
+      expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Keep track of/ })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Log weight' })).not.toBeInTheDocument();
     });
 
@@ -345,7 +355,7 @@ describe('VitalsPage', () => {
       serveVitals([]); // nothing for ANY type in the current window
       const user = userEvent.setup();
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Weight' }));
+      await pickType(user, 'Weight');
 
       expect(screen.getByText('No readings in the past 30 days')).toBeInTheDocument();
       expect(screen.getByText(/Last reading: 150 lbs/)).toBeInTheDocument();
@@ -373,17 +383,59 @@ describe('VitalsPage', () => {
       serveVitals([]);
       const user = userEvent.setup();
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Weight' }));
+      await pickType(user, 'Weight');
 
       expect(screen.getByText('No readings in the past 30 days')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Show past 90 days' })).toBeInTheDocument();
     });
 
-    it('all types: keeps the plain generic empty state when every type is null', () => {
+    it('all types: shows Start here when every type is null, with one button and its analytics', async () => {
+      const viewed = vi.spyOn(Analytics, 'startHereViewed').mockImplementation(() => undefined);
+      const tapped = vi.spyOn(Analytics, 'startHereActionTapped').mockImplementation(() => undefined);
+      const user = userEvent.setup();
       serveVitals([]);
       renderPage();
-      expect(screen.getByText('No readings yet')).toBeInTheDocument();
+
+      expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.getByTestId('start-here-example')).toBeInTheDocument();
+      expect(screen.queryByText('No readings yet')).not.toBeInTheDocument();
+      // The Start here button is the only add action (no masthead "+" beside it).
+      expect(screen.queryByRole('button', { name: 'Add reading' })).not.toBeInTheDocument();
+      expect(viewed.mock.calls).toEqual([['vitals', false]]);
+
+      await user.click(screen.getByRole('button', { name: 'Log a reading' }));
+      expect(tapped.mock.calls).toEqual([['vitals']]);
+      expect(screen.getByRole('dialog', { name: 'add-vital-modal' })).toBeInTheDocument();
+      viewed.mockRestore();
+      tapped.mockRestore();
+    });
+
+    it('all types: a view-only member gets Start here with no button', () => {
+      const viewed = vi.spyOn(Analytics, 'startHereViewed').mockImplementation(() => undefined);
+      mockUseCircle.mockReturnValue({ canEdit: false, timezone: 'America/New_York' });
+      serveVitals([]);
+      renderPage();
+
+      expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.queryByTestId('vitals-empty-add')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Log a reading|Add reading/ })).not.toBeInTheDocument();
+      expect(viewed.mock.calls).toEqual([['vitals', true]]);
+      viewed.mockRestore();
+    });
+
+    it.each([
+      ['pending', { data: undefined, isLoading: true }],
+      ['failed', { data: undefined, isLoading: false, isError: true }],
+    ])('all types: keeps the plain empty state while the latest read is %s', (_state, result) => {
+      const viewed = vi.spyOn(Analytics, 'startHereViewed').mockImplementation(() => undefined);
+      mockUseLatestVitals.mockReturnValue(result);
+      serveVitals([]);
+      renderPage();
+
+      expect(screen.queryByTestId('vitals-start-here')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Log a reading' })).toBeInTheDocument();
+      expect(viewed).not.toHaveBeenCalled();
+      viewed.mockRestore();
     });
 
     it('all types: uses the range empty state naming the MOST RECENT reading across types', () => {
@@ -418,21 +470,25 @@ describe('VitalsPage', () => {
     });
   });
 
-  // ── Type filter (a ChipSelect radiogroup, not a <select>) ──────────────────
+  // ── Type picker (1.4.6: one pill that opens a menu, not a chip row) ──────────
 
-  it('renders the type filter as a radiogroup of chips and re-fetches on selection', async () => {
+  it('renders the type picker as one pill, defaulting to All types, and re-fetches on selection', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const allChip = screen.getByRole('radio', { name: 'All types' });
-    const bpChip = screen.getByRole('radio', { name: 'Blood pressure' });
-    expect(allChip).toBeChecked();
-    expect(bpChip).not.toBeChecked();
+    const pill = screen.getByTestId('vitals-type-pill');
+    expect(pill).toHaveTextContent('All types');
+    // Negative: no chip row any more.
+    expect(screen.queryByRole('radiogroup', { name: 'Type' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Blood pressure' })).not.toBeInTheDocument();
 
-    await user.click(bpChip);
+    const opened = vi.spyOn(Analytics, 'vitalsTypePickerOpened').mockImplementation(() => undefined);
+    const selected = vi.spyOn(Analytics, 'vitalsTypeSelected').mockImplementation(() => undefined);
+    await pickType(user, 'Blood pressure');
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(selected).toHaveBeenCalledWith('blood_pressure'); // an enum value, never the label
 
-    expect(bpChip).toBeChecked();
-    expect(allChip).not.toBeChecked();
+    expect(screen.getByTestId('vitals-type-pill')).toHaveTextContent('Blood pressure');
     expect(lastCurrentParams()).toMatchObject({ type: 'blood_pressure' });
   });
 
@@ -563,7 +619,7 @@ describe('VitalsPage', () => {
     const windowsAfterSelectingHeartRate = async () => {
       const user = userEvent.setup();
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+      await pickType(user, 'Heart rate');
       const current = lastCurrentParams() as { from: string; to: string };
       const previous = mockUseVitals.mock.calls
         .map((call) => call[1] as { from: string; to: string })
@@ -677,7 +733,7 @@ describe('VitalsPage', () => {
     ]);
     renderPage();
 
-    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    await pickType(user, 'Blood pressure');
 
     // The hero eyebrow says "Latest", as on mobile: it marks this ONE number as
     // the most recent reading, which is what separates it from the three period
@@ -703,7 +759,7 @@ describe('VitalsPage', () => {
       makeVital({ id: 'bp-2', vital_type: 'blood_pressure', value1: 104, value2: 95, recorded_at: '2026-06-14T16:00:00.000Z' }),
     ]);
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    await pickType(user, 'Blood pressure');
     const [hero] = screen.getAllByText('140/70');
     expect(hero).toHaveClass('tabular-nums');
     expect(screen.getByText('104/95')).toHaveClass('tabular-nums');
@@ -735,7 +791,7 @@ describe('VitalsPage', () => {
         }),
       ]);
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+      await pickType(user, 'Heart rate');
       // Hero (newest) + its own row both name Ana; Ben appears on the older row only.
       expect(screen.getAllByText(/ · Ana Ruiz/)).toHaveLength(2);
       expect(screen.getAllByText(/ · Ben Cole/)).toHaveLength(1);
@@ -783,11 +839,12 @@ describe('VitalsPage', () => {
     // logged at all — mobile parity distinguishes that from "not in range".
     const user = userEvent.setup();
     renderPage(); // only a heart_rate reading is served
-    await user.click(screen.getByRole('radio', { name: 'Weight' }));
+    await pickType(user, 'Weight');
 
     expect(screen.queryByText('Latest')).not.toBeInTheDocument();
     expect(screen.queryByText('Average')).not.toBeInTheDocument();
-    expect(screen.getByText('No weight readings yet')).toBeInTheDocument();
+    expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Keep track of/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log weight' })).toBeInTheDocument();
   });
 
@@ -804,7 +861,7 @@ describe('VitalsPage', () => {
     ]);
     renderPage();
 
-    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    await pickType(user, 'Blood pressure');
 
     // Only the headline — the Average/Lowest/Highest row is hidden for a single
     // reading (it would just repeat this same number three times).
@@ -817,7 +874,7 @@ describe('VitalsPage', () => {
     serveVitals([makeVital({ id: 'hr-1', vital_type: 'heart_rate', value1: 72 })]);
     renderPage();
 
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     // The hero itself stays — only its period summary is suppressed.
     expect(screen.getByText('Latest')).toBeInTheDocument();
@@ -839,7 +896,7 @@ describe('VitalsPage', () => {
     ]);
     renderPage();
 
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     expect(screen.getByText('Average')).toBeInTheDocument();
     expect(screen.getByText('Lowest')).toBeInTheDocument();
@@ -852,7 +909,7 @@ describe('VitalsPage', () => {
     serveVitals([makeVital({ id: 'w-1', vital_type: 'weight', value1: 68.0388555, unit: 'kg' })]);
     renderPage();
 
-    await user.click(screen.getByRole('radio', { name: 'Weight' }));
+    await pickType(user, 'Weight');
 
     expect(screen.getByText('150')).toBeInTheDocument(); // hero headline
     expect(screen.getByText('150 lbs')).toBeInTheDocument(); // list row
@@ -874,7 +931,7 @@ describe('VitalsPage', () => {
       [makeVital({ id: 'hr-0', value1: 80, recorded_at: '2026-05-14T16:00:00.000Z' })]
     );
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     const trendText = screen.getByText('Average +20 bpm vs the previous 30 days');
     expect(trendText).toBeInTheDocument();
@@ -891,7 +948,7 @@ describe('VitalsPage', () => {
       [makeVital({ id: 'hr-0', value1: 100, recorded_at: '2026-05-14T16:00:00.000Z' })]
     );
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     // U+2212 MINUS SIGN, not a hyphen.
     expect(screen.getByText('Average −20 bpm vs the previous 30 days')).toBeInTheDocument();
@@ -904,7 +961,7 @@ describe('VitalsPage', () => {
       [makeVital({ id: 'hr-0', value1: 100.5, recorded_at: '2026-05-14T16:00:00.000Z' })]
     );
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     const sameText = screen.getByText('Same average as the previous 30 days');
     expect(sameText).toBeInTheDocument();
@@ -916,7 +973,7 @@ describe('VitalsPage', () => {
     const user = userEvent.setup();
     serveVitals([makeVital({ id: 'hr-1', value1: 100 })], []);
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     expect(screen.queryByText('Same average as the previous 30 days')).not.toBeInTheDocument();
     expect(screen.queryByText(/vs the previous/)).not.toBeInTheDocument();
@@ -946,7 +1003,7 @@ describe('VitalsPage', () => {
       ]
     );
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    await pickType(user, 'Blood pressure');
 
     // Systolic +4 (up), diastolic −1 (down) — a MIXED direction renders no icon.
     const trendText = screen.getByText('Average +4/−1 mmHg vs the previous 30 days');
@@ -960,7 +1017,7 @@ describe('VitalsPage', () => {
     const user = userEvent.setup();
     serveVitals([makeVital({ id: 'hr-1', value1: 72 })]);
     renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     expect(screen.queryByRole('img', { name: /Trend chart/ })).not.toBeInTheDocument();
   });
@@ -980,7 +1037,7 @@ describe('VitalsPage', () => {
         makeVital({ id: 'hr-2', value1: 80, recorded_at: '2026-06-14T16:00:00.000Z' }),
       ]);
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+      await pickType(user, 'Heart rate');
 
       // Range start = 2026-06-15 minus 30 days = 2026-05-16 (America/New_York).
       expect(screen.getByText('May 16')).toBeInTheDocument();
@@ -1000,7 +1057,7 @@ describe('VitalsPage', () => {
       makeVital({ id: 'hr-2', value1: 80, recorded_at: '2026-06-14T16:00:00.000Z' }),
     ]);
     const { container } = renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     const chart = screen.getByRole('img', { name: /Trend chart/ });
     expect(chart).toHaveAccessibleName(/Lowest 72 bpm/);
@@ -1025,7 +1082,7 @@ describe('VitalsPage', () => {
       }),
     ]);
     const { container } = renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    await pickType(user, 'Blood pressure');
 
     const lines = container.querySelectorAll('[data-testid^="vitals-chart-line-"]');
     expect(lines).toHaveLength(2);
@@ -1053,7 +1110,7 @@ describe('VitalsPage', () => {
       }),
     ]);
     const { container } = renderPage();
-    await user.click(screen.getByRole('radio', { name: 'Blood pressure' }));
+    await pickType(user, 'Blood pressure');
 
     const diastolic = container.querySelector('[data-testid="vitals-chart-line-1"]')!;
     // One point only ⇒ a bare moveto, no cubic segment.
@@ -1093,7 +1150,7 @@ describe('VitalsPage', () => {
     ]);
     renderPage();
 
-    await user.click(screen.getByRole('radio', { name: 'Heart rate' }));
+    await pickType(user, 'Heart rate');
 
     expect(screen.queryByRole('button', { name: /Heart rate/i, expanded: true })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Collapse all' })).toBeNull();
@@ -1143,10 +1200,12 @@ describe('VitalsPage', () => {
     const TEMP = makeVital({ id: 't-1', vital_type: 'temperature', value1: 37, unit: '°C' });
     const O2 = makeVital({ id: 'o-1', vital_type: 'oxygen_saturation', value1: 96, unit: '%' });
 
-    it('lists the type chips in the agreed order, the two newer types last', () => {
+    it('lists the types in the agreed order in the picker menu, the two newer types last', async () => {
+      const user = userEvent.setup();
       renderPage();
-      const group = screen.getByRole('radiogroup', { name: 'Type' });
-      expect(within(group).getAllByRole('radio').map((chip) => chip.textContent)).toEqual([
+      await user.click(screen.getByRole('button', { name: /^Type:/ }));
+      const menu = await screen.findByRole('menu');
+      expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
         'All types',
         'Blood pressure',
         'Heart rate',
@@ -1203,7 +1262,7 @@ describe('VitalsPage', () => {
       const user = userEvent.setup();
       serveVitals([TEMP, O2]);
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Temperature' }));
+      await pickType(user, 'Temperature');
 
       expect(lastCurrentParams()).toMatchObject({ type: 'temperature' });
       expect(screen.getByText('98.6')).toBeInTheDocument(); // hero headline
@@ -1235,7 +1294,7 @@ describe('VitalsPage', () => {
         ]
       );
       renderPage();
-      await user.click(screen.getByRole('radio', { name: 'Blood oxygen' }));
+      await pickType(user, 'Blood oxygen');
 
       const unit = screen.getByText('%', { selector: 'span' });
       expect(unit.parentElement).toHaveTextContent(/^98%$/);
@@ -1247,8 +1306,8 @@ describe('VitalsPage', () => {
     });
 
     it.each([
-      ['Temperature', 'No temperature readings yet', 'Log temperature'],
-      ['Blood oxygen', 'No blood oxygen readings yet', 'Log blood oxygen'],
+      ['Temperature', 'Keep track of', 'Log temperature'],
+      ['Blood oxygen', 'Keep track of', 'Log blood oxygen'],
     ])('%s never logged: names the type and offers its CTA', async (chip, title, cta) => {
       mockUseLatestVitals.mockReturnValue({
         data: { ...EMPTY_LATEST, temperature: null, oxygen_saturation: null },
@@ -1256,9 +1315,9 @@ describe('VitalsPage', () => {
       });
       const user = userEvent.setup();
       renderPage(); // only heart_rate is served
-      await user.click(screen.getByRole('radio', { name: chip }));
+      await pickType(user, chip);
 
-      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: new RegExp(title) })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: cta }));
       expect(screen.getByRole('dialog', { name: 'add-vital-modal' })).toBeInTheDocument();
     });
@@ -1269,8 +1328,8 @@ describe('VitalsPage', () => {
       async (chip) => {
         const user = userEvent.setup();
         renderPage(); // default latest is EMPTY_LATEST: four keys only
-        await user.click(screen.getByRole('radio', { name: chip }));
-        expect(screen.getByText(`No ${chip.toLowerCase()} readings yet`)).toBeInTheDocument();
+        await pickType(user, chip);
+        expect(screen.getByTestId('vitals-start-here')).toBeInTheDocument();
       }
     );
 

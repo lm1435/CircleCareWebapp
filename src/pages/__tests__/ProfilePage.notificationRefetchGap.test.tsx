@@ -86,9 +86,6 @@ vi.mock('@/store/authStore', () => ({
   ) => selector({ signOut: () => Promise.resolve(), user: { id: 'u1' } }),
 }));
 
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  syncAnalyticsConsent: () => Promise.resolve(),
-}));
 
 vi.mock('@/lib/analytics', () => ({
   Analytics: {
@@ -132,7 +129,7 @@ describe('ProfilePage notification groups — PATCH-resolved, refetch-pending ga
     const user = userEvent.setup();
     renderPage();
 
-    const tips = await screen.findByRole('switch', { name: /Daily update & tips/i });
+    const tips = await screen.findByRole('switch', { name: /Daily update/i });
     expect(tips).toHaveAttribute('aria-checked', 'true');
 
     await user.click(tips);

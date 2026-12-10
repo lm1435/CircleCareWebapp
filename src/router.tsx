@@ -14,6 +14,7 @@ import { CancelReasonPrompt } from '@/components/subscription/CancelReasonPrompt
 // network round trip on the critical path. NotFoundPage is unauthenticated
 // too (see the route table below) so it stays eager alongside them.
 import LoginPage from '@/pages/LoginPage';
+import WelcomePage from '@/pages/WelcomePage';
 import SignUpPage from '@/pages/SignUpPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import VerifyRequestPage from '@/pages/VerifyRequestPage';
@@ -72,6 +73,8 @@ export const router = createBrowserRouter([
     ),
     children: [
   // Public routes — no auth required
+  // 1.4.6: the landing for a visitor who never signed in on this browser (AuthGuard decides).
+  { path: '/welcome', element: <WelcomePage /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignUpPage /> },
   // Pre-auth "See how it works" walkthrough (mobile's Preview screen).

@@ -32,6 +32,9 @@ async function requestCode(page: Page, email: string): Promise<string> {
   await page.locator('#forgot-email').fill(email);
   await page.getByRole('button', { name: 'Send reset code' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible({ timeout: 25_000 });
+  // The splash intro (BootScreen, 1.4.4) overlays the FIRST load of a session with the wordmark and tagline; its
+  // text is in body.innerText until it fades out, and only the first of the two requests meets it. Wait it out.
+  await expect(page.getByTestId('boot-intro')).toHaveCount(0, { timeout: 15_000 });
   return (await page.locator('main, body').first().innerText()).replace(email, '<EMAIL>');
 }
 

@@ -78,33 +78,31 @@ beforeEach(() => {
 const where = () => screen.getByTestId('where').dataset.path;
 
 describe('RoutineCheckInPage', () => {
-  it('asks the question with the three answers and their hints (caregiver copy), and "Paused since"', () => {
+  it('asks the question with the three answers, one hint (caregiver copy), and "Paused since"', () => {
     renderAt({ checkinSource: 'inbox' });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent("Has Rose's routine changed?");
     expect(screen.getByText(/Routines change: a hospital stay/)).toBeInTheDocument();
     expect(screen.getByTestId('routine-checkin-since')).toHaveTextContent('Paused since Dec 1');
     const answers = within(screen.getByTestId('routine-checkin-answers')).getAllByRole('button');
-    // The hint is inside each button's accessible name (no aria-label swallowing it).
+    // Mock 05: the hint is a line under the filled button (its description), not inside it.
     expect(answers.map((b) => b.textContent)).toEqual([
-      "We're still giving theseAlerts come back right away.",
-      'The routine changedUpdate or discontinue medications',
-      'Keep alerts paused for nowTurn them back on anytime from Today.',
+      "We're still giving these",
+      // 1.4.6: one hint line, not three; "Keep alerts paused for now" is now "Not now".
+      'The routine changed',
+      'Not now',
     ]);
+    expect(answers[0]).toHaveAccessibleDescription('Alerts come back right away.');
     expect(Analytics.routineCheckinOpened).toHaveBeenCalledWith({ source: 'inbox', isOwner: true });
   });
 
   // Contrast (WCAG 1.4.3). jsdom cannot compute it; the real measurement is axe in
   // e2e/flows/quiet-circle-checkin.spec.ts (4.4:1 with the dimmed hint). This pins the cause.
-  it('P every answer carries its hint; N no hint is dimmed with an opacity utility', () => {
+  it('P the first answer carries the one hint; N no hint is dimmed with an opacity utility', () => {
     renderAt({ checkinSource: 'inbox' });
     const hints = Array.from(
       screen.getByTestId('routine-checkin-answers').querySelectorAll<HTMLElement>('[data-checkin-hint]')
     );
-    expect(hints.map((h) => h.textContent)).toEqual([
-      'Alerts come back right away.',
-      'Update or discontinue medications',
-      'Turn them back on anytime from Today.',
-    ]);
+    expect(hints.map((h) => h.textContent)).toEqual(['Alerts come back right away.']);
     for (const hint of hints) {
       expect(hint.className).not.toMatch(/(^|\s)opacity-/);
     }

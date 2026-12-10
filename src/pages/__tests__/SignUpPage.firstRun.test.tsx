@@ -1,20 +1,51 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import '@/i18n';
 import SignUpPage from '@/pages/SignUpPage';
-import { clearFirstRun, peekFirstRunDraft, setFirstRunDraft } from '@/lib/firstRunDraft';
+import { authApi } from '@/api/auth';
+import { supabase } from '@/lib/supabase';
+import { getCircles, createCircle } from '@/api/circles';
+import { createEvent } from '@/api/calendarEvents';
+import { isEuropeanBrowser } from '@/lib/marketingRegion';
+import { Analytics } from '@/lib/analytics';
+import { clearFirstRun, peekFirstRunDraft, setFirstRunDraft, setFirstRunItem, updateFirstRunDraft } from '@/lib/firstRunDraft';
 import { clearPendingInviteCode, setPendingInviteCode } from '@/lib/pendingInviteCode';
+import { consumePendingHealthConsent } from '@/lib/pendingHealthConsent';
 import { resetFirstRunFunnelForTests } from '@/lib/firstRunFunnel';
 
-// First run v2 (1.4.3) on /signup: "Who are you caring for?" is step 1, the account step 2.
-// Positive and negative cases, named.
+// 1.4.6 first run on /signup: who > their name > need > first item > account (Apple / Google / email, the required
+// 18+/Terms box, the Europe-only health box) > email form (no last name). Positive and negative cases, named.
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => mockNavigate };
 });
+vi.mock('@/lib/marketingRegion', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/marketingRegion')>();
+  return { ...actual, isEuropeanBrowser: vi.fn(() => false) };
+});
+vi.mock('@/api/auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/auth')>();
+  return { ...actual, authApi: { ...actual.authApi, signup: vi.fn() } };
+});
+vi.mock('@/lib/supabase', () => ({
+  supabase: { auth: { signInWithOAuth: vi.fn(async () => ({ error: null })) } },
+}));
+vi.mock('@/api/circles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/circles')>();
+  return { ...actual, getCircles: vi.fn(), createCircle: vi.fn() };
+});
+vi.mock('@/api/calendarEvents', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/calendarEvents')>();
+  return { ...actual, createEvent: vi.fn() };
+});
+
+const mockSignup = vi.mocked(authApi.signup);
+const mockOAuth = vi.mocked(supabase.auth.signInWithOAuth);
+const mockEurope = vi.mocked(isEuropeanBrowser);
 
 beforeEach(() => {
   clearFirstRun();
@@ -22,208 +53,216 @@ beforeEach(() => {
   resetFirstRunFunnelForTests();
   sessionStorage.clear();
   mockNavigate.mockReset();
+  mockSignup.mockReset();
+  mockOAuth.mockClear();
+  mockEurope.mockReturnValue(false);
 });
 
-function renderSignUp() {
+function renderSignUp(state?: unknown) {
+  // The app wraps every page in React Query (the item page reads the hour cycle through it).
   return render(
-    <MemoryRouter initialEntries={['/signup']}>
-      <SignUpPage />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[{ pathname: '/signup', state }]}>
+        <SignUpPage />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 
-describe('SignUpPage first run v2', () => {
-  it('POSITIVE: an owner sees the one question first (step 1 of 4), not the account form', () => {
-    renderSignUp();
-    expect(screen.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Step 1 of 4' })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Email/)).not.toBeInTheDocument();
+/** A finished question set (an appointment), so the page opens on the account page. */
+function answered(name = 'Rosa'): void {
+  setFirstRunDraft({ recipientName: name, isSelfCare: false, relationship: 'parent' });
+  updateFirstRunDraft({ need: 'appointment' });
+  setFirstRunItem({
+    type: 'appointment',
+    title: 'Dr. Lee',
+    date: '2030-01-02',
+    times: ['10:30'],
+    reminders: { notifications_enabled: true, reminder_at_due: true, reminder_24h: false, reminder_1h: false, reminder_30m: false, reminder_15m: false },
   });
+}
 
-  it('POSITIVE: a name leads to Create account with "This saves Rosa\'s circle to your account."', async () => {
+describe('SignUpPage 1.4.6 first run', () => {
+  it('POSITIVE: who > name > time zone > birthday > need > item, in order, with the thin progress bar, then the account page', async () => {
     renderSignUp();
     const u = userEvent.setup();
-    await u.type(screen.getByLabelText(/^Their name/), 'Rosa');
-    await u.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByText("This saves Rosa's circle to your account.")).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Step 2 of 4' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Email/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Who are you caring for?' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    await u.click(screen.getByTestId('fr-who-parent'));
+    expect(screen.getByRole('heading', { level: 1, name: 'What is their first name?' })).toBeInTheDocument();
+    await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
+    expect(screen.getByRole('heading', { level: 1, name: 'Where does Rosa live?' })).toBeInTheDocument();
+    expect(screen.getByTestId('first-run-progress')).toHaveAttribute('data-percent', '43');
+    await u.click(screen.getByTestId('fr-tz-continue'));
+    await u.click(await screen.findByTestId('fr-dob-skip'));
+    expect(screen.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeInTheDocument();
+    await u.click(screen.getByTestId('fr-need-task'));
+    expect(screen.getByRole('heading', { level: 1, name: 'What needs doing?' })).toBeInTheDocument();
+    await u.click(screen.getByTestId('fr-item-skip'));
+    expect(screen.getByRole('heading', { level: 1, name: "Save Rosa's circle" })).toBeInTheDocument();
+    expect(peekFirstRunDraft()).toMatchObject({ recipientName: 'Rosa', need: 'task', itemSkipped: true });
   });
 
-  it('POSITIVE: "It\'s for me" leads to the self-care subtitle', async () => {
+  it('POSITIVE: "It\'s for me" skips the name page and the account page says "Save your circle"', async () => {
     renderSignUp();
-    await userEvent.setup().click(screen.getByRole('button', { name: "It's for me" }));
-    expect(screen.getByText('This saves your circle to your account.')).toBeInTheDocument();
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('fr-who-self'));
+    await u.click(await screen.findByTestId('fr-dob-skip'));
+    expect(screen.getByRole('heading', { level: 1, name: 'What do you need to keep track of first?' })).toBeInTheDocument();
+    await u.click(screen.getByTestId('fr-need-medication'));
+    await u.click(screen.getByTestId('fr-item-skip'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Save your circle' })).toBeInTheDocument();
   });
 
-  it('POSITIVE: Back on the account step returns to the question with the name still there', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  it('NEGATIVE: medication "Add" is disabled with "Pick a time to add it." until a time is picked (no default time)', async () => {
     renderSignUp();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByLabelText(/^Their name/)).toHaveValue('Rosa');
-    expect(mockNavigate).not.toHaveBeenCalled();
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('fr-who-self'));
+    await u.click(await screen.findByTestId('fr-dob-skip'));
+    await u.click(screen.getByTestId('fr-need-medication'));
+    await u.type(screen.getByTestId('fr-item-title'), 'Metformin');
+    expect(screen.getByTestId('fr-item-add')).toBeDisabled();
+    expect(screen.getByTestId('fr-item-pick-time')).toHaveTextContent('Pick a time to add it.');
+    // No chip starts selected.
+    const chips = within(screen.getByTestId('first-run-item')).queryAllByRole('checkbox', { checked: true });
+    expect(chips).toHaveLength(0);
+    await u.click(screen.getByRole('checkbox', { name: /Morning/ }));
+    expect(screen.getByTestId('fr-item-add')).toBeEnabled();
+    expect(screen.queryByTestId('fr-item-pick-time')).not.toBeInTheDocument();
   });
 
-  it('NEGATIVE: an invited person (invite code parked) skips the question and any stored name is deleted', () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
+  it('NEGATIVE: the terms box blocks every method (Apple, Google, email) until ticked', async () => {
+    answered();
+    renderSignUp();
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('fr-account-apple'));
+    expect(screen.getByTestId('signup-consent-error')).toBeInTheDocument();
+    await u.click(screen.getByTestId('fr-account-google'));
+    await u.click(screen.getByTestId('fr-account-email'));
+    expect(mockOAuth).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('signup-email-form')).not.toBeInTheDocument();
+    // Ticked: every method works.
+    await u.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+    expect(screen.queryByTestId('signup-consent-error')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('fr-account-google'));
+    expect(mockOAuth).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google' }));
+  });
+
+  it('POSITIVE: the terms box starts unticked, and there is no marketing or usage-data box', () => {
+    answered();
+    renderSignUp();
+    expect(screen.getByRole('checkbox', { name: /18 or older/ })).not.toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: /email/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /usage|analytics/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  });
+
+  it('POSITIVE (Europe): the health box shows, is required, and the email sign-up sends healthDataConsent: true', async () => {
+    mockEurope.mockReturnValue(true);
+    mockSignup.mockResolvedValue({ data: { user: { id: 'u1' } } } as never);
+    const shown = vi.spyOn(Analytics, 'signupHealthConsentShown');
+    answered();
+    renderSignUp();
+    const u = userEvent.setup();
+    expect(screen.getByTestId('fr-health-box')).toBeInTheDocument();
+    expect(shown).toHaveBeenCalledTimes(1);
+    await u.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+    await u.click(screen.getByTestId('fr-account-email'));
+    // Health box still unticked: blocked.
+    expect(screen.getByTestId('signup-consent-error')).toBeInTheDocument();
+    await u.click(screen.getByRole('checkbox', { name: /health information/ }));
+    await u.click(screen.getByTestId('fr-account-email'));
+    await u.type(screen.getByLabelText(/^First name/i), 'Ana');
+    await u.type(screen.getByLabelText(/^Email/i), 'ana@example.com');
+    await u.type(screen.getByLabelText(/^Password/), 'Abcdef1!x');
+    await u.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(mockSignup).toHaveBeenCalledWith(
+      expect.objectContaining({ first_name: 'Ana', termsAccepted: true, healthDataConsent: true })
+    );
+    expect(mockSignup.mock.calls[0][0]).not.toHaveProperty('last_name');
+  });
+
+  it('NEGATIVE (outside Europe): no health box, and healthDataConsent is never sent (never false)', async () => {
+    mockSignup.mockResolvedValue({ data: { user: { id: 'u1' } } } as never);
+    answered();
+    renderSignUp();
+    const u = userEvent.setup();
+    expect(screen.queryByTestId('fr-health-box')).not.toBeInTheDocument();
+    await u.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+    await u.click(screen.getByTestId('fr-account-email'));
+    await u.type(screen.getByLabelText(/^First name/i), 'Ana');
+    await u.type(screen.getByLabelText(/^Email/i), 'ana@example.com');
+    await u.type(screen.getByLabelText(/^Password/), 'Abcdef1!x');
+    await u.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(mockSignup).toHaveBeenCalledTimes(1);
+    expect(mockSignup.mock.calls[0][0]).not.toHaveProperty('healthDataConsent');
+  });
+
+  it('POSITIVE (Europe, OAuth): the ticked health box is parked across the redirect; outside Europe it is not', async () => {
+    mockEurope.mockReturnValue(true);
+    answered();
+    const { unmount } = renderSignUp();
+    const u = userEvent.setup();
+    await u.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+    await u.click(screen.getByRole('checkbox', { name: /health information/ }));
+    await u.click(screen.getByTestId('fr-account-apple'));
+    expect(consumePendingHealthConsent()).toBe(true);
+    unmount();
+    mockEurope.mockReturnValue(false);
+    renderSignUp();
+    await u.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+    await u.click(screen.getByTestId('fr-account-apple'));
+    expect(consumePendingHealthConsent()).toBe(false);
+  });
+
+  it('NEGATIVE: the email form has no last-name field', async () => {
+    answered();
+    renderSignUp();
+    const u = userEvent.setup();
+    await u.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+    await u.click(screen.getByTestId('fr-account-email'));
+    expect(screen.getByLabelText(/^First name/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Last name/)).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVE: no circles or events call is made before a session exists (whole flow, item added)', async () => {
+    renderSignUp();
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('fr-who-parent'));
+    await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
+    await u.click(await screen.findByTestId('fr-tz-continue'));
+    await u.click(await screen.findByTestId('fr-dob-skip'));
+    await u.click(screen.getByTestId('fr-need-task'));
+    await u.type(screen.getByTestId('fr-item-title'), 'Groceries');
+    await u.click(screen.getByTestId('fr-item-add'));
+    expect(screen.getByRole('heading', { level: 1, name: "Save Rosa's circle" })).toBeInTheDocument();
+    expect(vi.mocked(getCircles)).not.toHaveBeenCalled();
+    expect(vi.mocked(createCircle)).not.toHaveBeenCalled();
+    expect(vi.mocked(createEvent)).not.toHaveBeenCalled();
+    expect(peekFirstRunDraft()?.item).toMatchObject({ type: 'task', title: 'Groceries' });
+  });
+
+  it('NEGATIVE: an invited person skips the questions, any stored answer is deleted, and there is no progress bar', () => {
+    answered();
     setPendingInviteCode('ABCD2345');
     renderSignUp();
     expect(screen.queryByRole('heading', { name: 'Who are you caring for?' })).not.toBeInTheDocument();
-    expect(screen.getByText('Coordinate care together with everyone who helps')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('fr-terms-box')).toBeInTheDocument();
     expect(peekFirstRunDraft()).toBeNull();
   });
 
-  it('NEGATIVE: the name is never put in router state or the URL', async () => {
+  it('POSITIVE: "I have an invite code" from the landing opens the code page', () => {
+    renderSignUp({ stage: 'code' });
+    expect(screen.getByTestId('signup-invite-code')).toBeInTheDocument();
+  });
+
+  it('NEGATIVE: the names typed are never put in router state or the URL', async () => {
     renderSignUp();
     const u = userEvent.setup();
-    await u.type(screen.getByLabelText(/^Their name/), 'Rosa');
-    await u.click(screen.getByRole('button', { name: 'Continue' }));
+    await u.click(screen.getByTestId('fr-who-parent'));
+    await u.type(screen.getByTestId('fr-name-input'), 'Rosa{Enter}');
     expect(JSON.stringify(mockNavigate.mock.calls)).not.toContain('Rosa');
     expect(window.location.href).not.toContain('Rosa');
-  });
-
-  it('a11y POSITIVE: Continue on the question moves focus to the Create account heading (not <body>)', async () => {
-    renderSignUp();
-    const u = userEvent.setup();
-    await u.type(screen.getByLabelText(/^Their name/), 'Rosa');
-    await u.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Create account' })).toHaveFocus();
-  });
-
-  it('POSITIVE: "I have an invite code" on the question step opens code entry; a 6-character code goes to the join flow', async () => {
-    renderSignUp();
-    const u = userEvent.setup();
-    await u.click(screen.getByRole('button', { name: 'I have an invite code' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Enter your invite code' })).toHaveFocus();
-    const continueBtn = screen.getByTestId('signup-invite-code-continue');
-    await u.type(screen.getByLabelText(/^Invite code/), 'abc-123');
-    expect(continueBtn).toBeEnabled();
-    await u.click(continueBtn);
-    expect(mockNavigate).toHaveBeenCalledWith('/invite/ABC123');
-  });
-
-  it('NEGATIVE: a code-holder never sees the care question; any answer is dropped and the path is invited', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
-    clearFirstRun();
-    renderSignUp();
-    await userEvent.setup().type(screen.getByLabelText(/^Their name/), 'Rosa');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'I have an invite code' }));
-    expect(screen.queryByRole('heading', { name: 'Who are you caring for?' })).not.toBeInTheDocument();
-    expect(peekFirstRunDraft()).toBeNull();
-    expect(sessionStorage.getItem('cc.firstRun.path')).toBe('invited');
-  });
-
-  it('NEGATIVE: a 7-character code cannot continue (codes are 6 or 8)', async () => {
-    renderSignUp();
-    const u = userEvent.setup();
-    await u.click(screen.getByRole('button', { name: 'I have an invite code' }));
-    await u.type(screen.getByLabelText(/^Invite code/), 'ABCD234');
-    expect(screen.getByTestId('signup-invite-code-continue')).toBeDisabled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-});
-
-// FIRST RUN FUNNEL (owner 2026-11-22): account failures with a closed reason, Back on every step,
-// the invite-code door is the `join` step.
-describe('SignUpPage first run funnel', () => {
-  let stepFailed: ReturnType<typeof vi.spyOn>;
-  let stepViewed: ReturnType<typeof vi.spyOn>;
-  let stepCompleted: ReturnType<typeof vi.spyOn>;
-  let backTapped: ReturnType<typeof vi.spyOn>;
-  let mockedPost: ReturnType<typeof vi.mocked<typeof import('@/lib/api').apiClient.post>>;
-  beforeEach(async () => {
-    const { Analytics } = await import('@/lib/analytics');
-    const { apiClient } = await import('@/lib/api');
-    mockedPost = vi.mocked(apiClient.post);
-    mockedPost.mockReset();
-    stepFailed = vi.spyOn(Analytics, 'firstRunStepFailed').mockImplementation(() => {});
-    stepViewed = vi.spyOn(Analytics, 'firstRunStepViewed').mockImplementation(() => {});
-    stepCompleted = vi.spyOn(Analytics, 'firstRunStepCompleted').mockImplementation(() => {});
-    backTapped = vi.spyOn(Analytics, 'firstRunBackTapped').mockImplementation(() => {});
-  });
-  afterEach(() => vi.restoreAllMocks());
-
-  async function fillAccount(u: ReturnType<typeof userEvent.setup>) {
-    await u.type(screen.getByLabelText(/^First Name/), 'Pat');
-    await u.type(screen.getByLabelText(/^Last Name/), 'Rivera');
-    await u.type(screen.getByLabelText(/^Email/), 'pat@example.com');
-    await u.type(screen.getByLabelText(/^Password/), 'Secret#123');
-    await u.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
-  }
-
-  it('POSITIVE: an address already registered is a failed account with already_exists (path email), not completed', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
-    mockedPost.mockRejectedValueOnce({ success: false, error: { code: 'USER_EXISTS', message: 'User already registered' } });
-    renderSignUp();
-    const u = userEvent.setup();
-    await fillAccount(u);
-    await u.click(screen.getByRole('button', { name: 'Create account' }));
-    await screen.findByRole('alert');
-    expect(stepFailed).toHaveBeenCalledTimes(1);
-    expect(stepFailed).toHaveBeenCalledWith('account', 'already_exists', 'email');
-    expect(stepCompleted).not.toHaveBeenCalledWith('account', expect.anything(), expect.anything(), undefined);
-    // PII never rides on the event.
-    expect(JSON.stringify(stepFailed.mock.calls)).not.toContain('pat@example.com');
-  });
-
-  it('POSITIVE: no answer at all is network; a 5xx is server', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
-    mockedPost.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', isAxiosError: true }));
-    renderSignUp();
-    const u = userEvent.setup();
-    await fillAccount(u);
-    await u.click(screen.getByRole('button', { name: 'Create account' }));
-    await screen.findByRole('alert');
-    expect(stepFailed).toHaveBeenLastCalledWith('account', 'network', 'email');
-    mockedPost.mockRejectedValueOnce({ success: false, error: { code: 'SERVER_ERROR', message: 'x' } });
-    await u.click(screen.getByRole('button', { name: 'Create account' }));
-    await vi.waitFor(() => expect(stepFailed).toHaveBeenLastCalledWith('account', 'server', 'email'));
-  });
-
-  it('POSITIVE: a form the schema refuses is a failed account with validation; nothing is sent', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
-    renderSignUp();
-    const u = userEvent.setup();
-    await u.click(screen.getByRole('checkbox', { name: /^I am 18 or older/ }));
-    await u.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(stepFailed).toHaveBeenCalledWith('account', 'validation', 'email');
-    expect(mockedPost).not.toHaveBeenCalled();
-  });
-
-  it('NEGATIVE: a signup the server accepts completes the account step and sends no failure', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
-    mockedPost.mockResolvedValueOnce({ success: true, data: { user: { id: 'u-1' } } });
-    renderSignUp();
-    const u = userEvent.setup();
-    await fillAccount(u);
-    await u.click(screen.getByRole('button', { name: 'Create account' }));
-    await vi.waitFor(() => expect(stepCompleted).toHaveBeenCalledWith('account', expect.any(String), 'email', undefined));
-    expect(stepFailed).not.toHaveBeenCalled();
-  });
-
-  it('POSITIVE: Back on the account step is a back on account; Back on the question is a back on who', async () => {
-    setFirstRunDraft({ recipientName: 'Rosa', isSelfCare: false });
-    renderSignUp();
-    const u = userEvent.setup();
-    await u.click(screen.getByRole('button', { name: 'Back' }));
-    expect(backTapped).toHaveBeenLastCalledWith('account');
-    await u.click(screen.getByRole('button', { name: 'Back' }));
-    expect(backTapped).toHaveBeenLastCalledWith('who');
-  });
-
-  it('POSITIVE: "I have an invite code" is the join step (viewed with path invited); its Back is a back on join', async () => {
-    renderSignUp();
-    const u = userEvent.setup();
-    await u.click(screen.getByRole('button', { name: 'I have an invite code' }));
-    expect(stepViewed).toHaveBeenCalledWith(undefined, 'join', 'invited');
-    await u.click(screen.getByRole('button', { name: 'Back' }));
-    expect(backTapped).toHaveBeenCalledWith('join');
-  });
-
-  it('NEGATIVE: a path left in the tab by an earlier invite link never labels an owner sign-up', () => {
-    sessionStorage.setItem('cc.firstRun.path', 'invited');
-    renderSignUp();
-    expect(stepViewed).toHaveBeenCalledWith(undefined, 'who', 'email');
   });
 });

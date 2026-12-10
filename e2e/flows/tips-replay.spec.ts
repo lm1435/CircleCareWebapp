@@ -6,8 +6,8 @@ import { cookieLogin, createCircle, createScopedAccount, ownerApi } from '../unh
 import { resetTips, tipOverlay, tipProgress, tipSkip, tipsState, waitForGuide } from '../tips';
 
 // REPLAY TIPS (owner 2026-11-29, final model). The Tips switch lives ONLY in Settings; the Today slot is the question (ask and
-// tips_offer_open), "Replay tips" (on), the period-ended note (off + tips_note_until) or nothing. Care and the add / edit forms
-// show "Replay tips" in mode `on`, only inside the period (tips_row_until). A tap starts THAT page's guide from tip 1, local only (no server write), repeatedly.
+// tips_offer_open), "Replay page tips" (on), the period-ended note (off + tips_note_until) or nothing. Care and the add / edit forms
+// show "Replay page tips" in mode `on`, only inside the period (tips_row_until). A tap starts THAT page's guide from tip 1, local only (no server write), repeatedly.
 //
 // POSITIVE  on: Today / Care / the add form / the edit form each show it; a tap starts the page guide at "1 of N" though
 //           everything was seen; it works again and again in one visit; no write reaches the server.
@@ -56,7 +56,7 @@ const today = async (page: Page, circleId: string) => {
   await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
 };
 
-test.describe('Replay tips', () => {
+test.describe('Replay page tips', () => {
   test('POSITIVE Today: the quiet button starts the Today guide at tip 1 though seen, repeatedly in one visit, with no server write; NEGATIVE no switch on Today', async ({
     page,
     context,
@@ -71,7 +71,7 @@ test.describe('Replay tips', () => {
       if (r.method() === 'PATCH' && /\/users\/me\/tips/.test(r.url())) writes.push(r.url());
     });
     await today(page, a.circleId);
-    await expect(page.getByTestId('tips-replay-today')).toHaveText('Replay tips');
+    await expect(page.getByTestId('tips-replay-today')).toHaveText('Replay page tips');
     await expect(page.getByRole('switch')).toHaveCount(0);
     await page.waitForTimeout(1_500);
     await expect(tipOverlay(page)).toHaveCount(0); // seen: nothing starts by itself
@@ -80,10 +80,16 @@ test.describe('Replay tips', () => {
       await waitForGuide(page, 'today');
       await expect(tipProgress(page)).toHaveText(/^1 of \d+$/);
       expect(writes, 'starting a replay writes nothing to the server').toEqual([]);
+      // The Skip writes (done beats skipped on the server), a moment after the click: wait for that write to leave
+      // before clearing, or it lands in the next tap's window.
+      const skipWrite = page.waitForRequest(
+        (r) => r.method() === 'PATCH' && /\/users\/me\/tips/.test(r.url()) && (r.postData() ?? '').includes('"skipped"')
+      );
       await tipSkip(page).click();
+      await skipWrite;
       await expect(tipOverlay(page)).toHaveCount(0);
       await expect(page.getByTestId('tips-replay-today')).toBeVisible();
-      writes.length = 0; // the Skip at the end may write (done beats skipped on the server); the next tap must not
+      writes.length = 0; // the next tap must not write
     }
     expect((await tipsState(request, a.owner)).seen.today, 'a replay never downgrades a done guide').toBe('done');
   });

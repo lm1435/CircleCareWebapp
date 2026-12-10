@@ -220,8 +220,9 @@ export function definePersonaProof(persona: PersonaName): void {
       await expect(modes).toBeVisible();
       await modes.getByRole('tab', { name: /^Shifts/ }).click();
       if (entry === 'teaser') {
-        await expect(page.getByRole('dialog', { name: 'Share the care, shift by shift' })).toBeVisible();
-        await expect(modes.getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-selected', 'true');
+        // 1.4.6: straight to the shifts paywall (no teaser dialog).
+        await expect(page).toHaveURL(/\/upgrade/);
+        await expect(page.getByTestId('shifts-paywall-preview')).toBeVisible();
       } else if (entry === 'readonly') {
         // Read-only: the Shifts view opens with its notice; never the teaser dialog.
         await expect(modes.getByRole('tab', { name: /^Shifts/ })).toHaveAttribute('aria-selected', 'true');

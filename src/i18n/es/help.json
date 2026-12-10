@@ -58,7 +58,7 @@
         },
         {
           "question": "¿Qué notificaciones voy a recibir?",
-          "answer": "Recibirás avisos en seis grupos que puedes activar o desactivar en Configuración, en Alertas: Dosis tomadas (cuando alguien marca una dosis como tomada u omitida), Dosis sin marcar (cuando una dosis sigue sin marcar después de su hora), Tareas y citas (cuando te asignan algo y antes de que llegue la hora), Notas (cuando alguien agrega una nota), Resumen del día y consejos y Turnos (turnos abiertos nuevos, recordatorios y cambios en tus turnos). Si eres la persona cuidada, también recibes tus propios recordatorios de dosis, que siempre están activos."
+          "answer": "Recibirás avisos en seis grupos que puedes activar o desactivar en Configuración, en Alertas: Dosis tomadas (cuando alguien marca una dosis como tomada u omitida), Dosis sin marcar (cuando una dosis sigue sin marcar después de su hora), Tareas y citas (cuando te asignan algo y antes de que llegue la hora), Notas (cuando alguien agrega una nota), Resumen del día y Turnos (turnos abiertos nuevos, recordatorios y cambios en tus turnos). Si eres la persona cuidada, también recibes tus propios recordatorios de dosis, que siempre están activos."
         },
         {
           "question": "¿Qué son las horas de silencio?",

@@ -10,9 +10,6 @@ import { act, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
 vi.mock('@/lib/posthog', () => ({ identifyUser: vi.fn(), resetAnalytics: vi.fn() }));
-vi.mock('@/lib/analyticsConsentSync', () => ({
-  flushAnalyticsConsentSync: vi.fn(() => Promise.resolve()),
-}));
 vi.mock('@/i18n', () => ({ default: { language: 'en' } }));
 
 const user = {

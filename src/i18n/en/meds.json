@@ -74,9 +74,6 @@
       "daysLeft_other": "{{count}} days left"
     },
     "empty": {
-      "title": "No medications yet",
-      "hint": "Add a medication so the whole circle knows what's needed and when.",
-      "hintReadOnly": "When the care team adds medications, they'll show up here.",
       "cta": "Add medication"
     },
     "actions": {
@@ -294,8 +291,6 @@
       "subtitle": "Every dose logged for {{name}}, newest first.",
       "loading": "Loading doses…",
       "error": "Couldn't load the dose history",
-      "empty": "No doses logged yet",
-      "emptyHint": "Doses appear here as they are logged.",
       "givenBy": "Given by {{name}}",
       "given": "Given",
       "timeBy": "{{time}} · by {{name}}",
@@ -327,14 +322,13 @@
   },
   "doseAlerts": {
     "notice": {
-      "title": "Follow-up alerts are paused",
-      "body": "No doses have been marked lately, so we paused the extra alerts. Marking any dose turns them back on.",
-      "bodyKept": "You chose to keep follow-up alerts paused for now. Marking any dose turns them back on.",
       "since": "Paused since {{date}}",
-      "resume": "Turn alerts back on",
-      "routineChanged": "Has the routine changed?",
       "resumed": "Alerts are on",
-      "resumeFailed": "Couldn't turn alerts back on. Try again."
+      "resumeFailed": "Couldn't turn alerts back on. Try again.",
+      "lineText": "Follow-up alerts are paused. Reminders at dose time still come.",
+      "lineResume": "Turn on",
+      "notNow": "Not now",
+      "saveFailed": "Couldn't save that. Try again."
     },
     "checkin": {
       "eyebrow": "Follow-up alerts",
@@ -345,9 +339,7 @@
       "stillTaking": "I'm still taking these",
       "stillHint": "Alerts come back right away.",
       "changed": "The routine changed",
-      "changedHint": "Update or discontinue medications",
-      "keep": "Keep alerts paused for now",
-      "keepHint": "Turn them back on anytime from Today.",
+      "keep": "Not now",
       "alertsOnTitle": "Alerts are on",
       "alertsOnBody": "You'll get follow-up alerts again when a dose isn't marked.",
       "viewOnly": "Caregivers who can make changes in this circle can answer this.",

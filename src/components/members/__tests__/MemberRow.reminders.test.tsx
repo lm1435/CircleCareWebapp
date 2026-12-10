@@ -134,3 +134,18 @@ describe('MemberRow manager label', () => {
     expect(screen.getByText('Notifications off')).toBeInTheDocument();
   });
 });
+
+describe('MemberRow without a last name', () => {
+  it.each([null, '', '  '])('last_name %j draws the first name alone', (last_name) => {
+    const { container } = render(
+      <ul><MemberRow member={member({ first_name: 'Maria', last_name })} /></ul>
+    );
+    expect(screen.getByText('Maria', { normalizer: (s) => s })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/null|undefined/);
+  });
+
+  it('a member with only blank name parts shows the email, never a blank row', () => {
+    render(<ul><MemberRow member={member({ first_name: '  ', last_name: '  ' })} /></ul>);
+    expect(screen.getAllByText('fay@example.com').length).toBeGreaterThan(0);
+  });
+});

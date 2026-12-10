@@ -3,15 +3,15 @@ import { test, expect } from '../fixtures';
 import { sqlExec } from '../db';
 import { sqlStr } from '../unhappy';
 import { cookieLogin, createCircle, createScopedAccount, ownerApi } from '../unhappy/auth-invites/_helpers';
-import { startFirstCircle } from '../firstRunV2';
-import { resetTips, tipOverlay, tipProgress, tipTitle, tipNext, tipsState } from '../tips';
+import { answerWho } from '../firstRunV2';
+import { resetTips, tipOverlay, tipsState } from '../tips';
 
 // TIPS MODES (backend `tips_mode`: ask | on | off). The local backend may not serve the field yet, so every test
 // DRIVES the mode by rewriting the `GET /users/me` response (page.route); the PATCH goes to the real backend.
 //
 // POSITIVE  ask: inline question on the required first-run form; Show me starts the form guide, then Done returns the
 //           form to the top; No thanks turns tips off for the account; ask on Today: the question takes the slot (build 14: the
-//           Today slot never holds a switch; on = "Replay tips", off = nothing; see tips-replay.spec.ts). The question
+//           Today slot never holds a switch; on = "Replay page tips", off = nothing; see tips-replay.spec.ts). The question
 //           sends offer_shown ONCE; Show me / No thanks send enabled true / false and never reset_skipped.
 //           on: the first-run form guide starts by itself; the first Escape skips it, a later Escape stays inert.
 // NEGATIVE  ask: ignoring the question starts nothing; the question is not on an ordinary add form; on / off: no
@@ -68,105 +68,29 @@ async function arrangeToday(request: import('@playwright/test').APIRequestContex
 }
 
 const offer = (page: Page) => page.getByTestId('tips-offer-first-run');
-const nameField = (page: Page) => page.locator('[data-tip-target="med_name"] input').first();
-
-async function inView(page: Page, loc: ReturnType<typeof nameField>): Promise<boolean> {
-  const box = await loc.boundingBox();
-  const vp = page.viewportSize();
-  return !!box && !!vp && box.y >= 0 && box.y + box.height <= vp.height;
-}
-
-async function firstRun(page: Page, context: import('@playwright/test').BrowserContext, request: import('@playwright/test').APIRequestContext, baseURL: string | undefined, mode: Mode, label: string) {
-  const owner = await createScopedAccount(label);
-  await resetTips(request, owner, true);
-  await driveMode(page, { tips_mode: mode });
-  await cookieLogin(context, owner, baseURL);
-  await startFirstCircle(page, 'E2E Rosa');
-  return owner;
-}
-
-test.describe('tips modes: required first-run form', () => {
-  test('POSITIVE ask: the question shows inline, the first field stays in view at 390x700, Show me starts the form guide, Done returns to the top; NEGATIVE ignoring it starts nothing', async ({
-    page,
-    context,
-    request,
-    baseURL,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 700 });
-    const owner = await firstRun(page, context, request, baseURL, 'ask', 'tipmaskf');
-    await expect(offer(page)).toBeVisible();
-    await expect(offer(page)).toContainText('Want tips as you go?');
-    expect(await inView(page, nameField(page)), 'first field in view with the question above it').toBe(true);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/14-first-run-tips-question-phone.png` });
-    // Ignoring: nothing starts, no write.
-    await page.waitForTimeout(2_500);
-    await expect(tipOverlay(page)).toHaveCount(0);
-    expect((await tipsState(request, owner)).seen).toEqual({});
-    await page.getByTestId('tips-offer-show').click();
-    await expect(page.locator('[data-tip-overlay][data-tip-guide="form_medication"]')).toBeVisible({ timeout: 20_000 });
-    await expect(offer(page)).toHaveCount(0);
-    await expect(tipProgress(page)).toHaveText('1 of 3');
-    await page.waitForTimeout(800);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/16-first-run-tip1-phone.png` });
-    await tipNext(page).click();
-    await tipNext(page).click();
-    await expect(tipTitle(page)).toHaveText('Reminders');
-    await tipNext(page).click();
-    await expect(tipOverlay(page)).toHaveCount(0);
-    await expect.poll(async () => (await tipsState(request, owner)).seen).toEqual({ form_medication: 'done' });
-    await expect.poll(() => inView(page, nameField(page)), { message: 'name field back in view after Done' }).toBe(true);
-    // The required-run behaviour is untouched: no Skip, Escape inert.
-    await expect(page.getByTestId('first-run-skip')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog').first()).toBeVisible();
-  });
-
-  test('POSITIVE ask on desktop: the question is a quiet row above the form', async ({ page, context, request, baseURL }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await firstRun(page, context, request, baseURL, 'ask', 'tipmaskd');
-    await expect(offer(page)).toBeVisible();
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/14-first-run-tips-question-desktop.png` });
-    await page.getByTestId('tips-offer-show').click();
-    await expect(page.locator('[data-tip-overlay][data-tip-guide="form_medication"]')).toBeVisible({ timeout: 20_000 });
-    await page.waitForTimeout(800);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/16-first-run-tip1-desktop.png` });
-  });
-
-  test('POSITIVE ask + No thanks: tips off for the account, question gone, no guide', async ({ page, context, request, baseURL }) => {
-    const owner = await firstRun(page, context, request, baseURL, 'ask', 'tipmaskn');
-    await page.getByTestId('tips-offer-no').click();
-    await expect(offer(page)).toHaveCount(0);
-    await expect.poll(async () => (await tipsState(request, owner)).enabled).toBe(false);
-    await page.waitForTimeout(2_500);
-    await expect(tipOverlay(page)).toHaveCount(0);
-  });
-
-  test('POSITIVE on: the form guide starts by itself, no question; first Escape skips it, a later Escape stays inert', async ({
-    page,
-    context,
-    request,
-    baseURL,
-  }) => {
-    const owner = await firstRun(page, context, request, baseURL, 'on', 'tipmonf');
-    await expect(page.locator('[data-tip-overlay][data-tip-guide="form_medication"]')).toBeVisible({ timeout: 20_000 });
-    await expect(offer(page)).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(tipOverlay(page)).toHaveCount(0);
-    await expect.poll(async () => (await tipsState(request, owner)).seen).toEqual({ form_medication: 'skipped' });
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog').first()).toBeVisible();
-  });
-
-  test('NEGATIVE off: no question and no guide on the first-run form', async ({ page, context, request, baseURL }) => {
-    await firstRun(page, context, request, baseURL, 'off', 'tipmoff');
-    await page.waitForTimeout(2_500);
-    await expect(offer(page)).toHaveCount(0);
-    await expect(tipOverlay(page)).toHaveCount(0);
-  });
+// 1.4.6: the first item is asked inline on the first run's own page (FirstRunItemStep), not in the old required
+// AddEventModal form, and the contract removed the first-run tips question there. The old ask/on/off form tests are
+// replaced by this negative in every mode: the first run never shows the question and never starts a guide by itself.
+test.describe('tips modes: the 1.4.6 first run', () => {
+  for (const mode of ['ask', 'on', 'off'] as const) {
+    test(`NEGATIVE ${mode}: no first-run tips question and no guide while answering the first run`, async ({ page, context, request, baseURL }) => {
+      const owner = await createScopedAccount(`tipfr${mode}`);
+      await resetTips(request, owner, true);
+      await driveMode(page, { tips_mode: mode });
+      await cookieLogin(context, owner, baseURL);
+      await page.goto('/circles', { waitUntil: 'domcontentloaded' });
+      await answerWho(page, 'E2E Rosa');
+      await page.getByTestId('fr-need-medication').click();
+      await expect(page.getByTestId('first-run-item')).toBeVisible();
+      await page.waitForTimeout(2_000);
+      await expect(offer(page)).toHaveCount(0);
+      await expect(tipOverlay(page)).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('tips modes: Today and ordinary forms', () => {
-  test('POSITIVE ask on Today: the question takes the slot (no switch), nothing auto-starts, Show me starts the Today guide, then the slot is "Replay tips"', async ({
+  test('POSITIVE ask on Today: the question takes the slot (no switch), nothing auto-starts, Show me starts the Today guide, then the slot is "Replay page tips"', async ({
     page,
     context,
     request,
@@ -261,7 +185,7 @@ test.describe('tips modes: Today and ordinary forms', () => {
 });
 
 test.describe('tips: the period, then the note, then nothing', () => {
-  test('POSITIVE on (inside the period) = Replay tips; off with tips_note_until in the future = the note; Open Settings lands on the focused switch; Got it hides that note; NEGATIVE off with no note = nothing', async ({
+  test('POSITIVE on (inside the period) = Replay page tips; off with tips_note_until in the future = the note; Open Settings lands on the focused switch; Got it hides that note; NEGATIVE off with no note = nothing', async ({
     page,
     context,
     request,
@@ -274,7 +198,7 @@ test.describe('tips: the period, then the note, then nothing', () => {
       await page.goto(`/circles/${a.circleId}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('[data-today-ready="true"]')).toBeVisible({ timeout: 30_000 });
     };
-    // Inside the period: Replay tips, no note.
+    // Inside the period: Replay page tips, no note.
     await driveMode(page, { tips_mode: 'on', tips_offer_open: false, tips_row_until: '2099-01-01T00:00:00Z', tips_note_until: null });
     await today();
     await expect(page.getByTestId('tips-replay-today')).toBeVisible();
@@ -283,7 +207,7 @@ test.describe('tips: the period, then the note, then nothing', () => {
     await page.unroute(/\/api\/users\/me(\?.*)?$/);
     await driveMode(page, { tips_mode: 'off', tips_enabled: false, tips_offer_open: false, tips_row_until: null, tips_note_until: '2099-01-01T00:00:00Z' });
     await today();
-    await expect(page.getByTestId('tips-note')).toContainText('Tips are off. Turn them back on in Settings.');
+    await expect(page.getByTestId('tips-note')).toContainText('Page tips are off. Turn them back on in Settings.');
     await expect(page.getByTestId('tips-replay-today')).toHaveCount(0);
     await page.getByTestId('tips-note-open').click();
     await expect(page).toHaveURL(/\/profile\/tips/);

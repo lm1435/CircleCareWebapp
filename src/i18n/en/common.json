@@ -315,15 +315,15 @@
     "back": "Back",
     "loading": "Loading tip",
     "switch": {
-      "label": "Tips",
+      "label": "Page tips",
       "hint": "Short pointers on each page for 14 days."
     },
     "note": {
-      "title": "Tips are off. Turn them back on in Settings.",
+      "title": "Page tips are off. Turn them back on in Settings.",
       "open": "Open Settings",
       "gotIt": "Got it"
     },
-    "replay": "Replay tips",
+    "replay": "Replay page tips",
     "offer": {
       "title": "Want tips as you go?",
       "show": "Show me",
@@ -410,5 +410,111 @@
   },
   "boot": {
     "tagline": "Caring together"
+  },
+  "startHere": {
+    "eyebrow": "Start here",
+    "nothingYet": "Nothing here yet",
+    "example": "Example",
+    "forExample": "For example",
+    "calendar": {
+      "title": "What's coming up for {{name}}",
+      "body": "Appointments, doses and tasks, on one calendar everyone helping can see.",
+      "viewBody": "Medications, appointments, and tasks the care team adds will show up here.",
+      "exTitle": "Dr. Patel, cardiology",
+      "exMeta": "Appointment · 10:30 AM"
+    },
+    "tasks": {
+      "title": "Who's doing what",
+      "body": "Errands, refills and follow-ups. Give each one to someone, or leave it unassigned.",
+      "viewBody": "Tasks the care team adds will show up here.",
+      "exTitle": "Pick up the refill",
+      "exMeta": "Ana · Today, 5:00 PM"
+    },
+    "meds": {
+      "title": "What {{name}} takes, and when",
+      "body": "Anyone in the circle can mark a dose as taken, so nothing is doubled up or overlooked.",
+      "viewBody": "Medications the care team adds will show up here.",
+      "exTitle": "Metformin",
+      "exMeta": "8:00 AM · 500 mg · Daily"
+    },
+    "notes": {
+      "title": "A few lines about the day",
+      "body": "How {{name}} ate, slept and felt. Everyone in the circle can read it.",
+      "viewBody": "Notes the care team writes will show up here.",
+      "exTitle": "Slept through the night. Oatmeal and half a banana.",
+      "exMeta": "Ana · 8:15 AM",
+      "cta": "Write the first note"
+    },
+    "vitals": {
+      "title": "Keep track of {{name}}'s readings",
+      "body": "Log readings to spot trends before the next appointment.",
+      "viewBody": "Readings the care team logs will show up here.",
+      "exTitle": "128/82 mmHg",
+      "exMeta": "Blood pressure · Today, 8:05 AM"
+    },
+    "shifts": {
+      "viewBody": "Shifts the care team adds will show up here.",
+      "exTitle": "Weekday mornings",
+      "exMeta": "8:00 AM – 12:00 PM · Ana"
+    },
+    "team": {
+      "title": "Care is easier together",
+      "body": "Family, a friend or a paid caregiver. They see {{name}}'s meds and get a reminder if a dose isn't marked as taken."
+    },
+    "activity": {
+      "title": "What's been happening",
+      "body": "Doses marked, notes written and tasks done for {{name}} show up here as they happen.",
+      "viewBody": "What the care team does for {{name}} shows up here.",
+      "exTitle": "Metformin marked as taken",
+      "exMeta": "Ana · 8:30 AM"
+    },
+    "visits": {
+      "title": "Every visit, and what was said",
+      "viewBody": "Visits with {{name}} that the care team adds will show up here.",
+      "goneBody": "This doctor was removed, so no new visits can be added.",
+      "exTitle": "Follow-up visit",
+      "exMeta": "Oct 14 · Notes from the visit"
+    },
+    "invites": {
+      "title": "Join someone's care circle",
+      "body": "Invitations sent to your email show up here. Have a code instead? Enter it.",
+      "exTitle": "Maria invited you to help care for Rosa",
+      "exMeta": "Invitation by email"
+    },
+    "notifications": {
+      "eyebrow": "All caught up",
+      "title": "What lands here"
+    },
+    "asNeeded": {
+      "title": "When it was given, and by whom",
+      "body": "Each dose shows the time and who gave it, so anyone can check before giving another.",
+      "viewBody": "Doses the care team logs will show up here.",
+      "exTitle": "2:15 PM · 1 tablet",
+      "exMeta": "Given by Ana"
+    },
+    "emergency": {
+      "title": "What first responders need",
+      "body": "Allergies, doctors, insurance and who to call, in one place.",
+      "viewBody": "Emergency details the care team adds will show up here.",
+      "exTitle": "Maria Lopez",
+      "exMeta": "Daughter · (555) 010-0123",
+      "cta": "Add emergency contact",
+      "sectionMeds": "The medications they take now, so responders know what is in their system.",
+      "sectionDoctors": "The doctors who know their history, with a number to call.",
+      "sectionContacts": "The people to call first, and how they are related.",
+      "sectionInsurance": "Insurance plans and policy numbers, ready for the hospital desk."
+    }
+  },
+  "whatsNew": {
+    "badge": "New in {{version}}",
+    "gotIt": "Got it",
+    "title": "Medications and vitals",
+    "editTimesTitle": "Edit all times in one place",
+    "editTimesBody": "Add, discontinue or change how often, for every time at once.",
+    "doseReportTitle": "Dose changes in the doctor report",
+    "doseReportBody": "It shows when a dose changed, like 10 mg → 20 mg.",
+    "vitalsTitle": "Switch vitals faster",
+    "vitalsBody": "Pick any reading from one menu.",
+    "privacyNotice": "We updated our Privacy Policy, including change history and usage data."
   }
 }

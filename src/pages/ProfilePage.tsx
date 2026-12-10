@@ -7,17 +7,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getCurrentUser,
   getUnitPreferences,
+  putTipsEmails,
   updateProfile as updateProfileRequest,
   type NotificationPreferences,
+  type User,
   type UpdateProfileRequest,
 } from '@/api/users';
 import { queryKeys } from '@/lib/queryKeys';
 import { parseHue } from '@/lib/avatarHue';
 import { browserDefaultUnits, resolveTemperatureUnit } from '@/lib/vitals';
 import { failureContext, isUnreportedFailure } from '@/lib/apiErrors';
-import { getAnalyticsConsent } from '@/lib/analyticsConsent';
-import { recordAnalyticsConsentDecision } from '@/lib/analyticsConsentDecision';
-import { syncAnalyticsConsent } from '@/lib/analyticsConsentSync';
 import { Analytics } from '@/lib/analytics';
 import {
   NOTIFICATION_GROUP_ORDER,
@@ -80,6 +79,7 @@ import {
 } from '@/components/ui';
 import { blockOfflineWrite } from '@/lib/offlineWrite';
 import { clearParkedNoteDrafts } from '@/lib/parkedNoteDraft';
+import { fullName as joinName } from '@/lib/personName';
 
 // Stage 7, Task 7.3 — Profile & settings page. Built only on Stage 0 primitives
 // + the Stage 7 data layer (src/hooks/useProfile.ts + src/api/users.ts). Mirrors
@@ -196,10 +196,6 @@ export default function ProfilePage(): ReactElement {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const signOut = useAuthStore((s) => s.signOut);
-  // Fallback for the analytics-consent sync below: userQuery may not have
-  // resolved yet at the instant the toggle is flipped, but the auth store's
-  // in-memory user is populated the moment a session exists.
-  const authUserId = useAuthStore((s) => s.user?.id);
 
   const userQuery = useQuery({ queryKey: queryKeys.currentUser, queryFn: getCurrentUser });
   const unitsQuery = useQuery({
@@ -283,6 +279,41 @@ export default function ProfilePage(): ReactElement {
     },
   });
 
+  // 1.4.6 how-to emails switch: optimistic, reverted with a toast when the write fails.
+  const setHowToEmails = useMutation({
+    mutationFn: (enabled: boolean) => putTipsEmails(enabled),
+    onMutate: async (enabled: boolean) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.currentUser });
+      const previous = queryClient.getQueryData<User>(queryKeys.currentUser);
+      queryClient.setQueryData<User | undefined>(queryKeys.currentUser, (u) =>
+        u ? { ...u, tips_emails_enabled: enabled } : u
+      );
+      return { previous };
+    },
+    onSuccess: (res, enabled) => {
+      // Only a saved change is measured (the write can fail and revert).
+      Analytics.howToEmailSettingChanged({ enabled });
+      queryClient.setQueryData<User | undefined>(queryKeys.currentUser, (u) =>
+        u
+          ? {
+              ...u,
+              tips_emails_enabled: res?.tips_emails_enabled ?? u.tips_emails_enabled,
+              ...(res?.tips_email_question !== undefined
+                ? { tips_email_question: res.tips_email_question }
+                : {}),
+            }
+          : u
+      );
+    },
+    onError: (_error, _enabled, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.currentUser, context.previous);
+      showToast(t('howToEmails.saveFailed'), 'error');
+    },
+  });
+  const handleHowToEmails = (next: boolean): void => {
+    setHowToEmails.mutate(next);
+  };
+
   // ── Quiet hours local state (start/end live behind an enable toggle) ────
   const [quietStart, setQuietStart] = useState('22:00');
   const [quietEnd, setQuietEnd] = useState('07:00');
@@ -324,17 +355,13 @@ export default function ProfilePage(): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.first_name, user?.last_name, user?.quiet_hours_start, user?.quiet_hours_end]);
 
-  // MUST sit above the loading early-return below: a hook declared after a
-  // conditional return runs on some renders and not others, which React
-  // rejects outright ("Rendered more hooks than during the previous render").
-  const [analyticsEnabled, setAnalyticsEnabledState] = useState<boolean>(() =>
-    getAnalyticsConsent(),
-  );
-
   if (unknownSection) return <Navigate to="/profile" replace />;
   // Rows the list hides have no page either (same gates as the list below).
   if (section === 'appearance' && !isDarkModeEnabled()) return <Navigate to="/profile" replace />;
   if (section === 'digest' && circles && !showDigestSection) {
+    return <Navigate to="/profile" replace />;
+  }
+  if (section === 'howToEmails' && user && user.tips_emails_enabled === undefined) {
     return <Navigate to="/profile" replace />;
   }
 
@@ -437,35 +464,6 @@ export default function ProfilePage(): ReactElement {
     setPendingMedicationsOff(null);
   };
 
-  const handleAnalyticsToggle = (next: boolean): void => {
-    // The CLIENT half — tear down before persisting (PostHog batches, and the
-    // queue built up before someone opts out is the worst possible one to
-    // transmit), persist, then re-init and re-identify on an opt-in — now
-    // lives in `recordAnalyticsConsentDecision`, shared with the signup
-    // consent moment so the two surfaces cannot drift on a sequence whose
-    // every failure is silent. The current user is passed so an opt-in
-    // re-attaches the identity immediately: `identifyUser` runs from the auth
-    // store on sign-in, which for a visitor who had analytics OFF was refused
-    // by the `identifyAllowed` gate, and the teardown deliberately resets the
-    // distinct id.
-    const current = userQuery.data;
-    recordAnalyticsConsentDecision(
-      next,
-      current?.id ? { id: current.id } : undefined
-    );
-    setAnalyticsEnabledState(next);
-    // Tell the SERVER half of this decision too. Stopping local collection is
-    // only half of honouring a withdrawal — the privacy policy promises that
-    // turning analytics off "deletes the usage data previously collected from
-    // you", and only the backend can do that (it stamps
-    // `analytics_consent_withdrawn_at`, which also suppresses every
-    // server-side capture, and deletes the PostHog person + events).
-    // Fire-and-forget: the toggle above already reflects the choice, and
-    // `syncAnalyticsConsent` persists a retry marker if this fails.
-    const userId = userQuery.data?.id ?? authUserId;
-    if (userId) void syncAnalyticsConsent(next, userId);
-  };
-
   const handleQuietEnabledToggle = (next: boolean): void => {
     if (blockOfflineWrite('save')) return;
     if (next) {
@@ -566,7 +564,7 @@ export default function ProfilePage(): ReactElement {
   };
 
   // ── Derived display values ─────────────────────────────────────────────
-  const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const fullName = joinName(user.first_name, user.last_name);
   const quietEnabled = Boolean(user.quiet_hours_start && user.quiet_hours_end);
   const quietWarning = quietEnabled && quietHoursCoverAlmostAllDay(quietStart, quietEnd);
   // Shown while the units load (or if the read fails): the browser region's, not a hardcoded lbs.
@@ -588,12 +586,12 @@ export default function ProfilePage(): ReactElement {
     alerts: t('settingsList.rows.alerts'),
     quietHours: t('sections.quietHours'),
     digest: t('emailDigest.premiumFeature'),
+    howToEmails: t('howToEmails.row'),
     appearance: t('appearance.title'),
     language: t('sections.language'),
     units: t('settingsList.rows.units'),
     timezone: t('account.timezone'),
     tips: tCommon('tips.switch.label'),
-    privacy: t('settingsList.rows.privacySecurity'),
     data: t('dataExport.cta'),
     account: t('sections.account'),
   };
@@ -702,6 +700,17 @@ export default function ProfilePage(): ReactElement {
               },
             ]
           : []),
+        // 1.4.6: the how-to emails switch, last in the group, for everyone (hidden by a backend that predates it).
+        ...(user.tips_emails_enabled !== undefined
+          ? [
+              {
+                id: 'howToEmails' as const,
+                label: pageTitles.howToEmails,
+                value: user.tips_emails_enabled ? t('settingsList.values.on') : offLabel,
+                to: settingsPath('howToEmails'),
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -753,7 +762,6 @@ export default function ProfilePage(): ReactElement {
       key: 'privacyAccount',
       title: t('settingsList.groups.privacyAccount'),
       rows: [
-        { id: 'privacy', label: pageTitles.privacy, to: settingsPath('privacy') },
         { id: 'data', label: pageTitles.data, to: settingsPath('data') },
         // The existing help center; the hub reports `help_center_opened` with this source.
         {
@@ -1221,31 +1229,6 @@ export default function ProfilePage(): ReactElement {
         {/* ── Appearance (System / Light / Dark) ─────────────────────────── */}
         {section === 'appearance' ? <ThemePreferenceSelector hideTitle /> : null}
 
-        {/* ── Privacy ───────────────────────────────────────────────────── */}
-        {/*
-          The opt-in the privacy policy has always described, and the place to
-          CHANGE an answer — the signup flow is where it is first asked
-          (pages/SignUpPage.tsx). Both write through
-          `recordAnalyticsConsentDecision`, so this toggle always reflects
-          whatever the signup checkbox recorded. Defaults OFF: web does not
-          grandfather an unasked visitor into full analytics — see
-          `GRANDFATHER_UNASKED_WEB_USERS` in lib/analyticsMode.
-        */}
-        {section === 'privacy' ? (
-          <SettingsSheetSection description={t('analytics.description')}>
-            <SheetRow>
-              <div className="w-full">
-                <Toggle
-                  checked={analyticsEnabled}
-                  onChange={handleAnalyticsToggle}
-                  label={t('analytics.enable')}
-                  hint={t('analytics.hint')}
-                />
-              </div>
-            </SheetRow>
-          </SettingsSheetSection>
-        ) : null}
-
         {/* ── Weekly care summary (email digest) ────────────────────────── */}
         {section === 'digest' && showDigestSection ? (
           <SettingsSheetSection description={t('emailDigest.description')}>
@@ -1293,6 +1276,22 @@ export default function ProfilePage(): ReactElement {
                 </div>
               </SheetRow>
             ) : null}
+          </SettingsSheetSection>
+        ) : null}
+
+        {/* ── How-to emails (1.4.6) ─────────────────────────────────────── */}
+        {section === 'howToEmails' && user.tips_emails_enabled !== undefined ? (
+          <SettingsSheetSection description={t('howToEmails.rowDescription')}>
+            <SheetRow>
+              <div className="w-full">
+                <Toggle
+                  checked={user.tips_emails_enabled === true}
+                  onChange={handleHowToEmails}
+                  busy={setHowToEmails.isPending}
+                  label={t('howToEmails.row')}
+                />
+              </div>
+            </SheetRow>
           </SettingsSheetSection>
         ) : null}
 
