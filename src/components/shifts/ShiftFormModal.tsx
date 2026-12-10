@@ -27,7 +27,7 @@ import {
 } from '@/components/ui';
 import { INPUT_ERROR } from '@/components/ui/inputStyles';
 import { DaysOfWeekPicker } from '@/components/calendar/DaysOfWeekPicker';
-import { DisclosureRow } from '@/components/calendar/DisclosureRow';
+import { MoreDetailsCard } from '@/components/calendar/MoreDetailsCard';
 import { RemindersSummaryRow } from '@/components/calendar/RemindersSummaryRow';
 import { formatWeekdayList } from '@/components/calendar/recurrenceLabel';
 import {
@@ -1146,6 +1146,7 @@ function ShiftFormBody({
           )}
         </section>
 
+        <div className="flex flex-col gap-3" data-testid="reminders-details-group">
         <RemindersSummaryRow
           variant="summary"
           valueText={reminderValue}
@@ -1175,12 +1176,10 @@ function ShiftFormBody({
         </RemindersSummaryRow>
 
         {showRepeatEnd && (
-        <DisclosureRow
+        <MoreDetailsCard
           id="shift-more-details"
-          title={t('shifts:form.moreDetails')}
-          summary={moreSummary}
-          summaryTestId="shift-form-more-summary"
-          wrapSummary
+          hint={moreSummary}
+          hintTestId="shift-form-more-summary"
           open={moreOpen}
           onToggle={setMoreOpen}
         >
@@ -1211,8 +1210,9 @@ function ShiftFormBody({
                 </button>
               )}
             </div>
-        </DisclosureRow>
+        </MoreDetailsCard>
         )}
+        </div>
         {warnShown && (
           <p
             role="status"

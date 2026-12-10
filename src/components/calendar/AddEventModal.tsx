@@ -149,7 +149,7 @@ import { TipsReplayButton } from '@/tips/TipsReplayButton';
 import type { GuideId } from '@/tips/guides';
 import { PickerTile } from '@/components/ui/PickerTile';
 import { VALUE_TILE_LABEL } from '@/components/ui/ChoiceTileButton';
-import { DisclosureRow } from './DisclosureRow';
+import { MoreDetailsCard } from './MoreDetailsCard';
 import { RemindersSummaryRow } from './RemindersSummaryRow';
 import { prefersReducedMotion } from '@/components/ui/motion';
 import { reminderSummary } from '@/lib/reminderSummary';
@@ -5429,12 +5429,10 @@ function AddEventForm({
         </>
       )}
 
+      <div className="flex flex-col gap-3" data-testid="reminders-details-group">
       {remindersSummaryRow}
-      <DisclosureRow
-        id="more-details"
-        title={t('addEvent.simple.moreDetails')}
-        summary={t('addEvent.simple.moreDetailsSummary')}
-        wrapSummary
+      <MoreDetailsCard
+        hint={t('addEvent.simple.moreDetailsSummary')}
         open={moreOpen}
         onToggle={setMoreOpen}
       >
@@ -5442,7 +5440,8 @@ function AddEventForm({
         {detailsBlock}
         {/* The Reminders card lives in the summary row's accordion above; an as-needed medication has none. */}
         {asNeededNoRemindersNote}
-      </DisclosureRow>
+      </MoreDetailsCard>
+      </div>
     </div>
   );
 
@@ -5559,12 +5558,10 @@ function AddEventForm({
         />
       </section>
 
+      <div className="flex flex-col gap-3" data-testid="reminders-details-group">
       {remindersSummaryRow}
-      <DisclosureRow
-        id="more-details"
-        title={t('addEvent.simple.moreDetails')}
-        summary={t('addEvent.simple.apptMoreHint')}
-        wrapSummary
+      <MoreDetailsCard
+        hint={t('addEvent.simple.apptMoreHint')}
         open={moreOpen}
         onToggle={setMoreOpen}
       >
@@ -5598,7 +5595,8 @@ function AddEventForm({
           }}
         />
         {detailsBlock}
-      </DisclosureRow>
+      </MoreDetailsCard>
+      </div>
     </div>
   );
 
@@ -5753,17 +5751,16 @@ function AddEventForm({
         />
       </section>
 
+      <div className="flex flex-col gap-3" data-testid="reminders-details-group">
       {remindersSummaryRow}
-      <DisclosureRow
-        id="more-details"
-        title={t('addEvent.simple.moreDetails')}
-        summary={t('addEvent.simple.taskMoreHint')}
-        wrapSummary
+      <MoreDetailsCard
+        hint={t('addEvent.simple.taskMoreHint')}
         open={moreOpen}
         onToggle={setMoreOpen}
       >
         {detailsBlock}
-      </DisclosureRow>
+      </MoreDetailsCard>
+      </div>
     </div>
   );
 
@@ -5877,17 +5874,16 @@ function AddEventForm({
           </Text>
         </section>
 
+        <div className="flex flex-col gap-3" data-testid="reminders-details-group">
         {remindersSummaryRow}
-        <DisclosureRow
-          id="more-details"
-          title={t('addEvent.simple.moreDetails')}
-          summary={t('addEvent.simple.taskMoreHint')}
-          wrapSummary
+        <MoreDetailsCard
+          hint={t('addEvent.simple.taskMoreHint')}
           open={moreOpen}
           onToggle={setMoreOpen}
         >
           {detailsBlock}
-        </DisclosureRow>
+        </MoreDetailsCard>
+        </div>
         <ShiftInlineError message={shiftSaveError} />
       </div>
     );

@@ -81,3 +81,17 @@ describe('DisclosureRow', () => {
     expect((panel().firstElementChild as HTMLElement).className).toContain('overflow-hidden');
   });
 });
+
+describe('MoreDetailsCard (the only caller of the card form)', () => {
+  it('N: DisclosureRow without `card` is not a card (no testid, no field shell); the screens use only the card', async () => {
+    const fs = await import('fs');
+    const path = await import('path');
+    render(<Harness />);
+    expect(screen.queryByTestId('more-details-card')).toBeNull();
+    for (const f of ['calendar/AddEventModal.tsx', 'shifts/ShiftFormModal.tsx']) {
+      const src = fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
+      expect(src).not.toContain('<DisclosureRow');
+      expect(src).toContain('<MoreDetailsCard');
+    }
+  });
+});

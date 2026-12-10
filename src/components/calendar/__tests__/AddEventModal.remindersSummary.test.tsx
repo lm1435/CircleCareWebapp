@@ -353,3 +353,59 @@ describe('appointment More details without a time (item 8)', () => {
     expect(panelBody.querySelector('hr')).toBeNull();
   });
 });
+
+// The "More details" card (owner 2026-12-09): ONE shared card on every form, in one 12px-gap group with Reminders.
+describe('More details is the one shared card on every form', () => {
+  const HINTS = {
+    medication: 'Refills, pharmacy, prescriber, instructions',
+    appointment: 'Doctor, location, details',
+    task: 'Details',
+  } as const;
+
+  it.each(['medication', 'appointment', 'task'] as const)(
+    'P %s: a card (icon, title, its own hint, chevron) in the same group as Reminders, aria unchanged',
+    (type) => {
+      renderNew(type);
+      const toggle = screen.getByTestId('more-details-toggle');
+      expect(toggle).toHaveAttribute('id', 'more-details');
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).toHaveAttribute('aria-controls', 'more-details-panel');
+      expect(toggle).toHaveTextContent('More details');
+      expect(toggle).toHaveTextContent(HINTS[type]);
+      expect(toggle.querySelector('svg')).not.toBeNull();
+      // Same card shell as the Reminders row (border, radius, padding, min height), one gap group.
+      const strip = (c: string) => c.split(' ').filter((x) => x.startsWith('border') || x.startsWith('rounded') || x.startsWith('px-') || x.startsWith('py-') || x.startsWith('min-h') || x === 'bg-cream').sort().join(' ');
+      // (A task / appointment with no time shows the OFF Reminders card instead: its shell differs by design.)
+      if (row().getAttribute('data-variant') === 'summary') expect(strip(toggle.className)).toBe(strip(row().className));
+      else expect(toggle.className).toContain('rounded-md');
+      const group = screen.getByTestId('reminders-details-group');
+      expect(group.className).toContain('gap-3');
+      expect(group).toContainElement(row());
+      expect(group).toContainElement(toggle);
+      // No "Change" text on the More details card.
+      expect(toggle).not.toHaveTextContent('Change');
+    }
+  );
+
+  it.each(['medication', 'appointment', 'task'] as const)(
+    'P %s: click opens then closes the body (aria-expanded follows); closed, the body is inert',
+    async (type) => {
+      const user = userEvent.setup();
+      renderNew(type);
+      expect(morePanel()).toHaveAttribute('inert');
+      await user.click(screen.getByTestId('more-details-toggle'));
+      expect(screen.getByTestId('more-details-toggle')).toHaveAttribute('aria-expanded', 'true');
+      expect(morePanel()).not.toHaveAttribute('inert');
+      // The hint stays (it is the card's value line, like Reminders').
+      expect(screen.getByTestId('more-details-toggle')).toHaveTextContent(HINTS[type]);
+      await user.click(screen.getByTestId('more-details-toggle'));
+      expect(morePanel()).toHaveAttribute('inert');
+    }
+  );
+
+  it('N: exactly one More details card per form, and it is not the old plain row (no border-b row)', () => {
+    renderNew('task');
+    expect(screen.getAllByTestId('more-details-toggle')).toHaveLength(1);
+    expect(screen.getByTestId('more-details-card').className).not.toContain('border-b');
+  });
+});
