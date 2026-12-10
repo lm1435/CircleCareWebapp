@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -325,5 +327,48 @@ describe('the time zone page: what it must not do', () => {
       return o?.timeZone === 'Nowhere/Land' ? (() => { throw new RangeError('bad zone'); })() : o?.timeZone ? new Orig(l, o) : ({ resolvedOptions: () => ({ timeZone: 'Nowhere/Land' }) } as never);
     } as never);
     expect(detectBrowserZone()).toBeNull();
+  });
+});
+
+describe('search: zone names, towns and states (owner, TestFlight build 12)', () => {
+  it.each([
+    ['cent', /Chicago/],
+    ['houston', /Chicago/],
+    ['texas', /Chicago/],
+    ['EST', /New York/],
+  ])('POSITIVE: typing "%s" on the onboarding step lists %s', async (query, option) => {
+    const user = userEvent.setup();
+    step();
+    await user.click(screen.getByTestId('fr-tz-elsewhere'));
+    await user.type(screen.getByRole('combobox'), query);
+    expect(screen.getByRole('option', { name: option })).toBeInTheDocument();
+    expect(screen.queryByText('No matching time zones')).toBeNull();
+  });
+
+  it('NEGATIVE: junk still says "No matching time zones", houston does not list Tokyo', async () => {
+    const user = userEvent.setup();
+    step();
+    await user.click(screen.getByTestId('fr-tz-elsewhere'));
+    const field = screen.getByRole('combobox');
+    await user.type(field, 'houston');
+    expect(screen.queryByRole('option', { name: /Tokyo/ })).toBeNull();
+    await user.clear(field);
+    await user.type(field, 'zzzz');
+    expect(screen.getByText('No matching time zones')).toBeInTheDocument();
+  });
+
+  it('POSITIVE: the field icons stay dark ink on the cream shell (warm rule re-points ink-2 and ink-3)', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../../../../styles/globals.css'), 'utf8');
+    const rule = css.slice(css.indexOf('.cc-warm [data-field-shell] {'));
+    const block = rule.slice(0, rule.indexOf('}'));
+    expect(block).toMatch(/--color-ink-2: #4a4742;/);
+    expect(block).toMatch(/--color-ink-3: #4a4742;/);
+    expect(block).toMatch(/background-color: #faf8f3;/);
+    const lum = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4));
+      return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+    };
+    expect((lum('#faf8f3') + 0.05) / (lum('#4a4742') + 0.05)).toBeGreaterThanOrEqual(3);
   });
 });
