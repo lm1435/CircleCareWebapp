@@ -7,8 +7,9 @@ import {
   type ReactNode,
   type TransitionEvent,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui';
-import { fieldShell } from '@/components/ui/inputStyles';
+import { OPEN_CARD_PANEL, OPEN_CARD_ROW, fieldShell } from '@/components/ui/inputStyles';
 import { SETTLE_FALLBACK_SLACK_MS, longestTransitionMs } from '@/components/ui/Accordion';
 
 // A collapsed row that expands in place ("More details", "Doctor  Add", ...).
@@ -50,6 +51,7 @@ export function DisclosureRow({
   onToggle,
   children,
 }: DisclosureRowProps): ReactElement {
+  const { t } = useTranslation('calendar');
   const panelId = `${id}-panel`;
   const titleId = useId();
   // Clip only while closed or moving (as Accordion does): an open panel must not cut off a popover.
@@ -93,13 +95,13 @@ export function DisclosureRow({
         }`}
       >
         <div className={clip ? 'min-h-0 overflow-hidden' : 'min-h-0'}>
-          <div className={card ? 'flex flex-col gap-4 pt-3' : 'flex flex-col gap-4 pb-4'}>{children}</div>
+          <div className={card ? `flex flex-col gap-4 ${open ? OPEN_CARD_PANEL : ''}`.trim() : 'flex flex-col gap-4 pb-4'}>{children}</div>
         </div>
       </div>
   );
   if (card) {
     return (
-      <div className="flex flex-col" data-testid="more-details-card">
+      <div className="flex flex-col" data-testid="more-details-card" data-open={open ? 'true' : 'false'}>
         <button
           id={id}
           type="button"
@@ -107,7 +109,7 @@ export function DisclosureRow({
           aria-controls={panelId}
           onClick={() => onToggle(!open)}
           data-testid="more-details-toggle"
-          className={fieldShell({ extra: 'w-full cursor-pointer py-2 text-left outline-none' })}
+          className={fieldShell({ extra: `w-full cursor-pointer py-2 text-left outline-none${open ? ` ${OPEN_CARD_ROW}` : ''}` })}
         >
           <span className="shrink-0 text-ink-2" aria-hidden="true">
             <Icon name="ellipsis-horizontal" size="inline" />
@@ -122,15 +124,20 @@ export function DisclosureRow({
               </span>
             ) : null}
           </span>
-          <span className="flex shrink-0 text-moss-deep" aria-hidden="true">
-            <Icon
-              name="chevron-down"
-              size="inline"
-              className={`transition-transform duration-normal ease-spring motion-reduce:transition-none print:hidden ${
-                open ? 'rotate-180' : ''
-              }`.trim()}
-            />
-          </span>
+          {open ? (
+            <span data-testid="more-details-collapse" className="flex shrink-0 text-moss" aria-hidden="true">
+              <Icon name="chevron-down" size="inline" className="rotate-180" />
+            </span>
+          ) : (
+            <span
+              data-testid="more-details-change"
+              className="flex shrink-0 items-center gap-1 text-sm font-semibold text-moss-deep"
+              aria-hidden="true"
+            >
+              {t('addEvent.reminders.summary.change')}
+              <Icon name="chevron-forward" size="inline" />
+            </span>
+          )}
         </button>
         {panel}
       </div>

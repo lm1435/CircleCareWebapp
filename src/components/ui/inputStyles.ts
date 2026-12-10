@@ -337,3 +337,13 @@ export const DOSE_CHIP_BODY =
   'flex min-h-[48px] min-w-[44px] cursor-pointer flex-col items-start justify-center gap-px rounded-2xl border-0 bg-transparent py-2 pr-1 pl-3.5 text-left text-cream';
 export const DOSE_CHIP_REMOVE =
   'mr-0.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent text-cream/80 hover:text-cream';
+
+/**
+ * The OPEN state shared by every expandable card in the form group (Reminders, When?, What time?, More details;
+ * owner 2026-12-09): a moss border and square bottom corners on the card, and the body in a quiet container attached
+ * under it (same edges, the card's radius at the bottom, `bg-bg-2`, padding 12px). A changed card keeps its heavier
+ * ink border instead (the card never takes the open border then). Mobile twin: `openCardStyles`.
+ */
+export const OPEN_CARD_ROW = 'border-moss! rounded-b-none';
+export const OPEN_CARD_PANEL = 'rounded-b-md border border-t-0 border-moss bg-bg-2 p-3';
+export const OPEN_CARD_PANEL_CHANGED = 'rounded-b-md border-2 border-t-0 border-ink! bg-bg-2 p-3';

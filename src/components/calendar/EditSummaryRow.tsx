@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/ui';
-import { fieldShell } from '@/components/ui/inputStyles';
+import { OPEN_CARD_PANEL, OPEN_CARD_PANEL_CHANGED, OPEN_CARD_ROW, fieldShell } from '@/components/ui/inputStyles';
 import type { TipTargetId } from '@/tips/guides';
 import { tipTargetProps } from '@/tips/targets';
 
@@ -54,7 +54,7 @@ export function EditSummaryRow({
   const wasLine = changed && was ? t('editMedication.was', { value: was }) : null;
   const label = [title, changed ? t('editMedication.changed') : null, ...lines, wasLine].filter(Boolean).join('. ');
   return (
-    <div className="flex flex-col gap-3" data-testid={testId}>
+    <div className={`flex flex-col ${expanded ? 'gap-0' : 'gap-3'}`} data-testid={testId} data-open={expanded ? 'true' : 'false'}>
       <button
         type="button"
         {...(tipTarget ? tipTargetProps(tipTarget) : {})}
@@ -65,7 +65,7 @@ export function EditSummaryRow({
         aria-controls={panelId}
         onClick={onPress}
         className={fieldShell({
-          extra: `w-full cursor-pointer py-2 text-left outline-none${changed ? ' border-2 border-ink!' : ''}`,
+          extra: `w-full cursor-pointer py-2 text-left outline-none${changed ? ' border-2 border-ink!' : ''}${expanded ? ` rounded-b-none${changed ? '' : ` ${OPEN_CARD_ROW}`}` : ''}`,
         })}
       >
         <span className="shrink-0 text-ink-2" aria-hidden="true">
@@ -100,7 +100,7 @@ export function EditSummaryRow({
           )}
         </span>
         {expanded ? (
-          <span className="flex shrink-0 text-moss-deep" aria-hidden="true">
+          <span data-testid={`${testId}-collapse`} className="flex shrink-0 text-moss" aria-hidden="true">
             <Icon name="chevron-down" size="inline" className="rotate-180" />
           </span>
         ) : (
@@ -110,7 +110,12 @@ export function EditSummaryRow({
           </span>
         )}
       </button>
-      <div id={panelId} data-testid={`${testId}-panel`} hidden={!expanded} className="flex flex-col gap-3">
+      <div
+        id={panelId}
+        data-testid={`${testId}-panel`}
+        hidden={!expanded}
+        className={`flex flex-col gap-3 ${expanded ? (changed ? OPEN_CARD_PANEL_CHANGED : OPEN_CARD_PANEL) : ''}`.trim()}
+      >
         {children}
       </div>
     </div>
