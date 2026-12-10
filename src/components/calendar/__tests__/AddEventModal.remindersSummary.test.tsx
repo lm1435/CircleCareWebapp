@@ -382,8 +382,9 @@ describe('More details is the one shared card on every form', () => {
       expect(group.className).toContain('gap-3');
       expect(group).toContainElement(row());
       expect(group).toContainElement(toggle);
-      // No "Change" text on the More details card.
-      expect(toggle).not.toHaveTextContent('Change');
+      // Collapsed it ends in the same "Change >" slot as the Reminders card.
+      expect(toggle).toHaveTextContent('Change');
+      expect(screen.getByTestId('more-details-change')).toBeInTheDocument();
     }
   );
 
@@ -398,6 +399,9 @@ describe('More details is the one shared card on every form', () => {
       expect(morePanel()).not.toHaveAttribute('inert');
       // The hint stays (it is the card's value line, like Reminders').
       expect(screen.getByTestId('more-details-toggle')).toHaveTextContent(HINTS[type]);
+      // Open: no "Change", the turned (up) chevron instead.
+      expect(screen.getByTestId('more-details-toggle')).not.toHaveTextContent('Change');
+      expect(screen.getByTestId('more-details-collapse')).toBeInTheDocument();
       await user.click(screen.getByTestId('more-details-toggle'));
       expect(morePanel()).toHaveAttribute('inert');
     }

@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type TransitionEvent,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui';
 import { fieldShell } from '@/components/ui/inputStyles';
 import { SETTLE_FALLBACK_SLACK_MS, longestTransitionMs } from '@/components/ui/Accordion';
@@ -50,6 +51,7 @@ export function DisclosureRow({
   onToggle,
   children,
 }: DisclosureRowProps): ReactElement {
+  const { t } = useTranslation('calendar');
   const panelId = `${id}-panel`;
   const titleId = useId();
   // Clip only while closed or moving (as Accordion does): an open panel must not cut off a popover.
@@ -122,15 +124,21 @@ export function DisclosureRow({
               </span>
             ) : null}
           </span>
-          <span className="flex shrink-0 text-moss-deep" aria-hidden="true">
-            <Icon
-              name="chevron-down"
-              size="inline"
-              className={`transition-transform duration-normal ease-spring motion-reduce:transition-none print:hidden ${
-                open ? 'rotate-180' : ''
-              }`.trim()}
-            />
-          </span>
+          {open ? (
+            // Same as an open When? row: the down chevron turned over, no "Change".
+            <span data-testid="more-details-collapse" className="flex shrink-0 text-moss-deep" aria-hidden="true">
+              <Icon name="chevron-down" size="inline" className="rotate-180" />
+            </span>
+          ) : (
+            <span
+              data-testid="more-details-change"
+              className="flex shrink-0 items-center gap-1 text-sm font-semibold text-moss-deep"
+              aria-hidden="true"
+            >
+              {t('addEvent.reminders.summary.change')}
+              <Icon name="chevron-forward" size="inline" />
+            </span>
+          )}
         </button>
         {panel}
       </div>
