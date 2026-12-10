@@ -119,7 +119,7 @@ export function DisclosureRow({
               {title}
             </span>
             {summary ? (
-              <span data-testid={summaryTestId ?? 'more-details-hint'} className="text-sm [overflow-wrap:anywhere] text-ink-2">
+              <span data-testid={summaryTestId ?? 'more-details-hint'} className="truncate text-sm text-ink-2">
                 {summary}
               </span>
             ) : null}

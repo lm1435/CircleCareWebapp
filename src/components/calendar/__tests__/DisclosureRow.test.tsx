@@ -95,3 +95,23 @@ describe('MoreDetailsCard (the only caller of the card form)', () => {
     }
   });
 });
+
+describe('DisclosureRow card hint line (1.4.6)', () => {
+  const longHint = 'Refills, pharmacy, prescriber, instructions';
+  it('P: the card hint is ONE line with an ellipsis, so the card keeps its height beside "Change"', () => {
+    render(
+      <DisclosureRow id="more" title="More details" summary={longHint} open={false} onToggle={() => {}} card>
+        <input type="text" />
+      </DisclosureRow>
+    );
+    expect(screen.getByText(longHint).className).toContain('truncate');
+  });
+  it('N: the hint is not allowed to wrap anywhere', () => {
+    render(
+      <DisclosureRow id="more" title="More details" summary={longHint} open={false} onToggle={() => {}} card>
+        <input type="text" />
+      </DisclosureRow>
+    );
+    expect(screen.getByText(longHint).className).not.toContain('overflow-wrap');
+  });
+});
